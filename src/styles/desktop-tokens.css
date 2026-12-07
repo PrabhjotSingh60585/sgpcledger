@@ -97,6 +97,64 @@ html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
   transition-duration: var(--desktop-motion-normal);
 }
 
+/* Bespoke SGPC Ledger Launcher animations (hardware-accelerated, reduced-motion safe) */
+@keyframes sgpcLauncherFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sgpcCrestAura {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(212, 168, 67, 0.28), 0 6px 18px rgba(7, 20, 38, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(212, 168, 67, 0.14), 0 8px 24px rgba(212, 168, 67, 0.22);
+  }
+}
+
+.sgpc-launcher-crest-glow {
+  animation: sgpcCrestAura 3.6s ease-in-out infinite;
+}
+
+.sgpc-launcher-hero-in {
+  animation: sgpcLauncherFadeUp 220ms var(--desktop-ease-enter) both;
+}
+
+.sgpc-launcher-card {
+  animation: sgpcLauncherFadeUp 220ms var(--desktop-ease-enter) both;
+  animation-delay: calc(var(--sgpc-card-idx, 0) * 45ms);
+  transition: transform 160ms var(--desktop-ease-enter), border-color 140ms ease, background-color 140ms ease, box-shadow 160ms ease;
+}
+
+.sgpc-launcher-card:hover,
+.sgpc-launcher-card:focus-visible {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-launcher-crest-glow,
+  .sgpc-launcher-hero-in,
+  .sgpc-launcher-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-crest-glow,
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-hero-in,
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-card {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
 /* Compact desktop primitive styling applied ONLY inside trusted Electron desktop mode */
 html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
   border-radius: var(--desktop-radius-dialog) !important;

@@ -28,7 +28,7 @@ function generateLicenseRtf() {
     '{\\rtf1\\ansi\\ansicpg1252\\deff0\\nouicompat',
     '{\\fonttbl{\\f0\\fswiss\\fcharset0 Segoe UI;}{\\f1\\fswiss\\fcharset0 Arial;}}',
     '{\\colortbl ;\\red10\\green29\\blue55;\\red180\\green132\\blue28;\\red30\\green41\\blue59;\\red71\\green85\\blue105;}',
-    '\\viewkind4\\uc1\\pard\\sa120\\sl252\\slmult1\\f0\\fs19\\cf1\\b SGPC LEDGER DESKTOP 5.1 — END USER LICENSE AGREEMENT\\b0\\par',
+    '\\viewkind4\\uc1\\pard\\sa120\\sl252\\slmult1\\f0\\fs19\\cf1\\b SGPC LEDGER DESKTOP — END USER LICENSE AGREEMENT\\b0\\par',
     '\\pard\\sa140\\f0\\fs17\\cf2\\b Verified Publisher: Prabhjot Singh \\bullet{} Institutional Suite: SGPC Ledger ERP (.msi)\\b0\\par',
   ];
 
@@ -137,7 +137,7 @@ $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White
 $slateBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(148, 163, 184))
 
 $gd.DrawString('SGPC LEDGER', $fontTitle, $goldBrush, (New-Object System.Drawing.RectangleF(4, 150, 152, 22)), $sf)
-$gd.DrawString('DESKTOP 5.1 ERP', $fontSub, $whiteBrush, (New-Object System.Drawing.RectangleF(4, 171, 152, 18)), $sf)
+$gd.DrawString('DESKTOP ERP', $fontSub, $whiteBrush, (New-Object System.Drawing.RectangleF(4, 171, 152, 18)), $sf)
 
 $rulePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(95, 212, 168, 67), 1)
 $gd.DrawLine($rulePen, 28, 198, 132, 198)
@@ -175,10 +175,78 @@ Write-Output 'WIX_BITMAPS_OK'
   return { bannerPath, dialogPath };
 }
 
+function generateShortcutIco() {
+  const crestPath = path.join(buildDir, 'sgpc-desktop-crest-2025.png');
+  const icoPath = path.join(buildDir, 'sgpc-ledger.ico');
+  const pngOutPath = path.join(buildDir, 'sgpc-ledger.png');
+  if (!fs.existsSync(crestPath)) return icoPath;
+
+  const psIco = `
+Add-Type -AssemblyName System.Drawing
+$src = [System.Drawing.Image]::FromFile('${crestPath.replace(/'/g, "''")}')
+$sizes = @(16, 24, 32, 48, 64, 128, 256)
+$pngStreams = @()
+foreach ($sz in $sizes) {
+  $bmp = New-Object System.Drawing.Bitmap($sz, $sz, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $g.Clear([System.Drawing.Color]::Transparent)
+  $g.DrawImage($src, 0, 0, $sz, $sz)
+  $g.Dispose()
+  $ms = New-Object System.IO.MemoryStream
+  $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+  if ($sz -eq 256) {
+    $bmp.Save('${pngOutPath.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
+  }
+  $bmp.Dispose()
+  $pngStreams += ,($ms.ToArray())
+  $ms.Dispose()
+}
+$src.Dispose()
+
+$out = New-Object System.IO.MemoryStream
+$bw = New-Object System.IO.BinaryWriter($out)
+$bw.Write([UInt16]0) # Reserved
+$bw.Write([UInt16]1) # Type: ICO
+$bw.Write([UInt16]$sizes.Count)
+$offset = 6 + (16 * $sizes.Count)
+for ($i = 0; $i -lt $sizes.Count; $i++) {
+  $sz = $sizes[$i]
+  $data = $pngStreams[$i]
+  $dim = if ($sz -eq 256) { [byte]0 } else { [byte]$sz }
+  $bw.Write($dim)
+  $bw.Write($dim)
+  $bw.Write([byte]0)
+  $bw.Write([byte]0)
+  $bw.Write([UInt16]1)
+  $bw.Write([UInt16]32)
+  $bw.Write([UInt32]$data.Length)
+  $bw.Write([UInt32]$offset)
+  $offset += $data.Length
+}
+for ($i = 0; $i -lt $sizes.Count; $i++) {
+  $bw.Write($pngStreams[$i])
+}
+$bw.Flush()
+[System.IO.File]::WriteAllBytes('${icoPath.replace(/'/g, "''")}', $out.ToArray())
+$bw.Dispose()
+$out.Dispose()
+Write-Output 'SHORTCUT_ICO_OK'
+`;
+
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psIco], {
+    stdio: 'inherit',
+  });
+  return icoPath;
+}
+
 function prepareMsiAssets() {
   const licenseRtf = generateLicenseRtf();
+  const icoPath = generateShortcutIco();
   const { bannerPath, dialogPath } = generateWixBitmaps();
-  return { licenseRtf, bannerPath, dialogPath };
+  return { licenseRtf, icoPath, bannerPath, dialogPath };
 }
 
 if (require.main === module) {

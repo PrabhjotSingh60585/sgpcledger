@@ -122,7 +122,6 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
 ];
 
 const DESKTOP_PORTALS = PORTALS.map((portal, index) => ({ ...portal, index: index + 1 }));
-const PORTAL_SHORTCUT_RANGE = `1–${DESKTOP_PORTALS.length}`;
 
 const LAST_PORTAL_KEY = 'sgpc_desktop_last_portal_v32';
 const READ_RELEASES_KEY = 'sgpc_desktop_read_releases_v32';
@@ -314,14 +313,11 @@ export function DesktopPortalLauncher() {
             <img
               src="/sgpc-desktop-logo.svg"
               alt="SGPC Ledger Desktop"
-              className="h-11 w-11 rounded-xl border border-[#D4A843]/50 shadow-md shrink-0"
+              className="sgpc-launcher-crest-glow h-11 w-11 rounded-xl border border-[#D4A843]/60 shrink-0"
             />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black tracking-wide">SGPC LEDGER</span>
-                <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px]">
-                  v{statusData.version}
-                </Badge>
               </div>
               <p className={cn('text-[11px] font-semibold', isLightTheme ? 'text-slate-600' : 'text-[#F8D26A]')}>
                 {lang === 'pa' ? 'ਪੇਸ਼ੇਵਰ ਡੈਸਕਟਾਪ ERP' : 'Professional Desktop ERP'}
@@ -446,15 +442,20 @@ export function DesktopPortalLauncher() {
       {/* Main Launcher Workspace */}
       <main className="desktop-portal-content relative z-10 flex-1 max-w-7xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
         {/* Heading & Verified Active Session Prompt */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="sgpc-launcher-hero-in flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
+            <p className={cn('text-[11px] font-bold uppercase tracking-[0.16em]', isLightTheme ? 'text-[#102D50]/75' : 'text-[#F8D26A]/90')}>
+              {lang === 'pa'
+                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਸੰਸਥਾਗਤ ERP'
+                : 'Shiromani Gurdwara Parbandhak Committee · Institutional ERP'}
+            </p>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
               {lang === 'pa' ? 'ਤੁਹਾਡੀ ਸੰਸਥਾ। ਇੱਕ ਕਾਰਜ-ਖੇਤਰ।' : 'Your institution. One workspace.'}
             </h1>
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
-                ? `ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਚੁਣੋ (ਕੀਬੋਰਡ: ${PORTAL_SHORTCUT_RANGE} ਦਬਾਓ)।`
-                : `Select a portal to continue securely. Press ${PORTAL_SHORTCUT_RANGE} to open a portal.`}
+                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ SGPC ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
+                : 'Select an authorized SGPC Ledger portal to continue securely.'}
             </p>
           </div>
 
@@ -473,18 +474,15 @@ export function DesktopPortalLauncher() {
                 )}
               >
                 {statusData.engineStatus === 'verified'
-                  ? (lang === 'pa' ? '1. ਇੰਜਣ ਤਿਆਰ' : '1. Engine Healthy')
+                  ? (lang === 'pa' ? 'ਇੰਜਣ ਤਿਆਰ' : 'Engine Healthy')
                   : statusData.engineStatus === 'checking'
-                    ? (lang === 'pa' ? '1. ਇੰਜਣ ਜਾਂਚ…' : '1. Engine Checking…')
+                    ? (lang === 'pa' ? 'ਇੰਜਣ ਜਾਂਚ…' : 'Engine Checking…')
                     : statusData.engineStatus === 'error'
-                      ? (lang === 'pa' ? '1. ਇੰਜਣ ਗਲਤੀ' : '1. Engine Error')
-                      : (lang === 'pa' ? '1. ਇੰਜਣ ਉਪਲਬਧ ਨਹੀਂ' : '1. Engine Unavailable')}
-              </Badge>
-              <Badge variant="outline" className="border-[#D4A843]/40 bg-white/5 text-[#F8D26A]">
-                {lang === 'pa' ? `2. ਵਰਜ਼ਨ v${statusData.version}` : `2. Version v${statusData.version}`}
+                      ? (lang === 'pa' ? 'ਇੰਜਣ ਗਲਤੀ' : 'Engine Error')
+                      : (lang === 'pa' ? 'ਇੰਜਣ ਉਪਲਬਧ ਨਹੀਂ' : 'Engine Unavailable')}
               </Badge>
               <Badge variant="outline" className="border-sky-400/40 bg-sky-500/10 text-sky-200">
-                {lang === 'pa' ? '3. ਪ੍ਰਮਾਣਿਕਤਾ ਤੇ 2FA ਲਾਗੂ' : '3. Auth & 2FA Enforced'}
+                {lang === 'pa' ? 'ਪ੍ਰਮਾਣਿਕਤਾ ਤੇ 2FA ਲਾਗੂ' : 'Auth & 2FA Enforced'}
               </Badge>
             </div>
 
@@ -516,27 +514,32 @@ export function DesktopPortalLauncher() {
 
         {/* Institutional Portal Cards */}
         <section aria-label={lang === 'pa' ? 'ਸੰਸਥਾਗਤ ਡੈਸਕਟਾਪ ਪੋਰਟਲ' : 'Institutional Desktop Portals'} className="sgpc-v6-portals grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {DESKTOP_PORTALS.map((portal) => {
+          {DESKTOP_PORTALS.map((portal, idx) => {
             const Icon = portal.icon;
             const isRemembered = lastPortal === portal.key;
             return (
               <button
                 key={portal.key}
                 type="button"
+                style={{ '--sgpc-card-idx': idx } as React.CSSProperties}
                 onClick={() => handleSelectPortal(portal)}
                 className={cn(
-                  'sgpc-v6-portal group text-left rounded-2xl border p-4 transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
+                  'sgpc-v6-portal sgpc-launcher-card group text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
                   isLightTheme
                     ? 'bg-white border-slate-200 hover:border-[#102D50] shadow-sm hover:shadow-md text-slate-900'
-                    : 'bg-[#0C213E]/90 border-white/12 hover:border-[#D4A843]/70 hover:bg-[#102D50] shadow-lg text-white',
+                    : 'bg-[#0C213E]/90 border-white/12 hover:border-[#D4A843]/75 hover:bg-[#102D50] shadow-lg text-white',
                   isRemembered && 'ring-1 ring-[#D4A843]/60'
                 )}
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-[#D4A843] to-transparent opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                />
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        'h-11 w-11 rounded-xl border bg-gradient-to-br flex items-center justify-center shrink-0',
+                        'h-11 w-11 rounded-xl border bg-gradient-to-br flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.03] motion-reduce:transform-none',
                         portal.accent
                       )}
                     >
@@ -551,23 +554,13 @@ export function DesktopPortalLauncher() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isRemembered && (
+                  {isRemembered && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <Badge className={cn("border text-[9px]", isLightTheme ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40")}>
                         {lang === 'pa' ? 'ਪਿਛਲਾ' : 'Last'}
                       </Badge>
-                    )}
-                    <span
-                      className={cn(
-                        'h-6 w-6 rounded-md font-mono text-xs font-black flex items-center justify-center border',
-                        isLightTheme
-                          ? 'bg-slate-100 border-slate-300 text-slate-700'
-                          : 'bg-[#071426] border-[#D4A843]/40 text-[#F8D26A]'
-                      )}
-                    >
-                      {portal.index}
-                    </span>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 <p className={cn('text-xs leading-relaxed', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
@@ -681,8 +674,8 @@ export function DesktopPortalLauncher() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             {lang === 'pa'
-              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਬਿਲਡ {latestRelease.buildNumber} · ਪੋਰਟਲ ਲਈ <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd>, ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
-              : <>SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics</>}
+              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
+              : <>SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
           <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
             {DEVELOPER_CREDIT}

@@ -15,15 +15,7 @@ import {
 import { DesktopDataGrid } from '@/components/desktop/desktop-data-grid';
 import { CommandRibbon } from '@/components/infrastructure-5/command-ribbon';
 import { cn } from '@/lib/utils';
-import {
-  INFRASTRUCTURE_WORKSPACES,
-  buildSyntheticRecords,
-  formatColumnValue,
-  isStale,
-  type InfrastructureWorkspace,
-  type SyntheticColumn,
-  type SyntheticRecord,
-} from '@/lib/infrastructure-5/workspaces';
+import { INFRASTRUCTURE_WORKSPACES, formatColumnValue, type SyntheticColumn, type SyntheticRecord } from '@/lib/infrastructure-5/workspaces';
 
 const RISK_CLASSES: Record<string, string> = {
   Low: 'border-emerald-300 bg-emerald-50 text-emerald-800',
@@ -90,24 +82,17 @@ export function InfrastructureWorkspacePrototype() {
     [workspaceId],
   );
 
-  const [variant, setVariant] = React.useState(0);
-  const [rows, setRows] = React.useState<SyntheticRecord[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [refreshTick, setRefreshTick] = React.useState(0);
+  const [rows] = React.useState<SyntheticRecord[]>([]);
   const [filter, setFilter] = React.useState('');
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [inspectorOpen, setInspectorOpen] = React.useState(true);
 
   React.useEffect(() => {
-    setLoading(true);
     setSelectedId(null);
     setFilter('');
-    const timer = window.setTimeout(() => {
-      setRows(buildSyntheticRecords(workspace, variant));
-      setLoading(false);
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [workspace, variant]);
+  }, [workspace, refreshTick]);
 
   const filteredRows = React.useMemo(() => {
     const needle = filter.trim().toLowerCase();
@@ -149,7 +134,7 @@ export function InfrastructureWorkspacePrototype() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `infrastructure-5-${workspace.id}-sample.csv`;
+    link.download = `infrastructure-${workspace.id}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -163,7 +148,7 @@ export function InfrastructureWorkspacePrototype() {
         setHelpOpen(true);
       } else if (event.key === 'F5') {
         event.preventDefault();
-        setVariant((prev) => prev + 1);
+        setRefreshTick((prev) => prev + 1);
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         exportRows();
@@ -178,23 +163,23 @@ export function InfrastructureWorkspacePrototype() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [exportRows]);
 
-  const staleSelected = selected ? isStale(selected) : false;
+  const staleSelected = false;
 
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-2 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0E7490]">
-            SGPC Ledger / Infrastructure 5.0
+            SGPC Ledger / Infrastructure Management
           </div>
-          <h1 className="mt-0.5 text-[22px] font-bold leading-tight text-[#0A1D37]">{workspace.title}</h1>
-          <p className="text-[13px] text-slate-600">{workspace.strap}</p>
+          <h1 className="mt-0.5 text-[22px] font-bold leading-tight text-[#102D50]">{workspace.title}</h1>
+          <p className="text-[13px] text-[#52657C]">{workspace.strap}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Badge variant="outline" className="rounded-[2px] border-amber-300 bg-amber-50 text-[10px] font-semibold text-amber-900">
-            Design prototype · synthetic data
+          <Badge variant="outline" className="rounded-[3px] border-[#CBD5E1] bg-[#F1F4F8] text-[10px] font-semibold text-[#172B45]">
+            Live provider pending
           </Badge>
-          <span className="text-[11px] text-slate-500">{workspace.layout}</span>
+          <span className="text-[11px] text-[#52657C]">{workspace.layout}</span>
         </div>
       </div>
 
@@ -203,10 +188,10 @@ export function InfrastructureWorkspacePrototype() {
         onWorkspaceChange={setWorkspaceId}
         filter={filter}
         onFilterChange={setFilter}
-        onRefresh={() => setVariant((prev) => prev + 1)}
+        onRefresh={() => setRefreshTick((prev) => prev + 1)}
         onExport={exportRows}
         onHelp={() => setHelpOpen(true)}
-        exportDisabledReason={filteredRows.length ? undefined : 'No rows match the current filter'}
+        exportDisabledReason={filteredRows.length ? undefined : 'No institutional records available to export'}
       />
 
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
@@ -225,22 +210,23 @@ export function InfrastructureWorkspacePrototype() {
               <PanelRight className="h-3.5 w-3.5" /> Inspector
             </Button>
           </div>
-          {loading ? (
-            <div className="space-y-1 border border-slate-200 bg-white p-2" aria-busy="true" aria-live="polite">
-              <div className="h-6 w-full animate-pulse bg-slate-100" />
-              {Array.from({ length: 12 }).map((_, index) => (
-                <div key={index} className="h-5 w-full animate-pulse bg-slate-50" />
-              ))}
-            </div>
-          ) : filteredRows.length === 0 ? (
-            <div className="border border-dashed border-slate-300 bg-white px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">No records match “{filter}”</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Clear the filter to return to the full sample register. Empty states are part of the design contract.
+          {filteredRows.length === 0 ? (
+            <div className="rounded-md border border-dashed border-[#CBD5E1] bg-white px-4 py-10 text-center">
+              <p className="text-sm font-semibold text-[#172B45]">
+                {filter
+                  ? `No records match “${filter}”`
+                  : `No live institutional records for ${workspace.title}`}
               </p>
-              <Button type="button" variant="outline" size="sm" className="mt-3 h-7 rounded-[2px] text-[11px]" onClick={() => setFilter('')}>
-                Clear filter
-              </Button>
+              <p className="mt-1 text-xs text-[#52657C]">
+                {filter
+                  ? 'Clear the search filter to reset this view.'
+                  : 'Demo and synthetic rows have been removed. Connect an authorized institutional data provider to view live records.'}
+              </p>
+              {filter && (
+                <Button type="button" variant="outline" size="sm" className="mt-3 h-7 rounded-[3px] text-[11px]" onClick={() => setFilter('')}>
+                  Clear filter
+                </Button>
+              )}
             </div>
           ) : (
             <DesktopDataGrid
@@ -314,14 +300,14 @@ export function InfrastructureWorkspacePrototype() {
         </aside>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] text-slate-700">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-[#CBD5E1] bg-[#F1F4F8] px-2.5 py-1.5 text-[11px] text-[#172B45]">
         <span>
           <strong className="tabular-nums">{filteredRows.length}</strong> of{' '}
-          <strong className="tabular-nums">{rows.length}</strong> sample records
+          <strong className="tabular-nums">{rows.length}</strong> live records
         </span>
         <span>{workspace.inspectorFields.length} inspector fields</span>
-        <span className="flex items-center gap-1 text-slate-600">
-          <Info className="h-3 w-3" /> Prototype data — no institutional record is read or written
+        <span className="flex items-center gap-1 text-[#52657C]">
+          <Info className="h-3 w-3" /> Demo/synthetic data removed — awaiting live provider
         </span>
         <span className="ml-auto text-[10px] text-slate-500">Keyboard: ↑ ↓ select · Enter open · Ctrl+F filter · F5 refresh · F1 help</span>
       </div>
