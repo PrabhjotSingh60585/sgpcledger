@@ -1,7 +1,7 @@
 'use client';
 
 import type { UniversalReportPayload } from '@/lib/reporting/report-types';
-import type { ReportCustomizationTemplate } from '@/lib/report-designer/template-types';
+import type { PdfCustomSettings, ReportCustomizationTemplate } from '@/lib/report-designer/template-types';
 import type { WorkbookModel } from '@/lib/spreadsheet/excel-formula-engine';
 
 export type DocumentWorkspaceMode = 'pdf' | 'excel';
@@ -39,6 +39,8 @@ export interface PdfDesignerLaunchPayload {
   authorize?: (action: 'read' | 'print') => void;
   payload?: UniversalReportPayload;
   template?: ReportCustomizationTemplate;
+  initialPdfSettings?: Partial<PdfCustomSettings>;
+  initialHideZeroBalance?: boolean;
   pdfBytes?: Uint8Array;
   fileName?: string;
   sourceFile?: File;
@@ -143,3 +145,4 @@ export async function recordDocumentWorkspaceAudit(entry: {
   });
   if (!response.ok) throw new Error('Could not record this document action. Check your connection and permissions.');
 }
+

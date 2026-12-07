@@ -489,7 +489,7 @@ async function renderPdfReport(
       ? { fillColor: [255, 255, 255] }
       : (custom?.zebraStriping === false ? {} : { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) }),
     margin: { top: marginTop, left: marginLeft, right: marginRight, bottom: marginBottom },
-    showHead: custom?.repeatHeaders === false ? 'firstPage' : 'everyPage',
+    showHead: custom?.repeatHeaders === false && !widthPlan.horizontalPageBreak ? 'firstPage' : 'everyPage',
     horizontalPageBreak: widthPlan.horizontalPageBreak,
     horizontalPageBreakRepeat: widthPlan.repeatFirstColumn ? 0 : undefined,
     rowPageBreak: 'avoid',

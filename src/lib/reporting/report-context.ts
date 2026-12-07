@@ -181,8 +181,10 @@ export function useReportContext(): ReportContextState {
           title: fullMetadata.title,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
           branchId,
-          payload: template || !pdfSettings ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
+          payload: source,
           template,
+          initialPdfSettings: pdfSettings,
+          initialHideZeroBalance: hideZeroBalance,
           canPrint: payload.snapshot ? canOpenProductionReport({ id: payload.snapshot.reportId }, latestContext.current, 'print') : undefined,
           authorize: payload.snapshot ? (action) => verifySnapshotScope(payload, { ...options, action }) : undefined,
         });

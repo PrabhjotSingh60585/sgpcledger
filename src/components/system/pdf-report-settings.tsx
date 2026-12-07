@@ -135,7 +135,8 @@ export function PdfReportSettings({
       </div>
       <div className="grid gap-1">
         <PdfCheck label="Wrap full cell text (prevents truncation)" checked disabled onChange={() => {}} />
-        <PdfCheck label="Repeat column headings" checked={settings.repeatHeaders !== false} onChange={(value) => update('repeatHeaders', value)} />
+        <PdfCheck label="Repeat column headings on vertical pages" checked={settings.repeatHeaders !== false} onChange={(value) => update('repeatHeaders', value)} />
+        <p className="text-xs text-slate-600">Wide tables always repeat headings on continuation pages.</p>
         <PdfCheck label="Hide empty columns" checked={!lockedData && Boolean(settings.hideEmptyColumns)} disabled={lockedData} onChange={(value) => update('hideEmptyColumns', value)} />
         <PdfCheck label="Hide zero-balance rows" checked={!lockedData && hideZeroBalance} disabled={lockedData} onChange={onHideZeroBalance} />
       </div>

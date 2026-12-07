@@ -67,6 +67,7 @@ function getInitialValue(payload: PdfDesignerLaunchPayload): WorkspaceValue {
   const { printAreaMode, printPageRange, ...original } = {
     ...metadata?.pdfCustomization,
     ...payload.template?.pdf,
+    ...payload.initialPdfSettings,
     ...(metadata?.signatories && {
       signatories: metadata.signatories.map((entry, index) => ({ ...entry, id: `report-signature-${index}`, showSignatureLine: true })),
     }),
@@ -77,7 +78,7 @@ function getInitialValue(payload: PdfDesignerLaunchPayload): WorkspaceValue {
       orientation: original.orientation ?? payload.payload?.orientation,
       watermarkText: original.watermarkText ?? metadata?.watermarkText,
     },
-    hideZeroBalance: payload.template?.hideZeroBalance ?? metadata?.pdfCustomization?.hideZeroBalance ?? false,
+    hideZeroBalance: payload.initialHideZeroBalance ?? payload.template?.hideZeroBalance ?? metadata?.pdfCustomization?.hideZeroBalance ?? false,
     output: { printAreaMode: printAreaMode ?? 'all', printPageRange: printPageRange ?? '' },
     changes: {},
     edits: [],
