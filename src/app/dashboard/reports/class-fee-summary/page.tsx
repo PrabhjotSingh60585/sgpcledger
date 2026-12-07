@@ -62,7 +62,7 @@ function ClassFeeSummaryContent() {
   // '2024-25': Official 16-col Standard Session Audit Report (FEE DETAIL {2024-25 To 2025-26}.xlsx Sheet 1)
   // '2026-27': Proposed Budget Proforma (Aligned with SGPC Budget Files 2026-27)
   // 'live': Dynamic real-time calculation from current institutional Firestore database
-  const [selectedSessionTab, setSelectedSessionTab] = React.useState<string>('2025-26');
+  const [selectedSessionTab, setSelectedSessionTab] = React.useState<string>('live');
   const [displayLanguage, setDisplayLanguage] = React.useState<'pa' | 'en' | 'bilingual'>('bilingual');
 
   // Compute live current system database class fee data
@@ -128,9 +128,15 @@ function ClassFeeSummaryContent() {
     const totalOutstanding = rows.reduce((s, r) => s + r.outstandingFee, 0);
     const totalConcessions = rows.reduce((s, r) => s + r.feeConcession, 0);
 
+    const institutionLabel =
+      (currentUser as any)?.schoolName ||
+      (currentUser as any)?.branchName ||
+      (currentUser as any)?.institutionName ||
+      'Authorized Institution';
+
     return {
       session: 'Live Active Academic Year',
-      schoolName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA',
+      schoolName: institutionLabel,
       titleGurmukhi: 'ਲਾਈਵ ਵਿਦਿਅਕ ਸੈਸ਼ਨ - ਰੀਅਲ-ਟਾਈਮ ਫੀਸ ਕੁਲੈਕਸ਼ਨ ਰਜਿਸਟਰ',
       titleEnglish: 'Live Academic Session - Real-time Firestore Ledger Sync',
       columnsType: '16-col-standard',
@@ -155,7 +161,7 @@ function ClassFeeSummaryContent() {
         carryoverArrearsToNextSession: totalOutstanding
       }
     };
-  }, [classFees, studentReceipts, students, feeStructures, feeDiscounts]);
+  }, [classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     const base: SgpcFeeSessionDataset = (() => {
@@ -168,7 +174,7 @@ function ClassFeeSummaryContent() {
           return OFFICIAL_SGPC_FEE_DATA_2026_27;
         case 'live':
         default:
-          return liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26;
+          return liveSystemDataset;
       }
     })();
     // The printed TOTAL row is always the arithmetic sum of the rows above it,

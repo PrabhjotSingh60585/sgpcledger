@@ -57,7 +57,7 @@ export function BranchInformationCentre() {
           <CardContent className="space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span>Fee Receipts ({snap.todayStats.feeReceiptsCount})</span>
-              <Link href="/dashboard/fees" className="font-bold hover:underline inline-flex items-center gap-0.5">
+              <Link href="/dashboard/fee-management" className="font-bold hover:underline inline-flex items-center gap-0.5">
                 {fmtINR(snap.todayStats.feeCollectedAmount)} <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
@@ -75,7 +75,7 @@ export function BranchInformationCentre() {
             </div>
             <div className="flex justify-between">
               <span>Active Students</span>
-              <Link href="/dashboard/students" className="font-bold hover:underline">
+              <Link href="/dashboard/academics?tab=students" className="font-bold hover:underline">
                 {snap.todayStats.activeStudentsCount}
               </Link>
             </div>

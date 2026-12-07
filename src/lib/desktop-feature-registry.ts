@@ -64,6 +64,7 @@ const CATEGORY_TO_MENU: Record<DesktopCategoryId, MainMenuGroupId> = {
   fees: 'finance',
   people: 'hr',
   resources: 'operations',
+  infrastructure: 'operations',
   purchase: 'operations',
   transport: 'operations',
   students: 'students',
@@ -112,22 +113,6 @@ function commandToFeature(cmd: GatewayCommand): DesktopFeature {
 
 export const DESKTOP_FEATURE_REGISTRY: DesktopFeature[] = [
   ...SGPC_GATEWAY_COMMANDS.map(commandToFeature),
-  {
-    id: 'feat:INF5',
-    code: 'INF5',
-    title: 'Infrastructure 5.0 Prototype Workspace',
-    category: 'tools',
-    route: '/dashboard/infrastructure-5',
-    slideId: '/dashboard/infrastructure-5',
-    allowedPortals: ['developer'],
-    requiredPermissions: [],
-    searchKeywords: ['INF5', 'infrastructure-5', 'infrastructure'],
-    workspaceMode: 'tab',
-    requiresOnline: false,
-    module: 'System Infrastructure',
-    implementationStatus: 'complete',
-    location: 'src/app/dashboard/infrastructure-5/page.tsx',
-  },
 ];
 
 export const MAIN_MENU_GROUPS: Array<{ id: MainMenuGroupId; label: string; accelerator: string }> = [

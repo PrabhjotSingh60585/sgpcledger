@@ -85,10 +85,11 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
       return {};
     }
   });
-  const [focusedRowIndex, setFocusedRowIndex] = React.useState<number>(-1);
+  const [focusedRowId, setFocusedRowId] = React.useState<string | null>(null);
   const [renderLimit, setRenderLimit] = React.useState<number>(VIRTUAL_WINDOW_STEP);
   const [scrollTop, setScrollTop] = React.useState<number>(0);
   const [copiedNote, setCopiedNote] = React.useState<string>('');
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     try {
@@ -124,6 +125,7 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
   const visibleRows = allRows.slice(startIdx, endIdx);
   const topSpacerPx = useWindowedVirtual ? startIdx * ROW_ESTIMATE_PX : 0;
   const bottomSpacerPx = useWindowedVirtual ? Math.max(0, (allRows.length - endIdx) * ROW_ESTIMATE_PX) : 0;
+  const focusedLogicalIndex = focusedRowId ? allRows.findIndex((r) => r.id === focusedRowId) : -1;
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (!enableVirtualSlice) return;
@@ -135,23 +137,37 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
     }
   };
 
+  const focusLogicalRow = (nextIdx: number) => {
+    const row = allRows[nextIdx];
+    if (!row) return;
+    setFocusedRowId(row.id);
+    onRowSelect?.(row.original);
+    if (useWindowedVirtual && scrollContainerRef.current && (nextIdx < startIdx || nextIdx >= endIdx)) {
+      const targetScroll = Math.max(0, nextIdx * ROW_ESTIMATE_PX - ROW_ESTIMATE_PX * 4);
+      scrollContainerRef.current.scrollTop = targetScroll;
+      setScrollTop(targetScroll);
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!visibleRows.length) return;
+    if (!allRows.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      const next = Math.min(visibleRows.length - 1, Math.max(0, focusedRowIndex + 1));
-      setFocusedRowIndex(next);
-      onRowSelect?.(visibleRows[next].original);
+      focusLogicalRow(Math.min(allRows.length - 1, Math.max(0, focusedLogicalIndex + 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const next = Math.max(0, focusedRowIndex <= 0 ? 0 : focusedRowIndex - 1);
-      setFocusedRowIndex(next);
-      onRowSelect?.(visibleRows[next].original);
-    } else if (e.key === 'Enter' && focusedRowIndex >= 0 && visibleRows[focusedRowIndex]) {
+      focusLogicalRow(Math.max(0, focusedLogicalIndex <= 0 ? 0 : focusedLogicalIndex - 1));
+    } else if (e.key === 'Home') {
       e.preventDefault();
-      onRowActivate?.(visibleRows[focusedRowIndex].original);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && focusedRowIndex >= 0 && visibleRows[focusedRowIndex]) {
-      const selectedRow = visibleRows[focusedRowIndex];
+      focusLogicalRow(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      focusLogicalRow(allRows.length - 1);
+    } else if (e.key === 'Enter' && focusedLogicalIndex >= 0 && allRows[focusedLogicalIndex]) {
+      e.preventDefault();
+      onRowActivate?.(allRows[focusedLogicalIndex].original);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && focusedLogicalIndex >= 0 && allRows[focusedLogicalIndex]) {
+      const selectedRow = allRows[focusedLogicalIndex];
       const text = selectedRow
         .getVisibleCells()
         .map((c) => String(c.getValue() ?? ''))
@@ -231,7 +247,7 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
       </div>
 
       {/* Scrollable Table Container with Sticky Header */}
-      <div className={cn('overflow-auto flex-1', maxHeightClass)} onScroll={handleScroll}>
+      <div ref={scrollContainerRef} className={cn('overflow-auto flex-1', maxHeightClass)} onScroll={handleScroll}>
         {errorMessage ? (
           <div className="p-4 text-xs text-rose-700 bg-rose-50">{errorMessage}</div>
         ) : isLoading ? (
@@ -267,15 +283,15 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
                   <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} style={{ height: `${topSpacerPx}px`, padding: 0, border: 0 }} />
                 </tr>
               )}
-              {visibleRows.map((row, idx) => {
+              {visibleRows.map((row) => {
                 const editState = getRowEditState ? getRowEditState(row.original) : undefined;
                 const isSelected =
-                  (selectedRowId && row.id === selectedRowId) || idx === focusedRowIndex;
+                  (selectedRowId && row.id === selectedRowId) || (focusedRowId !== null && row.id === focusedRowId);
                 return (
                   <tr
                     key={row.id}
                     onClick={() => {
-                      setFocusedRowIndex(idx);
+                      setFocusedRowId(row.id);
                       onRowSelect?.(row.original);
                     }}
                     onDoubleClick={() => onRowActivate?.(row.original)}
@@ -317,7 +333,7 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
               ? ` (Server total: ${totalServerCount})`
               : ''}
           </span>
-          {enableVirtualSlice && renderLimit < allRows.length && (
+          {!useWindowedVirtual && enableVirtualSlice && renderLimit < allRows.length && (
             <button
               type="button"
               className="text-sky-700 underline font-semibold"

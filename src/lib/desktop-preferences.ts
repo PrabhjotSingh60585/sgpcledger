@@ -27,6 +27,7 @@ export interface DesktopPreferences {
   savedTabs: SavedWorkspaceTab[];
   customShortcuts?: Record<string, string>;
   splitScreenPath?: string | null;
+  tabOpeningSoundEnabled?: boolean;
 }
 
 export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
@@ -43,6 +44,7 @@ export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   savedTabs: [],
   customShortcuts: {},
   splitScreenPath: null,
+  tabOpeningSoundEnabled: false,
 };
 
 export function isElectronDesktopRuntime(): boolean {
@@ -65,6 +67,7 @@ export function loadDesktopPreferences(userId?: string): DesktopPreferences {
         : DEFAULT_DESKTOP_PREFERENCES.pinnedCommandCodes,
       recentCommandCodes: Array.isArray(parsed?.recentCommandCodes) ? parsed.recentCommandCodes : [],
       savedTabs: Array.isArray(parsed?.savedTabs) ? parsed.savedTabs : [],
+      tabOpeningSoundEnabled: parsed?.tabOpeningSoundEnabled === true,
     };
   } catch {
     return DEFAULT_DESKTOP_PREFERENCES;

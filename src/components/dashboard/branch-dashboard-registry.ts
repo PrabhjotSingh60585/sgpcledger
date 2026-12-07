@@ -19,18 +19,18 @@ export interface BranchDashboardRegistryEntry {
 
 export const BRANCH_DASHBOARD_REGISTRY: BranchDashboardRegistryEntry[] = [
   { slideId: 'accounts', title: 'Accounts & Day Book', punjabiTitle: 'ਖਾਤੇ ਅਤੇ ਰੋਜ਼ਨਾਮਚਾ', group: 'Finance', route: '/dashboard/accounts', capability: 'live', providerKey: 'expenses', notes: 'Cash/bank inflows, vouchers, day book' },
-  { slideId: 'fee', title: 'Fee Management', punjabiTitle: 'ਫ਼ੀਸ ਪ੍ਰਬੰਧਨ', group: 'Finance', route: '/dashboard/fees', capability: 'live', providerKey: 'studentReceipts', notes: 'Collected vs refunds & custody' },
+  { slideId: 'fee', title: 'Fee Management', punjabiTitle: 'ਫ਼ੀਸ ਪ੍ਰਬੰਧਨ', group: 'Finance', route: '/dashboard/fee-management', capability: 'live', providerKey: 'studentReceipts', notes: 'Collected vs refunds & custody' },
   { slideId: 'budgets', title: 'Budget & Grants', punjabiTitle: 'ਬਜਟ ਅਤੇ ਗ੍ਰਾਂਟਾਂ', group: 'Finance', route: '/dashboard/budgets', capability: 'live', providerKey: 'fiscalBudgets', notes: 'Approved vs actual FY utilization' },
   { slideId: 'banking_brs', title: 'Banking & BRS', punjabiTitle: 'ਬੈਂਕਿੰਗ ਅਤੇ BRS', group: 'Finance', route: '/dashboard/brs', capability: 'read-only', providerKey: 'bankDetails', notes: 'Book vs bank reconciliation' },
   { slideId: 'advances', title: 'Staff Advances', punjabiTitle: 'ਸਟਾਫ਼ ਪੇਸ਼ਗੀਆਂ', group: 'Finance', route: '/dashboard/advances', capability: 'live', providerKey: 'advances', notes: 'Outstanding & settled advances' },
   { slideId: 'salary', title: 'Staff & Salary Matrix', punjabiTitle: 'ਤਨਖ਼ਾਹ ਮੈਟ੍ਰਿਕਸ', group: 'People', route: '/dashboard/salary', capability: 'live', providerKey: 'salaries', notes: 'Payroll stages & disbursement' },
   { slideId: 'leave', title: 'Leaves & Sanctions', punjabiTitle: 'ਛੁੱਟੀਆਂ', group: 'People', route: '/dashboard/leaves', capability: 'live', providerKey: 'leaveRequests', notes: 'Today absences & pending approvals' },
   { slideId: 'staff_directory', title: 'Staff Directory & HR', punjabiTitle: 'ਸਟਾਫ਼ ਡਾਇਰੈਕਟਰੀ', group: 'People', route: '/dashboard/staff', capability: 'live', providerKey: 'employees', notes: 'Active teaching & non-teaching strength' },
-  { slideId: 'students', title: 'Students & Admissions', punjabiTitle: 'ਵਿਦਿਆਰਥੀ', group: 'Academics', route: '/dashboard/students', capability: 'live', providerKey: 'students', notes: 'Active enrollment strength' },
+  { slideId: 'students', title: 'Students & Admissions', punjabiTitle: 'ਵਿਦਿਆਰਥੀ', group: 'Academics', route: '/dashboard/academics?tab=students', capability: 'live', providerKey: 'students', notes: 'Active enrollment strength' },
   { slideId: 'academics', title: 'Timetable & Substitution', punjabiTitle: 'ਟਾਈਮਟੇਬਲ', group: 'Academics', route: '/dashboard/timetable', capability: 'live', providerKey: 'academic_timetables', notes: 'Scheduled periods & dated overlays' },
   { slideId: 'examinations', title: 'Examination Centre', punjabiTitle: 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ', group: 'Academics', route: '/dashboard/academics', capability: 'read-only', providerKey: 'assessments', notes: 'Exam schedule & moderation' },
   { slideId: 'inventory', title: 'Inventory & Store', punjabiTitle: 'ਭੰਡਾਰ', group: 'Operations', route: '/dashboard/stock', capability: 'live', providerKey: 'stockItems', notes: 'Low stock & movement ledger' },
-  { slideId: 'procurement', title: 'Procurement & Bills', punjabiTitle: 'ਖ਼ਰੀਦ ਅਤੇ ਬਿੱਲ', group: 'Operations', route: '/dashboard/purchases', capability: 'live', providerKey: 'purchaseOrders', notes: 'PO stages & bills approval' },
+  { slideId: 'procurement', title: 'Procurement & Bills', punjabiTitle: 'ਖ਼ਰੀਦ ਅਤੇ ਬਿੱਲ', group: 'Operations', route: '/dashboard/bill-management', capability: 'live', providerKey: 'purchaseOrders', notes: 'PO stages & bills approval' },
   { slideId: 'fleet', title: 'Fleet & Transport', punjabiTitle: 'ਆਵਾਜਾਈ', group: 'Operations', route: '/dashboard/fleet', capability: 'read-only', providerKey: 'vehicles', notes: 'Active vehicles & fitness' },
   { slideId: 'reception', title: 'Campus Reception', punjabiTitle: 'ਰਿਸੈਪਸ਼ਨ', group: 'Operations', route: '/dashboard/reception', capability: 'read-only', providerKey: 'visitors', notes: 'Enquiries & gate pass count' },
   { slideId: 'library', title: 'Central Library', punjabiTitle: 'ਲਾਇਬ੍ਰੇਰੀ', group: 'Operations', route: '/dashboard/library', capability: 'read-only', providerKey: 'libraryBooks', notes: 'Issued & overdue books' },
@@ -42,7 +42,7 @@ export const BRANCH_DASHBOARD_REGISTRY: BranchDashboardRegistryEntry[] = [
 
 export interface ActionDeadlineItem {
   id: string;
-  group: 'Today' | 'Next 7 Days' | 'Overdue';
+  group: 'Today' | 'Next 7 Days' | 'Overdue' | 'Undated';
   title: string;
   count: number;
   route: string;
@@ -81,17 +81,32 @@ export interface InstitutionalInformationSnapshot {
   providerHealth: Array<{ key: string; label: string; state: 'ready' | 'loading' | 'unavailable' }>;
 }
 
-export function buildInstitutionalInformationSnapshot(data: BranchData): InstitutionalInformationSnapshot {
-  const businessDate = new Date().toISOString().slice(0, 10);
-  const branchId = data.currentBranchId || data.currentUserProfile?.branchId || 'main_branch';
-  const branchKeys = resolveBranchKeys(branchId, {
-    allUsers: data.allUsers,
-    branches: data.branches,
-    currentUserProfile: data.currentUserProfile,
-    currentUser: data.currentUser,
-  });
+function getLocalBusinessDate(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  } catch {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
 
-  const inBranch = (row: any) => matchesBranchKeys(row, branchKeys);
+export function buildInstitutionalInformationSnapshot(data: BranchData): InstitutionalInformationSnapshot {
+  const businessDate = getLocalBusinessDate();
+  const rawBranchId = data.currentBranchId || data.currentUserProfile?.branchId || '';
+  const branchId = rawBranchId || 'unassigned';
+  const branchKeys = rawBranchId
+    ? resolveBranchKeys(rawBranchId, {
+        allUsers: data.allUsers,
+        branches: data.branches,
+        currentUserProfile: data.currentUserProfile,
+        currentUser: data.currentUser,
+      })
+    : new Set<string>();
+
+  const inBranch = (row: any) => branchKeys.size > 0 && matchesBranchKeys(row, branchKeys);
 
   const receiptsToday = (data.studentReceipts || []).filter((r: any) => {
     if (!inBranch(r)) return false;
@@ -151,11 +166,24 @@ export function buildInstitutionalInformationSnapshot(data: BranchData): Institu
     return min > 0 && qty <= min;
   }).length;
 
-  const pendingPurchaseOrdersCount = (data.purchaseOrders || []).filter((po: any) => {
+  const classifyDueGroup = (dueDates: string[]): ActionDeadlineItem['group'] => {
+    const valid = dueDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    if (valid.length === 0) return 'Undated';
+    const earliest = valid[0];
+    if (earliest < businessDate) return 'Overdue';
+    if (earliest === businessDate) return 'Today';
+    const cutoff = new Date(`${businessDate}T12:00:00Z`);
+    cutoff.setUTCDate(cutoff.getUTCDate() + 7);
+    const next7 = cutoff.toISOString().slice(0, 10);
+    return earliest <= next7 ? 'Next 7 Days' : 'Undated';
+  };
+
+  const pendingPoRows = (data.purchaseOrders || []).filter((po: any) => {
     if (!inBranch(po)) return false;
     const st = String(po.status || '').toLowerCase();
     return st === 'pending' || st === 'submitted' || st === 'draft';
-  }).length;
+  });
+  const pendingPurchaseOrdersCount = pendingPoRows.length;
 
   const actionQueue: ActionDeadlineItem[] = [];
   if (pendingLeaveRequests > 0) {
@@ -165,13 +193,15 @@ export function buildInstitutionalInformationSnapshot(data: BranchData): Institu
     actionQueue.push({ id: 'q_sal', group: 'Today', title: 'Draft / Pending Salary Records', count: pendingSalariesCount, route: '/dashboard/salary', severity: 'medium' });
   }
   if (pendingPurchaseOrdersCount > 0) {
-    actionQueue.push({ id: 'q_po', group: 'Next 7 Days', title: 'Purchase Orders Awaiting Action', count: pendingPurchaseOrdersCount, route: '/dashboard/purchases', severity: 'medium' });
+    const poGroup = classifyDueGroup(pendingPoRows.map((po: any) => String(po.expectedDeliveryDate || po.dueDate || '').slice(0, 10)));
+    actionQueue.push({ id: 'q_po', group: poGroup, title: 'Purchase Orders Awaiting Action', count: pendingPurchaseOrdersCount, route: '/dashboard/bill-management', severity: poGroup === 'Overdue' ? 'high' : 'medium' });
   }
   if (lowStockItemsCount > 0) {
-    actionQueue.push({ id: 'q_stk', group: 'Overdue', title: 'Stock Items at or Below Reorder Level', count: lowStockItemsCount, route: '/dashboard/stock', severity: 'high' });
+    actionQueue.push({ id: 'q_stk', group: 'Undated', title: 'Stock Items at or Below Reorder Level', count: lowStockItemsCount, route: '/dashboard/stock', severity: 'high' });
   }
   if (openAdvances.length > 0) {
-    actionQueue.push({ id: 'q_adv', group: 'Overdue', title: 'Unsettled Staff Advances', count: openAdvances.length, route: '/dashboard/advances', severity: 'normal' });
+    const advGroup = classifyDueGroup(openAdvances.map((a: any) => String(a.dueDate || a.settlementDueDate || '').slice(0, 10)));
+    actionQueue.push({ id: 'q_adv', group: advGroup, title: 'Unsettled Staff Advances', count: openAdvances.length, route: '/dashboard/advances', severity: advGroup === 'Overdue' ? 'high' : 'normal' });
   }
 
   return {
@@ -204,9 +234,33 @@ export function buildInstitutionalInformationSnapshot(data: BranchData): Institu
     },
     actionQueue,
     providerHealth: [
-      { key: 'studentReceipts', label: 'Fee Receipts', state: data.isLoading ? 'loading' : 'ready' },
-      { key: 'salaries', label: 'Payroll & Attendance', state: data.isLoading ? 'loading' : 'ready' },
-      { key: 'dailyClosings', label: 'Daily Closing Ledger', state: data.isLoading ? 'loading' : 'ready' },
+      {
+        key: 'studentReceipts',
+        label: 'Fee Receipts',
+        state: (data as any).branchRecordStatuses?.studentReceipts === 'error'
+          ? 'unavailable'
+          : data.isLoading
+            ? 'loading'
+            : 'ready',
+      },
+      {
+        key: 'salaries',
+        label: 'Payroll & Attendance',
+        state: (data as any).branchRecordStatuses?.salaries === 'error'
+          ? 'unavailable'
+          : data.isLoading
+            ? 'loading'
+            : 'ready',
+      },
+      {
+        key: 'dailyClosings',
+        label: 'Daily Closing Ledger',
+        state: (data as any).branchRecordStatuses?.dailyClosings === 'error'
+          ? 'unavailable'
+          : data.isLoading
+            ? 'loading'
+            : 'ready',
+      },
       { key: 'infrastructure', label: 'Infrastructure 5.0', state: 'unavailable' },
     ],
   };

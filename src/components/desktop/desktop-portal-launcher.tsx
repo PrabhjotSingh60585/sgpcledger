@@ -52,6 +52,7 @@ interface LauncherPortalDef {
   name: string;
   punjabiName: string;
   description: string;
+  punjabiDescription: string;
   loginPath: string;
   icon: any;
   accent: string;
@@ -63,6 +64,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Institutional Portal',
     punjabiName: 'ਸੰਸਥਾਗਤ ਪੋਰਟਲ',
     description: 'Daily institutional accounting, fees, salaries, budgets, grants, inventory, transport & local printing.',
+    punjabiDescription: 'ਰੋਜ਼ਾਨਾ ਸੰਸਥਾਗਤ ਲੇਖਾ, ਫ਼ੀਸ, ਤਨਖ਼ਾਹ, ਬਜਟ, ਗ੍ਰਾਂਟ, ਭੰਡਾਰ, ਆਵਾਜਾਈ ਅਤੇ ਸਥਾਨਕ ਪ੍ਰਿੰਟਿੰਗ।',
     loginPath: '/login/branch',
     icon: Building2,
     accent: 'from-amber-500/20 to-amber-700/10 border-amber-400/35 text-amber-300',
@@ -72,6 +74,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Auditor Portal',
     punjabiName: 'ਆਡਿਟ ਪੋਰਟਲ',
     description: 'Cross-branch financial verification, voucher audit, BRS, period locks & discrepancy review.',
+    punjabiDescription: 'ਅੰਤਰ-ਸ਼ਾਖ਼ਾ ਵਿੱਤੀ ਤਸਦੀਕ, ਵਾਊਚਰ ਆਡਿਟ, BRS, ਮਿਆਦ ਲਾਕ ਅਤੇ ਫ਼ਰਕ ਸਮੀਖਿਆ।',
     loginPath: '/login/admin',
     icon: ShieldCheck,
     accent: 'from-sky-500/20 to-blue-700/10 border-sky-400/35 text-sky-300',
@@ -81,6 +84,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Principal Portal',
     punjabiName: 'ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ',
     description: 'Institutional governance, Stage-1 approvals, staff oversight, documents & academic supervision.',
+    punjabiDescription: 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧ, ਪੜਾਅ-1 ਮਨਜ਼ੂਰੀਆਂ, ਸਟਾਫ਼ ਨਿਗਰਾਨੀ, ਦਸਤਾਵੇਜ਼ ਅਤੇ ਅਕਾਦਮਿਕ ਨਿਰੀਖਣ।',
     loginPath: '/login/principal',
     icon: GraduationCap,
     accent: 'from-indigo-500/20 to-violet-700/10 border-indigo-400/35 text-indigo-300',
@@ -90,6 +94,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Staff Portal',
     punjabiName: 'ਸਟਾਫ਼ ਪੋਰਟਲ',
     description: 'Personal attendance, leave applications, timetable, assigned classes & payslip documents.',
+    punjabiDescription: 'ਨਿੱਜੀ ਹਾਜ਼ਰੀ, ਛੁੱਟੀ ਅਰਜ਼ੀਆਂ, ਸਮਾਂ-ਸਾਰਣੀ, ਨਿਰਧਾਰਤ ਜਮਾਤਾਂ ਅਤੇ ਤਨਖ਼ਾਹ ਸਲਿੱਪ ਦਸਤਾਵੇਜ਼।',
     loginPath: '/login/staff',
     icon: Users,
     accent: 'from-teal-500/20 to-emerald-700/10 border-teal-400/35 text-teal-300',
@@ -99,6 +104,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Secretary Education Portal',
     punjabiName: 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਪੋਰਟਲ',
     description: 'Executive sanction authority, Rs 5,000+ final financial clearance, budgets & institutional oversight.',
+    punjabiDescription: 'ਕਾਰਜਕਾਰੀ ਮਨਜ਼ੂਰੀ ਅਧਿਕਾਰ, ₹5,000+ ਅੰਤਿਮ ਵਿੱਤੀ ਪ੍ਰਵਾਨਗੀ, ਬਜਟ ਅਤੇ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ।',
     loginPath: '/login/executive',
     icon: Landmark,
     accent: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/35 text-emerald-300',
@@ -108,6 +114,7 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     name: 'Assistant Director Portal',
     punjabiName: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਪੋਰਟਲ',
     description: 'Academic supervision, inspections, examination analytics, and institutional oversight.',
+    punjabiDescription: 'ਅਕਾਦਮਿਕ ਨਿਗਰਾਨੀ, ਨਿਰੀਖਣ, ਪ੍ਰੀਖਿਆ ਵਿਸ਼ਲੇਸ਼ਣ ਅਤੇ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ।',
     loginPath: '/login/assistant-director',
     icon: ClipboardCheck,
     accent: 'from-cyan-500/20 to-teal-700/10 border-cyan-400/35 text-cyan-300',
@@ -141,13 +148,13 @@ export function DesktopPortalLauncher() {
   const [hasUnreadRelease, setHasUnreadRelease] = useState(false);
   const [statusData, setStatusData] = useState<{
     internetReachable: boolean;
-    localEngineRunning: boolean;
+    engineStatus: 'checking' | 'verified' | 'unavailable' | 'error';
     tallyConnected: boolean;
     version: string;
     otaAvailable: boolean;
   }>({
     internetReachable: false,
-    localEngineRunning: true,
+    engineStatus: 'checking',
     tallyConnected: false,
     version: CURRENT_APP_VERSION,
     otaAvailable: false,
@@ -173,7 +180,7 @@ export function DesktopPortalLauncher() {
     async function verifyEnvironment() {
       const api = (window as any).electronAPI;
       let internetReachable = false;
-      let localEngineRunning = true;
+      let engineStatus: 'checking' | 'verified' | 'unavailable' | 'error' = 'unavailable';
       let tallyConnected = false;
       let version = CURRENT_APP_VERSION;
       let otaAvailable = false;
@@ -182,10 +189,12 @@ export function DesktopPortalLauncher() {
         try {
           const d = await api.runDiagnostics();
           internetReachable = Boolean(d?.internetReachable);
-          localEngineRunning = Boolean(d?.localEngineRunning);
+          engineStatus = d?.localEngineRunning ? 'verified' : 'unavailable';
           tallyConnected = Boolean(d?.tallyConnected);
           if (d?.version) version = String(d.version);
-        } catch { }
+        } catch {
+          engineStatus = 'error';
+        }
       }
       if (api?.checkOta) {
         try {
@@ -194,7 +203,7 @@ export function DesktopPortalLauncher() {
         } catch { }
       }
       if (!cancelled) {
-        setStatusData({ internetReachable, localEngineRunning, tallyConnected, version, otaAvailable });
+        setStatusData({ internetReachable, engineStatus, tallyConnected, version, otaAvailable });
       }
     }
     verifyEnvironment();
@@ -333,10 +342,18 @@ export function DesktopPortalLauncher() {
               ) : (
                 <WifiOff className="h-3.5 w-3.5 text-amber-400" />
               )}
-              <span>{statusData.internetReachable ? 'Cloud Ready' : 'Offline Standalone'}</span>
+              <span>
+                {statusData.internetReachable
+                  ? (lang === 'pa' ? 'ਕਲਾਉਡ ਤਿਆਰ' : 'Cloud Ready')
+                  : (lang === 'pa' ? 'ਆਫ਼ਲਾਈਨ ਸਟੈਂਡਅਲੋਨ' : 'Offline Standalone')}
+              </span>
               <span className="opacity-30">|</span>
               <Server className={cn('h-3.5 w-3.5', statusData.tallyConnected ? 'text-emerald-400' : 'text-slate-400')} />
-              <span>{statusData.tallyConnected ? 'Tally 9000 Live' : 'Tally Standby'}</span>
+              <span>
+                {statusData.tallyConnected
+                  ? (lang === 'pa' ? 'ਟੈਲੀ 9000 ਲਾਈਵ' : 'Tally 9000 Live')
+                  : (lang === 'pa' ? 'ਟੈਲੀ ਸਟੈਂਡਬਾਏ' : 'Tally Standby')}
+              </span>
             </div>
 
             <Button
@@ -358,7 +375,11 @@ export function DesktopPortalLauncher() {
               size="sm"
               variant="outline"
               onClick={handleCycleTheme}
-              title={`Theme: ${prefs.theme} (click to cycle all 6 themes)`}
+              title={
+                lang === 'pa'
+                  ? `ਥੀਮ: ${prefs.theme} (ਸਾਰੇ 6 ਥੀਮ ਬਦਲਣ ਲਈ ਕਲਿੱਕ ਕਰੋ)`
+                  : `Theme: ${prefs.theme} (click to cycle all 6 themes)`
+              }
               className={cn(
                 'h-8 px-2.5 text-xs gap-1.5 capitalize',
                 isLightTheme ? 'border-slate-300' : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
@@ -379,7 +400,7 @@ export function DesktopPortalLauncher() {
               )}
             >
               <Activity className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Diagnostics</span>
+              <span className="hidden sm:inline">{lang === 'pa' ? 'ਜਾਂਚ' : 'Diagnostics'}</span>
             </Button>
 
             <Button
@@ -399,9 +420,9 @@ export function DesktopPortalLauncher() {
               )}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>What&apos;s New</span>
+              <span>{lang === 'pa' ? 'ਨਵਾਂ ਕੀ ਹੈ' : "What's New"}</span>
               {hasUnreadRelease && (
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
               )}
             </Button>
 
@@ -416,7 +437,7 @@ export function DesktopPortalLauncher() {
               )}
             >
               <Info className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden sm:inline">About</span>
+              <span className="hidden sm:inline">{lang === 'pa' ? 'ਬਾਰੇ' : 'About'}</span>
             </Button>
           </div>
         </div>
@@ -444,18 +465,26 @@ export function DesktopPortalLauncher() {
                 variant="outline"
                 className={cn(
                   'gap-1',
-                  statusData.localEngineRunning
+                  statusData.engineStatus === 'verified'
                     ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                    : 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                    : statusData.engineStatus === 'checking'
+                      ? 'border-sky-400/40 bg-sky-500/10 text-sky-200'
+                      : 'border-amber-400/50 bg-amber-500/15 text-amber-300'
                 )}
               >
-                {statusData.localEngineRunning ? '1. Engine Healthy' : '1. Engine Pending'}
+                {statusData.engineStatus === 'verified'
+                  ? (lang === 'pa' ? '1. ਇੰਜਣ ਤਿਆਰ' : '1. Engine Healthy')
+                  : statusData.engineStatus === 'checking'
+                    ? (lang === 'pa' ? '1. ਇੰਜਣ ਜਾਂਚ…' : '1. Engine Checking…')
+                    : statusData.engineStatus === 'error'
+                      ? (lang === 'pa' ? '1. ਇੰਜਣ ਗਲਤੀ' : '1. Engine Error')
+                      : (lang === 'pa' ? '1. ਇੰਜਣ ਉਪਲਬਧ ਨਹੀਂ' : '1. Engine Unavailable')}
               </Badge>
               <Badge variant="outline" className="border-[#D4A843]/40 bg-white/5 text-[#F8D26A]">
-                2. Version v{statusData.version}
+                {lang === 'pa' ? `2. ਵਰਜ਼ਨ v${statusData.version}` : `2. Version v${statusData.version}`}
               </Badge>
               <Badge variant="outline" className="border-sky-400/40 bg-sky-500/10 text-sky-200">
-                3. Auth &amp; 2FA Enforced
+                {lang === 'pa' ? '3. ਪ੍ਰਮਾਣਿਕਤਾ ਤੇ 2FA ਲਾਗੂ' : '3. Auth & 2FA Enforced'}
               </Badge>
             </div>
 
@@ -467,7 +496,7 @@ export function DesktopPortalLauncher() {
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5"
               >
                 <Download className="h-3.5 w-3.5" />
-                Update Available
+                {lang === 'pa' ? 'ਅੱਪਡੇਟ ਉਪਲਬਧ' : 'Update Available'}
               </Button>
             )}
             {hasActiveSession && (
@@ -478,7 +507,7 @@ export function DesktopPortalLauncher() {
                 className="bg-[#D4A843] hover:bg-[#e5b952] text-[#0A1D37] font-black text-xs gap-1.5 shadow-md"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Resume Authorized Session
+                {lang === 'pa' ? 'ਪ੍ਰਮਾਣਿਤ ਸੈਸ਼ਨ ਮੁੜ ਸ਼ੁਰੂ ਕਰੋ' : 'Resume Authorized Session'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             )}
@@ -486,7 +515,7 @@ export function DesktopPortalLauncher() {
         </div>
 
         {/* Institutional Portal Cards */}
-        <section aria-label="Institutional Desktop Portals" className="sgpc-v6-portals grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <section aria-label={lang === 'pa' ? 'ਸੰਸਥਾਗਤ ਡੈਸਕਟਾਪ ਪੋਰਟਲ' : 'Institutional Desktop Portals'} className="sgpc-v6-portals grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {DESKTOP_PORTALS.map((portal) => {
             const Icon = portal.icon;
             const isRemembered = lastPortal === portal.key;
@@ -496,7 +525,7 @@ export function DesktopPortalLauncher() {
                 type="button"
                 onClick={() => handleSelectPortal(portal)}
                 className={cn(
-                  'sgpc-v6-portal group text-left rounded-2xl border p-4 transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
+                  'sgpc-v6-portal group text-left rounded-2xl border p-4 transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
                   isLightTheme
                     ? 'bg-white border-slate-200 hover:border-[#102D50] shadow-sm hover:shadow-md text-slate-900'
                     : 'bg-[#0C213E]/90 border-white/12 hover:border-[#D4A843]/70 hover:bg-[#102D50] shadow-lg text-white',
@@ -507,7 +536,7 @@ export function DesktopPortalLauncher() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        'h-11 w-11 rounded-xl border bg-gradient-to-br flex items-center justify-center shrink-0 transition-transform group-hover:scale-105',
+                        'h-11 w-11 rounded-xl border bg-gradient-to-br flex items-center justify-center shrink-0',
                         portal.accent
                       )}
                     >
@@ -525,7 +554,7 @@ export function DesktopPortalLauncher() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isRemembered && (
                       <Badge className={cn("border text-[9px]", isLightTheme ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40")}>
-                        Last
+                        {lang === 'pa' ? 'ਪਿਛਲਾ' : 'Last'}
                       </Badge>
                     )}
                     <span
@@ -542,7 +571,7 @@ export function DesktopPortalLauncher() {
                 </div>
 
                 <p className={cn('text-xs leading-relaxed', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  {portal.description}
+                  {lang === 'pa' ? portal.punjabiDescription : portal.description}
                 </p>
 
                 <div
@@ -553,9 +582,9 @@ export function DesktopPortalLauncher() {
                 >
                   <span className="flex items-center gap-1.5">
                     <Lock className="h-3 w-3" />
-                    Secure Login (2FA Enforced)
+                    {lang === 'pa' ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ (2FA ਲਾਗੂ)' : 'Secure Login (2FA Enforced)'}
                   </span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
                 </div>
               </button>
             );
@@ -586,52 +615,55 @@ export function DesktopPortalLauncher() {
               </div>
               <div>
                 <div className="text-sm font-black flex items-center gap-2">
-                  What&apos;s New in v{latestRelease.version}
+                  {lang === 'pa' ? `v${latestRelease.version} ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ` : `What's New in v${latestRelease.version}`}
                   {hasUnreadRelease && (
-                    <Badge className="bg-emerald-500 text-slate-950 font-black text-[9px]">NEW</Badge>
+                    <Badge className="bg-emerald-500 text-slate-950 font-black text-[9px]">
+                      {lang === 'pa' ? 'ਨਵਾਂ' : 'NEW'}
+                    </Badge>
                   )}
                 </div>
                 <p className={cn('text-xs mt-0.5', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  See what’s new in v{latestRelease.version}, including KeyGuide shortcuts, direct Report Centre preview, and the institutional workspace.
+                  {lang === 'pa'
+                    ? `v${latestRelease.version} ਵਿੱਚ ਕੀ-ਗਾਈਡ ਸ਼ਾਰਟਕੱਟ, ਸਿੱਧੀ ਰਿਪੋਰਟ ਝਲਕ ਅਤੇ ਸੰਸਥਾਗਤ ਕਾਰਜ-ਖੇਤਰ ਵੇਖੋ।`
+                    : `See what’s new in v${latestRelease.version}, including KeyGuide shortcuts, direct Report Centre preview, and the institutional workspace.`}
                 </p>
               </div>
             </div>
-            <ArrowRight className="h-4 w-4 text-[#D4A843] shrink-0 transition-transform group-hover:translate-x-1" />
+            <ArrowRight className="h-4 w-4 text-[#D4A843] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
           </button>
 
-          {/* Animated Visit Public Website Card */}
+          {/* Visit Public Website Card */}
           <button
             type="button"
             onClick={handleOpenWebsite}
             className={cn(
-              'group text-left rounded-2xl border p-4 transition-all duration-300 flex items-center justify-between gap-4 relative overflow-hidden',
+              'group text-left rounded-2xl border p-4 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none flex items-center justify-between gap-4 relative overflow-hidden',
               isLightTheme
                 ? 'bg-gradient-to-r from-[#102D50] to-[#173B66] border-[#D4A843] text-white shadow-md hover:shadow-xl'
                 : 'bg-gradient-to-r from-[#0B203B] via-[#102D50] to-[#0C2442] border-[#D4A843]/55 hover:border-[#F8D26A] text-white shadow-lg'
             )}
           >
-            {/* Hover Illumination Sweep */}
-            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 motion-reduce:hidden bg-gradient-to-r from-transparent via-[#F8D26A]/15 to-transparent pointer-events-none" />
-
             <div className="relative z-10 flex items-center gap-3.5">
               <div className="h-11 w-11 rounded-xl bg-[#D4A843]/20 border border-[#F8D26A]/50 flex items-center justify-center text-[#F8D26A] shrink-0">
-                <Globe className="h-5 w-5 animate-spin motion-reduce:animate-none" style={{ animationDuration: '14s' }} />
+                <Globe className="h-5 w-5" />
               </div>
               <div>
                 <div className="text-sm font-black flex items-center gap-2 text-white">
-                  Visit Public Website
+                  {lang === 'pa' ? 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ ਵੇਖੋ' : 'Visit Public Website'}
                   <Badge className="bg-[#D4A843]/25 text-[#F8D26A] border border-[#D4A843]/40 text-[9px] font-mono">
                     sgpcledger.org
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Explore sgpcledger.org in your default external web browser.
+                  {lang === 'pa'
+                    ? 'ਆਪਣੇ ਡਿਫਾਲਟ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ sgpcledger.org ਖੋਲ੍ਹੋ।'
+                    : 'Explore sgpcledger.org in your default external web browser.'}
                 </p>
               </div>
             </div>
             <div className="relative z-10 flex items-center gap-1.5 text-[#F8D26A] font-bold text-xs shrink-0">
-              <ExternalLink className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" />
+              <ExternalLink className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
             </div>
           </button>
         </section>
@@ -648,7 +680,9 @@ export function DesktopPortalLauncher() {
       >
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
-            SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics
+            {lang === 'pa'
+              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਬਿਲਡ {latestRelease.buildNumber} · ਪੋਰਟਲ ਲਈ <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd>, ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
+              : <>SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics</>}
           </span>
           <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
             {DEVELOPER_CREDIT}

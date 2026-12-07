@@ -187,7 +187,7 @@ export async function POST(request: Request) {
   const preferredProvider =
     body.preferredProvider === 'nvidia_nim' || body.preferredProvider === 'openai'
       ? body.preferredProvider
-      : 'auto';
+      : undefined;
 
   const llm = await requestAdvisoryChatCompletion({
     preferredProvider,

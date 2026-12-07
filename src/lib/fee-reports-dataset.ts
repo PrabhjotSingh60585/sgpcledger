@@ -653,26 +653,32 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'fee-activity': {
-      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Assigned Fee Structure', 'Discount / Concession', 'Transport Route / Monthly Fare', 'Audit Status'];
-      const auditedStudents = studentList.filter(s => s.feeStructureName || s.transportEnrolled || s.discountName || (s as any).transportMonthlyFare || (s as any).transportFee);
-      rows = (auditedStudents.length > 0 ? auditedStudents : studentList).slice(0, 50).map((student, idx) => {
-        const cls = getClassLabel(student);
-        const feeStruct = student.feeStructureName || 'Standard Institutional Structure';
-        const discount = student.discountName ? `${student.discountName} (${student.discountValue || 0})` : 'None';
-        const transport = student.transportEnrolled
-          ? `${student.transportRouteName || 'School Bus'} · ₹${(student as any).transportMonthlyFare || (student as any).transportFee || 0}/mo`
-          : 'Self / None';
-        return [
-          idx + 1,
-          student.admissionNo || '—',
-          student.name,
-          cls,
-          feeStruct,
-          discount,
-          transport,
-          'Audited & Verified'
-        ];
-      });
+      headers = ['S.No', 'Event / Receipt ID', 'Date', 'Admission No.', 'Student Name', 'Payment Mode', 'Amount (₹)', 'Recorded By', 'Event Status'];
+      const sessionEvents = (receipts || [])
+        .filter((r) => isReceiptInSession(r))
+        .sort((a, b) => String(b.receiptDate || b.transactionDate || b.receivedOn || '').localeCompare(String(a.receiptDate || a.transactionDate || a.receivedOn || '')));
+      if (sessionEvents.length === 0) {
+        warnings.push('No fee audit or receipt events recorded for the selected period; unverified roster rows are not fabricated.');
+        rows = [];
+      } else {
+        const studentById = new Map((students || []).map((s) => [s.id, s]));
+        rows = sessionEvents.map((r, idx) => {
+          const st = studentById.get(r.studentId);
+          const amt = Number(r.amount) || 0;
+          totalCollected += amt;
+          return [
+            idx + 1,
+            r.receiptNumber || r.id || '—',
+            parseReportRecordDate(r.receiptDate || r.transactionDate || r.receivedOn) || '—',
+            st?.admissionNo || (r as any).admissionNo || '—',
+            st?.name || (r as any).studentName || r.studentId || '—',
+            r.paymentMode || 'Cash',
+            amt,
+            (r as any).collectedBy || (r as any).createdBy || (r as any).updatedBy || 'System',
+            r.status || 'posted',
+          ];
+        });
+      }
       break;
     }
     case 'transport-audit': {
@@ -1237,10 +1243,7 @@ export async function exportReportToPdf(
           const sourceColumns = payload.tableData.columns;
           const mappedColumns: ReportColumn[] = [];
           for (const column of configuredColumns) {
-            const exact = sourceColumns.find((source) => source.id === column.id);
-            const configuredIndex = allConfiguredColumns.findIndex((item) => item.id === column.id);
-            const positional = configuredIndex >= 0 ? sourceColumns[configuredIndex] : undefined;
-            const source = exact || positional;
+            const source = sourceColumns.find((sourceItem) => sourceItem.id === column.id);
             if (source) {
               mappedColumns.push({
                 ...source,

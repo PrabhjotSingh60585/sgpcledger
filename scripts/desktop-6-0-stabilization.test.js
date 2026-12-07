@@ -149,6 +149,92 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
 
   const progressSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ui/progress.tsx'), 'utf8');
   assert.ok(progressSrc.includes('transition-transform'), 'Progress indicator must use transition-transform');
+
+  const dropdownSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ui/dropdown-menu.tsx'), 'utf8');
+  assert.ok(dropdownSrc.includes('duration-100'), 'DropdownMenu must use restrained 100ms duration');
+}
+
+// 8. M15 Infrastructure Category, M12 Tab Opening Sound, M13 Launcher, M14 EN/PA Parity
+{
+  const cmdRegSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/desktop-command-registry.ts'), 'utf8');
+  assert.ok(
+    cmdRegSrc.includes("{ id: 'infrastructure', label: 'Infrastructure', punjabiLabel: 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਪ੍ਰਬੰਧਨ', keyGuideLetter: 'B'"),
+    'infrastructure category with KeyGuide letter B and Punjabi label must exist'
+  );
+  assert.ok(
+    cmdRegSrc.includes("code: 'INF', label: 'Infrastructure Management (Preview)'") &&
+      cmdRegSrc.includes("category: 'infrastructure'") &&
+      cmdRegSrc.includes("keyGuideKey: 'I'"),
+    'INF command must belong to infrastructure category with keyGuideKey I'
+  );
+  assert.ok(
+    cmdRegSrc.includes("cat.id === 'infrastructure'"),
+    'developer category filter must include infrastructure'
+  );
+
+  const featRegSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/desktop-feature-registry.ts'), 'utf8');
+  assert.equal(
+    featRegSrc.includes("id: 'feat:INF5'"),
+    false,
+    'Duplicate feat:INF5 registration must be removed'
+  );
+
+  const wavPath = path.resolve(process.cwd(), 'public/audio/sgpc-tab-open-signature.wav');
+  assert.ok(fs.existsSync(wavPath), 'First-party tab-opening WAV signature must exist');
+  assert.equal(fs.statSync(wavPath).size, 17324, 'WAV must be 180ms 48kHz 16-bit mono PCM (17324 bytes)');
+
+  const prefsMod = loadTsModule('src/lib/desktop-preferences.ts');
+  assert.equal(prefsMod.DEFAULT_DESKTOP_PREFERENCES.tabOpeningSoundEnabled, false, 'Tab opening sound must default OFF');
+
+  const soundSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/desktop-tab-sound.ts'), 'utf8');
+  assert.ok(soundSrc.includes('MIN_BURST_INTERVAL_MS = 200'), 'Tab sound must suppress rapid bursts < 200ms');
+
+  const shellSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/desktop/desktop-app-shell.tsx'), 'utf8');
+  assert.ok(shellSrc.includes("id: 'tab-opening-sound'"), 'Tools panel must expose Tab Opening Sound toggle');
+
+  const keyguideSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/desktop/sgpc-keyguide.tsx'), 'utf8');
+  assert.ok(keyguideSrc.includes('useLanguage()'), 'KeyGuide must subscribe to reactive useLanguage()');
+
+  const launcherSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/desktop/desktop-portal-launcher.tsx'), 'utf8');
+  assert.ok(launcherSrc.includes('punjabiDescription:'), 'Launcher portals must have Punjabi descriptions');
+  assert.equal(launcherSrc.includes('animate-spin'), false, 'Launcher must not use decorative animate-spin');
+  assert.equal(launcherSrc.includes('animate-ping'), false, 'Launcher must not use decorative animate-ping');
+  assert.equal(launcherSrc.includes('duration-1000'), false, 'Launcher must not use 1000ms hover sweep');
+  assert.ok(launcherSrc.includes("engineStatus: 'checking'"), 'Launcher must initialize engineStatus as checking');
+}
+
+// 9. Reopened P0 Report Completeness (RPT-13, RPT-14, RPT-16) & Phase 5B Provider Policy
+{
+  const feeDatasetSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/fee-reports-dataset.ts'), 'utf8');
+  assert.equal(feeDatasetSrc.includes('.slice(0, 50)'), false, 'RPT-13: fee-activity must not slice dataset to 50 rows');
+  assert.equal(feeDatasetSrc.includes("'Audited & Verified'"), false, 'RPT-13: fee-activity must not fabricate Audited & Verified on roster rows');
+  assert.equal(feeDatasetSrc.includes('const positional = configuredIndex >= 0'), false, 'RPT-16: fee template mapping must not guess by column position');
+
+  const classFeeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/reports/class-fee-summary/page.tsx'), 'utf8');
+  assert.ok(classFeeSrc.includes("useState<string>('live')"), 'RPT-14: class-fee-summary must default to live institutional dataset');
+  assert.equal(classFeeSrc.includes("schoolName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'"), false, 'RPT-14: class-fee-summary must not hardcode Nabha school name for live data');
+  assert.equal(classFeeSrc.includes('liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26'), false, 'RPT-14: class-fee-summary must not fall back to 2025-26 archive when live rows are empty');
+
+  const copilotRouteSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/api/desktop-copilot/route.ts'), 'utf8');
+  assert.equal(copilotRouteSrc.includes("? body.preferredProvider\r\n      : 'auto'") || copilotRouteSrc.includes("? body.preferredProvider\n      : 'auto'"), false, 'Phase 5B: Copilot route must not force implicit auto override over SGPC_AI_PROVIDER');
+}
+
+// 10. Quality & Launch Reliability Fixes (Q01, Q03, Q04, Q05, Q06)
+{
+  const pkgSrc = fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8');
+  assert.ok(pkgSrc.includes('"test:6-0"') && pkgSrc.includes('"test:release"'), 'Q01: package.json must include test:6-0 and test:release');
+
+  const dashRegSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/dashboard/branch-dashboard-registry.ts'), 'utf8');
+  assert.equal(dashRegSrc.includes("'/dashboard/fees'"), false, 'Q03: branch-dashboard-registry must use /dashboard/fee-management');
+  assert.equal(dashRegSrc.includes("'/dashboard/students'"), false, 'Q03: branch-dashboard-registry must use canonical student route');
+  assert.equal(dashRegSrc.includes("'/dashboard/purchases'"), false, 'Q03: branch-dashboard-registry must use /dashboard/bill-management');
+  assert.equal(dashRegSrc.includes("'main_branch'"), false, 'Q04: branch-dashboard-registry must not fall back to main_branch');
+  assert.ok(dashRegSrc.includes('Asia/Kolkata'), 'Q04: branch-dashboard-registry must use local Asia/Kolkata business date');
+  assert.ok(dashRegSrc.includes("'Undated'"), 'Q05: undated exceptions must be classified as Undated instead of Overdue');
+
+  const gridSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/desktop/desktop-data-grid.tsx'), 'utf8');
+  assert.ok(gridSrc.includes('focusedRowId'), 'Q06: DesktopDataGrid must track stable focusedRowId across virtual windows');
+  assert.ok(gridSrc.includes('!useWindowedVirtual && enableVirtualSlice'), 'Q06: Load more rows button must be omitted when windowed virtualization is active');
 }
 
 console.log('ALL DESKTOP 6.0 STABILIZATION TESTS PASSED.');

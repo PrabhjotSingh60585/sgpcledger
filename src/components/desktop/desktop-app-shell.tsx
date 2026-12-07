@@ -34,6 +34,7 @@ import {
 import { purgeOfflineVault } from '@/lib/offline/desktop-local-db-5';
 import { DesktopPropertiesDialog } from './desktop-properties-dialog';
 import { DESKTOP_PREFS_UPDATED_EVENT, useDesktopRuntime } from './desktop-runtime-provider';
+import { getDesktopTabSoundService } from '@/lib/desktop-tab-sound';
 import { revalidateWorkspacesForContext } from '@/lib/desktop-workspace-store';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
@@ -333,7 +334,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const navigateTo = (targetPath: string, commandCode?: string) => {
+  const navigateTo = (targetPath: string, commandCode?: string, options?: { userInitiated?: boolean }) => {
     if (commandCode) {
       const nextRecent = [
         commandCode,
@@ -343,6 +344,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     }
     if (fullRoute !== targetPath) {
       router.push(targetPath);
+      if (options?.userInitiated !== false) {
+        const intentId = `nav:${Date.now()}:${fullRoute}->${targetPath}`;
+        void getDesktopTabSoundService().playTabOpenSignature({
+          intentId,
+          previousDestination: fullRoute,
+          nextDestination: targetPath,
+          userInitiated: true,
+          enabled: Boolean(prefs.tabOpeningSoundEnabled),
+        });
+      }
     }
   };
 
@@ -365,7 +376,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     updatePrefs({ layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus' });
   };
 
+  const toggleTabOpeningSound = () => {
+    const nextEnabled = !prefs.tabOpeningSoundEnabled;
+    if (!nextEnabled) {
+      getDesktopTabSoundService().stopAll();
+    }
+    updatePrefs({ tabOpeningSoundEnabled: nextEnabled });
+  };
+
   const lockDesktop = () => {
+    getDesktopTabSoundService().stopAll();
     setAppLocked(true);
     (window as any).electronAPI?.setAppLocked?.(true);
   };
@@ -494,6 +514,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         integration: 'accounting-integration',
         people: 'salary',
         resources: 'inventory',
+        infrastructure: 'infrastructure-5',
         purchase: 'bill-management',
         transport: 'fleet',
         students: 'student-management',
@@ -799,6 +820,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       const ok = window.confirm(`Unsaved drafts exist in ${dirty.map((d) => d.label).join(', ')}. Exit anyway?`);
       if (!ok) return;
     }
+    getDesktopTabSoundService().stopAll();
     clearActiveOfflineSession();
     await purgeOfflineVault({ userId: userId || undefined }).catch(() => {});
     try {
@@ -895,6 +917,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'diagnostics', label: 'Cloud Sync & Diagnostics', pa: 'ਕਲਾਉਡ ਸਿੰਕ ਅਤੇ ਜਾਂਚ', shortcut: 'Ctrl+Shift+D', run: () => setDiagnosticsOpen(true) },
         { id: 'explorer', label: 'SGPC Explorer — All Functions', pa: 'SGPC ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
+        { id: 'tab-opening-sound', label: `Tab Opening Sound (${prefs.tabOpeningSoundEnabled ? 'On' : 'Off'})`, pa: `ਟੈਬ ਖੋਲ੍ਹਣ ਦੀ ਆਵਾਜ਼ (${prefs.tabOpeningSoundEnabled ? 'ਚਾਲੂ' : 'ਬੰਦ'})`, checked: Boolean(prefs.tabOpeningSoundEnabled), run: toggleTabOpeningSound },
         { id: 'updates', label: 'Check for Updates', pa: 'ਅੱਪਡੇਟ ਜਾਂਚੋ', shortcut: 'Ctrl+Shift+U', run: () => (window as any).electronAPI?.checkOtaInteractive?.() },
         { id: 'refresh', label: 'Refresh Cache & Data', pa: 'ਕੈਸ਼ ਅਤੇ ਡੇਟਾ ਤਾਜ਼ਾ ਕਰੋ', shortcut: 'F5', run: handleRefreshWorkspace },
       ],
@@ -988,6 +1011,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             integration: 'accounting-integration',
             people: 'salary',
             resources: 'inventory',
+            infrastructure: 'infrastructure-5',
             purchase: 'bill-management',
             transport: 'fleet',
             students: 'student-management',
@@ -1007,7 +1031,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               key={category.id}
               type="button"
-              title={`${category.label} (${category.keyGuideLetter})`}
+              title={`${isPunjabi ? category.punjabiLabel : category.label} (${category.keyGuideLetter})`}
               aria-label={isPunjabi ? category.punjabiLabel : category.label}
               aria-current={active ? 'page' : undefined}
               onClick={() => {
