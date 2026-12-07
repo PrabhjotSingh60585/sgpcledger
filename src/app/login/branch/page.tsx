@@ -207,6 +207,13 @@ export default function BranchLoginPage() {
       }
 
       if (authInfo.isNetworkError) {
+        const offRes = await verifyOfflineCredentials(cleanEmail, password);
+        if (offRes.success && offRes.profile && offRes.profile.role === 'branch') {
+          clearLoginLockout(cleanEmail);
+          toast({ title: '⚡ Offline Login', description: 'Institution access granted via cached credentials.' });
+          router.push('/dashboard');
+          return;
+        }
         toast({
           variant: 'destructive',
           title: authInfo.title,
@@ -249,7 +256,7 @@ export default function BranchLoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+    <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #020b18 0%, #071428 30%, #0a1f3e 60%, #071020 100%)' }}>
 
       {/* Animated grid */}
@@ -292,7 +299,7 @@ export default function BranchLoginPage() {
         </div>
 
         {/* Card */}
-        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+        <div className="sgpc-login-card relative rounded-[28px] overflow-hidden shadow-2xl"
           style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(217,119,6,0.2)', boxShadow: '0 0 60px rgba(217,119,6,0.08), 0 32px 64px rgba(0,0,0,0.5)' }}>
 
           {/* Top accent bar */}

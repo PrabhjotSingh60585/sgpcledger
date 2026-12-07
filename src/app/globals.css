@@ -691,3 +691,44 @@ html[data-desktop-reduced-motion="1"] *::after {
 
 @import '../styles/desktop-tokens.css';
 @import '../styles/desktop-navigation.css';
+
+/* Crisp high-contrast Desktop & Web Portal Login Surface */
+[data-portal-login="true"] {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-top: 1.5rem !important;
+  padding-bottom: 1.5rem !important;
+}
+[data-portal-login="true"] .sgpc-login-card {
+  background: rgba(10, 24, 45, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-width: 1.5px !important;
+}
+[data-portal-login="true"] .sgpc-login-card input {
+  background: #0f2444 !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+  font-size: 0.9375rem !important;
+}
+[data-portal-login="true"] .sgpc-login-card input:focus {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) !important;
+}
+[data-portal-login="true"] .sgpc-login-card input::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+[data-portal-login="true"] .sgpc-login-card label {
+  font-size: 0.72rem !important;
+  color: #e2e8f0 !important;
+}
+[data-portal-login="true"] .sgpc-login-card .text-white\/40,
+[data-portal-login="true"] .sgpc-login-card .text-white\/50,
+[data-portal-login="true"] .sgpc-login-card .text-white\/25,
+[data-portal-login="true"] .sgpc-login-card .text-white\/30 {
+  color: #cbd5e1 !important;
+}
+[data-portal-login="true"] .text-white\/15 {
+  color: #94a3b8 !important;
+}

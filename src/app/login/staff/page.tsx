@@ -783,7 +783,7 @@ export default function StaffLoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+    <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #020c05 0%, #051209 30%, #091f10 60%, #030a05 100%)' }}>
 
       {/* Animated grid — emerald tinted */}
@@ -826,7 +826,7 @@ export default function StaffLoginPage() {
         </div>
 
         {/* Card */}
-        <div className="relative rounded-[32px] overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500 motion-reduce:animate-none"
+        <div className="sgpc-login-card relative rounded-[32px] overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500 motion-reduce:animate-none"
           style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(16,185,129,0.22)', boxShadow: '0 0 60px rgba(16,185,129,0.09), 0 32px 64px rgba(0,0,0,0.55)' }}>
 
           {/* Top accent bar */}

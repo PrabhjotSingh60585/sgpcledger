@@ -176,6 +176,13 @@ export default function AdminLoginPage() {
       }
 
       if (authInfo.isNetworkError) {
+        const offRes = await verifyOfflineCredentials(cleanEmail, password);
+        if (offRes.success && offRes.profile && offRes.profile.role === 'admin') {
+          clearLoginLockout(cleanEmail);
+          toast({ title: '⚡ Offline Admin Login', description: 'Auditor access granted via cached credentials.' });
+          router.push('/dashboard');
+          return;
+        }
         toast({
           variant: 'destructive',
           title: authInfo.title,
@@ -207,7 +214,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+    <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #03040f 0%, #070b24 30%, #0d1240 60%, #060814 100%)' }}>
 
       {/* Animated grid — indigo tinted */}
@@ -250,7 +257,7 @@ export default function AdminLoginPage() {
         </div>
 
         {/* Card */}
-        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+        <div className="sgpc-login-card relative rounded-[28px] overflow-hidden shadow-2xl"
           style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(99,102,241,0.25)', boxShadow: '0 0 60px rgba(99,102,241,0.1), 0 32px 64px rgba(0,0,0,0.6)' }}>
 
           {/* Top accent bar */}

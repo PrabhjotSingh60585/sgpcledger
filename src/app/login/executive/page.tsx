@@ -245,7 +245,8 @@ export default function ExecutiveLoginPage() {
 
   return (
     <div
-      className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+      data-portal-login="true"
+      className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #020d09 0%, #031c14 30%, #062e20 60%, #010805 100%)' }}
     >
       {/* Animated grid — emerald tinted */}
@@ -290,7 +291,7 @@ export default function ExecutiveLoginPage() {
 
         {/* Card */}
         <div
-          className="relative rounded-[28px] overflow-hidden shadow-2xl"
+          className="sgpc-login-card relative rounded-[28px] overflow-hidden shadow-2xl"
           style={{
             background: 'rgba(255,255,255,0.04)',
             backdropFilter: 'blur(24px)',
