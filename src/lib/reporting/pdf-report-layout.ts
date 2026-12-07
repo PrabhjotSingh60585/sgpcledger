@@ -1,6 +1,8 @@
 import type { PdfCustomSettings } from '@/lib/report-designer/template-types';
 import type { ReportTableData, UniversalReportPayload } from './report-types';
 
+import { projectReportColumns, reportNumericValue, resolveReportColumns } from './report-column-layout';
+
 type Row = ReportTableData['rows'][number];
 
 function readCell(row: Row, id: string, index: number): unknown {
@@ -9,11 +11,6 @@ function readCell(row: Row, id: string, index: number): unknown {
 
 function empty(value: unknown): boolean {
   return value == null || (typeof value === 'string' && value.trim() === '');
-}
-
-function zeroOrBlank(value: unknown): boolean {
-  return empty(value) || (typeof value === 'number' && value === 0) ||
-    (typeof value === 'string' && /^\s*(?:₹|Rs\.?\s*)?[+-]?0+(?:[.,]0+)*\s*$/i.test(value));
 }
 
 export function applyPdfReportLayout(
@@ -33,29 +30,9 @@ export function applyPdfReportLayout(
     /balance|outstanding|availablefunds|closingfunds/i.test(`${column.id} ${column.header}`.replace(/[ _-]/g, '')),
   );
   const rows = !source.snapshot && hideZeroBalance && balanceColumns.length
-    ? tableData.rows.filter((row) => !balanceColumns.every(({ column, index }) => zeroOrBlank(readCell(row, column.id, index))))
+    ? tableData.rows.filter((row) => !balanceColumns.every(({ column, index }) => reportNumericValue(readCell(row, column.id, index)) === 0))
     : tableData.rows;
-  let visibleColumns = sourceColumns;
-  if (columnSettings?.length) {
-    const origins = new Map(sourceColumns.map((entry) => [entry.column.id, entry]));
-    const matching = [...columnSettings].sort((a, b) => a.order - b.order).flatMap((setting) => {
-      const origin = origins.get(setting.id);
-      if (!origin || (!source.snapshot && !setting.visible)) return [];
-      return [{
-        index: origin.index,
-        column: {
-          ...origin.column,
-          header: (!source.snapshot && setting.customHeader) || origin.column.header,
-          align: setting.align ?? origin.column.align,
-          width: setting.width || origin.column.width,
-        },
-      }];
-    });
-    if (source.snapshot) {
-      const styles = new Map(matching.map((entry) => [entry.column.id, entry]));
-      visibleColumns = sourceColumns.map((entry) => styles.get(entry.column.id) ?? entry);
-    } else if (matching.length) visibleColumns = matching;
-  }
+  let visibleColumns = resolveReportColumns(tableData.columns, columnSettings, Boolean(source.snapshot)).filter((entry) => entry.visible);
   if (!source.snapshot && pdfCustomization.hideEmptyColumns) {
     const occupied = visibleColumns.filter(({ column, index }) =>
       rows.some((row) => !empty(readCell(row, column.id, index))) ||
@@ -64,20 +41,17 @@ export function applyPdfReportLayout(
     if (occupied.length) visibleColumns = occupied;
   }
 
-  const project = (row: Row): Row => Array.isArray(row)
-    ? visibleColumns.map(({ index }) => row[index])
-    : row;
-  let totalsRow = tableData.totalsRow ? project(tableData.totalsRow) : undefined;
+  const projected = projectReportColumns({ ...tableData, rows }, visibleColumns);
   if (!source.snapshot && (pdfCustomization.showGrandTotals === false || rows.length !== tableData.rows.length)) {
-    totalsRow = undefined;
+    projected.totalsRow = undefined;
   }
   const title = settings?.reportTitle?.trim() || source.metadata.title;
   const editedTitle = Boolean(source.snapshot && title !== source.metadata.title);
 
   return {
     ...source,
-    orientation: settings?.orientation && settings.orientation !== 'auto' ? settings.orientation : source.orientation,
-    tableData: { ...tableData, rows: rows.map(project), columns: visibleColumns.map(({ column }) => column), totalsRow },
+    orientation: settings?.orientation ?? source.orientation ?? source.metadata.pdfCustomization?.orientation,
+    tableData: projected,
     metadata: {
       ...source.metadata,
       title,
@@ -85,7 +59,8 @@ export function applyPdfReportLayout(
       watermarkText: editedTitle ? 'EDITED COPY' : settings?.watermarkText ?? source.metadata.watermarkText,
       status: editedTitle ? 'Edited copy' : source.metadata.status,
       signatories: signatories?.map(({ title, name, designation }) => ({ title, name, designation })) ?? source.metadata.signatories,
-      pdfCustomization: source.snapshot ? { ...pdfCustomization, textWrap: true, showGrandTotals: true } : pdfCustomization,
+      pdfCustomization: source.snapshot ? { ...pdfCustomization, textWrap: true, showGrandTotals: true } : { ...pdfCustomization, textWrap: true },
     },
   };
 }
+

@@ -2,10 +2,11 @@
 
 import { useMemo, useRef } from 'react';
 import { useData } from '@/context/data-context';
-import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
+import { resolveAuthenticatedBranchName } from './report-formatters';
 import { isCentralOversightUser } from '@/lib/branch-alias-resolver';
-import { UniversalReportPayload, ReportColumn } from './report-types';
+import { UniversalReportPayload } from './report-types';
 import { applyPdfReportLayout } from './pdf-report-layout';
+import { projectReportColumns, reportNumericValue, resolveReportColumns } from './report-column-layout';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 import { useToast } from '@/hooks/use-toast';
 import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
@@ -36,8 +37,7 @@ function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): 
         Array.isArray(row) ? row[index] : (row as Record<string, any>)[column.id]
       );
       return !values.every((value) => {
-        if (value === null || value === undefined || value === '') return true;
-        return parseNumericValue(value) === 0;
+        return reportNumericValue(value) === 0;
       });
     }),
   };
@@ -181,7 +181,7 @@ export function useReportContext(): ReportContextState {
           title: fullMetadata.title,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
           branchId,
-          payload: template ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
+          payload: template || !pdfSettings ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
           template,
           canPrint: payload.snapshot ? canOpenProductionReport({ id: payload.snapshot.reportId }, latestContext.current, 'print') : undefined,
           authorize: payload.snapshot ? (action) => verifySnapshotScope(payload, { ...options, action }) : undefined,
@@ -232,8 +232,9 @@ export function useReportContext(): ReportContextState {
 
       if (resolvedTemplate) {
         if (!payload.snapshot && resolvedTemplate.hideZeroBalance) {
+          const originalCount = finalTableData.rows.length;
           finalTableData = filterZeroBalanceRows(finalTableData);
-          finalTableData.totalsRow = undefined;
+          if (finalTableData.rows.length !== originalCount) finalTableData.totalsRow = undefined;
         }
         fullMetadata.excelCustomization = {
           sheetName: resolvedTemplate.excel.sheetName, freezePanes: resolvedTemplate.excel.freezePanes,
@@ -243,41 +244,12 @@ export function useReportContext(): ReportContextState {
           workbookAuthor: resolvedTemplate.excel.workbookAuthor, printOrientation: resolvedTemplate.excel.printOrientation,
           paperSize: resolvedTemplate.excel.paperSize,
         };
-        const activeXlCols = [...resolvedTemplate.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
+        finalTableData = projectReportColumns(finalTableData, resolveReportColumns(
+          finalTableData.columns, resolvedTemplate.excel.columns, Boolean(payload.snapshot),
+        ));
         if (payload.snapshot) {
-          const configured = new Map(resolvedTemplate.excel.columns.map((column) => [column.id, column]));
-          finalTableData.columns = finalTableData.columns.map((column) => ({
-            ...column,
-            width: configured.get(column.id)?.width || column.width,
-            align: configured.get(column.id)?.align ?? column.align,
-          }));
           fullMetadata.excelCustomization.showTotalsRow = true;
           fullMetadata.excelCustomization.includeSummarySheet = false;
-        } else if (activeXlCols.length > 0 && finalTableData.columns) {
-          const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
-          const mappedCols: ReportColumn[] = [];
-
-          activeXlCols.forEach((ac) => {
-            const orig = origColMap.get(ac.id);
-            if (orig) {
-              mappedCols.push({
-                ...orig,
-                header: ac.customHeader || orig.header,
-                align: ac.align || orig.align,
-                width: ac.width || orig.width,
-              });
-            }
-          });
-
-          if (mappedCols.length > 0) {
-            const originalIdIndexes = new Map(finalTableData.columns.map((column, index) => [column.id, index]));
-            const projectRow = (row: UniversalReportPayload['tableData']['rows'][number]) => Array.isArray(row)
-              ? mappedCols.map((column) => row[originalIdIndexes.get(column.id)!])
-              : row;
-            finalTableData.rows = finalTableData.rows.map(projectRow);
-            if (finalTableData.totalsRow) finalTableData.totalsRow = projectRow(finalTableData.totalsRow);
-            finalTableData.columns = mappedCols;
-          }
         }
       }
 
@@ -325,3 +297,4 @@ export function useReportContext(): ReportContextState {
     exportExcel,
   };
 }
+

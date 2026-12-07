@@ -200,8 +200,8 @@ export function UniversalReportViewerDialog({
 
         {snapshot?.warnings.length ? <div role="status" className="flex gap-2 border-b bg-amber-500/10 px-5 py-3 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{snapshot.warnings.join(' ')}</span></div> : null}
         <div className="min-h-36 flex-1 overflow-auto">
-          {snapshot && visibleRows.length ? (
-            <Table className="text-xs">
+          {snapshot && snapshot.columns.length ? (
+            <Table className="w-max min-w-full text-xs">
               <TableHeader className="sticky top-0 bg-muted">
                 <TableRow>{snapshot.columns.map((column) => {
                   const direction = sort?.columnId === column.id ? sort.direction : undefined;
@@ -215,6 +215,7 @@ export function UniversalReportViewerDialog({
                 })}</TableRow>
               </TableHeader>
               <TableBody>
+                {!visibleRows.length && <TableRow><TableCell colSpan={snapshot.columns.length} className="py-8 text-center text-muted-foreground">No records match the selected filters.</TableCell></TableRow>}
                 {visibleRows.map((row, index) => <TableRow key={activePage * PAGE_SIZE + index}>{snapshot.columns.map((column) => <TableCell key={column.id} className="min-w-24" style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>{formatCell(row[column.id], column)}</TableCell>)}</TableRow>)}
                 {snapshot.totals && <TableRow className="sticky bottom-0 bg-muted font-semibold">{snapshot.columns.map((column) => <TableCell key={column.id} style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>{formatCell(snapshot.totals?.[column.id], column)}</TableCell>)}</TableRow>}
               </TableBody>
@@ -228,6 +229,7 @@ export function UniversalReportViewerDialog({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3">
+            {snapshot && <span>{visibleRows.length ? activePage * PAGE_SIZE + 1 : 0}–{activePage * PAGE_SIZE + visibleRows.length} of {snapshot.recordCount} rows · {snapshot.columns.length} columns · Exports include all report rows</span>}
             {snapshot && <span title={snapshot.snapshotId}>Snapshot {snapshot.snapshotId.slice(0, 8)} · {snapshot.completeness === 'partial' ? 'Incomplete' : 'Source reconciliation pending'}</span>}
             {sourceHref && canRead && <Link href={sourceHref} className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" />Open source</Link>}
             {onOpenDesigner && canRead && <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => { onClose(); onOpenDesigner(report.id); }}><Sliders className="h-3 w-3" />Template</button>}
@@ -238,3 +240,4 @@ export function UniversalReportViewerDialog({
     </Dialog>
   );
 }
+

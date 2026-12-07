@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import '../pdf/autotable-compat';
+import { planReportColumnWidths, readReportCell, reportNumericValue } from './report-column-layout';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { generateQrDataUrl } from '@/lib/qr-code';
@@ -14,7 +15,6 @@ import {
   formatReportCurrency,
   formatReportDate,
   formatReportPercentage,
-  parseNumericValue,
   sanitizeReportFilename,
 } from './report-formatters';
 
@@ -98,8 +98,9 @@ async function renderPdfReport(
   options: PdfReportBuildOptions,
   scale: number,
 ): Promise<jsPDF> {
-  const { metadata, tableData, orientation: explicitOrientation } = payload;
+  const { metadata, tableData } = payload;
   const custom = metadata.pdfCustomization;
+  const explicitOrientation = custom?.orientation ?? payload.orientation;
 
   const isTallyLayout = Boolean(
     metadata.isTallyLayout ||
@@ -401,77 +402,39 @@ async function renderPdfReport(
   );
   const columnStyles: Record<number, any> = {};
 
-  // Normalize configured width weights to the printable page width so wide reports do not clip columns.
-  const columnWidthWeights = tableData.columns.map((col) => {
-    const isCurrency = col.type === 'currency';
-    const minWeight = isCurrency ? 22 : 8;
-    return Number(col.width) > 0 ? Number(col.width) : Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length);
-  });
-  const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
-
   const widthScale = custom?.scaleMode === 'custom' ? scale : 1;
-  const minColumnWidth = (column: ReportColumn) => column.type === 'currency' ? 68 : 44;
-  const wrapWideTable = Boolean(payload.snapshot && tableData.columns.reduce((width, column) => width + minColumnWidth(column), 0) > printableWidth);
+  const widthPlan = planReportColumnWidths(tableData.columns, printableWidth, scale, widthScale);
   tableData.columns.forEach((col, idx) => {
     const align = col.align || (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
-    const isCurrency = col.type === 'currency';
     columnStyles[idx] = {
       halign: align === 'justified' ? 'justify' : align,
-      cellWidth: Math.min(printableWidth, Math.max(wrapWideTable ? minColumnWidth(col) : 0, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight)),
-      minCellWidth: isCurrency ? 68 : 22,
-      overflow: custom?.textWrap === false ? 'ellipsize' : 'linebreak',
+      cellWidth: widthPlan.widths[idx],
+      overflow: 'linebreak',
     };
   });
 
-  // Transform rows to match columns
-  const bodyRows: any[][] = tableData.rows.map((row) => {
-    if (Array.isArray(row)) {
-      return row.map((cell, cIdx) => {
-        const colDef = tableData.columns[cIdx];
-        if (colDef?.type === 'currency' && typeof cell === 'number') {
-          return formatReportCurrency(cell, true);
-        }
-        if (colDef?.type === 'date') {
-          return formatReportDate(cell);
-        }
-        return safePdfText(cell !== null && cell !== undefined ? String(cell) : '-');
-      });
+  // Always address exactly one source cell per declared column, including sparse rows.
+  const formatCell = (val: unknown, col: ReportColumn, total = false) => {
+    if (val == null || val === '') return total || payload.snapshot ? '' : '-';
+    if (col.type === 'currency') {
+      const number = reportNumericValue(val);
+      if (number !== undefined) return formatReportCurrency(number, true);
     }
+    if (col.type === 'date') return formatReportDate(val);
+    if (col.type === 'percentage' && typeof val === 'number') return formatReportPercentage(val);
+    return safePdfText(String(val));
+  };
+  const bodyRows = tableData.rows.map((row) => tableData.columns.map((col, idx) =>
+    formatCell(readReportCell(row, col, idx), col, false),
+  )) as any[][];
 
-    return tableData.columns.map((col) => {
-      const val = row[col.id];
-      if (payload.snapshot && val == null) return '';
-      if (col.type === 'currency') {
-        const num = parseNumericValue(val);
-        return formatReportCurrency(num, true);
-      }
-      if (col.type === 'date') {
-        return formatReportDate(val);
-      }
-      if (payload.snapshot && col.type === 'percentage' && typeof val === 'number') return formatReportPercentage(val);
-      return safePdfText(val !== null && val !== undefined ? String(val) : '-');
-    });
-  });
-
-  // Add Totals row if provided
   if (tableData.totalsRow) {
-    const isArrayTotals = Array.isArray(tableData.totalsRow);
-    const totalsObj = isArrayTotals ? null : (tableData.totalsRow as Record<string, any>);
-    const totalRowCells = isArrayTotals
-      ? (tableData.totalsRow as any[]).map((cell, cIdx) => {
-          const colDef = tableData.columns[cIdx];
-          if (colDef?.type === 'currency' && typeof cell === 'number') {
-            return formatReportCurrency(cell, true);
-          }
-          return safePdfText(cell !== null && cell !== undefined ? String(cell) : '');
-        })
-      : tableData.columns.map((col, idx) => {
-          const val = totalsObj?.[col.id];
-          if (val === undefined || val === null || val === '') return idx === 0 && !payload.snapshot ? 'GRAND TOTAL' : '';
-          if (col.type === 'currency') return formatReportCurrency(parseNumericValue(val), true);
-          if (payload.snapshot && col.type === 'percentage' && typeof val === 'number') return formatReportPercentage(val);
-          return safePdfText(val);
-        });
+    const totals = tableData.totalsRow;
+    const totalRowCells = tableData.columns.map((col, idx) => formatCell(readReportCell(totals, col, idx), col, true));
+    if (!payload.snapshot && (!tableData.columns[0]?.type || tableData.columns[0]?.type === 'text') &&
+        totalRowCells[0] === '' && !Object.values(totals).some((value) => typeof value === 'string' && /total/i.test(value))) {
+      totalRowCells[0] = 'GRAND TOTAL';
+    }
 
     bodyRows.push(
       totalRowCells.map((content) => ({
@@ -527,8 +490,8 @@ async function renderPdfReport(
       : (custom?.zebraStriping === false ? {} : { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) }),
     margin: { top: marginTop, left: marginLeft, right: marginRight, bottom: marginBottom },
     showHead: custom?.repeatHeaders === false ? 'firstPage' : 'everyPage',
-    horizontalPageBreak: widthScale > 1 || wrapWideTable,
-    horizontalPageBreakRepeat: wrapWideTable ? 0 : undefined,
+    horizontalPageBreak: widthPlan.horizontalPageBreak,
+    horizontalPageBreakRepeat: widthPlan.repeatFirstColumn ? 0 : undefined,
     rowPageBreak: 'avoid',
     didDrawCell: (data: any) => {
       const { x, y, width, height } = data.cell;
@@ -579,7 +542,7 @@ async function renderPdfReport(
     });
   }
   if (contentClips) options.warnings?.push('Some cells extend outside the print area or are shortened. Adjust column widths, wrapping, or scaling.');
-  if (widthScale > 1) options.warnings?.push('The chosen scale may continue wide tables on additional pages.');
+  if (widthPlan.horizontalPageBreak) options.warnings?.push('Wide table continued on additional pages so all columns remain printable.');
 
   // 6. Signatories Block on Final Page
   const signatories = metadata.signatories || REPORT_THEME.defaultSignatories;
@@ -702,3 +665,4 @@ export async function downloadPdfReport(payload: UniversalReportPayload): Promis
   const safeName = sanitizeReportFilename(payload.filename, 'pdf');
   doc.save(safeName);
 }
+

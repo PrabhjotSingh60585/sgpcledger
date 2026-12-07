@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { reportNumericValue } from './report-column-layout';
 import {
   UniversalReportPayload,
   ExcelSheetDefinition,
@@ -6,7 +7,6 @@ import {
 import { REPORT_THEME } from './report-styles';
 import {
   formatReportDate,
-  parseNumericValue,
   sanitizeReportFilename,
 } from './report-formatters';
 
@@ -133,8 +133,8 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       if (rawVal == null || rawVal === '') {
         rowValues.push(null);
       } else if (col.type === 'currency' || col.type === 'number') {
-        const num = parseNumericValue(rawVal);
-        rowValues.push({ t: 'n', v: num });
+        const num = reportNumericValue(rawVal);
+        rowValues.push(num === undefined ? { t: 's', v: String(rawVal) } : { t: 'n', v: num });
       } else if (col.type === 'percentage' && typeof rawVal === 'number') {
         rowValues.push({ t: 'n', v: rawVal / 100, z: '0.00%' });
       } else if (col.type === 'date') {
@@ -161,7 +161,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
 
     columns.forEach((col, cIdx) => {
       const val = isArrayTotals ? totalsRow[cIdx] : totalsObj?.[col.id];
-      if (cIdx === 0 && (val === undefined || val === null || val === '')) {
+      if (cIdx === 0 && (!col.type || col.type === 'text') && (val === undefined || val === null || val === '')) {
         const hasLabel = (Array.isArray(totalsRow) ? totalsRow : Object.values(totalsRow))
           .some((value) => typeof value === 'string' && /total/i.test(value));
         totalRowValues.push(hasLabel ? '' : 'GRAND TOTAL');
@@ -175,7 +175,8 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       } else if (typeof val === 'string' && /total/i.test(val)) {
         totalRowValues.push(val);
       } else if (col.type === 'currency' || col.type === 'number') {
-        totalRowValues.push({ t: 'n', v: parseNumericValue(val) });
+        const num = reportNumericValue(val);
+        totalRowValues.push(num === undefined ? { t: 's', v: String(val) } : { t: 'n', v: num });
       } else if (col.type === 'percentage' && typeof val === 'number') {
         totalRowValues.push({ t: 'n', v: val / 100, z: '0.00%' });
       } else {
@@ -247,3 +248,4 @@ export function downloadExcelReport(payload: UniversalReportPayload): void {
   const safeFilename = sanitizeReportFilename(payload.filename, 'xlsx');
   XLSX.writeFile(wb, safeFilename);
 }
+

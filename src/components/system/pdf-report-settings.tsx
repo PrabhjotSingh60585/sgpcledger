@@ -47,9 +47,9 @@ function PdfSelect<T extends string>({ label, value, options, onChange }: {
   </PdfField>;
 }
 
-export function PdfCheck({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+export function PdfCheck({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
   return <label className="flex items-center gap-2 py-0.5 text-xs font-medium text-slate-700">
-    <input type="checkbox" checked={checked} className="h-3.5 w-3.5 accent-sky-700" onChange={(event) => onChange(event.target.checked)} />{label}
+    <input type="checkbox" checked={checked} disabled={disabled} className="h-3.5 w-3.5 accent-sky-700" onChange={(event) => onChange(event.target.checked)} />{label}
   </label>;
 }
 
@@ -62,12 +62,13 @@ function PdfSection({ title, children, defaultOpen = false }: { title: string; c
 }
 
 export function PdfReportSettings({
-  settings, columns, hideZeroBalance, hasAuthorizedQr, fallbackTitle, fallbackInstitution,
+  settings, columns, hideZeroBalance, hasAuthorizedQr, fallbackTitle, fallbackInstitution, lockedData = false,
   update, onColumns, onHideZeroBalance,
 }: {
   settings: Partial<PdfCustomSettings>;
   columns: CustomColumnConfig[];
   hideZeroBalance: boolean;
+  lockedData?: boolean;
   hasAuthorizedQr: boolean;
   fallbackTitle: string;
   fallbackInstitution: string;
@@ -77,7 +78,7 @@ export function PdfReportSettings({
 }) {
   const [dragged, setDragged] = React.useState<number | null>(null);
   const moveColumn = (from: number, to: number) => {
-    if (to < 0 || to >= columns.length || from === to) return;
+    if (lockedData || to < 0 || to >= columns.length || from === to) return;
     const next = [...columns];
     const [column] = next.splice(from, 1);
     next.splice(to, 0, column);
@@ -133,10 +134,10 @@ export function PdfReportSettings({
           onChange={(value) => update('tableBorderWidth', value)} />
       </div>
       <div className="grid gap-1">
-        <PdfCheck label="Wrap text" checked={settings.textWrap !== false} onChange={(value) => update('textWrap', value)} />
+        <PdfCheck label="Wrap full cell text (prevents truncation)" checked disabled onChange={() => {}} />
         <PdfCheck label="Repeat column headings" checked={settings.repeatHeaders !== false} onChange={(value) => update('repeatHeaders', value)} />
-        <PdfCheck label="Hide empty columns" checked={Boolean(settings.hideEmptyColumns)} onChange={(value) => update('hideEmptyColumns', value)} />
-        <PdfCheck label="Hide zero-balance rows" checked={hideZeroBalance} onChange={onHideZeroBalance} />
+        <PdfCheck label="Hide empty columns" checked={!lockedData && Boolean(settings.hideEmptyColumns)} disabled={lockedData} onChange={(value) => update('hideEmptyColumns', value)} />
+        <PdfCheck label="Hide zero-balance rows" checked={!lockedData && hideZeroBalance} disabled={lockedData} onChange={onHideZeroBalance} />
       </div>
       <div>
         <PdfField label="Break before data rows">
@@ -162,23 +163,24 @@ export function PdfReportSettings({
     </PdfSection>
     {columns.length > 0 && <PdfSection title="Columns">
       <div className="grid gap-2">
+        {lockedData && <p className="text-xs text-slate-600">All source columns and rows are preserved. To change the data, return to the report and adjust its filters. Width and alignment remain editable.</p>}
         {columns.map((column, index) => (
           <div key={column.id} className="border border-slate-200 bg-white px-2 py-1.5"
             onDragOver={(event) => { if (dragged !== null) event.preventDefault(); }}
             onDrop={(event) => { event.preventDefault(); if (dragged !== null) moveColumn(dragged, index); setDragged(null); }}>
             <div className="flex min-w-0 items-center gap-1">
-              <span className="cursor-grab text-slate-400" title="Drag to reorder" draggable
+              <span className="cursor-grab text-slate-400" title={lockedData ? "Source column order is fixed" : "Drag to reorder"} draggable={!lockedData}
                 onDragStart={(event) => { setDragged(index); event.dataTransfer.setData('text/plain', column.id); }}
                 onDragEnd={() => setDragged(null)}><GripVertical className="h-4 w-4" /></span>
               <label className="flex min-w-0 flex-1 items-center gap-1.5" title={column.customHeader}>
                 <input type="checkbox" className="accent-sky-700" checked={column.visible}
-                  disabled={column.visible && columns.filter((item) => item.visible).length === 1}
+                  disabled={lockedData || (column.visible && columns.filter((item) => item.visible).length === 1)}
                   onChange={(event) => changeColumn(index, { visible: event.target.checked })} />
-                <span className="truncate text-xs font-medium text-slate-800">{column.customHeader}</span>
+                <span className="break-words text-xs font-medium text-slate-800">{column.customHeader}</span>
               </label>
-              <button className={miniButton} type="button" disabled={index === 0} title="Move up"
+              <button className={miniButton} type="button" disabled={lockedData || index === 0} title="Move up"
                 aria-label={`Move ${column.customHeader} up`} onClick={() => moveColumn(index, index - 1)}><ArrowUp className="h-3.5 w-3.5" /></button>
-              <button className={miniButton} type="button" disabled={index === columns.length - 1} title="Move down"
+              <button className={miniButton} type="button" disabled={lockedData || index === columns.length - 1} title="Move down"
                 aria-label={`Move ${column.customHeader} down`} onClick={() => moveColumn(index, index + 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
             </div>
             {column.visible && <div className="mt-1 grid grid-cols-[1fr_5rem] gap-2">
@@ -241,3 +243,4 @@ export function PdfReportSettings({
     </PdfSection>
   </>;
 }
+

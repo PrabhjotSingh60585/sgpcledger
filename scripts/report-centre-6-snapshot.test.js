@@ -197,3 +197,38 @@ test('wide PDF carries columns beyond the first 100 and XLSX carries all 10,000 
   const secondSheet = XLSX.utils.sheet_to_json(book.workbook.Sheets.Wide, { header: 1 });
   assert.equal(secondSheet.at(-1)[100], 'CELL101');
 });
+
+
+test('legacy PDF and Excel preserve new fields, missing values, full descriptions and named column positions', async () => {
+  const source = {
+    filename: 'legacy-report',
+    orientation: 'landscape',
+    metadata: { title: 'Legacy completeness', pdfCustomization: { fontFamily: 'helvetica' } },
+    tableData: {
+      columns: [{ id: 'name', header: 'Name' }, { id: 'amount', header: 'Amount', type: 'currency' }, { id: 'notes', header: 'Notes' }],
+      rows: [['ROWONE', undefined, 'Long description with final marker ENDOFNOTE'], { name: 'ROWTWO', amount: 'Pending', notes: 'LASTNOTE' }],
+    },
+  };
+  const payload = applyPdfReportLayout(source, { orientation: 'auto', textWrap: false, columns: [
+    { id: 'amount', visible: true, order: 0, width: 22, align: 'right', customHeader: 'Amount' },
+    { id: 'name', visible: true, order: 1, width: 10, align: 'left', customHeader: 'Name' },
+  ] });
+  assert.equal(payload.orientation, 'auto');
+  assert.deepEqual(payload.tableData.columns.map(c => c.id), ['amount', 'name', 'notes']);
+  assert.deepEqual(payload.tableData.rows[0], [undefined, 'ROWONE', 'Long description with final marker ENDOFNOTE']);
+  const workbook = readWorkbook(payload);
+  assert.ok(workbook.rows.flat().includes('Pending'));
+  assert.ok(workbook.rows.flat().includes('LASTNOTE'));
+  const pdf = await readPdf(await buildPdfReportBytes(payload));
+  assert.match(pdf.pages.join(' '), /ENDOFNOTE/);
+  assert.match(pdf.pages.join(' '), /Pending/);
+  assert.match(pdf.pages.join(' '), /LASTNOTE/);
+});
+
+test('an absent declared source field is flagged rather than silently producing a blank column', async () => {
+  const { ledgerCode, ...incomplete } = fixtureRows[0];
+  const snapshot = await createSnapshot({ rows: [incomplete] });
+  assert.equal(snapshot.validationStatus, 'failed');
+  assert.ok(snapshot.warnings.some(warning => warning.includes('Ledger code')));
+  assert.equal(snapshot.rows[0].ledgerCode, null);
+});

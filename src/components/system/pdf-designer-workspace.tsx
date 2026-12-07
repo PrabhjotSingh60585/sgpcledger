@@ -11,6 +11,7 @@ import { DOCUMENT_WORKSPACE_COMMAND_EVENT, type DocumentWorkspaceCommandName, ty
 import type { ReportTemplatePatch } from '@/lib/report-designer/template-store';
 import type { CustomColumnConfig, PdfCustomSettings } from '@/lib/report-designer/template-types';
 import { buildPdfReport } from '@/lib/reporting/pdf-report-builder';
+import { resolveReportColumns } from '@/lib/reporting/report-column-layout';
 import { applyPdfReportLayout } from '@/lib/reporting/pdf-report-layout';
 import {
   applyPdfPageEdits, assemblePdfPages, listPdfPages, parsePdfPageRange, readPdfPageSource,
@@ -88,21 +89,15 @@ function formattingChanged(a: WorkspaceValue, b: WorkspaceValue) {
 }
 
 function getColumns(payload: PdfDesignerLaunchPayload, settings: Partial<PdfCustomSettings>): CustomColumnConfig[] {
-  const originals = payload.payload?.tableData.columns || [];
-  const saved = [...settings.columns || []].sort((a, b) => a.order - b.order);
-  const matching = saved.filter((field) => originals.some((column) => column.id === field.id));
-  const hasMatchingVisible = matching.some((field) => field.visible);
-  return [
-    ...matching.map((field) => ({ ...field, visible: field.visible || !hasMatchingVisible })),
-    ...originals.filter((column) => !matching.some((field) => field.id === column.id)).map((column) => ({
+  return resolveReportColumns(payload.payload?.tableData.columns || [], settings.columns, Boolean(payload.payload?.snapshot))
+    .map(({ column, visible }, order) => ({
       id: column.id,
       customHeader: column.header,
-      visible: !hasMatchingVisible,
+      visible,
       width: Number(column.width) || Math.max(column.type === 'currency' ? 22 : 8, column.header.length),
-      align: column.align || (column.type === 'currency' || column.type === 'number' ? 'right' : 'left') as CustomColumnConfig['align'],
-      order: 0,
-    })),
-  ].map((column, order) => ({ ...column, order }));
+      align: column.align || (column.type === 'currency' || column.type === 'number' ? 'right' : 'left'),
+      order,
+    }));
 }
 
 type BaseResult = { source: PdfPageSource; warnings: string[]; settings: WorkspaceValue['settings']; hideZeroBalance: boolean; copyLabel?: PdfCopyLabel };
@@ -541,7 +536,7 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {tab === 'layout' && payload.payload && <PdfReportSettings
-            settings={value.settings} columns={columns}
+            settings={value.settings} columns={columns} lockedData={Boolean(payload.payload.snapshot)}
             fallbackTitle={payload.payload.metadata.title} fallbackInstitution={payload.payload.metadata.branchName || ''}
             hasAuthorizedQr={Boolean(payload.payload.metadata.qrPayload)}
             hideZeroBalance={value.hideZeroBalance}
@@ -638,3 +633,4 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
     </footer>
   </div>;
 }
+

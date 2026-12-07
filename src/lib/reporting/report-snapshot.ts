@@ -112,7 +112,8 @@ export async function createReportSnapshot(input: SnapshotInput): Promise<Report
     if (search && !Object.values(row).some((value) => String(value ?? '').toLocaleLowerCase().includes(search))) return [];
     for (const column of columns) {
       const value = record[column.id];
-      if (row[column.id] === null && (column.aggregation || (value != null && value !== ''))) invalidColumns.add(column.header);
+      if (!Object.prototype.hasOwnProperty.call(record, column.id) ||
+          (row[column.id] === null && (column.aggregation || (value != null && value !== '')))) invalidColumns.add(column.header);
     }
     const ids = readRowSources(record);
     if (!ids.length) rowsWithoutSources += 1;
@@ -203,3 +204,4 @@ export function snapshotToReportPayload(
     },
   };
 }
+
