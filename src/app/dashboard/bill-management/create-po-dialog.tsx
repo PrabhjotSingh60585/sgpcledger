@@ -261,8 +261,10 @@ export function CreatePurchaseOrderDialog({
       // Run Intelligent Gurmukhi / Punjabi Requisition OCR & Signature Detector
       const ocrFormData = new FormData();
       ocrFormData.append('base64', dataUrl);
+      const idToken = await currentUser.getIdToken();
       const res = await fetch('/api/requisition-ocr', {
         method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}` },
         body: ocrFormData,
       });
 

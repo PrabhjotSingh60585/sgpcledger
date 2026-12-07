@@ -460,7 +460,7 @@ export function AddExpenseDialog() {
   // AI pass: OCR the attached bill and let the provider cascade fill the voucher line.
   const runAiBillScan = React.useCallback(async (image: Blob, index: number) => {
     try {
-      const { bill, providerUsed } = await scanBillImage(image, { branchCode: 'HQ' });
+      const { bill, providerUsed } = await scanBillImage(image, { branchCode: currentBranchId || currentUserProfile?.branchId || currentUser?.uid || 'HQ' });
       const current = form.getValues(`items.${index}`);
       const allParties = [...relevantParties, ...budgetHeads];
       const normalise = (value: string) =>

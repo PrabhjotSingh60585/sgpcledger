@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { createAICompletion } from '@/lib/ai/gateway.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -171,7 +171,7 @@ export async function POST(request: Request) {
   }
 
   const action = String(body.action || '').trim();
-  const apiKey = process.env.OPENAI_API_KEY;
+  const aiEnabled = process.env.AI_ENABLED === 'true';
 
   if (action === 'extract_questions') {
     const pages: TextbookPageInput[] = Array.isArray(body.pages) ? body.pages : [];
@@ -183,15 +183,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Provide extracted textbook pages.' }, { status: 400 });
     }
 
-    if (apiKey) {
+    if (aiEnabled) {
       try {
-        const openai = new OpenAI({ apiKey });
         const sample = pages
           .slice(0, 8)
           .map((p) => `[Page ${p.pageNumber}]\n${String(p.text || '').slice(0, 2200)}`)
           .join('\n\n');
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
+        const { response: completion, provider } = await createAICompletion({
+          task: 'exam_question_generation',
           response_format: { type: 'json_object' },
           messages: [
             {
@@ -208,10 +207,10 @@ export async function POST(request: Request) {
         });
         const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
         if (Array.isArray(parsed.questions) && parsed.questions.length) {
-          return NextResponse.json({ success: true, questions: parsed.questions, provider: 'openai' });
+          return NextResponse.json({ success: true, questions: parsed.questions, provider });
         }
       } catch (err) {
-        console.warn('[exam-ai] OpenAI extract fallback to deterministic parser:', err);
+        console.warn('[exam-ai] AI extract fallback to deterministic parser:', err instanceof Error ? err.name : 'UnknownError');
       }
     }
 
@@ -237,14 +236,13 @@ export async function POST(request: Request) {
 
     const matched = findBestMatchingPages(`${question} ${answer}`, pages, 3);
 
-    if (apiKey && matched.length > 0) {
+    if (aiEnabled && matched.length > 0) {
       try {
-        const openai = new OpenAI({ apiKey });
         const context = matched
           .map((m) => `[Textbook Page ${m.pageNumber}]\n${m.text.slice(0, 1800)}`)
           .join('\n\n');
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
+        const { response: completion, provider } = await createAICompletion({
+          task: 'exam_question_review',
           response_format: { type: 'json_object' },
           messages: [
             {
@@ -261,10 +259,10 @@ export async function POST(request: Request) {
         });
         const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
         if (parsed.suggestedQuestion) {
-          return NextResponse.json({ success: true, ...parsed, provider: 'openai' });
+          return NextResponse.json({ success: true, ...parsed, provider });
         }
       } catch (err) {
-        console.warn('[exam-ai] OpenAI correction fallback:', err);
+        console.warn('[exam-ai] AI correction fallback:', err instanceof Error ? err.name : 'UnknownError');
       }
     }
 
@@ -283,11 +281,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No questions supplied.' }, { status: 400 });
     }
 
-    if (apiKey) {
+    if (aiEnabled) {
       try {
-        const openai = new OpenAI({ apiKey });
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
+        const { response: completion, provider } = await createAICompletion({
+          task: 'exam_answer_key',
           response_format: { type: 'json_object' },
           messages: [
             {
@@ -306,10 +303,10 @@ export async function POST(request: Request) {
         });
         const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
         if (Array.isArray(parsed.entries)) {
-          return NextResponse.json({ success: true, entries: parsed.entries, provider: 'openai' });
+          return NextResponse.json({ success: true, entries: parsed.entries, provider });
         }
       } catch (err) {
-        console.warn('[exam-ai] OpenAI answer key fallback:', err);
+        console.warn('[exam-ai] AI answer key fallback:', err instanceof Error ? err.name : 'UnknownError');
       }
     }
 

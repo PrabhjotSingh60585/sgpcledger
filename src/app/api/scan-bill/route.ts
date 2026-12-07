@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SGPC_BUDGET_HEADS, findBudgetHead } from '@/lib/sgpc-budget-heads';
+import { getRequestPrincipal } from '@/lib/api-auth';
+import { createAICompletion } from '@/lib/ai/gateway.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -89,39 +91,6 @@ const PROMPTS: Record<DocumentType, string> = {
   letter: LETTER_PROMPT,
   payment: PAYMENT_PROMPT,
 };
-
-interface ScanProvider {
-  name: string;
-  url: string;
-  model: string;
-  getKey: () => string | undefined;
-  supportsJsonMode: boolean;
-}
-
-// Provider cascade: 1. Groq -> 2. Mistral -> 3. keyless fallback
-const PROVIDERS: ScanProvider[] = [
-  {
-    name: 'GroqCloud',
-    url: 'https://api.groq.com/openai/v1/chat/completions',
-    getKey: () => process.env.GROQ_API_KEY,
-    model: 'llama-3.3-70b-versatile',
-    supportsJsonMode: true,
-  },
-  {
-    name: 'MistralFree',
-    url: 'https://api.mistral.ai/v1/chat/completions',
-    getKey: () => process.env.MISTRAL_API_KEY,
-    model: 'mistral-small-latest',
-    supportsJsonMode: true,
-  },
-  {
-    name: 'PollinationsKeyless',
-    url: 'https://text.pollinations.ai/openai',
-    getKey: () => process.env.SCAN_BILL_KEYLESS_FALLBACK === 'false' ? undefined : 'free-unlimited-fallback',
-    model: 'openai',
-    supportsJsonMode: false,
-  },
-];
 
 interface ScannedBill {
   vendorName: string;
@@ -275,6 +244,11 @@ function parseDocumentType(value: unknown): DocumentType {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal || !principal.isManagement) {
+      return NextResponse.json({ error: 'An authenticated institutional account is required.' }, { status: 401 });
+    }
+
     const body = (await req.json().catch(() => ({}))) as {
       rawOcrText?: string;
       branchCode?: string;
@@ -287,73 +261,36 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'OCR text is empty or unreadable.' }, { status: 400 });
     }
 
-    const ocrText = rawOcrText.slice(0, MAX_OCR_CHARS);
-    let lastError: string | null = null;
-
-    for (const provider of PROVIDERS) {
-      const apiKey = provider.getKey();
-      if (!apiKey) continue;
-
-      try {
-        const response = await fetch(provider.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            model: provider.model,
-            temperature: 0.1,
-            ...(provider.supportsJsonMode ? { response_format: { type: 'json_object' } } : {}),
-            messages: [
-              { role: 'system', content: PROMPTS[documentType] },
-              {
-                role: 'user',
-                content: `Branch: ${body.branchCode || 'HQ'}\nDocument type: ${documentType}\nRaw OCR Text:\n${ocrText}`,
-              },
-            ],
-          }),
-        });
-
-        if (!response.ok) {
-          const errText = await response.text().catch(() => '');
-          throw new Error(`${provider.name} HTTP ${response.status}: ${errText.slice(0, 300)}`);
-        }
-
-        const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-        const content = data.choices?.[0]?.message?.content;
-        if (!content) throw new Error(`${provider.name} returned empty content`);
-
-        const parsed = parseModelJson(content);
-
-        if (documentType === 'bill') {
-          const bill = normalizeBill(parsed);
-          if (!bill.budgetHeadCode) {
-            throw new Error(`${provider.name} returned no allowed budget head`);
-          }
-          return NextResponse.json({ success: true, providerUsed: provider.name, documentType, data: bill });
-        }
-
-        if (documentType === 'receipt') {
-          return NextResponse.json({ success: true, providerUsed: provider.name, documentType, data: normalizeReceipt(parsed) });
-        }
-
-        if (documentType === 'payment') {
-          return NextResponse.json({ success: true, providerUsed: provider.name, documentType, data: normalizePayment(parsed) });
-        }
-
-        return NextResponse.json({ success: true, providerUsed: provider.name, documentType, data: normalizeLetter(parsed) });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.warn(`[SGPC-Router] ${provider.name} failed, switching to backup...`, message);
-        lastError = message;
-      }
+    const requestedBranch = toText(body.branchCode);
+    const principalBranch = toText(principal.branchId || principal.profile.branchId || principal.profile.branchCode);
+    if (principal.isBranch && requestedBranch && requestedBranch.toLowerCase() !== principalBranch.toLowerCase()) {
+      return NextResponse.json({ error: 'You can only process documents for your assigned branch.' }, { status: 403 });
     }
-
-    return NextResponse.json(
-      { error: 'All AI providers failed.', details: lastError },
-      { status: 502 },
-    );
+    const branchCode = principal.isBranch ? principalBranch : requestedBranch || principalBranch || 'HQ';
+    const ocrText = rawOcrText.slice(0, MAX_OCR_CHARS);
+    const { response, provider } = await createAICompletion({
+      task: `document_${documentType}`,
+      temperature: 0.1,
+      max_tokens: 2048,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: PROMPTS[documentType] },
+        { role: 'user', content: `Branch: ${branchCode}\nDocument type: ${documentType}\nRaw OCR Text:\n${ocrText}` },
+      ],
+    });
+    const content = response.choices[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) {
+      return NextResponse.json({ error: 'The configured AI provider returned no document fields.' }, { status: 502 });
+    }
+    const parsed = parseModelJson(content);
+    if (documentType === 'bill') {
+      const bill = normalizeBill(parsed);
+      if (!bill.budgetHeadCode) return NextResponse.json({ error: 'The scanned bill did not match an allowed budget head.' }, { status: 422 });
+      return NextResponse.json({ success: true, providerUsed: provider, documentType, data: bill });
+    }
+    if (documentType === 'receipt') return NextResponse.json({ success: true, providerUsed: provider, documentType, data: normalizeReceipt(parsed) });
+    if (documentType === 'payment') return NextResponse.json({ success: true, providerUsed: provider, documentType, data: normalizePayment(parsed) });
+    return NextResponse.json({ success: true, providerUsed: provider, documentType, data: normalizeLetter(parsed) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to scan document.';
     return NextResponse.json({ error: message }, { status: 500 });

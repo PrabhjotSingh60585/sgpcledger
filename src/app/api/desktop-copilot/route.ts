@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { createAICompletion } from '@/lib/ai/gateway.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,38 +77,35 @@ export async function POST(request: Request) {
     branchId: principal.branchId || context.branchId,
   });
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (apiKey) {
-    try {
-      const openai = new OpenAI({ apiKey });
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are SGPC Copilot for SGPC Ledger Desktop 5.0. Give concise, accurate guidance referencing only provided context and ERP workflows. Never claim to approve salaries, sanction advances, alter marks, or post journals yourself.',
-          },
-          {
-            role: 'user',
-            content: `Role: ${principal.role}, Branch: ${principal.branchId || context.branchId}\nLive metrics: ${JSON.stringify(context)}\nQuestion: ${query}`,
-          },
-        ],
-        temperature: 0.2,
+  try {
+    const { response, provider } = await createAICompletion({
+      task: 'desktop_copilot',
+      max_tokens: 700,
+      temperature: 0.2,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are SGPC Copilot for SGPC Ledger Desktop 5.0. Give concise, accurate guidance referencing only provided context and ERP workflows. Never claim to approve salaries, sanction advances, alter marks, or post journals yourself.',
+        },
+        {
+          role: 'user',
+          content: `Role: ${principal.role}, Branch: ${principal.branchId || context.branchId}\nLive metrics: ${JSON.stringify(context)}\nQuestion: ${query}`,
+        },
+      ],
+    });
+    const text = response.choices[0]?.message?.content?.trim();
+    if (text) {
+      return NextResponse.json({
+        success: true,
+        answer: text,
+        links: fallback.links,
+        advisoryOnly: true,
+        provider,
       });
-      const text = completion.choices[0]?.message?.content?.trim();
-      if (text) {
-        return NextResponse.json({
-          success: true,
-          answer: text,
-          links: fallback.links,
-          advisoryOnly: true,
-          provider: 'openai',
-        });
-      }
-    } catch {
-      // Fall back gracefully
     }
+  } catch {
+    // The deterministic answer remains available when hosted AI is unavailable.
   }
 
   return NextResponse.json({ success: true, ...fallback });

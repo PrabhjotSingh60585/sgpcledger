@@ -64,6 +64,7 @@ export interface ScanResult<T> {
 export interface ScanDocumentOptions {
   type?: ScanDocumentType;
   branchCode?: string;
+  idToken?: string;
   onProgress?: (update: BillScanProgress) => void;
   signal?: AbortSignal;
 }
@@ -74,7 +75,7 @@ export interface ScanDocumentOptions {
  * /api/scan-bill. Every extracted value is meant to be reviewed by a human.
  */
 export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions = {}): Promise<ScanResult<T>> {
-  const { type = 'bill', branchCode = 'HQ', onProgress, signal } = options;
+  const { type = 'bill', branchCode = 'HQ', idToken, onProgress, signal } = options;
 
   const Tesseract = (await import('tesseract.js')).default;
 
@@ -93,9 +94,13 @@ export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions 
 
   onProgress?.({ status: 'Mapping the extracted details…', progress: 100 });
 
+  const { auth } = await import('@/firebase/firebase');
+  const token = idToken || await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Sign in again before using document intelligence.');
+
   const response = await fetch('/api/scan-bill', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ rawOcrText: data.text, branchCode, documentType: type }),
     signal,
   });

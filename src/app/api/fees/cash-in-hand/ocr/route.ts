@@ -4,6 +4,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
+import { createAICompletion } from '@/lib/ai/gateway.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,6 @@ export async function POST(request: Request) {
   if (!(await hasCompletedAccountingTwoFactor(request, principal))) return fail('Complete two-factor verification.', 403);
   const db = getAdminDb();
   if (!db) return fail('Database unavailable.', 503);
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return fail('Written-approval OCR is not configured.', 503);
-
   let body: FormData;
   try { body = await request.formData(); } catch { return fail('Expected multipart form upload.'); }
   const handoverId = String(body.get('handoverId') || '').trim().slice(0, 200);
@@ -42,30 +40,25 @@ export async function POST(request: Request) {
   const dataUri = 'data:' + image.type + ';base64,' + bytes.toString('base64');
   let extraction: any;
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
-        temperature: 0,
-        max_tokens: 700,
-        messages: [
+    const { response } = await createAICompletion({
+      task: 'cash_custody_approval_ocr',
+      temperature: 0,
+      max_tokens: 700,
+      messages: [
           { role: 'system', content: 'Read the supplied institutional Principal letter as OCR evidence. Return ONLY a JSON object with keys principalApprovalDetected (boolean), extractedText (string), principalName (string), amount (number or null), documentDate (string or null), notes (string). Principal approval is true only when explicit approval to waive or condone delayed bank cash deposit is visible and a signature/endorsement is visible. Do not infer authenticity; human review is mandatory.' },
           { role: 'user', content: [
             { type: 'text', text: 'Cash handover ID: ' + handoverId + '. Staff: ' + handover.employeeName + '. Handover cash INR ' + handover.amount + '. Extract relevant approval only.' },
             { type: 'image_url', image_url: { url: dataUri } },
           ] },
-        ],
-      }),
+      ],
     });
-    if (!response.ok) throw new Error('OCR provider refused the document.');
-    const raw = await response.json();
-    const answer = String(raw.choices?.[0]?.message?.content || '');
+    const answer = String(response.choices?.[0]?.message?.content || '');
     const json = answer.match(/\{[\s\S]*\}/)?.[0];
     if (!json) throw new Error('OCR did not return readable text.');
     extraction = JSON.parse(json);
   } catch (error: any) {
-    return fail(error.message || 'Approval OCR failed, no waiver has been issued.', 502);
+    console.warn('[cash-in-hand OCR provider]', error instanceof Error ? error.name : 'UnknownError');
+    return fail('Approval OCR is unavailable; no waiver has been issued.', 503);
   }
 
   // Private storage: documents are never made publicly downloadable.

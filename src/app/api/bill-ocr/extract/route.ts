@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import OpenAI from 'openai';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasPermission } from '@/lib/permission-presets';
+import { createAICompletion } from '@/lib/ai/gateway.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -171,15 +171,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'The uploaded file content does not match its image type.' }, { status: 415 });
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: 'Automatic bill form reading is unavailable. Upload is blocked until OCR is configured.' }, { status: 503 });
-    }
-
     const dataUrl = `data:${file.type};base64,${bytes.toString('base64')}`;
-    const openai = new OpenAI({ apiKey });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+    const { response } = await createAICompletion({
+      task: 'bill_form_ocr',
       temperature: 0,
       max_tokens: 900,
       messages: [
