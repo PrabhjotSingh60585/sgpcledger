@@ -1,3 +1,5 @@
+import { getAdminRequestContext } from '@/lib/api-auth';
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextResponse } from 'next/server';
 import {
   setRuntimeSmtpConfig,
@@ -60,19 +62,13 @@ function getBiometricConfigPath(): string {
 }
 
 export async function GET(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
+  const caller = await getAdminRequestContext(req);
+  if (!caller || (!caller.isSuperAdmin && !caller.isDeveloper)) {
+    return NextResponse.json({ success: false, error: 'Verified Developer or Super Admin access required.' }, { status: caller ? 403 : 401 });
+  }
   try {
-    const { searchParams } = new URL(req.url);
-    const requesterEmail = searchParams.get('requesterEmail') || '';
-    const requesterRole = searchParams.get('requesterRole') || '';
-    const requesterUid = searchParams.get('requesterUid') || '';
-
-    if ((requesterEmail || requesterRole || requesterUid) && !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
-        { status: 403 }
-      );
-    }
-
     const creds = await getActiveSmtpCredentialsAsync();
     const adminDb = getAdminDb();
 
@@ -166,6 +162,12 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
+  const caller = await getAdminRequestContext(req);
+  if (!caller || (!caller.isSuperAdmin && !caller.isDeveloper)) {
+    return NextResponse.json({ success: false, error: 'Verified Developer or Super Admin access required.' }, { status: caller ? 403 : 401 });
+  }
   try {
     const rawText = await req.text();
     let body: any = {};
@@ -189,24 +191,6 @@ export async function POST(req: Request) {
     const vercelProjectId = body.vercelProjectId || body.VERCEL_PROJECT_ID || '';
     const vercelTeamId = body.vercelTeamId || body.VERCEL_TEAM_ID || '';
     const saveVercelTokenInCloud = body.saveVercelTokenInCloud !== false;
-    const requesterEmail = body.requesterEmail || body.currentUserEmail || '';
-    const requesterRole = body.requesterRole || body.currentUserRole || '';
-    const requesterUid = body.requesterUid || body.currentUserId || '';
-
-    // Strict Super Admin Access Control for Setup & Testing
-    if (
-      (requesterEmail || requesterRole || requesterUid) &&
-      !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
-        },
-        { status: 403 }
-      );
-    }
-
     // ACTION: TEST DISPATCH ONLY (Super Admin Exclusive)
     if (action === 'test_dispatch') {
       const target = (testRecipient || gmailUser || '').trim().toLowerCase();
@@ -285,7 +269,7 @@ export async function POST(req: Request) {
     const cleanFromEmail = (fromEmail || cleanUser).trim();
 
     if (!cleanUser || !cleanUser.includes('@')) {
-      console.warn('[Root SMTP]: Invalid email parsed. Received body keys:', Object.keys(body), 'rawText snippet:', rawText.substring(0, 100));
+      console.warn('[Root SMTP]: Invalid email parsed. Received body keys:', Object.keys(body));
       return NextResponse.json(
         { success: false, error: 'Please enter a valid Gmail / Institutional email address.', debugReceived: { keys: Object.keys(body), rawSnippet: rawText.substring(0, 60) } },
         { status: 400 }

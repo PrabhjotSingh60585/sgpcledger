@@ -7,9 +7,22 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get('state');
   const error = searchParams.get('error');
 
+  let desktop = false;
+  try {
+    desktop = JSON.parse(Buffer.from(String(state || '').split('.')[0], 'base64url').toString('utf8'))?.desktop === true;
+  } catch { /* malformed state is handled by the normal callback */ }
+  // The unverified desktop hint changes presentation only; token exchange still
+  // validates the signed state before reporting a successful connection.
+  const desktopResult = (success: boolean) => new NextResponse(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>SGPC Ledger Google connection</title><main style="font:18px system-ui;max-width:580px;margin:60px auto;padding:24px"><h1>' +
+    (success ? 'Google account connected' : 'Google connection not completed') +
+    '</h1><p>' + (success ? 'Return to SGPC Ledger Desktop. Your institutional connection will refresh when you return.' : 'Return to SGPC Ledger Desktop and retry the authorization. No success has been recorded.') +
+    '</p></main></html>', { status: success ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
+  );
   const baseUrl = new URL('/dashboard/communication', request.url);
 
   if (error) {
+    if (desktop) return desktopResult(false);
     let formsError = false;
     try {
       const encodedState = String(state || '').split('.')[0];
@@ -24,6 +37,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!code || !state) {
+    if (desktop) return desktopResult(false);
     baseUrl.searchParams.set('tab', 'gmail_settings');
     baseUrl.searchParams.set('status', 'error');
     baseUrl.searchParams.set('error_message', 'Missing OAuth authorization code or state.');
@@ -31,6 +45,7 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await exchangeCodeForTokens(code, state);
+  if (desktop) return desktopResult(result.success && Boolean(result.connection));
 
   if (result.success && result.connection?.lastAuthorizationPurpose === 'forms') {
     const formsUrl = new URL('/dashboard/surveys', request.url);

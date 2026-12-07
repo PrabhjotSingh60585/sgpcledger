@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getBranchGmailConnections,
@@ -9,6 +10,8 @@ import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || '';
@@ -35,6 +38,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     const { connectionId, action } = body;
@@ -67,6 +72,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const connectionId = searchParams.get('connectionId');

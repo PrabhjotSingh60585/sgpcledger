@@ -1,9 +1,12 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextResponse } from 'next/server';
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 import { getRequestPrincipal } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   try {
     const principal = await getRequestPrincipal(req);
     if (!principal) {

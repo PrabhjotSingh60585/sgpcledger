@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
@@ -11,6 +12,8 @@ const maxSize = 5 * 1024 * 1024;
 const cloudError = 'Google Sheets is unavailable. Check the institution’s Google connection and continue editing in Excel Workspace.';
 
 export async function GET(request: Request) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   const caller = await getAdminRequestContext(request);
   const query = new URL(request.url).searchParams;
   const branchId = query.get('branchId') || '';
@@ -30,6 +33,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   const caller = await getAdminRequestContext(request);
   if (!caller) return NextResponse.json({ error: 'Sign in to Ledger.' }, { status: 401 });
   if (Number(request.headers.get('content-length')) > maxSize + 16_384) {

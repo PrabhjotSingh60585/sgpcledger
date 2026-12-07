@@ -67,7 +67,8 @@ export function SmtpSuperControl() {
       if (currentUserRole) params.set('requesterRole', currentUserRole);
       if (currentUser?.uid) params.set('requesterUid', currentUser.uid);
 
-      const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
+      if (!currentUser) return;
+      const res = await fetch('/api/super-admin/smtp-root-control', { headers: { Authorization: 'Bearer ' + await currentUser.getIdToken() }, cache: 'no-store' });
       const rawText = await res.text();
       let data: any;
       try {
@@ -126,7 +127,7 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await currentUser?.getIdToken() },
         body: JSON.stringify({
           action: 'save_and_sync',
           gmailUser,
@@ -218,7 +219,7 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await currentUser?.getIdToken() },
         body: JSON.stringify({
           action: 'test_dispatch',
           gmailUser,
@@ -288,7 +289,7 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await currentUser?.getIdToken() },
         body: JSON.stringify({
           action: 'test_universal',
           testRecipient: target,

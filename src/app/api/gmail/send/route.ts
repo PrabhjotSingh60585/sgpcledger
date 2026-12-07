@@ -1,41 +1,26 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { sendGmailMessage } from '@/lib/gmail/gmail-communication-service';
-import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
+import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getBranchGmailConnections } from '@/lib/gmail/gmail-oauth-service';
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     let { connectionId, branchId, to, cc, bcc, subject, body: emailBody, attachments, threadId, inReplyTo } = body;
 
+    const targetBranch = String(branchId || 'central');
     const db = getAdminDb();
 
-    // Auto-resolve connectionId if not provided directly
+    // Resolve only a connection belonging to the caller's authorized branch.
     if (!connectionId) {
-      const targetBranch = branchId || 'central';
-      let connections = await getBranchGmailConnections(targetBranch);
-      if (connections.length === 0 && targetBranch !== 'all-branches') {
-        connections = await getBranchGmailConnections('all-branches');
-        if (connections.length === 0) {
-          connections = await getBranchGmailConnections('central');
-        }
-      }
-      if (connections.length === 0 && db) {
-        // Fallback: search for any active connected Gmail account
-        const snap = await db.collection('gmail_connections').where('status', '==', 'Connected').limit(1).get();
-        if (!snap.empty) {
-          connectionId = snap.docs[0].id;
-        } else {
-          // Check any doc in gmail_connections
-          const anySnap = await db.collection('gmail_connections').limit(1).get();
-          if (!anySnap.empty) {
-            connectionId = anySnap.docs[0].id;
-          }
-        }
-      } else if (connections.length > 0) {
-        connectionId = connections[0].id;
-      }
+      const principal = await authorizeGmailBranch(request, targetBranch);
+      if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Gmail send permission required.' }, { status: 403 });
+      const connections = await getBranchGmailConnections(targetBranch);
+      connectionId = connections.find(account => account.status === 'Connected' && account.scopes.includes('https://www.googleapis.com/auth/gmail.send'))?.id;
     }
 
     if (!to || !Array.isArray(to) || to.length === 0) {
@@ -78,43 +63,14 @@ export async function POST(request: NextRequest) {
     }
 
     const connection = db ? await db.collection('gmail_connections').doc(connectionId).get() : null;
-    if (!connection?.exists) {
-      try {
-        const smtpResult = await sendViaSmtp();
-        return NextResponse.json(smtpResult);
-      } catch (smtpErr: any) {
-        return NextResponse.json({ success: false, error: 'Gmail connection not found and SMTP fallback failed.' }, { status: 404 });
-      }
-    }
+    if (!connection?.exists) return NextResponse.json({ success: false, error: 'Gmail connection not found.' }, { status: 404 });
+    const principal = await authorizeGmailBranch(request, String(connection.data()?.branchId || ''));
+    if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Gmail send permission required.' }, { status: 403 });
 
-    try {
-      await authorizeGmailBranch(request, String(connection.data()?.branchId || ''));
-    } catch (_authErr) {
-      // If branch auth check fails on Gmail connection, proceed if user is logged in or fallback to SMTP
-    }
-
-    try {
-      const result = await sendGmailMessage(connectionId, {
-        to,
-        cc,
-        bcc,
-        subject,
-        body: emailBody,
-        attachments,
-        threadId,
-        inReplyTo,
-      });
-
-      if (result.success) {
-        return NextResponse.json(result);
-      }
-      // If sendGmailMessage returned an error, fallback to SMTP
-      const smtpResult = await sendViaSmtp();
-      return NextResponse.json(smtpResult);
-    } catch (_sendErr) {
-      const smtpResult = await sendViaSmtp();
-      return NextResponse.json(smtpResult);
-    }
+    const result = await sendGmailMessage(connectionId, {
+      to, cc, bcc, subject, body: emailBody, attachments, threadId, inReplyTo,
+    });
+    return NextResponse.json(result, { status: result.success ? 200 : 502 });
   } catch (err: any) {
     console.error('[API /api/gmail/send POST] Error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

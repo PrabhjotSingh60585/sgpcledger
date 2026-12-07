@@ -19,6 +19,13 @@ const crypto = require('crypto');
 const { execFileSync, execSync } = require('child_process');
 
 const rootDir = path.join(__dirname, '..');
+const smtpSourcePath = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
+if (fs.existsSync(smtpSourcePath)) {
+  const smtpSource = JSON.parse(fs.readFileSync(smtpSourcePath, 'utf8'));
+  if (smtpSource.user || smtpSource.pass || smtpSource.fromEmail) {
+    throw new Error('Refusing to package SMTP credentials or account data. Provision them on the hosted server and restore the empty SMTP template before building.');
+  }
+}
 const assetsDir = path.join(rootDir, 'assets');
 const otaStagingDir = path.join(rootDir, 'dist', 'ota-staging');
 const buildDir = path.join(rootDir, 'build');

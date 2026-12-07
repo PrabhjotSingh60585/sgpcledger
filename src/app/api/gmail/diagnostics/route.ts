@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
@@ -55,6 +56,8 @@ function failure(error: any) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json().catch(() => ({}));
     const params = new URLSearchParams();
@@ -74,6 +77,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     return await diagnosticResponse(request, searchParams);

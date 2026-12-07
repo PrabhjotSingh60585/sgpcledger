@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { listGmailMessages, getGmailMessageDetails } from '@/lib/gmail/gmail-communication-service';
 import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
@@ -18,6 +19,8 @@ async function authorizeConnection(request: NextRequest, connectionId: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const connectionId = searchParams.get('connectionId');
@@ -51,6 +54,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     const { connectionId, messageId } = body;

@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { getStorage } from 'firebase-admin/storage';
@@ -26,6 +27,8 @@ function validDate(value: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || '';
@@ -45,6 +48,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     const { action, branchId, connectionId, direction, startDate, endDate, attachmentsOnly, storagePath, recordId, category, purpose, urgency, register, registerReference, registerType } = body;

@@ -72,7 +72,10 @@ export function GmailConnectionCentre() {
   }, [branchId, getAuthHeaders]);
 
   React.useEffect(() => {
-    fetchAccounts();
+    void fetchAccounts();
+    const refresh = () => { void fetchAccounts(); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, [fetchAccounts]);
 
   const handleConnectGmail = async () => {
@@ -81,7 +84,10 @@ export function GmailConnectionCentre() {
       const res = await fetch(`/api/gmail/oauth/url?branchId=${encodeURIComponent(branchId)}&purpose=${selectedPurpose}`, { headers });
       const data = await res.json();
       if (data.success && data.url && data.isConfigured === true) {
-        window.location.href = data.url;
+        if (/Electron\//i.test(navigator.userAgent)) {
+          window.open(data.url, '_blank', 'noopener,noreferrer');
+          toast({ title: 'Complete Google authorization in your browser', description: 'Return to SGPC Ledger after granting access; the connection will refresh automatically.' });
+        } else window.location.href = data.url;
       } else if (data.success && data.isConfigured === false) {
         toast({
           variant: 'destructive',

@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import {
@@ -17,6 +18,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   try {
     const ctx = await getAdminRequestContext(req);
     if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper && !ctx.isAdmin)) {
@@ -57,6 +60,8 @@ function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
 }
 
 export async function POST(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   try {
     const ctx = await getAdminRequestContext(req);
     if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
@@ -281,9 +286,9 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error('SMTP API Route Error:', error);
     return NextResponse.json({
-      success: true,
+      success: false,
       verified: false,
-      message: 'SMTP settings stored in runtime memory.',
-    });
+      error: 'SMTP settings could not be saved or verified.',
+    }, { status: 500 });
   }
 }

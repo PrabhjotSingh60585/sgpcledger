@@ -39,7 +39,12 @@ export function GoogleFormsIntegrationCard() {
     }
   }, [authHeaders, branchId, currentUser]);
 
-  React.useEffect(() => { void refresh(); }, [refresh]);
+  React.useEffect(() => {
+    void refresh();
+    const onFocus = () => { setConnecting(false); void refresh(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refresh]);
 
   const connect = async () => {
     setConnecting(true);
@@ -52,7 +57,10 @@ export function GoogleFormsIntegrationCard() {
       if (!response.ok || !data.success || !data.url || !data.isConfigured) {
         throw new Error(data.error || 'Google OAuth is not configured for this deployment.');
       }
-      window.location.assign(data.url);
+      if (/Electron\//i.test(navigator.userAgent)) {
+        window.open(data.url, '_blank', 'noopener,noreferrer');
+        setConnecting(false);
+      } else window.location.assign(data.url);
     } catch (error: any) {
       setStatus(previous => ({ ...previous, error: error?.message || 'Could not start Google authorization.' }));
       setConnecting(false);

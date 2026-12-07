@@ -114,6 +114,7 @@ export function generateAuthUrl(params: {
   userName?: string;
   loginHint?: string;
   requestOrigin?: string;
+  desktop?: boolean;
 }): { url: string; state: string; isConfigured: boolean; error?: string } {
   const config = getOAuthConfig(params.requestOrigin);
 
@@ -148,6 +149,7 @@ export function generateAuthUrl(params: {
     userName: params.userName,
     redirectUri: config.redirectUri,
     timestamp: Date.now(),
+    desktop: params.desktop === true,
   };
 
   const stateSecret = getGmailOAuthStateSigningKey();

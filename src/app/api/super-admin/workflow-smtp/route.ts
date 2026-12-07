@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import {
@@ -12,6 +13,8 @@ import {
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 
 export async function GET(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   try {
     const ctx = await getAdminRequestContext(req);
     if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper && !ctx.isAdmin)) {
@@ -40,6 +43,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   try {
     const ctx = await getAdminRequestContext(req);
     if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
