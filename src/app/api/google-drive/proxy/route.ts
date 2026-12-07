@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -75,6 +76,8 @@ async function resolveScopedGoogleAuth(request: NextRequest): Promise<{
 }
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const scoped = await resolveScopedGoogleAuth(request);
     if (!scoped.ok) {
@@ -106,6 +109,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const scoped = await resolveScopedGoogleAuth(request);
     if (!scoped.ok) {
@@ -202,6 +207,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const scoped = await resolveScopedGoogleAuth(request);
     if (!scoped.ok) {

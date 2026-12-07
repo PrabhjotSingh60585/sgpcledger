@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { parseGoogleSheetUrl } from '@/lib/google-sheets-salary';
@@ -7,6 +8,8 @@ import { canManageDocumentTemplates } from '@/lib/server-document-workspace';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(req);
+  if (hosted) return hosted;
   const caller = await getAdminRequestContext(req);
   if (!caller) return NextResponse.json({ success: false, error: 'Sign in to Ledger.' }, { status: 401 });
   const body = await req.json().catch(() => null);

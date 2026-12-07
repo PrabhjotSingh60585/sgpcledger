@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -14,6 +15,8 @@ export const dynamic = 'force-dynamic';
  *    client uploads/listings use `/api/google-drive/proxy` server-side.
  */
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const authContext = await getAdminRequestContext(request);
     if (!authContext) {

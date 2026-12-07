@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAuthUrl, getBranchGmailConnections } from '@/lib/gmail/gmail-oauth-service';
 import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
@@ -6,6 +7,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || 'central';
@@ -30,6 +33,7 @@ export async function GET(request: NextRequest) {
       userId,
       loginHint: existingInstitutionalAccount?.email,
       requestOrigin: runtimeOrigin,
+      desktop: request.headers.get('x-sgpc-desktop-oauth') === '1',
     });
 
     return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured, error: result.error });

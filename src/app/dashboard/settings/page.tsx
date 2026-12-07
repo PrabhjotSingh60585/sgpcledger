@@ -1791,8 +1791,36 @@ function InstitutionalEmailSmtpCard() {
     error?: string | null;
   } | null>(null);
 
+  const desktopSmtpRequest = React.useCallback(async (body?: Record<string, unknown>) => {
+    if (!currentUser) throw new Error('Sign in again to manage the SMTP gateway.');
+    const res = await fetch('/api/settings/smtp', {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      cache: 'no-store',
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'SMTP service unavailable.');
+    return data;
+  }, [currentUser]);
+
   // Load current status on mount
   const loadStatus = React.useCallback(async () => {
+    if (/Electron\//i.test(navigator.userAgent)) {
+      try {
+        const result = await desktopSmtpRequest();
+        setIsConfigured(Boolean(result.isConfigured));
+        setAuthType(result.authType || 'none');
+        setActiveEmail(result.oauthEmail || result.gmailUser || '');
+        setSmtpHost(result.host || 'smtp.gmail.com');
+        setSmtpPort(result.port || 587);
+      } catch (_) {
+        setIsConfigured(false);
+        setAuthType('none');
+        setActiveEmail('');
+      }
+      return;
+    }
     // 1. Check server runtime via action or API
     try {
       const res = await getSmtpStatusAction();
@@ -1860,7 +1888,7 @@ function InstitutionalEmailSmtpCard() {
         }
       } catch (_) {}
     }
-  }, [db, gmailUser]);
+  }, [db, gmailUser, desktopSmtpRequest]);
 
   React.useEffect(() => {
     loadStatus();
@@ -1870,6 +1898,12 @@ function InstitutionalEmailSmtpCard() {
   // Disconnect Google OAuth
   const handleDisconnectOAuth = async () => {
     try {
+      if (/Electron\//i.test(navigator.userAgent)) {
+        await desktopSmtpRequest({ action: 'disconnect_oauth' });
+        await loadStatus();
+        toast({ title: 'SMTP OAuth disconnected' });
+        return;
+      }
       if (db) {
         try {
           await deleteDoc(doc(db, 'system_settings', 'admin_gmail_oauth'));
@@ -1927,6 +1961,17 @@ function InstitutionalEmailSmtpCard() {
 
     setIsSaving(true);
     let dbSaved = false;
+    if (/Electron\//i.test(navigator.userAgent)) {
+      try {
+        const result = await desktopSmtpRequest({ gmailUser: cleanUser, appPassword: cleanPass, smtpHost, smtpPort: Number(smtpPort) || 587 });
+        setAppPassword('');
+        toast({ title: result.verified ? 'SMTP verified' : 'SMTP saved, verification pending', description: result.message });
+        await loadStatus();
+      } catch (error: any) {
+        toast({ variant: 'destructive', title: 'SMTP save failed', description: error.message });
+      } finally { setIsSaving(false); }
+      return;
+    }
     try {
       if (db) {
         try {
@@ -2055,11 +2100,10 @@ function InstitutionalEmailSmtpCard() {
       // Use server-side hardcoded credentials — no user input needed
       let res: any = null;
       try {
-        res = await testEmailDispatchAction({
-          toEmail: cleanTo,
-        });
+        res = /Electron\//i.test(navigator.userAgent) ? await desktopSmtpRequest({ action: 'test', toEmail: cleanTo }) : await testEmailDispatchAction({ toEmail: cleanTo });
       } catch (actionErr: any) {
         console.warn('[Server Action Test Notice]:', actionErr?.message);
+        if (/Electron\//i.test(navigator.userAgent)) throw actionErr;
         // Fallback to REST API route
         try {
           res = await fetch('/api/settings/smtp', {
@@ -2119,12 +2163,10 @@ function InstitutionalEmailSmtpCard() {
     try {
       let res: any = null;
       try {
-        res = await testUniversalSmtpAction({
-          targetEmail: 'babaajapalsingh@gmail.com',
-          mode: 'demo',
-        });
+        res = /Electron\//i.test(navigator.userAgent) ? await desktopSmtpRequest({ action: 'test_universal', toEmail: 'babaajapalsingh@gmail.com' }) : await testUniversalSmtpAction({ targetEmail: 'babaajapalsingh@gmail.com', mode: 'demo' });
       } catch (actionErr: any) {
         console.warn('[Universal Test Server Action Warning]:', actionErr?.message);
+        if (/Electron\//i.test(navigator.userAgent)) throw actionErr;
         // Fallback to REST API route if Server Action failed or was redacted
         try {
           res = await fetch('/api/settings/smtp', {

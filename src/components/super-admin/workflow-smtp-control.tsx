@@ -36,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
 import {
@@ -88,6 +89,11 @@ export interface WorkflowEmailLog {
 export function WorkflowSmtpControl() {
   const { isPunjabi } = useLanguage();
   const { toast } = useToast();
+  const { currentUser } = useData();
+  const authHeaders = async () => {
+    if (!currentUser) throw new Error('Sign in again to manage workflow SMTP.');
+    return { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
+  };
 
   const [loading, setLoading] = useState(true);
   const [globalSmtpEnabled, setGlobalSmtpEnabled] = useState(true);
@@ -122,7 +128,7 @@ export function WorkflowSmtpControl() {
   const fetchSettings = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/super-admin/workflow-smtp');
+      const res = await fetch('/api/super-admin/workflow-smtp', { headers: await authHeaders(), cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setGlobalSmtpEnabled(data.globalSmtpEnabled !== false);
@@ -153,9 +159,7 @@ export function WorkflowSmtpControl() {
     }
   };
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
+  useEffect(() => { if (currentUser) void fetchSettings(); }, [currentUser]);
 
   const handleSelectTemplate = (tmpl: WorkflowSmtpTemplate) => {
     setSelectedTemplateId(tmpl.id);
@@ -169,7 +173,7 @@ export function WorkflowSmtpControl() {
     try {
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'toggle_global_smtp',
           payload: { enabled: val },
@@ -195,7 +199,7 @@ export function WorkflowSmtpControl() {
     try {
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'toggle_template',
           payload: { templateId, enabled },
@@ -230,7 +234,7 @@ export function WorkflowSmtpControl() {
 
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'save_template',
           payload: {
@@ -268,7 +272,7 @@ export function WorkflowSmtpControl() {
     try {
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'reset_template',
           payload: { templateId: selectedTemplateId },
@@ -299,7 +303,7 @@ export function WorkflowSmtpControl() {
     try {
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'test_template',
           payload: {
@@ -346,7 +350,7 @@ export function WorkflowSmtpControl() {
     try {
       const res = await fetch('/api/super-admin/workflow-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: 'edit_and_dispatch',
           payload: {

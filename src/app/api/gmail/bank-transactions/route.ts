@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { getBranchBankAlerts } from '@/lib/gmail/gmail-bank-transaction-service';
 import { approveAndPostBankAlertJV, getBankReconciliationStatement } from '@/lib/gmail/bank-reconciliation-service';
@@ -17,6 +18,8 @@ function validDate(value: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || undefined;
@@ -51,6 +54,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     const action = body.action as string | undefined;

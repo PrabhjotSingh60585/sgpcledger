@@ -76,12 +76,17 @@ export function SmtpQuickConfigDialog({
     try {
       let res: any = null;
       try {
-        res = await testEmailDispatchAction({ toEmail: cleanTo });
-      } catch (_) {
+        if (/Electron\//i.test(navigator.userAgent)) {
+          if (!currentUser) throw new Error('Sign in again to test SMTP.');
+          const response = await fetch('/api/settings/smtp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await currentUser.getIdToken() }, body: JSON.stringify({ action: 'test', toEmail: cleanTo }) });
+          res = await response.json();
+        } else res = await testEmailDispatchAction({ toEmail: cleanTo });
+      } catch (error: any) {
+        if (/Electron\//i.test(navigator.userAgent)) throw error;
         try {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(currentUser ? { Authorization: 'Bearer ' + await currentUser.getIdToken() } : {}) },
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then((r) => r.json());
         } catch (apiErr: any) {
@@ -123,7 +128,7 @@ export function SmtpQuickConfigDialog({
               variant="outline"
               className="px-3 py-1 font-mono text-[10px] font-black uppercase rounded-full border bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
             >
-              🟢 Live SMTP Active
+              SMTP Gateway
             </Badge>
           </div>
           <div>
@@ -131,7 +136,7 @@ export function SmtpQuickConfigDialog({
               Email Gateway
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground font-medium mt-1 leading-relaxed">
-              Institutional SMTP is permanently configured. Use the test below to verify live delivery.
+              Use the test below to check whether the institutional mail gateway can deliver live email.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -140,11 +145,11 @@ export function SmtpQuickConfigDialog({
         <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
           <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span className="text-xs font-black uppercase tracking-wider">Permanent Configuration Active</span>
+            <span className="text-xs font-black uppercase tracking-wider">Configured Gateway (verify delivery)</span>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Mail className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-mono font-bold">babaajapalsingh@gmail.com</span>
+            <span className="font-mono font-bold">Institutional sender</span>
           </div>
           <div className="text-[11px] text-muted-foreground">
             smtp.gmail.com · Port 587 (STARTTLS)

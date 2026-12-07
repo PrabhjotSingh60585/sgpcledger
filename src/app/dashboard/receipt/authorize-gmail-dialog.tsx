@@ -61,6 +61,13 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
 
   const handleConnect = async (mode: 'popup' | 'redirect' = 'popup') => {
     if (!auth) return;
+    if (/Electron\//i.test(navigator.userAgent)) {
+      // Legacy Firebase popup changes the ERP login and is blocked by Electron.
+      // Use the shared, refresh-token based institutional connection instead.
+      onOpenChange(false);
+      window.location.assign('/dashboard/communication?tab=gmail_settings');
+      return;
+    }
     
     const provider = new GoogleAuthProvider();
     // Request required scopes for institutional ledger communication, bank receipt matching, drive and calendar

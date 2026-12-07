@@ -58,6 +58,18 @@ let lastDiagnosticsSnapshot = null;
 const CURRENT_BUILD_NUMBER = '2026.12.05-D601';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
+// Google must authorize in the system browser, never in Electron's embedded renderer.
+function isApprovedGoogleOAuthUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    if (url.origin !== 'https://accounts.google.com' || !['/o/oauth2/v2/auth', '/o/oauth2/auth'].includes(url.pathname) || url.username || url.password) return false;
+    const redirect = new URL(url.searchParams.get('redirect_uri') || '');
+    return APPROVED_PUBLIC_URLS.has(redirect.origin) && redirect.pathname === '/api/gmail/oauth/callback'
+      && !redirect.username && !redirect.password && !redirect.search && !redirect.hash
+      && url.searchParams.get('response_type') === 'code' && Boolean(url.searchParams.get('state'));
+  } catch (_) { return false; }
+}
+
 // Credentials that must be supplied by the institution via .env.local. They are
 // deliberately never embedded in source; populated by loadEnvironmentVariables().
 let missingRuntimeCredentials = [];
@@ -257,6 +269,7 @@ function applyAutoFullScreenForUrl(rawUrl) {
 function loadEnvironmentVariables() {
   const userDataDir = app.getPath('userData');
   process.env.SGPC_USER_DATA_DIR = userDataDir;
+  process.env.SGPC_DESKTOP_GOOGLE_BROKER = '1';
   // The Next.js engine is started via process.chdir(.next/standalone), so
   // process.cwd() inside the app is NOT the application root. Publish the real
   // root so src/lib/runtime-credentials.ts can still find the bundled
@@ -3079,7 +3092,7 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const parsed = new URL(url);
-      if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+      if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`) || isApprovedGoogleOAuthUrl(url)) {
         shell.openExternal(url);
       }
     } catch (_) { }
@@ -3190,7 +3203,7 @@ function createWindow() {
         parsed.hostname === 'localhost';
       if (!isLocal) {
         event.preventDefault();
-        if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+        if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`) || isApprovedGoogleOAuthUrl(url)) {
           shell.openExternal(url);
         }
       }
@@ -3953,7 +3966,10 @@ ipcMain.handle('desktop:open-workspace-window', async (event, routePath) => {
       webSecurity: true,
     },
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isApprovedGoogleOAuthUrl(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.setMenuBarVisibility(false);
   secondaryWindows.add(win);
   win.on('closed', () => secondaryWindows.delete(win));

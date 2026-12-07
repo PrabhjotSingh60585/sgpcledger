@@ -38,7 +38,7 @@ export function GoogleIntegrationsSuite() {
   const { isPunjabi } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { currentBranchId, currentUserProfile } = useData();
+  const { currentBranchId, currentUserProfile, currentUser } = useData();
   
   const initialTab = searchParams.get('tab') || 'dashboard';
   const [activeTab, setActiveTab] = React.useState<string>(initialTab);
@@ -57,9 +57,11 @@ export function GoogleIntegrationsSuite() {
     // Check real connectivity
     const checkServices = async () => {
       try {
-        const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`);
+        if (!currentUser) return;
+        const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers: { Authorization: 'Bearer ' + await currentUser.getIdToken() }, cache: 'no-store' });
         const data = await res.json();
-        const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
+        if (!res.ok || !data.success) throw new Error(data.error || 'Google service unavailable');
+        const accounts = Array.isArray(data?.accounts) ? data.accounts.filter((a: any) => a.status === 'Connected' && a.hasRefreshToken) : [];
         const hasGmail = accounts.length > 0;
         const gmailAcc = hasGmail ? accounts[0].emailAddress || accounts[0].email : 'Not connected';
         const grantedScopes: string[] = accounts.flatMap((a: any) => Array.isArray(a.scopes) ? a.scopes : []);
@@ -111,8 +113,11 @@ export function GoogleIntegrationsSuite() {
         }));
       }
     };
-    checkServices();
-  }, [branchId]);
+    void checkServices();
+    const onFocus = () => { void checkServices(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [branchId, currentUser]);
 
   React.useEffect(() => {
     const tab = searchParams.get('tab');

@@ -1,3 +1,4 @@
+import { forwardDesktopGoogleRequest } from '@/lib/desktop-google-broker';
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 import { createGoogleFormForSurvey } from '@/lib/google-forms/google-forms-service';
@@ -7,6 +8,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const hosted = await forwardDesktopGoogleRequest(request);
+  if (hosted) return hosted;
   try {
     const body = await request.json();
     const branchId = String(body?.branchId || 'central');
