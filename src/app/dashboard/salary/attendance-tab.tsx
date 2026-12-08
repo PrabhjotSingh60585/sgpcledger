@@ -109,6 +109,7 @@ import ShiftsTab from './shifts-tab';
 import ApplyShiftsTab from './apply-shifts-tab';
 import { LeaveHubClient } from '@/app/dashboard/leaves/leave-hub-client';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
+import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 
 async function getBiometricAuthHeaders(
   user: { getIdToken: () => Promise<string> } | null,
@@ -235,6 +236,17 @@ function BiometricUploadCard({
   const [auditStatusFilter, setAuditStatusFilter] = React.useState<'all' | 'matched' | 'unmatched' | 'has_absent'>('all');
   const [isUpdatingSingleEmp, setIsUpdatingSingleEmp] = React.useState<string | null>(null);
   const [savedEmpIds, setSavedEmpIds] = React.useState<Set<string>>(new Set());
+  const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    const locked = new Set<string>();
+    (salaries || []).forEach((s) => {
+      if (s.month === month && s.year === year && s.isLocked && s.employeeId) {
+        locked.add(s.employeeId);
+      }
+    });
+    setLockedEmpIds(locked);
+  }, [salaries, month, year]);
   const [expandAllDays, setExpandAllDays] = React.useState<boolean>(false);
   const auditScrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -585,7 +597,7 @@ function BiometricUploadCard({
       deductions: salaryDeductions as any,
       status: existingSalary?.status || 'draft',
       createdBy: existingSalary?.createdBy || currentUser?.uid || 'system',
-      isLocked: existingSalary?.isLocked || false,
+      isLocked: true,
       description: `Institutional Attendance Audit (${payableDays}/${totalDays} days, ₹${netSalary.toLocaleString('en-IN')})`,
     };
 
@@ -671,10 +683,11 @@ function BiometricUploadCard({
       await setDoc(doc(firestore, 'salaries', sid), draftSalary, { merge: true });
 
       setSavedEmpIds((prev) => new Set(prev).add(empId));
+      setLockedEmpIds((prev) => new Set(prev).add(empId));
 
       toast({
         title: 'Attendance & Salary Updated 🟢',
-        description: `Saved attendance & draft salary for ${summary.employee.name} (${summary.payableDays}/${summary.totalDays} payable days, ₹${(draftSalary.netSalary || 0).toLocaleString('en-IN')}).`,
+        description: `Saved and locked attendance & draft salary for ${summary.employee.name} (${summary.payableDays}/${summary.totalDays} payable days, ₹${(draftSalary.netSalary || 0).toLocaleString('en-IN')}).`,
       });
     } catch (err: any) {
       toast({
@@ -684,6 +697,45 @@ function BiometricUploadCard({
       });
     } finally {
       setIsUpdatingSingleEmp(null);
+    }
+  };
+
+  const handleUnlockSingleStaff = async (empId: string, empName: string) => {
+    const existingSalary = salaries.find(
+      (s) => s.employeeId === empId && s.month === month && s.year === year
+    );
+    if (existingSalary?.status === 'approved') {
+      toast({
+        variant: 'destructive',
+        title: 'Salary Already Approved',
+        description: 'Approved salary records cannot be unlocked from the Attendance Matrix.',
+      });
+      return;
+    }
+    try {
+      if (firestore && existingSalary?.id) {
+        await setDoc(doc(firestore, 'salaries', existingSalary.id), { isLocked: false }, { merge: true });
+      }
+      setLockedEmpIds((prev) => {
+        const next = new Set(prev);
+        next.delete(empId);
+        return next;
+      });
+      setSavedEmpIds((prev) => {
+        const next = new Set(prev);
+        next.delete(empId);
+        return next;
+      });
+      toast({
+        title: 'Attendance Unlocked',
+        description: `${empName} is unlocked for attendance editing.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Unlock Failed',
+        description: err?.message || 'Could not unlock attendance record.',
+      });
     }
   };
 
@@ -1645,12 +1697,13 @@ function BiometricUploadCard({
 
     staffList.forEach((emp: any, i) => {
       const r = i + 2;
+      const contractEnd = getEmployeeServiceEndDate(emp);
       const rowData: any[] = [
         emp.biometricId || emp.id || `EMP${i + 1}`,
         emp.name,
         emp.designation || 'Staff',
         getGroupName ? getGroupName(emp.groupId) : 'General',
-        emp.contractType || 'Regular',
+        contractEnd ? `${emp.contractType || 'Regular'} (Ends ${contractEnd})` : (emp.contractType || 'Regular'),
       ];
 
       for (let d = 1; d <= totalDays; d++) {
@@ -2460,6 +2513,9 @@ function BiometricUploadCard({
                           const emp = summary.employee;
                           const isExpanded = expandAllDays || expandedEmployeeId === emp.id;
                           const isSaved = savedEmpIds.has(emp.id);
+                          const existingSalaryRow = salaries.find((s) => s.employeeId === emp.id && s.month === month && s.year === year);
+                          const isRowLocked = lockedEmpIds.has(emp.id) || Boolean(existingSalaryRow?.isLocked);
+                          const contractEndLabel = getEmployeeServiceEndDate(emp);
 
                           return (
                             <React.Fragment key={emp.id}>
@@ -2480,6 +2536,16 @@ function BiometricUploadCard({
                                   {!summary.isMatched && (
                                     <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 border-rose-300 text-rose-700 bg-rose-50">
                                       Unmatched
+                                    </Badge>
+                                  )}
+                                  {contractEndLabel && (
+                                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-300 text-amber-800 bg-amber-50">
+                                      Contract Ends: {contractEndLabel}
+                                    </Badge>
+                                  )}
+                                  {isRowLocked && (
+                                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-slate-300 text-slate-700 bg-slate-100 gap-0.5">
+                                      <Lock className="h-2.5 w-2.5" /> Locked
                                     </Badge>
                                   )}
                                 </div>
@@ -2504,23 +2570,38 @@ function BiometricUploadCard({
                                     size="sm"
                                     className={cn(
                                       "h-7 text-[10px] font-black uppercase rounded-lg gap-1 transition-all",
-                                      isSaved
+                                      isSaved || isRowLocked
                                         ? "bg-emerald-600 hover:bg-emerald-700 text-white"
                                         : "bg-slate-900 hover:bg-slate-800 text-white"
                                     )}
-                                    disabled={isUpdatingSingleEmp === emp.id || isCommitting}
+                                    disabled={isUpdatingSingleEmp === emp.id || isCommitting || isRowLocked}
                                     onClick={() => handleUpdateSingleStaff(summary)}
-                                    title={`Update attendance & draft salary for ${emp.name}`}
+                                    title={isRowLocked ? 'Row is locked. Click Unlock to edit.' : `Update attendance & draft salary for ${emp.name}`}
                                   >
                                     {isUpdatingSingleEmp === emp.id ? (
                                       <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : isRowLocked ? (
+                                      <Lock className="h-3 w-3" />
                                     ) : isSaved ? (
                                       <Check className="h-3 w-3" />
                                     ) : (
                                       <Save className="h-3 w-3" />
                                     )}
-                                    {isSaved ? 'Saved' : 'Update'}
+                                    {isRowLocked ? 'Locked' : isSaved ? 'Saved' : 'Update'}
                                   </Button>
+
+                                  {isRowLocked && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[10px] font-black uppercase rounded-lg gap-1 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                      onClick={() => handleUnlockSingleStaff(emp.id, emp.name)}
+                                      title={`Unlock ${emp.name} attendance`}
+                                    >
+                                      <Unlock className="h-3 w-3" />
+                                      Unlock
+                                    </Button>
+                                  )}
 
                                   <Button
                                     variant="outline"
@@ -2550,6 +2631,7 @@ function BiometricUploadCard({
                                         <Input
                                           type="number"
                                           min="0"
+                                          disabled={isRowLocked}
                                           value={summary.breakDays || 0}
                                           onChange={(e) => handleUpdateAuditBreakDays(emp.id, Number(e.target.value))}
                                           className="h-7 w-16 text-center font-bold text-xs bg-white rounded-lg border-indigo-200"
@@ -2558,13 +2640,13 @@ function BiometricUploadCard({
                                           size="sm"
                                           className={cn(
                                             "h-7 text-[10px] font-black uppercase rounded-lg gap-1",
-                                            isSaved ? "bg-emerald-600 text-white" : "bg-primary text-white"
+                                            isSaved || isRowLocked ? "bg-emerald-600 text-white" : "bg-primary text-white"
                                           )}
-                                          disabled={isUpdatingSingleEmp === emp.id}
+                                          disabled={isUpdatingSingleEmp === emp.id || isRowLocked}
                                           onClick={() => handleUpdateSingleStaff(summary)}
                                         >
-                                          {isUpdatingSingleEmp === emp.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                                          {isSaved ? 'Saved' : 'Save'}
+                                          {isUpdatingSingleEmp === emp.id ? <Loader2 className="h-3 w-3 animate-spin" /> : isRowLocked ? <Lock className="h-3 w-3" /> : <Save className="h-3 w-3" />}
+                                          {isRowLocked ? 'Locked' : isSaved ? 'Saved' : 'Save'}
                                         </Button>
                                       </div>
                                     </div>
@@ -2574,8 +2656,11 @@ function BiometricUploadCard({
                                         return (
                                           <div
                                             key={d}
-                                            onClick={() => handleToggleAuditDayStatus(emp.id, d)}
-                                            className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all select-none group"
+                                            onClick={() => { if (!isRowLocked) handleToggleAuditDayStatus(emp.id, d); }}
+                                            className={cn(
+                                              "p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center select-none group",
+                                              isRowLocked ? "opacity-70 cursor-not-allowed" : "cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all"
+                                            )}
                                             title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
                                           >
                                             <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
@@ -3272,9 +3357,16 @@ function UnmappedBiometricTab() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px]">
-                              {emp.contractType || 'Regular'}
-                            </Badge>
+                            <div className="flex flex-col items-start gap-1">
+                              <Badge variant="outline" className="text-[10px]">
+                                {emp.contractType || 'Regular'}
+                              </Badge>
+                              {getEmployeeServiceEndDate(emp) && (
+                                <span className="text-[10px] font-semibold text-amber-700">
+                                  Ends: {getEmployeeServiceEndDate(emp)}
+                                </span>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right">
                             <Button

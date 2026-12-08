@@ -63,6 +63,7 @@ import {
   RotateCcw,
   Settings2,
   Lock,
+  Unlock,
   Fingerprint,
   Calendar,
   Clock,
@@ -77,6 +78,7 @@ import {
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
+import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 
 function AttendanceSpreadsheetSideRibbon({
   totalRows,
@@ -194,6 +196,7 @@ export interface SheetRowData {
   designation: string;
   groupName: string;
   contractType: string;
+  contractEndDate?: string;
   calculationSource: 'Fixed' | 'Daily Wage' | 'Monthly Rent';
   baseAmount: number;
   salaryStructureId?: string;
@@ -350,6 +353,19 @@ export function AttendanceSpreadsheetDialog({
   // Grid Data State
   const [rows, setRows] = React.useState<SheetRowData[]>([]);
   const [isSyncingToApp, setIsSyncingToApp] = React.useState(false);
+  const [isSheetLocked, setIsSheetLocked] = React.useState(false);
+  const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    const locked = new Set<string>();
+    (salaries || []).forEach((s) => {
+      if (s.month === month && s.year === year && s.isLocked && s.employeeId) {
+        locked.add(s.employeeId);
+      }
+    });
+    setLockedEmpIds(locked);
+    setIsSheetLocked(locked.size > 0);
+  }, [salaries, month, year]);
 
   // Salary Formula Engine Settings (Statutory EPF 12% / ESI 0.75%)
   const [formulaSettings, setFormulaSettings] = React.useState<SalaryFormulaSettings>(defaultFormulaSettings);
@@ -547,6 +563,7 @@ export function AttendanceSpreadsheetDialog({
         designation: emp.designation || 'Staff',
         groupName: getGroupName ? getGroupName(emp.groupId) : 'General',
         contractType: emp.contractType || 'Regular',
+        contractEndDate: getEmployeeServiceEndDate(emp),
         calculationSource: (emp.calculationSource as any) || 'Fixed',
         baseAmount: Number(existingSalary?.baseAmount ?? emp.amount ?? 0),
         salaryStructureId: emp.salaryStructureId,
@@ -1482,7 +1499,7 @@ export function AttendanceSpreadsheetDialog({
         r.name,
         r.designation,
         r.groupName,
-        r.contractType,
+        r.contractEndDate ? `${r.contractType} (Ends ${r.contractEndDate})` : r.contractType,
       ];
 
       // Day 1 to Day N
@@ -1819,16 +1836,19 @@ export function AttendanceSpreadsheetDialog({
           deductions: salaryDeductions as any,
           status: existingSalary?.status || 'draft',
           createdBy: existingSalary?.createdBy || currentUser.uid,
-          isLocked: existingSalary?.isLocked || false,
+          isLocked: true,
           description: `Individual attendance updated (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay)${targetRow.overrides ? ' [Overrides Active]' : ''}`,
         };
 
         await setDoc(docRef, draftSalary, { merge: true });
       }
 
+      setLockedEmpIds((prev) => new Set(prev).add(targetRow.employeeId));
+      setIsSheetLocked(true);
+
       toast({
         title: 'Individual Attendance Record Updated! 🟢',
-        description: `Updated attendance record and draft salary for ${targetRow.name} (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay).`,
+        description: `Updated & locked attendance record and draft salary for ${targetRow.name} (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay).`,
       });
       return true;
     } catch (err: any) {
@@ -1948,7 +1968,7 @@ export function AttendanceSpreadsheetDialog({
           deductions: salaryDeductions as any,
           status: existingSalary?.status || 'draft',
           createdBy: existingSalary?.createdBy || currentUser.uid,
-          isLocked: existingSalary?.isLocked || false,
+          isLocked: true,
           description: `Updated directly from In-App Spreadsheet (EPF @ 24%, ${row.payableDays} payable days, ₹${row.netSalary.toLocaleString('en-IN')} net pay)${row.overrides ? ' [Component Overrides Applied]' : ''}`,
         };
 
@@ -1957,9 +1977,14 @@ export function AttendanceSpreadsheetDialog({
 
       await batch.commit();
 
+      const nextLocked = new Set(lockedEmpIds);
+      calculatedRows.forEach((r) => nextLocked.add(r.employeeId));
+      setLockedEmpIds(nextLocked);
+      setIsSheetLocked(true);
+
       toast({
         title: 'Attendance Pushed to Salary Desk',
-        description: `Updated ${calculatedRows.length - protectedSalaryCount} draft payroll records. ${protectedSalaryCount} approved/locked records were protected from changes. Final approval remains in Salary Desk.`,
+        description: `Updated & locked ${calculatedRows.length - protectedSalaryCount} draft payroll records. ${protectedSalaryCount} approved/locked records were protected from changes. Final approval remains in Salary Desk.`,
       });
 
       if (onSyncComplete) onSyncComplete();
@@ -1971,6 +1996,51 @@ export function AttendanceSpreadsheetDialog({
       });
     } finally {
       setIsSyncingToApp(false);
+    }
+  };
+
+  const handleUnlockSheet = async (targetEmployeeId?: string) => {
+    try {
+      if (firestore) {
+        const targets = (salaries || []).filter(
+          (s) =>
+            s.month === month &&
+            s.year === year &&
+            s.isLocked &&
+            s.status !== 'approved' &&
+            (!targetEmployeeId || s.employeeId === targetEmployeeId)
+        );
+        if (targets.length > 0) {
+          const batch = writeBatch(firestore);
+          targets.forEach((s) => {
+            batch.set(doc(firestore, 'salaries', s.id), { isLocked: false }, { merge: true });
+          });
+          await batch.commit();
+        }
+      }
+      if (targetEmployeeId) {
+        setLockedEmpIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetEmployeeId);
+          setIsSheetLocked(next.size > 0);
+          return next;
+        });
+      } else {
+        setLockedEmpIds(new Set());
+        setIsSheetLocked(false);
+      }
+      toast({
+        title: 'Attendance Matrix Unlocked',
+        description: targetEmployeeId
+          ? 'Employee attendance record unlocked for editing.'
+          : 'Attendance matrix unlocked for editing.',
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Unlock Failed',
+        description: err?.message || 'Could not unlock attendance records.',
+      });
     }
   };
 
@@ -2223,15 +2293,32 @@ export function AttendanceSpreadsheetDialog({
             </div>
 
             {/* Controlled hand-off: attendance calculations become Salary Desk drafts, never approvals. */}
+            {isSheetLocked && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleUnlockSheet()}
+                className="h-10 px-4 rounded-2xl font-black text-xs uppercase tracking-wider border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 gap-1.5"
+                title="Unlock Attendance Matrix for editing"
+              >
+                <Unlock className="h-4 w-4" />
+                Unlock
+              </Button>
+            )}
             <Button
               onClick={handleUpdateAppDirectlyFromSheet}
-              disabled={isSyncingToApp}
+              disabled={isSyncingToApp || isSheetLocked}
               className="h-10 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-200 gap-2 transition-all active:scale-95"
             >
               {isSyncingToApp ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin mr-1" />
                   Pushing to Salary Desk...
+                </>
+              ) : isSheetLocked ? (
+                <>
+                  <Lock className="h-4 w-4 text-emerald-200" />
+                  Locked (Sent to Salary)
                 </>
               ) : (
                 <>
@@ -3686,9 +3773,20 @@ export function AttendanceSpreadsheetDialog({
                     </Button>
 
                     {/* Save reviewed attendance and expose it to the salary report. */}
+                    {lockedEmpIds.has(currentIndivRow.employeeId) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => handleUnlockSheet(currentIndivRow.employeeId)}
+                        className="h-10 px-4 rounded-xl font-black text-xs border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 gap-1.5"
+                      >
+                        <Unlock className="h-4 w-4" /> Unlock
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={isUpdatingIndividual || lockedEmpIds.has(currentIndivRow.employeeId)}
                       onClick={async () => {
                         await handleUpdateSingleIndividualAttendance(currentIndivRow.employeeId);
                       }}
@@ -3699,13 +3797,18 @@ export function AttendanceSpreadsheetDialog({
                     {/* Save this employee's edited attendance */}
                     <Button
                       onClick={() => handleUpdateSingleIndividualAttendance(currentIndivRow.employeeId)}
-                      disabled={isUpdatingIndividual}
+                      disabled={isUpdatingIndividual || lockedEmpIds.has(currentIndivRow.employeeId)}
                       className="h-10 px-5 rounded-xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md hover:shadow-emerald-200 gap-1.5 transition-all"
                     >
                       {isUpdatingIndividual ? (
                         <>
                           <RefreshCw className="h-4 w-4 animate-spin mr-1" />
                           Saving Attendance...
+                        </>
+                      ) : lockedEmpIds.has(currentIndivRow.employeeId) ? (
+                        <>
+                          <Lock className="h-4 w-4" />
+                          Locked
                         </>
                       ) : (
                         <>

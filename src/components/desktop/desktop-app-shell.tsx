@@ -1055,30 +1055,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         })}
         <button
           type="button"
-          title="Desktop Properties & Settings (F12)"
-          aria-label="Desktop Properties and Settings"
-          data-desktop-settings
-          onClick={() => setPrefsOpen(true)}
-          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-white/20 bg-white/5 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
-        >
-          <Settings className="h-3.5 w-3.5 text-[#D4A843]" />
-          <span className="hidden lg:inline">Settings</span>
-        </button>
-        <button
-          type="button"
-          title="More desktop commands"
-          aria-label="More desktop commands"
-          aria-haspopup="dialog"
-          aria-expanded={workspaceCommandsOpen}
-          data-desktop-more
-          onClick={() => openCommandPanel('file')}
-          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[#D4A843]/60 bg-[#173B66] px-2.5 text-xs font-semibold text-[#F8D26A] transition-colors hover:border-[#F8D26A] hover:bg-[#234D7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
-        >
-          <span className="rounded bg-[#D4A843] px-1 font-mono text-[10px] font-black text-[#102D50]">…</span>
-          More
-        </button>
-        <button
-          type="button"
           title="Go To / Search anything... (Ctrl+K)"
           aria-label="Go To / Search anything"
           aria-keyshortcuts="Control+K"

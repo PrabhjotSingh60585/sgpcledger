@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
+import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -72,7 +73,7 @@ function parseRecordYearMonth(dateStr: string): { year: number; month: number } 
         if (!isNaN(d.getTime())) {
             return { year: d.getFullYear(), month: d.getMonth() + 1 };
         }
-    } catch (_) {}
+    } catch (_) { }
     return null;
 }
 
@@ -144,7 +145,7 @@ const parseTime = (timeStr: string | undefined): Date | null => {
     const match = timeStr.match(timeRegex);
     if (!match) {
         const [h, m] = timeStr.split(':').map(Number);
-        if(!isNaN(h) && !isNaN(m)) {
+        if (!isNaN(h) && !isNaN(m)) {
             const d = new Date();
             d.setHours(h, m, 0, 0);
             return d;
@@ -187,7 +188,7 @@ const formatTimeValue = (timeStr: any): string => {
         }
         const parsedDate = parseISO(String(timeStr));
         if (isValid(parsedDate)) return format(parsedDate, 'HH:mm');
-    } catch (e) {}
+    } catch (e) { }
     return String(timeStr);
 };
 
@@ -196,66 +197,66 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
     const [open, setOpen] = React.useState(false);
     const { toast } = useToast();
     const [search, setSearch] = React.useState('');
-  
+
     const matchingEmployees = React.useMemo(() => {
         if (!open) return [];
         const q = search.toLowerCase() || nameFromFile.toLowerCase();
         return employees.filter(emp => emp.name.toLowerCase().includes(q) || (emp.srNo && String(emp.srNo).includes(q)));
     }, [open, search, nameFromFile, employees]);
-  
+
     const handleLink = async (employeeId: string) => {
-      try {
-          await updateEmployee(employeeId, { biometricId });
-          toast({ title: "Success", description: `Machine ID ${biometricId} mapped to staff member.`});
-          setOpen(false);
-      } catch (e) { toast({ variant: 'destructive', title: 'Error' }); }
+        try {
+            await updateEmployee(employeeId, { biometricId });
+            toast({ title: "Success", description: `Machine ID ${biometricId} mapped to staff member.` });
+            setOpen(false);
+        } catch (e) { toast({ variant: 'destructive', title: 'Error' }); }
     };
-  
+
     return (
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <button type="button" className="h-8 rounded-xl font-black text-xs uppercase gap-2 border border-primary/20 text-primary hover:bg-primary/5 flex items-center px-4">
-            <LinkIcon className="mr-1.5 h-3 w-3" /> Link Identity
-          </button>
-        </DialogTrigger>
-        <DialogContent className="rounded-[2.5rem] border-none shadow-2xl max-w-md text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-black">Identity Mapping</DialogTitle>
-            <DialogDescription className="font-medium">Mapping machine record <b>'{nameFromFile}'</b> (ID: {biometricId})</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <Input placeholder="Search staff by name or SR..." value={search} onChange={e => setSearch(e.target.value)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />
-            <ScrollArea className="h-80 pr-2">
-                <div className="space-y-3">
-                    {matchingEmployees.length > 0 ? (
-                    matchingEmployees.map(emp => (
-                        <div key={emp.id} className="flex justify-between items-center p-4 bg-muted/20 border-2 border-dashed rounded-2xl hover:bg-primary/5 transition-colors">
-                        <div>
-                            <p className="font-black text-sm uppercase tracking-tight">{emp.name}</p>
-                            <p className="text-xs uppercase font-black text-muted-foreground/60">{emp.srNo} • {emp.designation}</p>
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <button type="button" className="h-8 rounded-xl font-black text-xs uppercase gap-2 border border-primary/20 text-primary hover:bg-primary/5 flex items-center px-4">
+                    <LinkIcon className="mr-1.5 h-3 w-3" /> Link Identity
+                </button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] border-none shadow-2xl max-w-md text-slate-900">
+                <DialogHeader>
+                    <DialogTitle className="text-xl font-black">Identity Mapping</DialogTitle>
+                    <DialogDescription className="font-medium">Mapping machine record <b>'{nameFromFile}'</b> (ID: {biometricId})</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                    <Input placeholder="Search staff by name or SR..." value={search} onChange={e => setSearch(e.target.value)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />
+                    <ScrollArea className="h-80 pr-2">
+                        <div className="space-y-3">
+                            {matchingEmployees.length > 0 ? (
+                                matchingEmployees.map(emp => (
+                                    <div key={emp.id} className="flex justify-between items-center p-4 bg-muted/20 border-2 border-dashed rounded-2xl hover:bg-primary/5 transition-colors">
+                                        <div>
+                                            <p className="font-black text-sm uppercase tracking-tight">{emp.name}</p>
+                                            <p className="text-xs uppercase font-black text-muted-foreground/60">{emp.srNo} • {emp.designation}</p>
+                                        </div>
+                                        <Button size="sm" className="rounded-xl font-black text-xs uppercase h-8 shadow-md" onClick={() => handleLink(emp.id)}>Link</Button>
+                                    </div>
+                                ))
+                            ) : <div className="py-10 text-center opacity-40"><Search className="h-8 w-8 mx-auto mb-2" /><p className="text-xs font-black uppercase">No staff found</p></div>}
                         </div>
-                        <Button size="sm" className="rounded-xl font-black text-xs uppercase h-8 shadow-md" onClick={() => handleLink(emp.id)}>Link</Button>
-                        </div>
-                    ))
-                    ) : <div className="py-10 text-center opacity-40"><Search className="h-8 w-8 mx-auto mb-2" /><p className="text-xs font-black uppercase">No staff found</p></div>}
+                    </ScrollArea>
                 </div>
-            </ScrollArea>
-          </div>
-        </DialogContent>
-      </Dialog>
+            </DialogContent>
+        </Dialog>
     );
 }
 
-function ConfirmAttendanceDialog({ 
-    employee, month, year, biometricRecords, holidays, salaries, onConfirm 
-}: { 
+function ConfirmAttendanceDialog({
+    employee, month, year, biometricRecords, holidays, salaries, onConfirm
+}: {
     employee: Employee; month: number; year: number; biometricRecords: BiometricRecord[]; holidays: string[]; salaries: Salary[]; onConfirm: (cl: number, lwp: number) => Promise<void>;
 }) {
     const [open, setOpen] = React.useState(false);
     const [isProcessing, setIsProcessing] = React.useState(false);
     const [onDuty, setOnDuty] = React.useState(0);
     const { toast } = useToast();
-    
+
     const stats = React.useMemo(() => {
         const totalDays = new Date(year, month, 0).getDate();
         let absents = 0;
@@ -298,7 +299,7 @@ function ConfirmAttendanceDialog({
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Full Absents</span><span className="font-black text-red-600">{stats.absents} days</span></div>
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Half Days</span><span className="font-black text-amber-600">{stats.halfDays} ({stats.halfDays * 0.5} day ded.)</span></div>
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Auto On-Duty</span><span className="font-black text-sky-600">{stats.autoOnDuty} days</span></div>
-            <div><span className="text-xs uppercase font-bold text-muted-foreground block">CL / ML allowance</span><span className="font-black text-slate-700">Set in the attendance matrix</span></div>
+                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">CL / ML allowance</span><span className="font-black text-slate-700">Set in the attendance matrix</span></div>
                     </div>
                     <div className="grid gap-2"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Additional Manual On-Duty/Compensated Days</Label><Input type="number" value={onDuty} onChange={e => setOnDuty(Number(e.target.value))} className="h-12 rounded-2xl bg-muted/50 border-none font-black text-xl text-center shadow-inner" /></div>
                     <div className="grid grid-cols-2 gap-4 text-slate-900">
@@ -312,7 +313,7 @@ function ConfirmAttendanceDialog({
     );
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -321,7 +322,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
     const orderedDays = effectiveReverseOrder ? [...daysArray].reverse() : daysArray;
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
-    
+
     const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
     const [breakDays, setBreakDays] = React.useState(Number(salaryRecord?.breakDays || 0));
     const [isSavingAttendance, setIsSavingAttendance] = React.useState(false);
@@ -338,7 +339,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     };
 
     let pCount = 0, hdCount = 0, odCount = 0, hCount = 0, wCount = 0, workMins = 0, lateMins = 0, overMins = 0;
-    
+
     const employeeShift = employee ? shifts.find(s => s.id === employee.shiftId) : null;
     const shiftStart = employeeShift ? parseTime(employeeShift.timing.split('-')[0]) : parseTime('9:00 AM');
     const shiftEnd = employeeShift ? parseTime(employeeShift.timing.split('-')[1]) : parseTime('4:00 PM');
@@ -356,12 +357,12 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         const isH = (holidays?.holidays || []).includes(dateStr);
         const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
         let s = dayOverrides[day] || 'A';
-        
+
         if (!dayOverrides[day]) {
-            if (isW) { 
-                s = 'WO'; 
-            } else if (isH) { 
-                s = 'H'; 
+            if (isW) {
+                s = 'WO';
+            } else if (isH) {
+                s = 'H';
             } else if (record) {
                 if (record.isOnDuty || record.status === 'OD') {
                     s = 'OD';
@@ -404,17 +405,17 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                 if (duration > shiftDuration) overMins += (duration - shiftDuration);
             }
         }
-        return { 
+        return {
             day,
             dateStr,
-            inTime: inT, 
-            outTime: outT, 
-            workingHrs: durT, 
-            overTimeHrs: ovT, 
-            status: s, 
-            isLate, 
-            lateMinutes, 
-            shift: isW ? "OFF" : (employee ? getShiftName(employee.shiftId) : '---') 
+            inTime: inT,
+            outTime: outT,
+            workingHrs: durT,
+            overTimeHrs: ovT,
+            status: s,
+            isLate,
+            lateMinutes,
+            shift: isW ? "OFF" : (employee ? getShiftName(employee.shiftId) : '---')
         };
     });
 
@@ -463,7 +464,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             setIsSavingAttendance(false);
         }
     };
-    
+
     return (
         <Card className={cn("mb-10 overflow-hidden border-2 shadow-xl rounded-[2.5rem] bg-white text-slate-900", !employee && 'border-destructive/30 bg-destructive/5')}>
             <div className="p-8 border-b-2 border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-6 text-slate-900">
@@ -492,16 +493,16 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-11 gap-3 text-slate-900">
                     {[
-                        { label: 'Present', val: pCount, color: 'text-green-600' }, 
+                        { label: 'Present', val: pCount, color: 'text-green-600' },
                         { label: 'Half Day', val: hdCount, color: 'text-amber-600' },
                         { label: 'On Duty', val: odCount, color: 'text-sky-600' },
-                        { label: 'HL', val: hCount, color: 'text-blue-600' }, 
+                        { label: 'HL', val: hCount, color: 'text-blue-600' },
                         { label: 'WO', val: wCount, color: 'text-indigo-600' },
                         { label: 'Absent / LWP', val: matrixLwp, color: 'text-red-600' },
-                        { label: 'Leave', val: cl + ml, color: 'text-orange-600' }, 
+                        { label: 'Leave', val: cl + ml, color: 'text-orange-600' },
                         { label: 'PaidDays', val: paidDays, color: 'text-primary' },
-                        { label: 'LateHrs', val: formatDuration(lateMins), color: 'text-slate-500' }, 
-                        { label: 'WorkHrs', val: formatDuration(workMins), color: 'text-slate-900' }, 
+                        { label: 'LateHrs', val: formatDuration(lateMins), color: 'text-slate-500' },
+                        { label: 'WorkHrs', val: formatDuration(workMins), color: 'text-slate-900' },
                         { label: 'OvTim', val: formatDuration(overMins), color: 'text-amber-600' },
                     ].map(stat => (
                         <div key={stat.label} className="flex flex-col items-center p-3 rounded-2xl bg-muted/30 min-w-[65px] border shadow-inner">
@@ -562,14 +563,14 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                         </button>
                                                     ) : row.label === 'Arrived Time' ? (
                                                         isLateComer ? (
-                                                            <span 
+                                                            <span
                                                                 title={`Late arrival: ${val} (Shift start: ${employeeShift?.timing ? employeeShift.timing.split('-')[0] : '9:00 AM'}, late by ${Math.round(dayInfo.lateMinutes)} mins)`}
                                                                 className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full border-2 border-red-500 bg-red-100 text-red-700 font-black ring-1 ring-red-400 shadow-xs text-xs"
                                                             >
                                                                 {val}
                                                             </span>
                                                         ) : isHalfDay ? (
-                                                            <span 
+                                                            <span
                                                                 title="Half Day Arrival"
                                                                 className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
@@ -582,7 +583,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                         )
                                                     ) : row.label === 'Dept. Time' ? (
                                                         isHalfDay ? (
-                                                            <span 
+                                                            <span
                                                                 title="Half Day Departure"
                                                                 className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
@@ -595,7 +596,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                         )
                                                     ) : row.label === 'Working Hrs.' ? (
                                                         isHalfDay ? (
-                                                            <span 
+                                                            <span
                                                                 title="Half Day Working Hours"
                                                                 className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
@@ -696,7 +697,7 @@ export default function DetailedAttendanceReport({
     };
 
     const [startMonth, setStartMonth] = React.useState<number>(getInitialMonth);
-    const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
+    const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1);
     const [year, setYear] = React.useState<number>(getInitialYear);
     const [groupFilter, setGroupFilter] = React.useState('all');
     const [searchEmp, setSearchEmp] = React.useState('');
@@ -733,7 +734,7 @@ export default function DetailedAttendanceReport({
         if (typeof window !== 'undefined') {
             try {
                 localStorage.setItem('sgpc_selected_attendance_month', String(newMonth));
-            } catch (_) {}
+            } catch (_) { }
         }
     };
 
@@ -742,7 +743,7 @@ export default function DetailedAttendanceReport({
         if (typeof window !== 'undefined') {
             try {
                 localStorage.setItem('sgpc_selected_attendance_year', String(newYear));
-            } catch (_) {}
+            } catch (_) { }
         }
     };
 
@@ -835,18 +836,18 @@ export default function DetailedAttendanceReport({
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
         if (searchEmp.trim()) {
             const q = searchEmp.toLowerCase().trim();
-            filtered = filtered.filter(e => 
-                e.name.toLowerCase().includes(q) || 
+            filtered = filtered.filter(e =>
+                e.name.toLowerCase().includes(q) ||
                 (e.srNo && String(e.srNo).includes(q)) ||
                 (e.biometricId && String(e.biometricId).toLowerCase().includes(q))
             );
         }
-        return filtered.sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
+        return filtered.sort((a, b) => (a.srNo || 9999) - (b.srNo || 9999));
     }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
 
     const machineDataGrouped = React.useMemo(() => {
         const data: BiometricRecord[] = [...(biometricData?.data || [])];
-        
+
         // 1. Incorporate any fresh records from the currently active parsed file or live pull
         if (latestParseResult?.records && latestParseResult.records.length > 0) {
             latestParseResult.records.forEach((r) => {
@@ -863,9 +864,9 @@ export default function DetailedAttendanceReport({
         if (typeof window !== 'undefined') {
             try {
                 const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-                const cached = localStorage.getItem(`sgpc_biometric_data_${branchParam}`) || 
-                               localStorage.getItem('sgpc_biometric_data_latest') ||
-                               localStorage.getItem('sgpc_latest_attendance_records');
+                const cached = localStorage.getItem(`sgpc_biometric_data_${branchParam}`) ||
+                    localStorage.getItem('sgpc_biometric_data_latest') ||
+                    localStorage.getItem('sgpc_latest_attendance_records');
                 if (cached) {
                     const parsed = JSON.parse(cached);
                     if (Array.isArray(parsed)) {
@@ -877,7 +878,7 @@ export default function DetailedAttendanceReport({
                         });
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
 
         // Load branch time limit policy from cache if available
@@ -886,7 +887,7 @@ export default function DetailedAttendanceReport({
             const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
             const cached = localStorage.getItem(`sgpc_time_limits_${branchParam}`);
             if (cached) branchTimeLimits = JSON.parse(cached);
-        } catch (_) {}
+        } catch (_) { }
 
         // Merge in live punches if not already in Firestore
         if (livePunches.length > 0) {
@@ -913,7 +914,7 @@ export default function DetailedAttendanceReport({
                     // Evaluate status according to branch time limits
                     let status = 'P';
                     let isHalfDay = false;
-                    
+
                     if (branchTimeLimits?.enforceTimeLimits) {
                         const inMins = timeStringToMinutes(firstIn);
                         const outMins = timeStringToMinutes(lastOut);
@@ -953,15 +954,15 @@ export default function DetailedAttendanceReport({
             });
         }
 
-        const filtered = data.filter(r => { 
+        const filtered = data.filter(r => {
             const parsed = parseRecordYearMonth(r.date);
             return parsed !== null && parsed.year === year && parsed.month === activeMonth;
         });
 
         const grouped: Record<string, BiometricRecord[]> = {};
-        filtered.forEach(r => { 
-            const id = String(r.employeeId || ''); 
-            if (!grouped[id]) grouped[id] = []; 
+        filtered.forEach(r => {
+            const id = String(r.employeeId || '');
+            if (!grouped[id]) grouped[id] = [];
             if (!grouped[id].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
                 grouped[id].push(r);
             }
@@ -1167,7 +1168,9 @@ export default function DetailedAttendanceReport({
             const breakDays = Number(existing?.breakDays || 0);
             const payableDays = Math.max(0, totalDays - lwp - breakDays);
             const dailyColumns = records.flatMap(record => [record.status, record.inTime, record.outTime]);
-            summaryRows.push([emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId), emp.designation || '', emp.contractType || 'Regular', counts('P'), counts('HD'), counts('OD'), counts('WO'), counts('H'), clCount, mlCount, lwp, breakDays, payableDays, `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`, totalLate, totalOvertime, ...dailyColumns]);
+            const contractEnd = getEmployeeServiceEndDate(emp);
+            const contractLabel = contractEnd ? `${emp.contractType || 'Regular'} (Ends ${contractEnd})` : (emp.contractType || 'Regular');
+            summaryRows.push([emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId), emp.designation || '', contractLabel, counts('P'), counts('HD'), counts('OD'), counts('WO'), counts('H'), clCount, mlCount, lwp, breakDays, payableDays, `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`, totalLate, totalOvertime, ...dailyColumns]);
         }
         const summaryHeaders: any[] = ['SR No', 'Employee', 'Biometric ID', 'Department', 'Designation', 'Contract', 'Present', 'Half Days', 'On Duty', 'Week Off', 'Holidays', 'CL', 'ML', 'LWP', 'Break Days', 'Payable Days', 'Worked Time', 'Late Minutes', 'Overtime Minutes'];
         for (let day = 1; day <= totalDays; day++) summaryHeaders.push(`D${String(day).padStart(2, '0')} Status`, `D${String(day).padStart(2, '0')} In`, `D${String(day).padStart(2, '0')} Out`);
@@ -1304,14 +1307,14 @@ export default function DetailedAttendanceReport({
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                        <Button 
-                            variant="outline" 
+                        <Button
+                            variant="outline"
                             size="sm"
-                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5" 
+                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5"
                             onClick={syncLivePunches}
                             disabled={isSyncing}
                         >
-                            <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin text-amber-500")} /> 
+                            <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin text-amber-500")} />
                             {isSyncing ? "Syncing..." : "Sync Logs"}
                         </Button>
 
@@ -1330,10 +1333,10 @@ export default function DetailedAttendanceReport({
                         </Dialog>
                         <Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold" onClick={handleExportMatrixPdf}><FileDown className="h-4 w-4" /> Export PDF</Button>
 
-                        <Button 
+                        <Button
                             size="sm"
-                            className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5" 
-                            onClick={handleMassCommit} 
+                            className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5"
+                            onClick={handleMassCommit}
                             disabled={isMassProcessing || employeesInReport.length === 0}
                         >
                             {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <SaveAll className="h-4 w-4 text-amber-400" />}
@@ -1361,7 +1364,7 @@ export default function DetailedAttendanceReport({
                                 <Select value={String(startMonth)} onValueChange={v => handleMonthChange(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
+                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000, m - 1, 1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <Select value={String(year)} onValueChange={(v) => handleYearChange(Number(v))}>
@@ -1378,11 +1381,11 @@ export default function DetailedAttendanceReport({
                             <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Search Staff</Label>
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <Input 
-                                    placeholder="Name, SR, ID..." 
-                                    value={searchEmp} 
-                                    onChange={e => setSearchEmp(e.target.value)} 
-                                    className="h-12 pl-9 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900 text-xs" 
+                                <Input
+                                    placeholder="Name, SR, ID..."
+                                    value={searchEmp}
+                                    onChange={e => setSearchEmp(e.target.value)}
+                                    className="h-12 pl-9 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900 text-xs"
                                 />
                             </div>
                         </div>
@@ -1405,9 +1408,9 @@ export default function DetailedAttendanceReport({
                                     <DropdownMenuSeparator />
                                     <ScrollArea className="h-64 text-slate-900">
                                         {employees.map(e => (
-                                            <DropdownMenuCheckboxItem 
-                                                key={e.id} 
-                                                checked={selectedEmployeeIds.includes(e.id)} 
+                                            <DropdownMenuCheckboxItem
+                                                key={e.id}
+                                                checked={selectedEmployeeIds.includes(e.id)}
                                                 onCheckedChange={checked => checked ? setSelectedEmployeeIds(p => [...p, e.id]) : setSelectedEmployeeIds(p => p.filter(id => id !== e.id))}
                                                 className="font-bold text-xs text-slate-900"
                                             >
@@ -1418,7 +1421,7 @@ export default function DetailedAttendanceReport({
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>
-                        <div className="grid gap-2 text-slate-900"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Department</Label><Select value={groupFilter} onValueChange={setGroupFilter}><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">Institutional View</SelectItem>{employeeGroups.sort((a,b)=>(a.srNo||999)-(b.srNo||999)).map(g=>(<SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>))}</SelectContent></Select></div>
+                        <div className="grid gap-2 text-slate-900"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Department</Label><Select value={groupFilter} onValueChange={setGroupFilter}><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">Institutional View</SelectItem>{employeeGroups.sort((a, b) => (a.srNo || 999) - (b.srNo || 999)).map(g => (<SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>))}</SelectContent></Select></div>
                     </div>
                 </CardContent>
             </Card>
