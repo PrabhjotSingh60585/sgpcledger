@@ -237,11 +237,20 @@ function BiometricUploadCard({
   const [isUpdatingSingleEmp, setIsUpdatingSingleEmp] = React.useState<string | null>(null);
   const [savedEmpIds, setSavedEmpIds] = React.useState<Set<string>>(new Set());
   const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+  const localLockedPeriodRef = React.useRef<string>('');
+  const localLockedIdsRef = React.useRef<Set<string>>(new Set());
+  const manuallyUnlockedIdsRef = React.useRef<Set<string>>(new Set());
 
   React.useEffect(() => {
-    const locked = new Set<string>();
+    const periodKey = `${month}-${year}`;
+    if (localLockedPeriodRef.current !== periodKey) {
+      localLockedPeriodRef.current = periodKey;
+      localLockedIdsRef.current = new Set();
+      manuallyUnlockedIdsRef.current = new Set();
+    }
+    const locked = new Set<string>(localLockedIdsRef.current);
     (salaries || []).forEach((s) => {
-      if (s.month === month && s.year === year && s.isLocked && s.employeeId) {
+      if (s.month === month && s.year === year && s.isLocked && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
         locked.add(s.employeeId);
       }
     });
@@ -682,6 +691,8 @@ function BiometricUploadCard({
       const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
       await setDoc(doc(firestore, 'salaries', sid), draftSalary, { merge: true });
 
+      manuallyUnlockedIdsRef.current.delete(empId);
+      localLockedIdsRef.current.add(empId);
       setSavedEmpIds((prev) => new Set(prev).add(empId));
       setLockedEmpIds((prev) => new Set(prev).add(empId));
 
@@ -716,6 +727,8 @@ function BiometricUploadCard({
       if (firestore && existingSalary?.id) {
         await setDoc(doc(firestore, 'salaries', existingSalary.id), { isLocked: false }, { merge: true });
       }
+      localLockedIdsRef.current.delete(empId);
+      manuallyUnlockedIdsRef.current.add(empId);
       setLockedEmpIds((prev) => {
         const next = new Set(prev);
         next.delete(empId);
@@ -1777,9 +1790,21 @@ function BiometricUploadCard({
 
       await batch.commit();
 
+      const nextLocked = new Set(lockedEmpIds);
+      const nextSaved = new Set(savedEmpIds);
+      parseResult.summaries.forEach((summary) => {
+        const empId = summary.employee.id;
+        manuallyUnlockedIdsRef.current.delete(empId);
+        localLockedIdsRef.current.add(empId);
+        nextLocked.add(empId);
+        nextSaved.add(empId);
+      });
+      setLockedEmpIds(nextLocked);
+      setSavedEmpIds(nextSaved);
+
       toast({
         title: "Audit Sync Complete 🟢",
-        description: `Successfully synchronized biometric attendance & updated draft salaries for all ${parseResult.summaries.length} staff members.`,
+        description: `Successfully synchronized & locked attendance & draft salaries for all ${parseResult.summaries.length} staff members.`,
       });
 
       setConfirmOpen(false);

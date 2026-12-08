@@ -5,7 +5,9 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2 } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock, Unlock } from 'lucide-react';
+import { firestore } from '@/firebase';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -313,7 +315,7 @@ function ConfirmAttendanceDialog({
     );
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -331,6 +333,10 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     React.useEffect(() => setDayOverrides({}), [employee?.id, month, year]);
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
+        if (isLocked) {
+            toast({ title: 'Attendance Matrix Locked', description: 'Click Unlock to edit attendance cells.', variant: 'destructive' });
+            return;
+        }
         const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP', 'CL', 'ML'];
         const active = dayOverrides[day] || currentStatus;
         const currentIdx = cycle.indexOf(active);
@@ -479,6 +485,16 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             <span className="flex items-center gap-1.5 text-slate-600"><LayoutGrid className="h-3 w-3" /> Dept: {getGroupName(employee?.groupId)}</span>
                             <span className="flex items-center gap-1.5 text-slate-600"><ShieldCheck className="h-3 w-3" /> Desig: {employee?.designation || 'N/A'}</span>
                             {employee?.biometricId && <span className="flex items-center gap-1.5 text-primary"><Clock className="h-3 w-3" /> ID: {employee.biometricId}</span>}
+                            {getEmployeeServiceEndDate(employee) && (
+                                <Badge variant="outline" className="text-[10px] font-bold border-amber-300 bg-amber-50 text-amber-800">
+                                    Contract Ends: {getEmployeeServiceEndDate(employee)}
+                                </Badge>
+                            )}
+                            {isLocked && (
+                                <Badge variant="outline" className="text-[10px] font-black border-slate-300 bg-slate-100 text-slate-700 gap-1">
+                                    <Lock className="h-3 w-3" /> Locked
+                                </Badge>
+                            )}
                             <button
                                 type="button"
                                 onClick={() => setCardReverseOrder(prev => prev === null ? !reverseLogOrder : !prev)}
@@ -546,10 +562,12 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                     {row.label === 'Status' ? (
                                                         <button
                                                             type="button"
+                                                            disabled={isLocked}
                                                             onClick={() => cycleDayStatus(dayInfo.day, val)}
-                                                            title={`Day ${dayInfo.day} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
+                                                            title={isLocked ? 'Locked — click Unlock to edit' : `Day ${dayInfo.day} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
                                                             className={cn(
-                                                                "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center shadow-xs",
+                                                                "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform flex items-center justify-center shadow-xs",
+                                                                isLocked ? "opacity-75 cursor-not-allowed" : "active:scale-90 hover:ring-2 hover:ring-primary/40",
                                                                 val === 'P' && "text-emerald-800 bg-emerald-100/90 border border-emerald-300",
                                                                 val === 'HD' && "text-amber-950 bg-amber-300 font-black border-2 border-amber-500 shadow-xs ring-1 ring-amber-400",
                                                                 val === 'OD' && "text-sky-900 bg-sky-200 font-black border border-sky-400",
@@ -627,17 +645,24 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                     <div className="flex flex-wrap items-end gap-3">
                         <div className="grid gap-1">
                             <Label htmlFor={`break-days-${employee.id}`} className="text-xs font-bold text-slate-700">Break days</Label>
-                            <Input id={`break-days-${employee.id}`} type="number" min="0" max={totalDaysInMonth} step="0.5" value={breakDays} onChange={event => setBreakDays(Math.max(0, Math.min(totalDaysInMonth, Number(event.target.value) || 0)))} className="h-10 w-28 rounded-xl border-orange-200 bg-white text-center text-base font-bold text-slate-900" />
+                            <Input id={`break-days-${employee.id}`} type="number" min="0" max={totalDaysInMonth} step="0.5" disabled={isLocked} value={breakDays} onChange={event => setBreakDays(Math.max(0, Math.min(totalDaysInMonth, Number(event.target.value) || 0)))} className="h-10 w-28 rounded-xl border-orange-200 bg-white text-center text-base font-bold text-slate-900" />
                         </div>
                         <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">CL {cl}/{clLimit} · ML {ml}/{mlLimit} · LWP {matrixLwp}</div>
                         {leaveOverflow > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{leaveOverflow} CL/ML day(s) exceed the remaining allowance and will be counted as LWP.</div>}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
-                        <Button type="button" variant="outline" disabled={isSavingAttendance} className="h-10 rounded-xl border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void saveEmployeeAttendance()}>
-                            {isSavingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}Save Attendance
+                        {isLocked && onUnlock && (
+                            <Button type="button" variant="outline" onClick={onUnlock} className="h-10 rounded-xl border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-800 hover:bg-amber-100">
+                                <Unlock className="mr-2 h-4 w-4" />Unlock
+                            </Button>
+                        )}
+                        <Button type="button" variant="outline" disabled={isSavingAttendance || isLocked} className="h-10 rounded-xl border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void saveEmployeeAttendance()}>
+                            {isSavingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isLocked ? <Lock className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                            {isLocked ? 'Locked' : 'Save Attendance'}
                         </Button>
-                        <Button type="button" disabled={isSavingAttendance} className="h-10 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700" onClick={() => void saveEmployeeAttendance()}>
-                            <Calculator className="mr-2 h-4 w-4" />Save & Send to Salary
+                        <Button type="button" disabled={isSavingAttendance || isLocked} className="h-10 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700" onClick={() => void saveEmployeeAttendance()}>
+                            {isLocked ? <Lock className="mr-2 h-4 w-4" /> : <Calculator className="mr-2 h-4 w-4" />}
+                            {isLocked ? 'Sent & Locked' : 'Save & Send to Salary'}
                         </Button>
                         <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, ml, l, breakDays)} />
                     </div>
@@ -664,6 +689,10 @@ export default function DetailedAttendanceReport({
     const today = new Date();
     const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => ({ ...defaultAttendancePdfSettings, ...(currentUserProfile?.salaryPdfSettings || {}) }));
     const [isPdfSettingsOpen, setIsPdfSettingsOpen] = React.useState(false);
+    const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+    const localLockedPeriodRef = React.useRef<string>('');
+    const localLockedIdsRef = React.useRef<Set<string>>(new Set());
+    const manuallyUnlockedIdsRef = React.useRef<Set<string>>(new Set());
 
     React.useEffect(() => {
         if (currentUserProfile?.salaryPdfSettings) setPdfSettings(current => ({ ...defaultAttendancePdfSettings, ...currentUserProfile.salaryPdfSettings }));
@@ -728,6 +757,22 @@ export default function DetailedAttendanceReport({
 
     // Active month for matrix calculation
     const activeMonth = startMonth;
+
+    React.useEffect(() => {
+        const periodKey = `${activeMonth}-${year}`;
+        if (localLockedPeriodRef.current !== periodKey) {
+            localLockedPeriodRef.current = periodKey;
+            localLockedIdsRef.current = new Set();
+            manuallyUnlockedIdsRef.current = new Set();
+        }
+        const locked = new Set<string>(localLockedIdsRef.current);
+        (salaries || []).forEach(s => {
+            if (s.month === activeMonth && s.year === year && s.isLocked && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
+                locked.add(s.employeeId);
+            }
+        });
+        setLockedEmpIds(locked);
+    }, [salaries, activeMonth, year]);
 
     const handleMonthChange = (newMonth: number) => {
         setStartMonth(newMonth);
@@ -1097,6 +1142,47 @@ export default function DetailedAttendanceReport({
         const targetBranch = getAttendanceBranchId(eid);
         if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
         await saveBiometricAttendance(eid, activeMonth, year, cl, ml, lwp, breakDays, targetBranch);
+        if (firestore && existing?.id) {
+            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: true }, { merge: true }).catch(() => {});
+        }
+        manuallyUnlockedIdsRef.current.delete(eid);
+        localLockedIdsRef.current.add(eid);
+        setLockedEmpIds(prev => new Set(prev).add(eid));
+    };
+
+    const handleUnlockEmployee = async (eid: string, empName: string) => {
+        const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
+        if (existing?.status === 'approved') {
+            toast({ title: 'Salary Already Approved', description: 'Approved salary records cannot be unlocked from the Attendance Matrix.', variant: 'destructive' });
+            return;
+        }
+        if (firestore && existing?.id) {
+            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false }, { merge: true }).catch(() => {});
+        }
+        localLockedIdsRef.current.delete(eid);
+        manuallyUnlockedIdsRef.current.add(eid);
+        setLockedEmpIds(prev => {
+            const next = new Set(prev);
+            next.delete(eid);
+            return next;
+        });
+        toast({ title: 'Attendance Unlocked', description: `${empName} is unlocked for editing.` });
+    };
+
+    const handleUnlockAll = async () => {
+        if (firestore) {
+            const targets = salaries.filter(s => s.month === activeMonth && s.year === year && s.isLocked && s.status !== 'approved');
+            if (targets.length > 0) {
+                const batch = writeBatch(firestore);
+                targets.forEach(s => batch.set(doc(firestore, 'salaries', s.id), { isLocked: false }, { merge: true }));
+                await batch.commit().catch(() => {});
+            }
+        }
+        employeesInReport.forEach(e => manuallyUnlockedIdsRef.current.add(e.id));
+        localLockedIdsRef.current.forEach(id => manuallyUnlockedIdsRef.current.add(id));
+        localLockedIdsRef.current.clear();
+        setLockedEmpIds(new Set());
+        toast({ title: 'Attendance Matrix Unlocked', description: 'All draft attendance cards are unlocked for editing.' });
     };
 
     const handleMassCommit = async () => {
@@ -1126,7 +1212,14 @@ export default function DetailedAttendanceReport({
             }
             const totalRecords = Array.from(recordsByBranch.values()).reduce((sum, records) => sum + records.length, 0);
             for (const [branchId, records] of recordsByBranch) await saveBiometricData(records, branchId);
-            toast({ title: 'Attendance saved and sent', description: `Saved ${totalRecords.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
+            const nextLocked = new Set(lockedEmpIds);
+            employeesInReport.forEach(e => {
+                manuallyUnlockedIdsRef.current.delete(e.id);
+                localLockedIdsRef.current.add(e.id);
+                nextLocked.add(e.id);
+            });
+            setLockedEmpIds(nextLocked);
+            toast({ title: 'Attendance saved and sent', description: `Saved & locked ${totalRecords.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
         } catch (error) {
             toast({ title: 'Could not save all attendance', description: error instanceof Error ? error.message : 'Please retry the save.', variant: 'destructive' });
         } finally { setIsMassProcessing(false); }
@@ -1333,14 +1426,25 @@ export default function DetailedAttendanceReport({
                         </Dialog>
                         <Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold" onClick={handleExportMatrixPdf}><FileDown className="h-4 w-4" /> Export PDF</Button>
 
+                        {lockedEmpIds.size > 0 && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-11 rounded-2xl border-amber-300 bg-amber-50 px-5 font-black text-amber-800 hover:bg-amber-100 gap-1.5"
+                                onClick={() => void handleUnlockAll()}
+                            >
+                                <Unlock className="h-4 w-4" />
+                                Unlock Matrix
+                            </Button>
+                        )}
                         <Button
                             size="sm"
                             className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5"
                             onClick={handleMassCommit}
-                            disabled={isMassProcessing || employeesInReport.length === 0}
+                            disabled={isMassProcessing || employeesInReport.length === 0 || (employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id)))}
                         >
-                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <SaveAll className="h-4 w-4 text-amber-400" />}
-                            Save All & Send to Salary
+                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : (employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id))) ? <Lock className="h-4 w-4 text-amber-400" /> : <SaveAll className="h-4 w-4 text-amber-400" />}
+                            {(employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id))) ? 'Matrix Locked (Sent)' : 'Save All & Send to Salary'}
                         </Button>
                     </div>
                 </CardHeader>
@@ -1443,6 +1547,8 @@ export default function DetailedAttendanceReport({
                                 onConfirm={handleCommit}
                                 onSaveAttendance={handleSaveMatrixAttendance}
                                 reverseLogOrder={reverseLogOrder}
+                                isLocked={lockedEmpIds.has(emp.id)}
+                                onUnlock={() => void handleUnlockEmployee(emp.id, emp.name)}
                             />
                         </div>
                     ))

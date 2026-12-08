@@ -355,11 +355,20 @@ export function AttendanceSpreadsheetDialog({
   const [isSyncingToApp, setIsSyncingToApp] = React.useState(false);
   const [isSheetLocked, setIsSheetLocked] = React.useState(false);
   const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+  const localLockedPeriodRef = React.useRef<string>('');
+  const localLockedIdsRef = React.useRef<Set<string>>(new Set());
+  const manuallyUnlockedIdsRef = React.useRef<Set<string>>(new Set());
 
   React.useEffect(() => {
-    const locked = new Set<string>();
+    const periodKey = `${month}-${year}`;
+    if (localLockedPeriodRef.current !== periodKey) {
+      localLockedPeriodRef.current = periodKey;
+      localLockedIdsRef.current = new Set();
+      manuallyUnlockedIdsRef.current = new Set();
+    }
+    const locked = new Set<string>(localLockedIdsRef.current);
     (salaries || []).forEach((s) => {
-      if (s.month === month && s.year === year && s.isLocked && s.employeeId) {
+      if (s.month === month && s.year === year && s.isLocked && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
         locked.add(s.employeeId);
       }
     });
@@ -945,6 +954,14 @@ export function AttendanceSpreadsheetDialog({
 
   // Handle cell click / edit for daily attendance status
   const handleToggleDayStatus = (employeeId: string, day: number) => {
+    if (isSheetLocked || lockedEmpIds.has(employeeId)) {
+      toast({
+        variant: 'destructive',
+        title: 'Attendance Matrix Locked',
+        description: 'Click Unlock before editing attendance cells.',
+      });
+      return;
+    }
     setRows((prev) =>
       prev.map((r) => {
         if (r.employeeId !== employeeId) return r;
@@ -975,6 +992,14 @@ export function AttendanceSpreadsheetDialog({
 
   // Directly set status for a specific day in an employee's attendance record
   const handleSetDayStatus = (employeeId: string, day: number, status: AttendanceStatus) => {
+    if (isSheetLocked || lockedEmpIds.has(employeeId)) {
+      toast({
+        variant: 'destructive',
+        title: 'Attendance Matrix Locked',
+        description: 'Click Unlock before editing attendance cells.',
+      });
+      return;
+    }
     setRows((prev) =>
       prev.map((r) => {
         if (r.employeeId !== employeeId) return r;
@@ -991,6 +1016,14 @@ export function AttendanceSpreadsheetDialog({
 
   // Bulk update all working days for an employee to a status (preserving Sundays as WO and holidays as H)
   const handleSetAllDaysForEmployee = (employeeId: string, status: AttendanceStatus) => {
+    if (isSheetLocked || lockedEmpIds.has(employeeId)) {
+      toast({
+        variant: 'destructive',
+        title: 'Attendance Matrix Locked',
+        description: 'Click Unlock before editing attendance cells.',
+      });
+      return;
+    }
     const holidaysList = holidays?.holidays || [];
     setRows((prev) =>
       prev.map((r) => {
@@ -1843,6 +1876,8 @@ export function AttendanceSpreadsheetDialog({
         await setDoc(docRef, draftSalary, { merge: true });
       }
 
+      manuallyUnlockedIdsRef.current.delete(targetRow.employeeId);
+      localLockedIdsRef.current.add(targetRow.employeeId);
       setLockedEmpIds((prev) => new Set(prev).add(targetRow.employeeId));
       setIsSheetLocked(true);
 
@@ -1978,7 +2013,11 @@ export function AttendanceSpreadsheetDialog({
       await batch.commit();
 
       const nextLocked = new Set(lockedEmpIds);
-      calculatedRows.forEach((r) => nextLocked.add(r.employeeId));
+      calculatedRows.forEach((r) => {
+        manuallyUnlockedIdsRef.current.delete(r.employeeId);
+        localLockedIdsRef.current.add(r.employeeId);
+        nextLocked.add(r.employeeId);
+      });
       setLockedEmpIds(nextLocked);
       setIsSheetLocked(true);
 
@@ -2019,6 +2058,8 @@ export function AttendanceSpreadsheetDialog({
         }
       }
       if (targetEmployeeId) {
+        localLockedIdsRef.current.delete(targetEmployeeId);
+        manuallyUnlockedIdsRef.current.add(targetEmployeeId);
         setLockedEmpIds((prev) => {
           const next = new Set(prev);
           next.delete(targetEmployeeId);
@@ -2026,6 +2067,9 @@ export function AttendanceSpreadsheetDialog({
           return next;
         });
       } else {
+        rows.forEach((r) => manuallyUnlockedIdsRef.current.add(r.employeeId));
+        localLockedIdsRef.current.forEach((id) => manuallyUnlockedIdsRef.current.add(id));
+        localLockedIdsRef.current.clear();
         setLockedEmpIds(new Set());
         setIsSheetLocked(false);
       }
@@ -3106,15 +3150,31 @@ export function AttendanceSpreadsheetDialog({
             </Button>
           )}
 
+          {isSheetLocked && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleUnlockSheet()}
+              className="h-10 px-4 rounded-2xl font-black text-xs uppercase tracking-wider border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 gap-1.5"
+            >
+              <Unlock className="h-4 w-4" />
+              Unlock
+            </Button>
+          )}
           <Button
             onClick={handleUpdateAppDirectlyFromSheet}
-            disabled={isSyncingToApp}
+            disabled={isSyncingToApp || isSheetLocked}
             className="h-10 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
           >
             {isSyncingToApp ? (
               <>
                 <RefreshCw className="h-4 w-4 animate-spin" />
                 Updating Database...
+              </>
+            ) : isSheetLocked ? (
+              <>
+                <Lock className="h-4 w-4" />
+                Locked (Saved & Sent)
               </>
             ) : (
               <>
