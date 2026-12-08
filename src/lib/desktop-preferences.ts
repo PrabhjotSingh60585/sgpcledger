@@ -5,63 +5,12 @@
 export type DesktopLayoutMode = 'upper' | 'lower' | 'focus';
 export type DesktopShortcutBarPosition = 'lower' | 'upper' | 'hidden';
 export type DesktopThemePreset = 'navy' | 'light' | 'dark' | 'slate' | 'heritage' | 'system';
-export type ResolvedDesktopTheme = Exclude<DesktopThemePreset, 'system'>;
 export type DesktopRowDensity = 'comfortable' | 'compact' | 'dense';
-
-export function resolveDesktopTheme(preset: DesktopThemePreset, prefersDark: boolean): ResolvedDesktopTheme {
-  return preset === 'system' ? (prefersDark ? 'dark' : 'light') : preset;
-}
 
 export interface SavedWorkspaceTab {
   path: string;
   label: string;
   pinned?: boolean;
-}
-
-/** Accept only same-app paths before using a saved workspace URL for navigation or embedding. */
-export function sanitizeDesktopInternalPath(path: unknown): string | null {
-  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) {
-    return null;
-  }
-  try {
-    const url = new URL(path, 'https://sgpc-ledger.local');
-    if (url.origin !== 'https://sgpc-ledger.local') return null;
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return null;
-  }
-}
-
-export function restoreWorkspaceTabs(
-  savedTabs: unknown,
-  currentRoute: string,
-  labelForPath: (path: string) => string = (path) => path
-): SavedWorkspaceTab[] {
-  const candidates = Array.isArray(savedTabs) ? savedTabs : [];
-  const restored: SavedWorkspaceTab[] = [];
-  const seen = new Set<string>();
-
-  for (const candidate of candidates) {
-    if (!candidate || typeof candidate !== 'object') continue;
-    const path = sanitizeDesktopInternalPath((candidate as SavedWorkspaceTab).path);
-    if (!path || seen.has(path)) continue;
-    seen.add(path);
-    const rawLabel = (candidate as SavedWorkspaceTab).label;
-    restored.push({
-      path,
-      label: typeof rawLabel === 'string' && rawLabel.trim() ? rawLabel.slice(0, 160) : labelForPath(path),
-      pinned: (candidate as SavedWorkspaceTab).pinned === true,
-    });
-  }
-
-  const safeCurrentRoute = sanitizeDesktopInternalPath(currentRoute);
-  if (safeCurrentRoute && !seen.has(safeCurrentRoute)) {
-    restored.push({ path: safeCurrentRoute, label: labelForPath(safeCurrentRoute) });
-  }
-
-  const pinned = restored.filter((tab) => tab.pinned);
-  const unpinned = restored.filter((tab) => !tab.pinned).slice(-12);
-  return [...pinned, ...unpinned];
 }
 
 export interface DesktopPreferences {
@@ -78,6 +27,7 @@ export interface DesktopPreferences {
   savedTabs: SavedWorkspaceTab[];
   customShortcuts?: Record<string, string>;
   splitScreenPath?: string | null;
+  tabOpeningSoundEnabled?: boolean;
 }
 
 export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
@@ -94,6 +44,7 @@ export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   savedTabs: [],
   customShortcuts: {},
   splitScreenPath: null,
+  tabOpeningSoundEnabled: false,
 };
 
 export function isElectronDesktopRuntime(): boolean {
@@ -116,7 +67,7 @@ export function loadDesktopPreferences(userId?: string): DesktopPreferences {
         : DEFAULT_DESKTOP_PREFERENCES.pinnedCommandCodes,
       recentCommandCodes: Array.isArray(parsed?.recentCommandCodes) ? parsed.recentCommandCodes : [],
       savedTabs: Array.isArray(parsed?.savedTabs) ? parsed.savedTabs : [],
-      splitScreenPath: sanitizeDesktopInternalPath(parsed?.splitScreenPath),
+      tabOpeningSoundEnabled: parsed?.tabOpeningSoundEnabled === true,
     };
   } catch {
     return DEFAULT_DESKTOP_PREFERENCES;

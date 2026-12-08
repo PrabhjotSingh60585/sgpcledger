@@ -1,0 +1,11 @@
+id,phase,area,status,evidence_path,notes
+RPT-01,Phase 1,Report completeness & PDF preview parity (PR #67 merged),PASS,scripts/report-completeness.test.js;scripts/report-centre-6-snapshot.test.js,12/12 tests passing after merging e08b373e2393bf519472c376b836cdf12e8b06f2
+PAY-01,Phase 2,AttendanceSpreadsheetDialog period refresh loop,PASS,src/components/salary/attendance-spreadsheet-dialog.tsx;scripts/desktop-6-0-stabilization.test.js,Removed competing mirror/broadcast effects; added prevInitialPeriodRef + commitPeriod
+PAY-03,Phase 2,SalaryTab employee/period dependency & one-shot handoff,PASS,src/app/dashboard/salary/salary-tab.tsx;scripts/desktop-6-0-stabilization.test.js,Added selectedMonth/selectedYear deps + consumedAttendanceHandoffRef
+CAL-01,Phase 3,Replace eval() in FloatingCalculator with safe arithmetic parser,PASS,src/lib/calculator/safe-arithmetic.ts;src/components/calculator/floating-calculator.tsx,Zero eval() calls; deterministic parser verified
+INF-01,Phase 4,Infrastructure prototype labeling & truth boundary,PASS,src/lib/desktop-command-registry.ts;scripts/desktop-6-0-stabilization.test.js,Added INF command to /dashboard/infrastructure-5 labeled (Preview)
+AI-01,Phase 5,NVIDIA NIM provider adapter & SSRF host allowlist,PASS,src/lib/ai/provider-router.ts;src/app/api/desktop-copilot/route.ts,NIM adapter + diagnostics implemented; live canary pending NVIDIA_API_KEY
+AI-02,Phase 5,Copilot grounding & pendingSalaries accuracy,PASS,src/app/api/desktop-copilot/route.ts;src/components/desktop/desktop-os-5-hub.tsx,Removed fabricated 100% defaults; filtered pendingSalaries; retained provider metadata
+AI-03,Phase 5,Disable unapproved keyless Pollinations fallback in scan-bill,PASS,src/app/api/scan-bill/route.ts;scripts/desktop-6-0-stabilization.test.js,Gated behind explicit SCAN_BILL_KEYLESS_FALLBACK=true opt-in
+REG-01,Phase 6,Full repository unit test suite + Timetable Pro suite,PASS,npm run test;scripts/timetable-pro-autonomous-substitution.test.js,293/293 npm run test + all Timetable Pro tests passing
+REL-01,Phase 7,MSI 7-12-26 inspection & RELEASE_NOTES.md update,BLOCKED_SIGNING_AND_UPGRADECODE,assets/RELEASE_NOTES.md;assets/SGPC Ledger Setup.msi,MSI analyzed (191.93 MB NotSigned UpgradeCode {9AF845A8-9D69-5D1B-A8BE-2801D50575E6}); requires signing & UpgradeCode decision before manifest overwrite

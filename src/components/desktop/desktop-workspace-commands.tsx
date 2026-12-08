@@ -10,6 +10,8 @@ import {
   LayoutTemplate,
   Maximize2,
   PanelsTopLeft,
+  Volume2,
+  VolumeX,
   Wrench,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -122,7 +124,14 @@ function CommandRows({
               item.destructive && 'text-rose-700'
             )}
           >
-            <span className="min-w-0 flex-1 break-words">{item.label}</span>
+            <span className="min-w-0 flex-1 break-words flex items-center gap-2">
+              {item.id === 'tab-opening-sound' && (
+                item.checked
+                  ? <Volume2 aria-hidden="true" className="h-4 w-4 shrink-0 text-[#2563BA]" />
+                  : <VolumeX aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+              )}
+              <span>{item.label}</span>
+            </span>
             {item.shortcut && (
               <Kbd className="shrink-0 border-[#BDCDDE] bg-[#EDF3FA] text-[11px] text-[#173B66]">{item.shortcut}</Kbd>
             )}

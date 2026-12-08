@@ -64,6 +64,7 @@ const CATEGORY_TO_MENU: Record<DesktopCategoryId, MainMenuGroupId> = {
   fees: 'finance',
   people: 'hr',
   resources: 'operations',
+  infrastructure: 'operations',
   purchase: 'operations',
   transport: 'operations',
   students: 'students',
@@ -93,7 +94,7 @@ function commandToFeature(cmd: GatewayCommand): DesktopFeature {
     slideId: cmd.path.split('?')[0],
     tabId: extractTabId(cmd.path),
     allowedPortals: cmd.allowedPortals,
-    requiredPermissions: [`${cmd.category}.view`],
+    requiredPermissions: [],
     shortcut: cmd.shortcut,
     searchKeywords: [
       cmd.code,
@@ -103,18 +104,16 @@ function commandToFeature(cmd: GatewayCommand): DesktopFeature {
       ...(cmd.keywords || []),
     ],
     workspaceMode: 'tab',
-    requiresOnline: !(
-      cmd.path === '/dashboard' ||
-      cmd.path.startsWith('/dashboard/profile') ||
-      cmd.path.startsWith('/dashboard/user-manual')
-    ),
+    requiresOnline: false,
     module: cmd.module,
     implementationStatus: 'complete',
     location: `src/app${cmd.path.split('?')[0]}/page.tsx`,
   };
 }
 
-export const DESKTOP_FEATURE_REGISTRY: DesktopFeature[] = SGPC_GATEWAY_COMMANDS.map(commandToFeature);
+export const DESKTOP_FEATURE_REGISTRY: DesktopFeature[] = [
+  ...SGPC_GATEWAY_COMMANDS.map(commandToFeature),
+];
 
 export const MAIN_MENU_GROUPS: Array<{ id: MainMenuGroupId; label: string; accelerator: string }> = [
   { id: 'navigate', label: 'Navigate', accelerator: 'N' },
@@ -178,9 +177,9 @@ export const GLOBAL_SHORTCUTS_4_1: Omit<DesktopShortcutEntry, 'effectiveShortcut
   { id: 'global:explorer', level: 'global', label: 'SGPC Explorer (All Functions)', defaultShortcut: 'Ctrl+Shift+E', module: 'Navigation', description: 'Browse full Desktop Functionality Registry', editable: true },
   { id: 'global:focus', level: 'global', label: 'Toggle Focus Mode', defaultShortcut: 'Ctrl+F1', module: 'Window', description: 'Hide chrome for distraction-free data entry', editable: true },
   { id: 'global:diagnostics', level: 'global', label: 'Cloud Sync & Device Centre', defaultShortcut: 'Ctrl+Shift+D', module: 'System', description: 'Inspect Firebase, Tally, Biometric & Device Control status', editable: true },
-  { id: 'global:copilot', level: 'global', label: 'SGPC Copilot (Institutional OS)', defaultShortcut: 'Ctrl+Shift+A', module: 'Desktop 5.0', route: '/dashboard/desktop-os?tab=copilot', description: 'Open permission-aware SGPC Copilot assistant', editable: true },
-  { id: 'global:workspaces', level: 'global', label: 'Intelligent Workspace Manager', defaultShortcut: 'Ctrl+Shift+W', module: 'Desktop 5.0', route: '/dashboard/desktop-os?tab=workspaces', description: 'Switch or save multi-tab institutional environments', editable: true },
-  { id: 'global:backup', level: 'global', label: 'Backup & Disaster Recovery', defaultShortcut: 'Ctrl+Shift+B', module: 'Desktop 5.0', route: '/dashboard/desktop-os?tab=backup', description: 'Create encrypted checkpoints & verify local vault', editable: true },
+  { id: 'global:copilot', level: 'global', label: 'SGPC Copilot', defaultShortcut: 'Ctrl+Shift+A', module: 'Desktop 6.0', route: '/dashboard/desktop-os?tab=copilot', description: 'Open permission-aware SGPC Copilot assistant', editable: true },
+  { id: 'global:workspaces', level: 'global', label: 'Workspace Manager', defaultShortcut: 'Ctrl+Shift+W', module: 'Desktop 6.0', route: '/dashboard/desktop-os?tab=workspaces', description: 'Switch or save multi-tab institutional environments', editable: true },
+  { id: 'global:backup', level: 'global', label: 'Backup & Disaster Recovery', defaultShortcut: 'Ctrl+Shift+B', module: 'Desktop 6.0', route: '/dashboard/desktop-os?tab=backup', description: 'Create encrypted checkpoints & verify local vault', editable: true },
   { id: 'global:reports', level: 'global', label: 'Report Centre 5.0', defaultShortcut: 'Ctrl+Shift+R', module: 'Reports', route: '/dashboard/reports', description: 'Open Central Report & Template Settings Centre', editable: true },
   { id: 'global:filters', level: 'global', label: 'Advanced Filters', defaultShortcut: 'F4', module: 'Grid / Workspace', description: 'Focus filter controls in the active module', editable: true },
   { id: 'global:switch-panel', level: 'global', label: 'Switch Active Split Panel', defaultShortcut: 'F6', module: 'Window', description: 'Move focus between main and split-screen pane', editable: true },

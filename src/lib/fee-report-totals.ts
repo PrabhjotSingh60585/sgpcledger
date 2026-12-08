@@ -31,9 +31,16 @@ export function isFeeMoneyColumn(header: string): boolean {
 
   // Percentages and rates are ratios, not money.
   if (/recovery|percent|rate\b|%/.test(h)) return false;
+  if (/ਰਿਕਵਰੀ|ਪ੍ਰਤੀਸ਼ਤ|ਦਰ|%/.test(h)) return false;
 
   // Counts, serial numbers and record tallies.
   if (/(^|\b)(s\.? ?no\.?|sr\.? ?no\.?|serial|count|strength|enrolled|receipts?( no)?|no\. of|numbers?)(\b|$)/.test(h)) {
+    return false;
+  }
+
+  // Gurmukhi counts (ਗਿਣਤੀ = count, ਸੰਖਿਆ = number, ਵਿਦਿਆਰਥੀ = students)
+  // and serial columns are tallies, never money.
+  if (/ਗਿਣਤੀ|ਸੰਖਿਆ|ਲੜੀ|ਕ੍ਰਮ|ਵਿਦਿਆਰਥੀ\s*$/.test(h)) {
     return false;
   }
 
@@ -42,7 +49,13 @@ export function isFeeMoneyColumn(header: string): boolean {
     return false;
   }
 
-  return /amount|fee|demand|expected|collect|paid|balance|due|outstanding|concession|discount|fine|charges|total|inr|₹|rupee|annual|monthly charge|estimate|arrears/.test(h);
+  // Gurmukhi labels, identifiers and dates (ਮਿਤੀ ਦਰਜ/ਤਾਰੀਖ = date, ਜਮਾਤ = class,
+  // ਨਾਮ = name, ਵਿਦਿਆਰਥੀ ਸਖਸ਼ = students, ਸਥਿਤੀ = status, ਸਿਰਲੇਖ = heading).
+  if (/ਮਿਤੀ|ਤਾਰੀਖ|ਮਹੀਨਾ|ਸਾਲ|ਜਮਾਤ|ਕਲਾਸ|ਸੈਕਸ਼ਨ|ਨਾਮ|ਸਥਿਤੀ|ਸਟੇਟਸ|ਕਿਸਮ|ਰੂਟ|ਸ਼੍ਰੇਣੀ|ਵੇਰਵਾ|ਟਿੱਪਣੀ|ਸੰਪਰਕ|ਫ਼ੋਨ|ਪਤਾ|ਸੰਦਰਭ|ਹਵਾਲਾ|ਸਿਰਲੇਖ|ਬਣਤਰ|ਲੇਖਾ-ਜੋਖਾ|ਆਡਿਟ/.test(h)) {
+    return false;
+  }
+
+  return /amount|fee|demand|expected|collect|paid|balance|due|outstanding|concession|discount|fine|charges|total|inr|₹|rupee|annual|monthly charge|estimate|arrears|ਫੀਸ|ਫ਼ੀਸ|ਬਕਾਇਆ|ਵਸੂਲ|ਕੁੱਲ|ਕੁੱਲ ਜੋੜ|ਜੋੜ|ਰਕਮ|ਮੁਆਫ|ਛੂਟ|ਜੁਰਮਾਨਾ|ਅਦਾਇਗੀ|ਕੈਰੀਓਵਰ|ਸ਼ੇਸ਼|ਤਨਖਾਹ|ਤਨਖ਼ਾਹ|ਖਰਚ/.test(h);
 }
 
 /**
@@ -52,7 +65,28 @@ export function isFeeMoneyColumn(header: string): boolean {
 export function isFeeCountColumn(header: string): boolean {
   const h = String(header || '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!h || isFeeMoneyColumn(h)) return false;
-  return /^(enrolled strength|strength|students|student count|enrolled|receipt count|total students)$/.test(h);
+  if (/^(enrolled strength|strength|students|student count|enrolled|receipt count|total students)$/.test(h)) return true;
+  return /ਗਿਣਤੀ|ਸੰਖਿਆ|^ਵਿਦਿਆਰਥੀ$|^ਕੁੱਲ ਵਿਦਿਆਰਥੀ$|^ਵਿਦਿਆਰਥੀਆਂ ਦੀ ਗਿਣਤੀ$/.test(h);
+}
+
+/**
+ * Re-indexes positional report rows so every cell stays under its own column
+ * after a saved template hides, renames or reorders columns. Keyed rows are
+ * returned untouched because they already carry their column id.
+ */
+export function remapReportRowsToColumns<T extends { id: string }>(
+  sourceColumns: T[],
+  targetColumns: T[],
+  rows: Array<Record<string, any> | any[]>,
+): Array<Record<string, any> | any[]> {
+  const indexById = new Map(sourceColumns.map((column, index) => [column.id, index]));
+  return rows.map((row) => {
+    if (!Array.isArray(row)) return row;
+    return targetColumns.map((column) => {
+      const index = indexById.get(column.id);
+      return index === undefined ? '' : row[index] ?? '';
+    });
+  });
 }
 
 export interface FeeColumnTotals {
@@ -125,7 +159,7 @@ export function buildFeeTotalsById(
   if (recoveryIdx >= 0) {
     const derived = deriveFeeReportStats(headers, totals);
     if (derived.totalDemand && derived.totalDemand > 0 && derived.totalCollected !== undefined) {
-      const pct = Math.round(Math.min(100, (derived.totalCollected / derived.totalDemand) * 100));
+      const pct = Math.round((derived.totalCollected / derived.totalDemand) * 100);
       result[columns[recoveryIdx].id] = `${pct}%`;
     }
   }

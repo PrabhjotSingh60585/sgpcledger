@@ -23,7 +23,7 @@ import {
   BarChart3
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import { Suspense } from 'react';
@@ -38,7 +38,6 @@ import {
   SgpcFeeSessionRow
 } from '@/lib/sgpc-fee-proformas-data';
 import { useLanguage } from '@/context/language-context';
-import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,19 +54,15 @@ const numberFormatter = new Intl.NumberFormat('en-IN', {
 
 function ClassFeeSummaryContent() {
   const { isPunjabi } = useLanguage();
-  const { classFees, currentUser, currentUserProfile, branches, currentBranchId, studentReceipts, students, feeStructures, feeDiscounts } = useData();
+  const { classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts } = useData();
   const { toast } = useToast();
-  const schoolDetails = React.useMemo(
-    () => resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId),
-    [currentUserProfile, branches, currentBranchId]
-  );
 
   // Active view tab:
   // '2025-26': Official 20-col Budget-Comparative Report (FEE DETAIL {2024-25 To 2025-26}.xlsx Sheet 2)
   // '2024-25': Official 16-col Standard Session Audit Report (FEE DETAIL {2024-25 To 2025-26}.xlsx Sheet 1)
   // '2026-27': Proposed Budget Proforma (Aligned with SGPC Budget Files 2026-27)
   // 'live': Dynamic real-time calculation from current institutional Firestore database
-  const [selectedSessionTab, setSelectedSessionTab] = React.useState<string>('2025-26');
+  const [selectedSessionTab, setSelectedSessionTab] = React.useState<string>('live');
   const [displayLanguage, setDisplayLanguage] = React.useState<'pa' | 'en' | 'bilingual'>('bilingual');
 
   // Compute live current system database class fee data
@@ -133,9 +128,15 @@ function ClassFeeSummaryContent() {
     const totalOutstanding = rows.reduce((s, r) => s + r.outstandingFee, 0);
     const totalConcessions = rows.reduce((s, r) => s + r.feeConcession, 0);
 
+    const institutionLabel =
+      (currentUser as any)?.schoolName ||
+      (currentUser as any)?.branchName ||
+      (currentUser as any)?.institutionName ||
+      'Authorized Institution';
+
     return {
       session: 'Live Active Academic Year',
-      schoolName: schoolDetails.name.toUpperCase(),
+      schoolName: institutionLabel,
       titleGurmukhi: 'ਲਾਈਵ ਵਿਦਿਅਕ ਸੈਸ਼ਨ - ਰੀਅਲ-ਟਾਈਮ ਫੀਸ ਕੁਲੈਕਸ਼ਨ ਰਜਿਸਟਰ',
       titleEnglish: 'Live Academic Session - Real-time Firestore Ledger Sync',
       columnsType: '16-col-standard',
@@ -160,7 +161,7 @@ function ClassFeeSummaryContent() {
         carryoverArrearsToNextSession: totalOutstanding
       }
     };
-  }, [classFees, studentReceipts, students, feeStructures, feeDiscounts, schoolDetails.name]);
+  }, [classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     const base: SgpcFeeSessionDataset = (() => {
@@ -173,7 +174,7 @@ function ClassFeeSummaryContent() {
           return OFFICIAL_SGPC_FEE_DATA_2026_27;
         case 'live':
         default:
-          return liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26;
+          return liveSystemDataset;
       }
     })();
     // The printed TOTAL row is always the arithmetic sum of the rows above it,
@@ -215,7 +216,7 @@ function ClassFeeSummaryContent() {
       // Row 1: Title
       wsData.push([activeDataset.schoolName]);
       wsData.push([]);
-      wsData.push([`FEE REPORT {SESSION- ${activeDataset.session}}`]);
+      wsData.push([isComparative ? 'FEE REPORT {SESSION- 2025-26}' : 'FEE REPORT {SESSION- 2024-25}']);
       wsData.push([]);
 
       // Row 5: Headers
@@ -379,7 +380,7 @@ function ClassFeeSummaryContent() {
       doc.setFontSize(13);
       doc.text(activeDataset.schoolName, doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
       doc.setFontSize(10);
-      doc.text(`${activeDataset.titleEnglish} | Period: ${activeDataset.session} | Generated on ${format(new Date(), 'dd-MMM-yyyy')}`, doc.internal.pageSize.getWidth() / 2, 18, { align: 'center' });
+      doc.text(`${activeDataset.titleEnglish} | Generated on ${format(new Date(), 'dd-MMM-yyyy')}`, doc.internal.pageSize.getWidth() / 2, 18, { align: 'center' });
 
       const isComparative = activeDataset.columnsType === '20-col-comparative';
 

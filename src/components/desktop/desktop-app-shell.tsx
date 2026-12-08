@@ -19,9 +19,6 @@ import {
   type DesktopRowDensity,
   type DesktopShortcutBarPosition,
   type DesktopThemePreset,
-  resolveDesktopTheme,
-  restoreWorkspaceTabs,
-  sanitizeDesktopInternalPath,
 } from '@/lib/desktop-preferences';
 import {
   dispatchDesktopAction,
@@ -34,6 +31,11 @@ import {
   dispatchDocumentCommand,
   type ActiveDocumentWorkspaceState,
 } from '@/lib/desktop-document-workspace';
+import { purgeOfflineVault } from '@/lib/offline/desktop-local-db-5';
+import { DesktopPropertiesDialog } from './desktop-properties-dialog';
+import { DESKTOP_PREFS_UPDATED_EVENT, useDesktopRuntime } from './desktop-runtime-provider';
+import { getDesktopTabSoundService } from '@/lib/desktop-tab-sound';
+import { revalidateWorkspacesForContext } from '@/lib/desktop-workspace-store';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -78,6 +80,8 @@ import {
   LayoutTemplate,
   Wrench,
   DownloadCloud,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useAuth } from '@/firebase';
@@ -100,7 +104,7 @@ interface WorkspaceTab {
 const MAX_UNPINNED_TABS = 12;
 
 const THEME_STYLES: Record<
-  Exclude<DesktopThemePreset, 'system'>,
+  DesktopThemePreset,
   { shellBg: string; ribbonBg: string; subRibbonBg: string; statusBg: string; text: string }
 > = {
   navy: {
@@ -138,6 +142,13 @@ const THEME_STYLES: Record<
     statusBg: 'bg-[#102D50] border-[#D4A843]/40 text-[#F5E6C4]',
     text: 'text-[#2A1F0D]',
   },
+  system: {
+    shellBg: 'bg-[#F1F4F8] text-[#172B45]',
+    ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
+    subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
+    statusBg: 'bg-[#0A1E36] border-[#061325] text-slate-200',
+    text: 'text-[#172B45]',
+  },
 };
 
 export function DesktopAppShell({ children }: { children: React.ReactNode }) {
@@ -155,10 +166,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
-  const tabOwnerRef = React.useRef(userId);
-  const userIdChanged = tabOwnerRef.current !== userId;
+  const desktopRuntime = useDesktopRuntime();
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
-  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [workspaceCommandsOpen, setWorkspaceCommandsOpen] = useState(false);
@@ -173,7 +182,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [appLocked, setAppLocked] = useState(false);
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
   const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
-  const [tabContextPath, setTabContextPath] = useState<string | null>(null);
+  const [tabContext, setTabContext] = useState<{ path: string; left: number; top: number } | null>(null);
   const [, setDirtyTick] = useState(0);
 
   // SGPC KeyGuide State (Alt tap -> Level 1 Categories -> Level 2 Modules)
@@ -190,40 +199,51 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>(() => {
     const loaded = loadDesktopPreferences(userId);
-    return restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel);
+    if (loaded.savedTabs && loaded.savedTabs.length > 0) {
+      const hasCurr = loaded.savedTabs.some((t) => t.path === fullRoute);
+      return hasCurr
+        ? loaded.savedTabs
+        : [...loaded.savedTabs, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
+    }
+    return [{ path: fullRoute, label: resolveTabLabel(fullRoute) }];
   });
   const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
-  const skipClosedRouteRef = React.useRef<string | null>(null);
 
   useEffect(() => {
-    tabOwnerRef.current = userId;
     const loaded = loadDesktopPreferences(userId);
     setPrefs(loaded);
-    setOpenTabs(restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel));
-    setClosedTabs([]);
-    setTabContextPath(null);
   }, [userId]);
 
+  // Apply row density & reduced motion attributes to <html>
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const syncSystemTheme = () => setSystemPrefersDark(media.matches);
-    syncSystemTheme();
-    media.addEventListener('change', syncSystemTheme);
-    return () => media.removeEventListener('change', syncSystemTheme);
-  }, []);
-
-  // Apply desktop scope, theme, row density & reduced motion attributes to <html>
-  const resolvedShellTheme = resolveDesktopTheme(prefs.theme, systemPrefersDark);
-  useEffect(() => {
-    document.documentElement.dataset.sgpcDesktop = '1';
-    document.documentElement.dataset.sgpcTheme = resolvedShellTheme;
     document.documentElement.dataset.desktopDensity = prefs.rowDensity || 'comfortable';
     document.documentElement.dataset.desktopReducedMotion = prefs.reducedMotion ? '1' : '0';
-    return () => {
-      delete document.documentElement.dataset.sgpcDesktop;
-      delete document.documentElement.dataset.sgpcTheme;
-    };
-  }, [resolvedShellTheme, prefs.rowDensity, prefs.reducedMotion]);
+  }, [prefs.rowDensity, prefs.reducedMotion]);
+
+  // Revalidate open workspaces & split view whenever portal, branch, or financial year changes
+  useEffect(() => {
+    const branchScope = String(currentBranchId || 'default');
+    const fyScope = String(selectedFinancialYear || '2026-27');
+    setOpenTabs((prev) => {
+      const descriptors = prev.map((t, i) => ({
+        key: `${portalId}|${branchScope}|${fyScope}|${t.path}`,
+        portalId,
+        branchId: branchScope,
+        financialYear: fyScope,
+        path: t.path,
+        label: t.label,
+        pinned: Boolean(t.pinned),
+        lastAccessedAt: Date.now() - i,
+      }));
+      const { authorizedTabs, removedCount } = revalidateWorkspacesForContext(descriptors, {
+        portalId,
+        branchId: branchScope,
+        financialYear: fyScope,
+      });
+      if (removedCount === 0) return prev;
+      return authorizedTabs.map((t) => ({ path: t.path, label: t.label, pinned: t.pinned }));
+    });
+  }, [portalId, currentBranchId, selectedFinancialYear]);
 
   useEffect(() => {
     const onDirty = () => setDirtyTick((t) => t + 1);
@@ -289,12 +309,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   // Track open tabs while NEVER discarding pinned tabs
   useEffect(() => {
-    if (userIdChanged) return;
-    if (skipClosedRouteRef.current) {
-      const skippedPath = skipClosedRouteRef.current;
-      skipClosedRouteRef.current = null;
-      if (skippedPath === fullRoute) return;
-    }
     setOpenTabs((prev) => {
       if (prev.some((t) => t.path === fullRoute)) return prev;
       const next = [...prev, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
@@ -304,26 +318,23 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       saveDesktopPreferences({ ...prefs, savedTabs: combined }, userId);
       return combined;
     });
-  }, [fullRoute, prefs, userId, userIdChanged]);
+  }, [fullRoute]);
 
   const updatePrefs = (patch: Partial<DesktopPreferences>) => {
     setPrefs((prev) => {
       if (patch.layoutMode === 'focus' && prev.layoutMode !== 'focus') {
         setPreviousLayoutMode(prev.layoutMode);
       }
-      const next = {
-        ...prev,
-        ...patch,
-        ...(Object.prototype.hasOwnProperty.call(patch, 'splitScreenPath')
-          ? { splitScreenPath: patch.splitScreenPath ? sanitizeDesktopInternalPath(patch.splitScreenPath) : null }
-          : {}),
-      };
+      const next = { ...prev, ...patch };
       saveDesktopPreferences(next, userId);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(DESKTOP_PREFS_UPDATED_EVENT));
+      }
       return next;
     });
   };
 
-  const navigateTo = (targetPath: string, commandCode?: string) => {
+  const navigateTo = (targetPath: string, commandCode?: string, options?: { userInitiated?: boolean }) => {
     if (commandCode) {
       const nextRecent = [
         commandCode,
@@ -333,6 +344,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     }
     if (fullRoute !== targetPath) {
       router.push(targetPath);
+      if (options?.userInitiated !== false) {
+        const intentId = `nav:${Date.now()}:${fullRoute}->${targetPath}`;
+        void getDesktopTabSoundService().playTabOpenSignature({
+          intentId,
+          previousDestination: fullRoute,
+          nextDestination: targetPath,
+          userInitiated: true,
+          enabled: Boolean(prefs.tabOpeningSoundEnabled),
+        });
+      }
     }
   };
 
@@ -355,7 +376,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     updatePrefs({ layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus' });
   };
 
+  const toggleTabOpeningSound = () => {
+    const nextEnabled = !prefs.tabOpeningSoundEnabled;
+    if (!nextEnabled) {
+      getDesktopTabSoundService().stopAll();
+    }
+    updatePrefs({ tabOpeningSoundEnabled: nextEnabled });
+  };
+
   const lockDesktop = () => {
+    getDesktopTabSoundService().stopAll();
     setAppLocked(true);
     (window as any).electronAPI?.setAppLocked?.(true);
   };
@@ -466,30 +496,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     setOpenTabs(remaining);
     updatePrefs({ savedTabs: remaining });
     if (tabPath === fullRoute && remaining[0]) {
-      skipClosedRouteRef.current = tabPath;
       navigateTo(remaining[0].path);
-    }
-  };
-
-  const closeOtherTabsSafely = (keepPath: string) => {
-    const closing = openTabs.filter((tab) => tab.path !== keepPath && !tab.pinned);
-    const dirty = closing.filter((tab) => isWorkspaceDirty(tab.path));
-    if (dirty.length > 0) {
-      const names = dirty.slice(0, 3).map((tab) => `"${tab.label}"`).join(', ');
-      const additional = dirty.length > 3 ? ` and ${dirty.length - 3} more` : '';
-      const confirmed = window.confirm(`${names}${additional} ${dirty.length === 1 ? 'has' : 'have'} unsaved changes. Close these tabs anyway?`);
-      if (!confirmed) return;
-    }
-
-    const removed = openTabs.filter((tab) => tab.path !== keepPath && !tab.pinned);
-    const next = openTabs.filter((tab) => tab.path === keepPath || tab.pinned);
-    setClosedTabs((previous) => [...removed, ...previous].slice(0, 12));
-    setOpenTabs(next);
-    updatePrefs({ savedTabs: next });
-    setTabContextPath(null);
-    if (fullRoute !== keepPath && !next.some((tab) => tab.path === fullRoute)) {
-      skipClosedRouteRef.current = fullRoute;
-      navigateTo(keepPath);
     }
   };
 
@@ -501,8 +508,32 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const authorizedCategories = useMemo(() => getAuthorizedCategories(portalId), [portalId]);
   const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
-  const effectiveTheme = resolveDesktopTheme(prefs.theme, systemPrefersDark);
-  const themeTokens = THEME_STYLES[effectiveTheme] ?? THEME_STYLES.navy;
+  const activeCategoryLabel = useMemo(() => {
+    const activeCategory = authorizedCategories.find((category) => {
+      const categoryPathMap: Record<string, string> = {
+        integration: 'accounting-integration',
+        people: 'salary',
+        resources: 'inventory',
+        infrastructure: 'infrastructure-5',
+        purchase: 'bill-management',
+        transport: 'fleet',
+        students: 'student-management',
+        examination: 'examinations',
+        planning: 'budgets',
+        fees: 'fee-management',
+        governance: 'workflows',
+        system: 'settings',
+      };
+      const categoryPath = categoryPathMap[category.id] ?? category.id;
+      const modules = getModulesForCategory(category.id, portalId);
+      return category.id === 'home'
+        ? pathname === '/dashboard' || modules.some((module) => pathname === module.path.split('?')[0])
+        : modules.some((module) => pathname === module.path.split('?')[0])
+          || pathname.startsWith(`/dashboard/${categoryPath}`);
+    });
+    return activeCategory ? (isPunjabi ? activeCategory.punjabiLabel : activeCategory.label) : (isPunjabi ? 'ਡੈਸਕਟਾਪ' : 'Desktop');
+  }, [authorizedCategories, isPunjabi, pathname, portalId]);
+  const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
 
   // Unified Global Keyboard + KeyGuide Engine
   useEffect(() => {
@@ -789,7 +820,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       const ok = window.confirm(`Unsaved drafts exist in ${dirty.map((d) => d.label).join(', ')}. Exit anyway?`);
       if (!ok) return;
     }
+    getDesktopTabSoundService().stopAll();
     clearActiveOfflineSession();
+    await purgeOfflineVault({ userId: userId || undefined }).catch(() => {});
     try {
       await auth?.signOut();
     } catch { }
@@ -884,6 +917,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'diagnostics', label: 'Cloud Sync & Diagnostics', pa: 'ਕਲਾਉਡ ਸਿੰਕ ਅਤੇ ਜਾਂਚ', shortcut: 'Ctrl+Shift+D', run: () => setDiagnosticsOpen(true) },
         { id: 'explorer', label: 'SGPC Explorer — All Functions', pa: 'SGPC ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
+        { id: 'tab-opening-sound', label: `Tab Opening Sound (${prefs.tabOpeningSoundEnabled ? 'On' : 'Off'})`, pa: `ਟੈਬ ਖੋਲ੍ਹਣ ਦੀ ਆਵਾਜ਼ (${prefs.tabOpeningSoundEnabled ? 'ਚਾਲੂ' : 'ਬੰਦ'})`, checked: Boolean(prefs.tabOpeningSoundEnabled), run: toggleTabOpeningSound },
         { id: 'updates', label: 'Check for Updates', pa: 'ਅੱਪਡੇਟ ਜਾਂਚੋ', shortcut: 'Ctrl+Shift+U', run: () => (window as any).electronAPI?.checkOtaInteractive?.() },
         { id: 'refresh', label: 'Refresh Cache & Data', pa: 'ਕੈਸ਼ ਅਤੇ ਡੇਟਾ ਤਾਜ਼ਾ ਕਰੋ', shortcut: 'F5', run: handleRefreshWorkspace },
       ],
@@ -895,7 +929,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'manual', label: 'Operations Manual', pa: 'ਕੰਮਕਾਜ ਦੀ ਹਦਾਇਤ ਪੁਸਤਕ', shortcut: 'F1', run: () => navigateTo('/dashboard/user-manual') },
         { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
-        { id: 'whats-new', label: "What's New in Desktop 4.0", pa: 'ਡੈਸਕਟਾਪ 4.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
+        { id: 'whats-new', label: "What's New in Desktop 6.0", pa: 'ਡੈਸਕਟਾਪ 6.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
         { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
         { id: 'about', label: 'About SGPC Ledger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
       ],
@@ -956,25 +990,28 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
+      className={cn('sgpc-v6-shell flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
       style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >
       <nav
         aria-label="Desktop categories"
-        className={cn('no-print flex min-h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b px-2 py-1.5', themeTokens.ribbonBg)}
+        className={cn('sgpc-v6-ribbon no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
       >
-        <div className="mr-1 flex shrink-0 items-center gap-2 rounded-md bg-[#102D50] px-2.5 py-1.5 shadow-sm" aria-label="SGPC Ledger Desktop 6.0">
-          <span className="grid h-7 w-7 place-items-center rounded-md border border-[#F8D26A]/50 bg-[#D4A843] text-[9px] font-black tracking-tight text-[#102D50] shadow-sm" aria-hidden="true">SG</span>
-          <span className="flex flex-col leading-none">
-            <span className="text-[11px] font-black tracking-wide text-white">SGPC LEDGER</span>
-            <span className="mt-1 text-[9px] font-semibold tracking-[0.16em] text-[#F8D26A]">DESKTOP 6.0</span>
-          </span>
+        <div className="sgpc-v6-brand shrink-0" aria-label="SGPC Ledger Desktop 6.0">
+          <div className="sgpc-v6-brand-mark" aria-hidden="true">
+            <ShieldCheck className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-[12px] font-black leading-none tracking-tight">SGPC Ledger</div>
+            <div className="mt-1 truncate text-[8px] font-bold uppercase leading-none tracking-[0.18em] opacity-70">Desktop 6.0</div>
+          </div>
         </div>
         {authorizedCategories.map((category) => {
           const categoryPathMap: Record<string, string> = {
             integration: 'accounting-integration',
             people: 'salary',
             resources: 'inventory',
+            infrastructure: 'infrastructure-5',
             purchase: 'bill-management',
             transport: 'fleet',
             students: 'student-management',
@@ -994,7 +1031,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               key={category.id}
               type="button"
-              title={`${category.label} (${category.keyGuideLetter})`}
+              title={`${isPunjabi ? category.punjabiLabel : category.label} (${category.keyGuideLetter})`}
               aria-label={isPunjabi ? category.punjabiLabel : category.label}
               aria-current={active ? 'page' : undefined}
               onClick={() => {
@@ -1006,16 +1043,27 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]',
                 active
                   ? 'border-[#E5BA55] bg-[#D4A843] text-[#102D50] shadow-sm'
-                  : effectiveTheme === 'light'
+                  : prefs.theme === 'light'
                     ? 'border-slate-300 bg-slate-100 text-[#173B66] hover:border-slate-400 hover:bg-white'
                     : 'border-white/15 bg-white/5 text-white hover:border-white/35 hover:bg-white/15'
               )}
             >
               <span className="rounded bg-black/15 px-1 font-mono text-[10px]">{category.keyGuideLetter}</span>
-              {isPunjabi ? category.punjabiLabel : category.label}
+              <span className="hidden truncate xl:inline">{isPunjabi ? category.punjabiLabel : category.label}</span>
             </button>
           );
         })}
+        <button
+          type="button"
+          title="Desktop Properties & Settings (F12)"
+          aria-label="Desktop Properties and Settings"
+          data-desktop-settings
+          onClick={() => setPrefsOpen(true)}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-white/20 bg-white/5 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
+        >
+          <Settings className="h-3.5 w-3.5 text-[#D4A843]" />
+          <span className="hidden lg:inline">Settings</span>
+        </button>
         <button
           type="button"
           title="More desktop commands"
@@ -1060,9 +1108,33 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {/* Row 2: Active Slide Heading + Contextual Slide / Document Functions */}
       <div
         aria-label="Active workspace header and contextual functions"
-        className="no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
+        className="sgpc-v6-context no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Previous workspace"
+              title="Back"
+              onClick={() => router.back()}
+              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#C7D4E4] bg-white p-0 text-[#173B66]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next workspace"
+              title="Forward"
+              onClick={() => router.forward()}
+              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#C7D4E4] bg-white p-0 text-[#173B66]"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#52657C]">
+            {activeCategoryLabel}
+          </span>
+          <span aria-hidden="true" className="text-[#A8B5C5]">/</span>
           <h1 className="text-sm font-black tracking-tight text-[#102D50] truncate">
             {activeDocument.open ? activeDocument.title : resolveTabLabel(fullRoute)}
           </h1>
@@ -1140,18 +1212,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
+      {/* Workspace navigation with pinning, drag-and-drop and tab actions */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <div className="flex items-center justify-between gap-1 px-2 h-8 bg-[#E6ECF4] border-b border-[#D5DFE9] shrink-0">
-          <div role="tablist" aria-label="Open workspaces" className="flex items-center gap-1 overflow-x-auto flex-1">
+        <nav aria-label="Open workspaces" className="sgpc-v6-workspaces shrink-0 border-b border-slate-200 bg-[#E6ECF4] px-2">
+          <div role="tablist" aria-label="Open workspaces" className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
             {openTabs.map((tab) => {
               const active = tab.path === fullRoute;
               const dirty = isWorkspaceDirty(tab.path);
               return (
                 <div
                   key={tab.path}
-                  role="presentation"
-                  className="relative flex shrink-0 items-center"
                   draggable
                   onDragStart={() => setDraggedTabPath(tab.path)}
                   onDragOver={(e) => e.preventDefault()}
@@ -1170,72 +1240,59 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    setTabContextPath(tabContextPath === tab.path ? null : tab.path);
+                    const { left, bottom } = e.currentTarget.getBoundingClientRect();
+                    setTabContext(tabContext?.path === tab.path ? null : {
+                      path: tab.path,
+                      left: Math.max(4, Math.min(left, window.innerWidth - 184)),
+                      top: bottom + 4,
+                    });
                   }}
+                  className={cn(
+                    'sgpc-v6-workspace-tab flex shrink-0 items-center rounded-[var(--desktop-radius-tab)] border text-xs transition-colors',
+                    active
+                      ? 'border-transparent bg-[var(--desktop-selected-tab)] font-semibold text-white shadow-sm'
+                      : 'border-slate-300 bg-white/55 text-slate-700 hover:bg-white'
+                  )}
                 >
                   <button
                     type="button"
-                    role="tab"
-                    id={workspaceTabDomId(tab.path)}
-                    aria-controls="desktop-workspace-panel"
-                    aria-selected={active}
-                    aria-label={`${tab.label}${dirty ? ', unsaved changes' : ''}${active ? ', current workspace' : ''}`}
-                    aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space"
-                    tabIndex={active ? 0 : -1}
-                    onClick={() => navigateTo(tab.path)}
-                    onKeyDown={(event) => {
-                      const tabList = event.currentTarget.closest('[role="tablist"]');
-                      const tabs = Array.from(tabList?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
-                      const currentIndex = tabs.indexOf(event.currentTarget);
-                      let targetIndex = -1;
-                      if (event.key === 'ArrowRight') targetIndex = (currentIndex + 1) % tabs.length;
-                      else if (event.key === 'ArrowLeft') targetIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-                      else if (event.key === 'Home') targetIndex = 0;
-                      else if (event.key === 'End') targetIndex = tabs.length - 1;
-                      if (targetIndex >= 0 && tabs[targetIndex]) {
-                        event.preventDefault();
-                        tabs[targetIndex].focus();
-                      } else if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        navigateTo(tab.path);
-                      }
+                    aria-current={active ? 'page' : undefined}
+                    className="flex h-7 items-center gap-1.5 rounded-[var(--desktop-radius-tab)] px-2.5 text-left"
+                    onClick={() => {
+                      setTabContext(null);
+                      navigateTo(tab.path);
                     }}
-                    className={cn(
-                      'inline-flex h-7 items-center gap-1.5 rounded-t-[4px] border border-b-0 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#102D50]',
-                      active
-                        ? 'bg-white border-[#D4A843] border-t-2 border-t-[#D4A843] font-semibold text-[#102D50] shadow-[0_-1px_0_rgba(212,168,67,0.12)]'
-                        : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
-                    )}
                   >
-                    {tab.pinned && <Pin className="h-3 w-3 text-[#D4A843]" aria-hidden="true" />}
-                    <span className="truncate max-w-[150px]">{tab.label}</span>
-                    {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" aria-hidden="true" />}
+                    {tab.pinned && <Pin className={cn('h-3 w-3', active ? 'text-amber-300' : 'text-amber-700')} aria-label="Pinned" />}
+                    <span className="max-w-[150px] truncate" title={tab.label}>{tab.label}</span>
+                    {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" />}
                   </button>
                   {!tab.pinned && openTabs.length > 1 && (
                     <button
                       type="button"
-                      onClick={(ev) => {
-                        ev.stopPropagation();
+                      aria-label={`Close ${tab.label}`}
+                      onClick={() => {
+                        setTabContext(null);
                         closeTabSafely(tab.path);
                       }}
-                      aria-label={`Close ${tab.label}`}
-                      title={`Close ${tab.label}`}
-                      className="rounded p-0.5 opacity-60 hover:bg-slate-200 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102D50]"
+                      className="mr-0.5 flex h-6 w-6 items-center justify-center rounded-md opacity-75 hover:bg-slate-400/20 hover:opacity-100"
                     >
-                      <X className="h-3 w-3" />
+                      <X aria-hidden="true" className="h-3 w-3" />
                     </button>
                   )}
 
-                  {tabContextPath === tab.path && (
+                  {tabContext?.path === tab.path && (
                     <div
-                      className="absolute left-0 top-7 z-40 w-44 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-[11px] text-slate-800"
+                      onKeyDown={(event) => { if (event.key === 'Escape') setTabContext(null); }}
+                      className="sgpc-v6-tab-menu fixed z-40 w-44 rounded-lg border border-slate-200 bg-white py-1 text-[11px] text-slate-800 shadow-xl"
+                      style={{ top: tabContext.top, left: tabContext.left }}
                     >
                       <button
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           togglePinTab(tab.path);
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         {tab.pinned ? 'Unpin Tab' : 'Pin Tab'}
@@ -1243,7 +1300,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
-                        onClick={() => closeOtherTabsSafely(tab.path)}
+                        onClick={() => {
+                          const next = openTabs.filter((t) => t.path === tab.path || t.pinned);
+                          setOpenTabs(next);
+                          updatePrefs({ savedTabs: next });
+                          setTabContext(null);
+                        }}
                       >
                         Close Other Tabs
                       </button>
@@ -1252,7 +1314,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           updatePrefs({ splitScreenPath: tab.path });
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         Open in Split View
@@ -1262,7 +1324,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           (window as any).electronAPI?.openWorkspaceWindow?.(tab.path);
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         Open in New Window
@@ -1273,23 +1335,19 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </div>
-
-        </div>
+        </nav>
       )}
 
       {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
         <main
-          id="desktop-workspace-panel"
-          role={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 'tabpanel' : undefined}
-          aria-labelledby={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? workspaceTabDomId(fullRoute) : undefined}
-          tabIndex={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 0 : undefined}
-          className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45] focus-visible:outline-none"
+          data-sgpc-presentation={!pathname.startsWith('/dashboard/reports') && pathname !== '/dashboard/salary/salary-bill' && !activeDocument.open ? '6' : undefined}
+          className="flex-1 min-w-0 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]"
         >
           {children}
         </main>
         {prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
-          <aside className="hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
+          <aside className="sgpc-v6-split hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
             <div className="flex items-center justify-between gap-2 border-b bg-[#E6ECF4] px-2.5 py-1.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <Columns2 className="h-3.5 w-3.5 text-[#102D50] shrink-0" />
@@ -1340,14 +1398,14 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {prefs.layoutMode !== 'focus' && (
         <div
           aria-label="Desktop utility bar"
-          className="no-print flex items-center justify-between gap-2 px-2.5 h-9 bg-[#E6ECF4] border-t border-[#D5DFE9] text-xs text-[#172B45] overflow-x-auto shrink-0"
+          className="sgpc-v6-utility no-print flex items-center justify-between gap-2 px-2.5 h-8 bg-[#E6ECF4] border-t border-[#D5DFE9] text-[11px] text-[#172B45] overflow-x-auto shrink-0"
         >
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => openCommandPanel('file')}
               title="File commands & workspace export"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <FolderOpen className="h-3.5 w-3.5 text-[#102D50]" /> File
             </button>
@@ -1355,7 +1413,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => openCommandPanel('view')}
               title="View, Focus Mode & Density options"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <LayoutTemplate className="h-3.5 w-3.5 text-[#102D50]" /> View
             </button>
@@ -1363,7 +1421,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => openCommandPanel('tools')}
               title="Explorer, Cloud Diagnostics & Tools"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <Wrench className="h-3.5 w-3.5 text-[#102D50]" /> Tools
             </button>
@@ -1371,7 +1429,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setPrefsOpen(true)}
               title="Desktop Layout, Density & Theme Settings (F12)"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <Settings className="h-3.5 w-3.5 text-[#102D50]" /> Settings
             </button>
@@ -1379,7 +1437,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=backup', 'OS')}
               title="Encrypted Local Backup & Snapshot Vault (Ctrl+Shift+B)"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <DatabaseBackup className="h-3.5 w-3.5 text-[#102D50]" /> Backup
             </button>
@@ -1393,7 +1451,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 });
               }}
               title="Sync & Refresh (F5)"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <RefreshCw className="h-3.5 w-3.5 text-[#102D50]" /> Sync
             </button>
@@ -1401,7 +1459,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=devices', 'OS')}
               title="Biometric, Tally & Device Centre"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
             >
               <MonitorSmartphone className="h-3.5 w-3.5 text-[#102D50]" /> Devices
             </button>
@@ -1409,7 +1467,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setKeyGuideManagerOpen(true)}
               title="SGPC KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
-              className="inline-flex h-7 items-center gap-1 rounded border border-[#D4A843]/60 bg-[#FAF6EE] px-2 text-xs font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
+              className="inline-flex items-center gap-1 rounded border border-[#D4A843]/60 bg-[#FAF6EE] px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
             >
               <Keyboard className="h-3.5 w-3.5 text-[#B4851E]" /> KeyGuide
             </button>
@@ -1424,7 +1482,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               }
               title="Toggle Split-Screen Side-by-Side Workspace"
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-semibold transition-colors',
+                'inline-flex items-center gap-1 rounded border px-2 py-0.5 font-semibold transition-colors',
                 prefs.splitScreenPath
                   ? 'border-[#102D50] bg-[#102D50] text-white'
                   : 'border-[#C7D4E4] bg-white text-[#102D50] hover:bg-slate-50'
@@ -1436,29 +1494,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              data-desktop-language-toggle
-              onClick={toggleLanguage}
-              title={isPunjabi ? 'Switch to English' : 'ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ'}
-              className="inline-flex h-7 items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 text-xs font-bold text-[#102D50] hover:bg-slate-50"
-            >
-              <span data-no-translate="true">{isPunjabi ? 'ਪੰਜਾਬੀ | EN' : 'EN | ਪੰਜਾਬੀ'}</span>
-            </button>
-            <div
-              data-fy-selector
-              title="Switch Active Financial Year (F3)"
-              className="inline-flex h-7 items-center rounded border border-[#102D50]/25 bg-white px-2 text-xs font-semibold text-[#173B66]"
-            >
-              <FinancialYearSelector compact />
-            </div>
-            <button
-              type="button"
               onClick={() => {
                 const api = (window as any).electronAPI;
                 if (api?.checkOtaInteractive) api.checkOtaInteractive();
                 else setAboutOpen(true);
               }}
               title="Check for Desktop Updates (Ctrl+Shift+U)"
-              className="inline-flex h-7 items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 text-xs font-semibold text-[#102D50] hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 py-0.5 font-semibold text-[#102D50] hover:bg-slate-50"
             >
               <DownloadCloud className="h-3.5 w-3.5 text-[#102D50]" /> Updates
             </button>
@@ -1466,7 +1508,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=copilot', 'OS')}
               title="SGPC Copilot — Institutional Assistant (Ctrl+Shift+A)"
-              className="inline-flex h-7 items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2.5 text-xs font-semibold text-white hover:bg-[#173B66]"
+              className="inline-flex items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2 py-0.5 font-semibold text-white hover:bg-[#173B66]"
             >
               <Bot className="h-3.5 w-3.5 text-[#F8D26A]" /> Copilot
             </button>
@@ -1474,11 +1516,11 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Status Bar (~26px) with Independently Verified Sync Indicators */}
+      {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
       {prefs.showStatusBar && (
         <footer
           className={cn(
-            'flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
+            'sgpc-v6-status flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
             themeTokens.statusBg
           )}
         >
@@ -1515,15 +1557,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <span className="hidden md:inline">Portal: {portalId}</span>
             <button
               type="button"
-              onClick={() => {
-                const fyTrigger = document.querySelector<HTMLElement>('[aria-label="Desktop utility bar"] [data-fy-selector] [role="combobox"], [data-fy-selector] [role="combobox"]');
-                fyTrigger?.click();
-              }}
-              title="Change Financial Year (F3)"
-              className="rounded bg-[#D4A843]/20 px-1.5 py-0.5 font-mono font-bold text-[#F8D26A] hover:bg-[#D4A843]/30"
+              data-desktop-language-toggle
+              onClick={toggleLanguage}
+              title={isPunjabi ? 'Switch to English' : 'ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ'}
+              className="hover:underline flex items-center gap-1 rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-bold"
             >
-              FY {selectedFinancialYear || '2026-27'}
+              <span data-no-translate="true">{isPunjabi ? 'ਪੰਜਾਬੀ | EN' : 'EN | ਪੰਜਾਬੀ'}</span>
             </button>
+            <span className="flex items-center gap-1" data-fy-selector>
+              <FinancialYearSelector compact />
+            </span>
             <button
               type="button"
               onClick={() => setAppLocked(true)}
@@ -1535,6 +1578,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
+              title="SGPC Ledger Desktop 6.0 — SGPC 6.0 visual atlas presentation"
               className="hover:underline flex items-center gap-1 font-mono"
             >
               <RefreshCw className="h-3 w-3" /> Desktop 6.0
@@ -1646,112 +1690,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         onSelectFeature={(feat) => navigateTo(feat.route, feat.code)}
       />
 
-      <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black">Desktop 6.0 Layout, Density &amp; Theme Studio</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 text-xs">
-            <div className="space-y-1.5">
-              <div className="font-semibold">Navigation Layout</div>
-              <div className="grid grid-cols-2 gap-2">
-                {(['upper', 'focus'] as DesktopLayoutMode[]).map((mode) => (
-                  <Button
-                    key={mode}
-                    size="sm"
-                    variant={(prefs.layoutMode === 'focus') === (mode === 'focus') ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ layoutMode: mode })}
-                  >
-                    {mode === 'focus' ? 'Focus Mode' : 'Command Header'}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Function-Key Shortcut Bar</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['lower', 'upper', 'hidden'] as DesktopShortcutBarPosition[]).map((pos) => (
-                  <Button
-                    key={pos}
-                    size="sm"
-                    variant={prefs.shortcutBarPosition === pos ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ shortcutBarPosition: pos })}
-                  >
-                    {pos}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Table Row Density</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['comfortable', 'compact', 'dense'] as DesktopRowDensity[]).map((den) => (
-                  <Button
-                    key={den}
-                    size="sm"
-                    variant={prefs.rowDensity === den ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ rowDensity: den })}
-                  >
-                    {den}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Theme Preset (All 6 Themes)</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['navy', 'light', 'dark', 'slate', 'heritage', 'system'] as DesktopThemePreset[]).map(
-                  (theme) => (
-                    <Button
-                      key={theme}
-                      size="sm"
-                      variant={prefs.theme === theme ? 'default' : 'outline'}
-                      className="capitalize text-xs"
-                      onClick={() => updatePrefs({ theme })}
-                    >
-                      {theme}
-                    </Button>
-                  )
-                )}
-              </div>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                System follows the Windows light or dark appearance and updates when the setting changes.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t">
-              <Button
-                type="button"
-                size="sm"
-                variant={prefs.reducedMotion ? 'default' : 'outline'}
-                onClick={() => updatePrefs({ reducedMotion: !prefs.reducedMotion })}
-                className="text-xs"
-              >
-                Reduced Motion: {prefs.reducedMotion ? 'ON' : 'OFF'}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={autoLaunchEnabled ? 'default' : 'outline'}
-                onClick={async () => {
-                  const next = !autoLaunchEnabled;
-                  setAutoLaunchEnabled(next);
-                  await (window as any).electronAPI?.setAutoLaunch?.(next);
-                }}
-                className="text-xs"
-              >
-                Start w/ Windows: {autoLaunchEnabled ? 'ON' : 'OFF'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DesktopPropertiesDialog
+        open={prefsOpen}
+        onOpenChange={setPrefsOpen}
+        prefs={prefs}
+        autoLaunchEnabled={autoLaunchEnabled}
+        highContrast={desktopRuntime.highContrast}
+        onToggleHighContrast={(enabled) => desktopRuntime.setHighContrast(enabled)}
+        onApplyPrefs={async (next, nextAutoLaunch) => {
+          updatePrefs(next);
+          if (nextAutoLaunch !== autoLaunchEnabled) {
+            setAutoLaunchEnabled(nextAutoLaunch);
+            await (window as any).electronAPI?.setAutoLaunch?.(nextAutoLaunch);
+          }
+          toast({ title: 'Desktop Properties Applied', description: 'Personal desktop settings updated cleanly.' });
+        }}
+        onOpenKeyGuideManager={() => {
+          setPrefsOpen(false);
+          setKeyGuideManagerOpen(true);
+        }}
+        onOpenDiagnostics={() => {
+          setPrefsOpen(false);
+          setDiagnosticsOpen(true);
+        }}
+      />
 
       <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
       <AboutDesktopDialog
@@ -1768,10 +1730,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       />
     </div>
   );
-}
-
-function workspaceTabDomId(path: string): string {
-  return `desktop-workspace-tab-${encodeURIComponent(path)}`;
 }
 
 function resolveTabLabel(fullRoute: string): string {

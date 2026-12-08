@@ -21,6 +21,7 @@ export type DesktopCategoryId =
   | 'fees'
   | 'people'
   | 'resources'
+  | 'infrastructure'
   | 'purchase'
   | 'transport'
   | 'students'
@@ -111,6 +112,7 @@ export const DESKTOP_CATEGORIES: DesktopCategoryDef[] = [
   { id: 'fees', label: 'Fees', punjabiLabel: 'ਫ਼ੀਸ', altIndex: 5, keyGuideLetter: 'E', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
   { id: 'people', label: 'Salary & HR', punjabiLabel: 'ਤਨਖ਼ਾਹ', altIndex: 6, keyGuideLetter: 'Y', allowedPortals: OPERATIONAL_PORTALS },
   { id: 'resources', label: 'Inventory', punjabiLabel: 'ਭੰਡਾਰ', altIndex: 7, keyGuideLetter: 'N', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
+  { id: 'infrastructure', label: 'Infrastructure', punjabiLabel: 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਪ੍ਰਬੰਧਨ', keyGuideLetter: 'B', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'developer'] },
   { id: 'purchase', label: 'Purchase', punjabiLabel: 'ਖ਼ਰੀਦ', keyGuideLetter: 'C', allowedPortals: ACCOUNTING_PORTALS },
   { id: 'transport', label: 'Transport', punjabiLabel: 'ਆਵਾਜਾਈ', altIndex: 8, keyGuideLetter: 'T', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
   { id: 'students', label: 'Students', punjabiLabel: 'ਵਿਦਿਆਰਥੀ', keyGuideLetter: 'U', allowedPortals: OPERATIONAL_PORTALS },
@@ -213,44 +215,45 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'HP', label: 'Help Desk & Support', punjabiLabel: 'ਸਹਾਇਤਾ ਡੈਸਕ', module: 'System', category: 'system', path: '/dashboard/help', keyGuideKey: 'K', handlerType: 'navigate' },
 
   // ADDITIONAL INSTITUTIONAL SLIDES (All Dashboard Routes Accessible in Desktop App)
-  { code: 'EXP', label: 'Expenses & Outflows', module: 'Accounting', category: 'finance', path: '/dashboard/expenses', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
-  { code: 'RCP', label: 'Receipts Register', module: 'Accounting', category: 'finance', path: '/dashboard/receipt', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
-  { code: 'BKS', label: 'Bank Statements', module: 'Banking', category: 'finance', path: '/dashboard/bank-statement', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
-  { code: 'BKI', label: 'Bank Statement Import', module: 'Banking', category: 'finance', path: '/dashboard/bank-statement-import', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
-  { code: 'MBD', label: 'My Bank Details', module: 'Banking', category: 'finance', path: '/dashboard/my-bank-details', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'AGM', label: 'Central Grant Audit', module: 'Grant 3.0', category: 'planning', path: '/dashboard/admin-grant-management', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
-  { code: 'BAP', label: 'Bills Approval Desk', module: 'Bills', category: 'resources', path: '/dashboard/bills-approval', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director'], handlerType: 'navigate' },
-  { code: 'STK', label: 'Stock Register', module: 'Inventory', category: 'resources', path: '/dashboard/stock', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'navigate' },
-  { code: 'STR', label: 'Central Store', module: 'Inventory', category: 'resources', path: '/dashboard/store', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'navigate' },
-  { code: 'ASM', label: 'Admin Stock Audit', module: 'Inventory', category: 'resources', path: '/dashboard/admin-stock-management', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
-  { code: 'BKP', label: 'Bus Pass Desk', module: 'Transport', category: 'transport', path: '/dashboard/bus-pass', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'ACR', label: 'Annual Confidential Reports (ACR)', module: 'HR', category: 'people', path: '/dashboard/acr', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'staff'], handlerType: 'navigate' },
-  { code: 'SFD', label: 'Staff Documents', module: 'HR', category: 'people', path: '/dashboard/staff-documents', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'ACP', label: 'Academic Planner', module: 'Academics', category: 'academics', path: '/dashboard/academic-planner', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'CLM', label: 'Class Management', module: 'Academics', category: 'academics', path: '/dashboard/class-management', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'DDR', label: 'Digital Diary', module: 'Academics', category: 'academics', path: '/dashboard/digital-diary', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'ELR', label: 'E-Learning', module: 'Academics', category: 'academics', path: '/dashboard/e-learning', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'LVC', label: 'Live Classes', module: 'Academics', category: 'academics', path: '/dashboard/live-classes', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'LIB', label: 'Library Management', module: 'Academics', category: 'academics', path: '/dashboard/library', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'IDC', label: 'ID Cards', module: 'Academics', category: 'academics', path: '/dashboard/id-cards', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'SRK', label: 'Student Ranking', module: 'Academics', category: 'academics', path: '/dashboard/student-ranking', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'UDS', label: 'UDISE Preparation', module: 'Academics', category: 'academics', path: '/dashboard/udise-preparation', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'SCP', label: 'School Programs', module: 'Academics', category: 'academics', path: '/dashboard/school-programs', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'SCI', label: 'School Inquiries', module: 'Academics', category: 'academics', path: '/dashboard/school-inquiries', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'APR', label: 'Approvals Queue', module: 'Governance', category: 'governance', path: '/dashboard/approvals', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
-  { code: 'IOP', label: 'Institutional Operations', module: 'Governance', category: 'governance', path: '/dashboard/institutional-operations', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
-  { code: 'SCD', label: 'Schools Directory', module: 'Governance', category: 'governance', path: '/dashboard/schools-directory', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
-  { code: 'SRA', label: 'Sarai Management', module: 'Governance', category: 'governance', path: '/dashboard/sarai', allowedPortals: ['branch', 'auditor', 'secretary_education', 'head_office'], handlerType: 'navigate' },
-  { code: 'RCPN', label: 'Reception Desk', module: 'Governance', category: 'governance', path: '/dashboard/reception', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'COM', label: 'Communication', module: 'System', category: 'system', path: '/dashboard/communication', handlerType: 'navigate' },
-  { code: 'MSG', label: 'Messaging', module: 'System', category: 'system', path: '/dashboard/messaging', handlerType: 'navigate' },
-  { code: 'FBK', label: 'Feedback & Grievance', module: 'System', category: 'system', path: '/dashboard/feedback', handlerType: 'navigate' },
-  { code: 'SRV', label: 'Surveys', module: 'System', category: 'system', path: '/dashboard/surveys', handlerType: 'navigate' },
-  { code: 'GDR', label: 'Google Drive', module: 'System', category: 'system', path: '/dashboard/google-drive', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'GGI', label: 'Google Integrations', module: 'System', category: 'system', path: '/dashboard/google-integrations', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
-  { code: 'SCC', label: 'School Customization', module: 'System', category: 'system', path: '/dashboard/school-customization', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education'], handlerType: 'navigate' },
-  { code: 'BTM', label: 'Batch Modules', module: 'System', category: 'system', path: '/dashboard/batch-modules', allowedPortals: ['branch', 'auditor', 'secretary_education', 'developer'], handlerType: 'navigate' },
-  { code: 'FMC', label: 'Financial Management Centre', module: 'Accounting', category: 'finance', path: '/dashboard/accounting-integration', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'EXP', label: 'Expenses & Outflows', punjabiLabel: 'ਖ਼ਰਚੇ ਅਤੇ ਭੁਗਤਾਨ', module: 'Accounting', category: 'finance', path: '/dashboard/expenses', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'RCP', label: 'Receipts Register', punjabiLabel: 'ਰਸੀਦ ਰਜਿਸਟਰ', module: 'Accounting', category: 'finance', path: '/dashboard/receipt', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'BKS', label: 'Bank Statements', punjabiLabel: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟਾਂ', module: 'Banking', category: 'finance', path: '/dashboard/bank-statement', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'BKI', label: 'Bank Statement Import', punjabiLabel: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਇੰਪੋਰਟ', module: 'Banking', category: 'finance', path: '/dashboard/bank-statement-import', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'MBD', label: 'My Bank Details', punjabiLabel: 'ਮੇਰੇ ਬੈਂਕ ਵੇਰਵੇ', module: 'Banking', category: 'finance', path: '/dashboard/my-bank-details', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'AGM', label: 'Central Grant Audit', punjabiLabel: 'ਕੇਂਦਰੀ ਗ੍ਰਾਂਟ ਆਡਿਟ', module: 'Grant 3.0', category: 'planning', path: '/dashboard/admin-grant-management', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
+  { code: 'BAP', label: 'Bills Approval Desk', punjabiLabel: 'ਬਿੱਲ ਮਨਜ਼ੂਰੀ ਡੈਸਕ', module: 'Bills', category: 'resources', path: '/dashboard/bills-approval', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director'], handlerType: 'navigate' },
+  { code: 'STK', label: 'Stock Register', punjabiLabel: 'ਸਟਾਕ ਰਜਿਸਟਰ', module: 'Inventory', category: 'resources', path: '/dashboard/stock', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'navigate' },
+  { code: 'STR', label: 'Central Store', punjabiLabel: 'ਕੇਂਦਰੀ ਸਟੋਰ', module: 'Inventory', category: 'resources', path: '/dashboard/store', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'navigate' },
+  { code: 'ASM', label: 'Admin Stock Audit', punjabiLabel: 'ਪ੍ਰਸ਼ਾਸਕੀ ਸਟਾਕ ਆਡਿਟ', module: 'Inventory', category: 'resources', path: '/dashboard/admin-stock-management', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
+  { code: 'INF', label: 'Infrastructure Management (Preview)', punjabiLabel: 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਪ੍ਰਬੰਧਨ (ਪ੍ਰੀਵਿਊ)', module: 'Infrastructure', category: 'infrastructure', path: '/dashboard/infrastructure-5', keyGuideKey: 'I', keywords: ['infrastructure', 'INF5', 'campus', 'building', 'asset', 'maintenance'], allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'developer'], handlerType: 'navigate' },
+  { code: 'BKP', label: 'Bus Pass Desk', punjabiLabel: 'ਬੱਸ ਪਾਸ ਡੈਸਕ', module: 'Transport', category: 'transport', path: '/dashboard/bus-pass', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'ACR', label: 'Annual Confidential Reports (ACR)', punjabiLabel: 'ਸਾਲਾਨਾ ਗੁਪਤ ਰਿਪੋਰਟਾਂ (ACR)', module: 'HR', category: 'people', path: '/dashboard/acr', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'staff'], handlerType: 'navigate' },
+  { code: 'SFD', label: 'Staff Documents', punjabiLabel: 'ਸਟਾਫ਼ ਦਸਤਾਵੇਜ਼', module: 'HR', category: 'people', path: '/dashboard/staff-documents', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'ACP', label: 'Academic Planner', punjabiLabel: 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਕਾਰ', module: 'Academics', category: 'academics', path: '/dashboard/academic-planner', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'CLM', label: 'Class Management', punjabiLabel: 'ਜਮਾਤ ਪ੍ਰਬੰਧਨ', module: 'Academics', category: 'academics', path: '/dashboard/class-management', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'DDR', label: 'Digital Diary', punjabiLabel: 'ਡਿਜੀਟਲ ਡਾਇਰੀ', module: 'Academics', category: 'academics', path: '/dashboard/digital-diary', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'ELR', label: 'E-Learning', punjabiLabel: 'ਈ-ਲਰਨਿੰਗ', module: 'Academics', category: 'academics', path: '/dashboard/e-learning', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'LVC', label: 'Live Classes', punjabiLabel: 'ਲਾਈਵ ਕਲਾਸਾਂ', module: 'Academics', category: 'academics', path: '/dashboard/live-classes', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'LIB', label: 'Library Management', punjabiLabel: 'ਲਾਇਬ੍ਰੇਰੀ ਪ੍ਰਬੰਧਨ', module: 'Academics', category: 'academics', path: '/dashboard/library', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'IDC', label: 'ID Cards', punjabiLabel: 'ਪਛਾਣ ਪੱਤਰ', module: 'Academics', category: 'academics', path: '/dashboard/id-cards', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'SRK', label: 'Student Ranking', punjabiLabel: 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ', module: 'Academics', category: 'academics', path: '/dashboard/student-ranking', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'UDS', label: 'UDISE Preparation', punjabiLabel: 'UDISE ਤਿਆਰੀ', module: 'Academics', category: 'academics', path: '/dashboard/udise-preparation', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'SCP', label: 'School Programs', punjabiLabel: 'ਸਕੂਲ ਪ੍ਰੋਗਰਾਮ', module: 'Academics', category: 'academics', path: '/dashboard/school-programs', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'SCI', label: 'School Inquiries', punjabiLabel: 'ਸਕੂਲ ਪੁੱਛਗਿੱਛ', module: 'Academics', category: 'academics', path: '/dashboard/school-inquiries', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'APR', label: 'Approvals Queue', punjabiLabel: 'ਮਨਜ਼ੂਰੀ ਕਤਾਰ', module: 'Governance', category: 'governance', path: '/dashboard/approvals', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
+  { code: 'IOP', label: 'Institutional Operations', punjabiLabel: 'ਸੰਸਥਾਗਤ ਕਾਰਵਾਈਆਂ', module: 'Governance', category: 'governance', path: '/dashboard/institutional-operations', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
+  { code: 'SCD', label: 'Schools Directory', punjabiLabel: 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ', module: 'Governance', category: 'governance', path: '/dashboard/schools-directory', allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
+  { code: 'SRA', label: 'Sarai Management', punjabiLabel: 'ਸਰਾਂ ਪ੍ਰਬੰਧਨ', module: 'Governance', category: 'governance', path: '/dashboard/sarai', allowedPortals: ['branch', 'auditor', 'secretary_education', 'head_office'], handlerType: 'navigate' },
+  { code: 'RCPN', label: 'Reception Desk', punjabiLabel: 'ਰਿਸੈਪਸ਼ਨ ਡੈਸਕ', module: 'Governance', category: 'governance', path: '/dashboard/reception', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'COM', label: 'Communication', punjabiLabel: 'ਸੰਚਾਰ', module: 'System', category: 'system', path: '/dashboard/communication', handlerType: 'navigate' },
+  { code: 'MSG', label: 'Messaging', punjabiLabel: 'ਸੁਨੇਹੇ', module: 'System', category: 'system', path: '/dashboard/messaging', handlerType: 'navigate' },
+  { code: 'FBK', label: 'Feedback & Grievance', punjabiLabel: 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ', module: 'System', category: 'system', path: '/dashboard/feedback', handlerType: 'navigate' },
+  { code: 'SRV', label: 'Surveys', punjabiLabel: 'ਸਰਵੇਖਣ', module: 'System', category: 'system', path: '/dashboard/surveys', handlerType: 'navigate' },
+  { code: 'GDR', label: 'Google Drive', punjabiLabel: 'ਗੂਗਲ ਡਰਾਈਵ', module: 'System', category: 'system', path: '/dashboard/google-drive', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'GGI', label: 'Google Integrations', punjabiLabel: 'ਗੂਗਲ ਏਕੀਕਰਨ', module: 'System', category: 'system', path: '/dashboard/google-integrations', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  { code: 'SCC', label: 'School Customization', punjabiLabel: 'ਸਕੂਲ ਅਨੁਕੂਲਤਾ', module: 'System', category: 'system', path: '/dashboard/school-customization', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education'], handlerType: 'navigate' },
+  { code: 'BTM', label: 'Batch Modules', punjabiLabel: 'ਬੈਚ ਮਾਡਿਊਲ', module: 'System', category: 'system', path: '/dashboard/batch-modules', allowedPortals: ['branch', 'auditor', 'secretary_education', 'developer'], handlerType: 'navigate' },
+  { code: 'FMC', label: 'Financial Management Centre', punjabiLabel: 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ', module: 'Accounting', category: 'finance', path: '/dashboard/accounting-integration', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
 ];
 
 export function gatewayShortcut(code: string): string {
@@ -293,7 +296,7 @@ export function isCommandAuthorizedForPortal(
   cmd: { allowedPortals?: PortalId[] },
   portalId?: PortalId | 'unknown' | null
 ): boolean {
-  if (!portalId || portalId === 'unknown') return true;
+  if (!portalId || portalId === 'unknown') return false;
   if (portalId === 'developer') {
     // Developer portal is isolated to governance/system/home; never operational financial/branch tabs
     return !cmd.allowedPortals || cmd.allowedPortals.includes('developer');
@@ -308,7 +311,7 @@ export function getAuthorizedCategories(portalId?: PortalId | 'unknown' | null):
       return cat.id === 'home' || cat.id === 'academics' || cat.id === 'system';
     }
     if (portalId === 'developer') {
-      return cat.id === 'home' || cat.id === 'governance' || cat.id === 'system';
+      return cat.id === 'home' || cat.id === 'infrastructure' || cat.id === 'governance' || cat.id === 'system';
     }
     return isCommandAuthorizedForPortal(cat, portalId);
   });

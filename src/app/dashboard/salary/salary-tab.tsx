@@ -535,7 +535,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                 setValue('deductions', (structure.deductions || []).map(d => ({ ...d, isApplicable: true })));
             } else { setValue('earnings', []); setValue('deductions', []); }
         } else { setValue('employeeId', ''); setValue('basicSalary', 0); setValue('earnings', []); setValue('deductions', []); setValue('fleetAudit', []); setShowAdjustment(false); }
-    }, [employees, salaryStructures, setValue, totalDaysInMonth]);
+    }, [employees, salaryStructures, setValue, totalDaysInMonth, selectedMonth, selectedYear]);
 
     const cycleEmployee = (direction: 'prev' | 'next') => {
         if (filteredEmployees.length === 0) return;
@@ -756,14 +756,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         }
     }, [selectedEmployeeId, selectedMonth, selectedYear, salaries, setValue, selectedEmployee, handleEmployeeChange, isManualEdit]);
 
-    // Attendance Matrix / Interactive Sheet deep-link handoff.
+    // Attendance Matrix / Interactive Sheet deep-link handoff (one-shot per navigation key).
     const attendanceEmployeeId = searchParams?.get('attendanceEmployeeId') || '';
     const attendanceMonth = Number(searchParams?.get('month') || 0);
     const attendanceYear = Number(searchParams?.get('year') || 0);
+    const consumedAttendanceHandoffRef = React.useRef<string>('');
 
     React.useEffect(() => {
         if (!attendanceEmployeeId || !employees?.some(employee => employee.id === attendanceEmployeeId)) return;
         if (attendanceMonth < 1 || attendanceMonth > 12 || attendanceYear < 2000) return;
+        const handoffKey = `${attendanceEmployeeId}_${attendanceMonth}_${attendanceYear}`;
+        if (consumedAttendanceHandoffRef.current === handoffKey) return;
 
         if (selectedEmployeeId !== attendanceEmployeeId || selectedMonth !== attendanceMonth || selectedYear !== attendanceYear) {
             setValue('month', attendanceMonth);
@@ -775,9 +778,11 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         const savedAttendance = salaries.find(record => record.employeeId === attendanceEmployeeId && record.month === attendanceMonth && record.year === attendanceYear && record.attendanceSavedAt);
         if (!savedAttendance) {
             if (employeesLoading) return;
+            consumedAttendanceHandoffRef.current = handoffKey;
             toast({ variant: 'destructive', title: 'Save attendance first', description: 'Save this employee from the Attendance Matrix or Interactive Spreadsheet before sending it to salary.' });
             return;
         }
+        consumedAttendanceHandoffRef.current = handoffKey;
         setValue('totalDays', Number(savedAttendance.totalDays) || new Date(attendanceYear, attendanceMonth, 0).getDate());
         setValue('cl', Number(savedAttendance.cl) || 0);
         setValue('ml', Number(savedAttendance.ml) || 0);

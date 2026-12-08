@@ -36,7 +36,6 @@ import {
   Info,
 } from 'lucide-react';
 import type { DailyClosingRecord, CashDenominations } from '@/lib/types';
-import { resolvePortalId } from '@/lib/portal-registry';
 import {
   formatLocalDateKey,
   normalizeReceiptDateKey,
@@ -44,12 +43,6 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
-import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
-import {
-  selectDailyClosingAdvances,
-  selectDailyClosingCashBookReceipts,
-  selectDailyClosingExpenses,
-} from '@/lib/daily-closing-source-scope';
 
 interface DailyClosingWizardProps {
   open: boolean;
@@ -80,21 +73,10 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     cashBookEntries,
     branches,
     allUsers,
-    branchRecordStatuses,
   } = useData();
 
   const { toast } = useToast();
   const closingDate = selectedDate || formatLocalDateKey();
-  const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
-  const branchKeys = React.useMemo(() => {
-    if (isCentralView) return 'all' as const;
-    return resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, {
-      allUsers,
-      branches,
-      currentUserProfile,
-      currentUser,
-    });
-  }, [isCentralView, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
 
   // Wizard state: 1: Cash, 2: Bank/Digital, 3: Vouchers, 4: Sign-off
   const [step, setStep] = React.useState<1 | 2 | 3 | 4>(1);
@@ -103,27 +85,11 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   // Existing record check
   const existingClosing = React.useMemo(() => {
     return (dailyClosings || []).find(
-      (c) => c.closingDate === closingDate &&
-        (!currentBranchId || branchKeys === 'all' || matchesBranchKeys(c, branchKeys))
+      (c) => c.closingDate === closingDate && (!currentBranchId || c.branchId === currentBranchId)
     );
-  }, [dailyClosings, closingDate, currentBranchId, branchKeys]);
+  }, [dailyClosings, closingDate, currentBranchId]);
 
   const isLocked = existingClosing?.status === 'locked';
-  const isSubmitted = existingClosing?.status === 'submitted';
-  const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
-  const canApproveClosing = portalId === 'principal' || portalId === 'auditor';
-  const canReopenClosing = canApproveClosing || portalId === 'secretary_education';
-  const isReadOnly = isLocked || isSubmitted;
-  const closingSourceState = getFinancialSourcesState([
-    branchRecordStatuses.studentReceipts,
-    branchRecordStatuses.expenses,
-    branchRecordStatuses.advances,
-  ]);
-
-  React.useEffect(() => {
-    if (isReadOnly) setStep(4);
-    else if (existingClosing?.status === 'draft') setStep(1);
-  }, [isReadOnly, existingClosing?.status]);
 
   // Step 1: Denominations state
   const [denominations, setDenominations] = React.useState<CashDenominations>({
@@ -150,15 +116,25 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     } else {
       // Find previous day's closing to suggest opening cash
       const sorted = [...(dailyClosings || [])]
-        .filter((c) => c.closingDate < closingDate &&
-          (!currentBranchId || branchKeys === 'all' || matchesBranchKeys(c, branchKeys)))
+        .filter((c) => c.closingDate < closingDate)
         .sort((a, b) => b.closingDate.localeCompare(a.closingDate));
       const prevClosing = sorted[0];
       if (prevClosing && prevClosing.actualPhysicalCash) {
         setOpeningCash(prevClosing.actualPhysicalCash);
       }
     }
-  }, [existingClosing, closingDate, dailyClosings, currentBranchId, branchKeys]);
+  }, [existingClosing, closingDate, dailyClosings]);
+
+  const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
+  const branchKeys = React.useMemo(() => {
+    if (isCentralView) return 'all' as const;
+    return resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, {
+      allUsers,
+      branches,
+      currentUserProfile,
+      currentUser,
+    });
+  }, [isCentralView, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
 
   // Today's System Transaction Aggregates
   const feeSummary = React.useMemo(() => {
@@ -168,16 +144,24 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   const dayReceipts = feeSummary.receipts;
 
   const dayExpenses = React.useMemo(() => {
-    return selectDailyClosingExpenses(
-      expenses || [], branchKeys, closingDate, normalizeReceiptDateKey, matchesBranchKeys,
-    );
-  }, [expenses, closingDate, branchKeys]);
+    return (expenses || []).filter((e: any) => {
+      const st = String(e.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'rejected' || st === 'reversed') return false;
+      if (branchKeys !== 'all' && !matchesBranchKeys(e, branchKeys)) return false;
+      const eDate = String(e.date || '').slice(0, 10);
+      return eDate === closingDate;
+    });
+  }, [expenses, branchKeys, closingDate]);
 
   const dayAdvances = React.useMemo(() => {
-    return selectDailyClosingAdvances(
-      advances || [], branchKeys, closingDate, normalizeReceiptDateKey, matchesBranchKeys,
-    );
-  }, [advances, closingDate, branchKeys]);
+    return (advances || []).filter((a: any) => {
+      const st = String(a.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'rejected' || st === 'reversed') return false;
+      if (branchKeys !== 'all' && !matchesBranchKeys(a, branchKeys)) return false;
+      const aDate = String(a.date || '').slice(0, 10);
+      return aDate === closingDate;
+    });
+  }, [advances, branchKeys, closingDate]);
 
   // Cash Inflows & Outflows
   const cashDonationsToday = React.useMemo(() => {
@@ -201,9 +185,14 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   }, [golakCounts, branchKeys, closingDate]);
 
   const cashBookReceiptsToday = React.useMemo(() => {
-    return selectDailyClosingCashBookReceipts(
-      cashBookEntries || [], branchKeys, closingDate, normalizeReceiptDateKey, matchesBranchKeys, isCashPaymentMode,
-    )
+    return (cashBookEntries || [])
+      .filter((c: any) => {
+        if (c.status === 'Cancelled' || c.status === 'rejected') return false;
+        if (branchKeys !== 'all' && !matchesBranchKeys(c, branchKeys)) return false;
+        const entryType = String(c.type || '').toLowerCase();
+        if (entryType !== 'receipt' && entryType !== 'credit') return false;
+        return normalizeReceiptDateKey(c.date || c.createdAt) === closingDate;
+      })
       .reduce((sum: number, c: any) => sum + (Number(c.amount) || 0), 0);
   }, [cashBookEntries, branchKeys, closingDate]);
 
@@ -221,7 +210,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     return expCash + advCash;
   }, [dayExpenses, dayAdvances]);
 
-  const expectedClosingCash = openingCash + cashReceivedToday - cashPaidToday;
+  const expectedClosingCash = Number((openingCash + cashReceivedToday - cashPaidToday).toFixed(2));
 
   // Physical Cash Counted
   const actualPhysicalCash = React.useMemo(() => {
@@ -245,12 +234,6 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   const digitalGatewayCollectionsToday = React.useMemo(() => {
     return feeSummary.onlineAmount;
   }, [feeSummary.onlineAmount]);
-  const submittedSnapshot = isSubmitted || isLocked ? existingClosing : null;
-  const displayPhysicalCash = submittedSnapshot?.actualPhysicalCash ?? actualPhysicalCash;
-  const displayBankAndDigital = submittedSnapshot
-    ? submittedSnapshot.bankReceiptsToday + submittedSnapshot.digitalGatewayCollectionsToday
-    : bankReceiptsToday + digitalGatewayCollectionsToday;
-  const displayCashVariance = submittedSnapshot?.cashVariance ?? cashVariance;
 
   const bankPaymentsToday = React.useMemo(() => {
     return dayExpenses
@@ -278,11 +261,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     setDenominations((prev) => ({ ...prev, [key]: num }));
   };
 
-  const handleSaveClosing = async (status: 'draft' | 'submitted' | 'locked') => {
-    if (closingSourceState !== 'ready') {
-      toast({ variant: 'destructive', title: 'Closing source data unavailable', description: 'Fee receipts, expenses, and advances must finish loading successfully before a closing can be saved or approved.' });
-      return;
-    }
+  const handleSaveClosing = async (status: 'draft' | 'locked') => {
     if (!currentBranchId) {
       toast({ title: 'Error', description: 'Branch context not found.', variant: 'destructive' });
       return;
@@ -290,50 +269,52 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
 
     setIsSaving(true);
     try {
-      if (status === 'locked' && (!canApproveClosing || existingClosing?.status !== 'submitted')) {
-        throw new Error('Only a Principal or Auditor can approve a submitted closing.');
-      }
-      if (status === 'submitted' && portalId !== 'branch') {
-        throw new Error('Only the branch can submit a closing for approval.');
-      }
+      const payload: Partial<DailyClosingRecord> = {
+        branchId: currentBranchId,
+        closingDate,
+        openingCashBalance: openingCash,
+        cashReceivedToday,
+        cashPaidToday,
+        expectedClosingCash,
+        actualPhysicalCash,
+        cashVariance,
+        bankReceiptsToday,
+        bankPaymentsToday,
+        digitalGatewayCollectionsToday,
+        unverifiedOnlinePaymentsCount,
+        vouchersGeneratedCount,
+        missingSupportingDocsCount,
+        status,
+        closedByUid: currentUser?.uid || '',
+        closedByName: currentUserProfile?.displayName || currentUserProfile?.name || 'Branch Accountant',
+        closedAt: new Date().toISOString(),
+        notes,
+        denominations,
+      };
 
-      const payload: Partial<DailyClosingRecord> = status === 'locked' && existingClosing
-        ? { ...existingClosing, status: 'locked' }
-        : {
-            branchId: currentBranchId,
-            closingDate,
-            openingCashBalance: openingCash,
-            cashReceivedToday,
-            cashPaidToday,
-            expectedClosingCash,
-            actualPhysicalCash,
-            cashVariance,
-            bankReceiptsToday,
-            bankPaymentsToday,
-            digitalGatewayCollectionsToday,
-            unverifiedOnlinePaymentsCount,
-            vouchersGeneratedCount,
-            missingSupportingDocsCount,
-            status,
-            closedByUid: currentUser?.uid || '',
-            closedByName: currentUserProfile?.displayName || currentUserProfile?.name || 'Branch Accountant',
-            closedAt: new Date().toISOString(),
-            notes,
-            denominations,
-          };
+      const idempotencyKey = `close_${currentBranchId}_${closingDate}_${status}_${Date.now()}`;
+      const token = currentUser ? await currentUser.getIdToken() : '';
+      const response = await fetch('/api/branch/daily-closing', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ ...payload, idempotencyKey }),
+      });
+      const responseJson = await response.json().catch(() => ({}));
+      if (!response.ok || responseJson?.error) {
+        throw new Error(responseJson?.error || `Server rejected closing (HTTP ${response.status})`);
+      }
 
       await saveDailyClosing(payload);
 
       toast({
-        title: status === 'locked'
-          ? 'Closing Approved and Locked'
-          : status === 'submitted'
-            ? 'Closing Submitted for Approval'
-            : 'Daily Closing Draft Saved',
-        description: `Closing for ${closingDate} recorded with physical cash total of ${INR(displayPhysicalCash)}.`,
+        title: status === 'locked' ? 'Day Successfully Closed & Locked' : 'Daily Closing Draft Saved',
+        description: `Closing for ${closingDate} recorded with physical cash total of ${INR(actualPhysicalCash)}.`,
       });
 
-      if (status !== 'draft') {
+      if (status === 'locked') {
         onOpenChange(false);
       }
     } catch (err: any) {
@@ -351,14 +332,9 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
 
     setIsSaving(true);
     try {
-      if (!currentUser) throw new Error('Sign in again before reopening this closing.');
-      const token = await currentUser.getIdToken();
       const res = await fetch('/api/branch/daily-closing', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           branchId: currentBranchId,
           closingDate,
@@ -368,7 +344,16 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
       });
 
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Daily closing could not be reopened.');
+      if (!data.success) throw new Error(data.error);
+
+      await saveDailyClosing({
+        id: `CLOSING_${currentBranchId}_${closingDate}`,
+        closingDate,
+        status: 'draft',
+        reopenedByUid: currentUser?.uid,
+        reopenedAt: new Date().toISOString(),
+        reopenReason,
+      });
 
       toast({ title: 'Day Reopened', description: `Closing for ${closingDate} is now editable for corrections.` });
       setShowReopenDialog(false);
@@ -379,28 +364,6 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
       setIsSaving(false);
     }
   };
-
-  if (open && closingSourceState !== 'ready') {
-    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-xl rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>Daily closing source data {closingSourceState === 'loading' ? 'is loading' : 'is unavailable'}</DialogTitle>
-            <DialogDescription>
-              Fee receipts, expenses, and advances must be available before a closing can be edited, submitted, or approved.
-            </DialogDescription>
-          </DialogHeader>
-          {existingClosing && (
-            <div className="rounded-lg border bg-muted/30 p-3 text-sm">
-              <p className="font-semibold">Saved record: {existingClosing.status} · {existingClosing.closingDate}</p>
-              <p className="mt-1 text-muted-foreground">Stored expected cash {INR(existingClosing.expectedClosingCash)}; counted cash {INR(existingClosing.actualPhysicalCash)}. These are saved values, not live recalculations.</p>
-            </div>
-          )}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-        </DialogContent>
-      </Dialog>
-    );
-  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -427,7 +390,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
             </div>
 
             {/* Stepper indicator */}
-            {!isReadOnly && <div className="hidden sm:flex items-center gap-1.5 bg-muted/60 p-1.5 rounded-2xl text-[10px] font-bold">
+            <div className="hidden sm:flex items-center gap-1.5 bg-muted/60 p-1.5 rounded-2xl text-[10px] font-bold">
               {[1, 2, 3, 4].map((s) => (
                 <button
                   key={s}
@@ -439,7 +402,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                   Step {s}
                 </button>
               ))}
-            </div>}
+            </div>
           </div>
         </DialogHeader>
 
@@ -451,7 +414,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                 This day has been officially closed and locked by <strong>{existingClosing?.closedByName}</strong>.
               </p>
             </div>
-            {canReopenClosing && (
+            {['admin', 'principal', 'auditor', 'executive'].includes(currentUserRole) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -464,14 +427,8 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
           </div>
         )}
 
-        {isSubmitted && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
-            Submitted by <strong>{existingClosing?.closedByName || 'Branch'}</strong>; awaiting Principal or Auditor approval.
-          </div>
-        )}
-
         {/* STEP 1: PHYSICAL CASH & DENOMINATIONS */}
-        {!isReadOnly && step === 1 && (
+        {step === 1 && (
           <div className="space-y-6 pt-2">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
@@ -483,7 +440,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                     <span className="text-xs font-bold text-muted-foreground">₹</span>
                     <Input
                       type="number"
-                      disabled={isReadOnly}
+                      disabled={isLocked}
                       value={openingCash || ''}
                       onChange={(e) => setOpeningCash(Number(e.target.value) || 0)}
                       className="font-black text-lg h-10 rounded-xl"
@@ -543,7 +500,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                     <Input
                       type="number"
                       min={0}
-                      disabled={isReadOnly}
+                      disabled={isLocked}
                       value={(denominations as any)[d.key] || ''}
                       onChange={(e) => handleDenominationChange(d.key as any, e.target.value)}
                       placeholder="0"
@@ -587,7 +544,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         )}
 
         {/* STEP 2: BANK & DIGITAL SETTLEMENT */}
-        {!isReadOnly && step === 2 && (
+        {step === 2 && (
           <div className="space-y-6 pt-2">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
@@ -652,7 +609,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         )}
 
         {/* STEP 3: VOUCHER & ATTACHMENT CHECKER */}
-        {!isReadOnly && step === 3 && (
+        {step === 3 && (
           <div className="space-y-6 pt-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
@@ -734,24 +691,55 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                 </div>
                 <div className="p-3 rounded-2xl bg-muted/40">
                   <span className="text-muted-foreground font-medium">Physical Cash:</span>
-                  <p className="font-black text-sm">{INR(displayPhysicalCash)}</p>
+                  <p className="font-black text-sm">{INR(actualPhysicalCash)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-muted/40">
                   <span className="text-muted-foreground font-medium">Bank + Digital:</span>
-                  <p className="font-black text-sm">{INR(displayBankAndDigital)}</p>
+                  <p className="font-black text-sm">{INR(bankReceiptsToday + digitalGatewayCollectionsToday)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-muted/40">
                   <span className="text-muted-foreground font-medium">Cash Variance:</span>
-                  <p className={`font-black text-sm ${displayCashVariance === 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                    {displayCashVariance === 0 ? 'Balanced (₹0)' : INR(displayCashVariance)}
+                  <p className={`font-black text-sm ${cashVariance === 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {cashVariance === 0 ? 'Balanced (₹0)' : INR(cashVariance)}
                   </p>
                 </div>
+              </div>
+
+              {/* Daily closing KPI pie charts: collection modes, cash movement
+                  and document audit share, computed from today's records. */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <ClosingDonut
+                  title="Fee Collection Mix"
+                  total={feeSummary.cashAmount + feeSummary.chequeAmount + feeSummary.onlineAmount}
+                  segments={[
+                    { label: 'Cash', value: feeSummary.cashAmount, color: '#10b981' },
+                    { label: 'Cheque / Bank', value: feeSummary.chequeAmount, color: '#3b82f6' },
+                    { label: 'Online / UPI', value: feeSummary.onlineAmount, color: '#f59e0b' },
+                  ]}
+                />
+                <ClosingDonut
+                  title="Cash Movement"
+                  total={openingCash + cashReceivedToday + cashPaidToday}
+                  segments={[
+                    { label: 'Opening Cash', value: openingCash, color: '#64748b' },
+                    { label: 'Received Today', value: cashReceivedToday, color: '#10b981' },
+                    { label: 'Paid Today', value: cashPaidToday, color: '#f43f5e' },
+                  ]}
+                />
+                <ClosingDonut
+                  title="Voucher & Document Audit"
+                  total={Math.max(1, vouchersGeneratedCount)}
+                  segments={[
+                    { label: 'With Verified Proofs', value: Math.max(0, vouchersGeneratedCount - missingSupportingDocsCount), color: '#10b981' },
+                    { label: 'Missing Documents', value: missingSupportingDocsCount, color: '#f43f5e' },
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-xs font-black uppercase text-muted-foreground">Accountant / Cashier Notes &amp; Observations</Label>
                 <Textarea
-                  disabled={isReadOnly}
+                  disabled={isLocked}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Enter any variance explanation, handover notes, or special audit remarks..."
@@ -765,7 +753,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         {/* DIALOG FOOTER / STEP NAVIGATION */}
         <DialogFooter className="pt-4 flex flex-row items-center justify-between border-t">
           <div>
-            {!isReadOnly && step > 1 && (
+            {step > 1 && (
               <Button
                 type="button"
                 variant="ghost"
@@ -778,7 +766,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
           </div>
 
           <div className="flex items-center gap-2">
-            {!isReadOnly && portalId === 'branch' && (
+            {!isLocked && (
               <Button
                 type="button"
                 variant="outline"
@@ -790,7 +778,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
               </Button>
             )}
 
-            {!isReadOnly && step < 4 ? (
+            {step < 4 ? (
               <Button
                 type="button"
                 onClick={() => setStep((s) => (s + 1) as any)}
@@ -798,27 +786,18 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
               >
                 Next <ArrowRight className="h-3.5 w-3.5" />
               </Button>
-            ) : !isReadOnly && portalId === 'branch' ? (
-              <Button
-                type="button"
-                disabled={isSaving}
-                onClick={() => handleSaveClosing('submitted')}
-                className="rounded-xl font-black text-xs gap-1.5 bg-primary text-primary-foreground shadow-lg"
-              >
-                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileCheck2 className="h-3.5 w-3.5" />}
-                Submit for Approval
-              </Button>
-            ) : null}
-            {isSubmitted && canApproveClosing && (
-              <Button
-                type="button"
-                disabled={isSaving}
-                onClick={() => handleSaveClosing('locked')}
-                className="rounded-xl font-black text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
-              >
-                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
-                Approve &amp; Lock Closing
-              </Button>
+            ) : (
+              !isLocked && (
+                <Button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleSaveClosing('locked')}
+                  className="rounded-xl font-black text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
+                >
+                  {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
+                  Sign-off &amp; Lock Day's Books
+                </Button>
+              )
             )}
           </div>
         </DialogFooter>
@@ -861,5 +840,53 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         </DialogContent>
       </Dialog>
     </Dialog>
+  );
+}
+
+/** Compact donut chart for the daily closing KPI strip (no extra dependency). */
+function ClosingDonut({
+  title,
+  total,
+  segments,
+}: {
+  title: string;
+  total: number;
+  segments: Array<{ label: string; value: number; color: string }>;
+}) {
+  const safeTotal = Math.max(1, total || 0);
+  const stops: string[] = [];
+  let cursor = 0;
+  segments.forEach((segment) => {
+    const share = (Math.max(0, segment.value || 0) / safeTotal) * 100;
+    stops.push(`${segment.color} ${cursor}% ${cursor + share}%`);
+    cursor += share;
+  });
+  if (cursor < 100) stops.push(`#e2e8f0 ${cursor}% 100%`);
+
+  return (
+    <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex items-center gap-4">
+        <div
+          className="relative h-24 w-24 shrink-0 rounded-full"
+          style={{ background: `conic-gradient(${stops.join(', ')})` }}
+          role="img"
+          aria-label={`${title} composition`}
+        >
+          <div className="absolute inset-[24%] rounded-full bg-white dark:bg-slate-900" />
+        </div>
+        <ul className="space-y-1 text-[11px] font-semibold min-w-0">
+          {segments.map((segment) => (
+            <li key={segment.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: segment.color }} />
+              <span className="text-slate-600 dark:text-slate-300 truncate">{segment.label}</span>
+              <span className="font-mono text-slate-900 dark:text-slate-100">{INR(segment.value || 0)}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

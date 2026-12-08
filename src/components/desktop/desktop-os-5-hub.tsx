@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { evaluateWorkflowRuleDryRun, type WorkflowRuleId } from '@/lib/workflows/policy-evaluator';
 import {
   Activity,
   AlertTriangle,
@@ -42,6 +43,8 @@ import {
 } from '@/lib/desktop-audit-intelligence-5';
 import {
   listEncryptedLocalSnapshots,
+  listEncryptedOfflineDrafts,
+  purgeOfflineVault,
   saveEncryptedLocalSnapshot,
 } from '@/lib/offline/desktop-local-db-5';
 import { loadDesktopPreferences, saveDesktopPreferences } from '@/lib/desktop-preferences';
@@ -80,6 +83,7 @@ export function DesktopOs5Hub() {
 
   // Local Encrypted Vault & Electron Backups
   const [vaultRecords, setVaultRecords] = React.useState<any[]>([]);
+  const [vaultDrafts, setVaultDrafts] = React.useState<any[]>([]);
   const [electronBackups, setElectronBackups] = React.useState<any[]>([]);
   const [devices, setDevices] = React.useState<{ printers: any[]; scanners: any[]; tallyStatus: string; biometricQueue: any }>({
     printers: [],
@@ -91,8 +95,12 @@ export function DesktopOs5Hub() {
 
   const refreshLocalState = React.useCallback(async () => {
     try {
-      const snaps = await listEncryptedLocalSnapshots(branchId);
+      const [snaps, drafts] = await Promise.all([
+        listEncryptedLocalSnapshots(branchId, uid),
+        listEncryptedOfflineDrafts(branchId, uid),
+      ]);
       setVaultRecords(snaps);
+      setVaultDrafts(drafts);
     } catch {}
     const api = (window as any).electronAPI;
     if (api?.listLocalBackups) {
@@ -142,7 +150,14 @@ export function DesktopOs5Hub() {
   const [copilotInput, setCopilotInput] = React.useState('');
   const [copilotBusy, setCopilotBusy] = React.useState(false);
   const [copilotHistory, setCopilotHistory] = React.useState<
-    Array<{ role: 'user' | 'assistant'; text: string; links?: Array<{ label: string; route: string }> }>
+    Array<{
+      role: 'user' | 'assistant';
+      text: string;
+      links?: Array<{ label: string; route: string }>;
+      provider?: string;
+      model?: string;
+      fallbackReason?: string;
+    }>
   >([
     {
       role: 'assistant',
@@ -174,7 +189,7 @@ export function DesktopOs5Hub() {
             bankPct: auditSummary.bankReconciliationPct,
             mappingPct: auditSummary.mappingCompletenessPct,
             totalTasks: tasks.length,
-            pendingSalaries: (data.salaries || []).length,
+            pendingSalaries: (data.salaries || []).filter((s: any) => s.status !== 'Paid' && s.status !== 'paid' && s.status !== 'approved').length,
           },
         }),
       });
@@ -185,6 +200,9 @@ export function DesktopOs5Hub() {
           role: 'assistant',
           text: json.answer || json.error || 'No response available.',
           links: json.links || [],
+          provider: json.provider,
+          model: json.model,
+          fallbackReason: json.fallbackReason,
         },
       ]);
     } catch (err: any) {
@@ -226,7 +244,8 @@ export function DesktopOs5Hub() {
         accounts: (data.accounts || []).slice(0, 500),
         vouchers: (data.vouchers || []).slice(0, 500),
       },
-      (data.accounts || []).length + (data.vouchers || []).length
+      (data.accounts || []).length + (data.vouchers || []).length,
+      uid
     );
     const api = (window as any).electronAPI;
     if (api?.createEncryptedBackup) {
@@ -269,18 +288,18 @@ export function DesktopOs5Hub() {
 
   return (
     <div className="mx-auto max-w-[1620px] space-y-5 p-3 sm:p-5">
-      {/* Desktop 5.0 Executive Hero */}
+      {/* Desktop 6.0 Executive Workspace */}
       <div className="rounded-3xl border border-[#D4A843]/30 bg-gradient-to-br from-[#071426] via-[#102D50] to-[#1A3F6E] p-5 text-white shadow-xl">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase tracking-widest">
-              SGPC Ledger Desktop 5.0 — Institutional Operating System
+              SGPC Ledger Desktop 6.0 — Professional Desktop Edition
             </Badge>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
               Institutional OS &amp; Command Environment
             </h1>
             <p className="text-xs text-slate-200 max-w-3xl">
-              Intelligent Workspaces · SGPC Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
+              Professional Workspaces · SGPC Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -530,9 +549,9 @@ export function DesktopOs5Hub() {
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               {[
-                { name: 'Bank Payment Confirmation → Accounting Event', trigger: 'UTR Verified + Approval Sanctioned', action: 'Queue Authoritative Journal Event & Notify Accountant' },
-                { name: 'Fee Cash Collection ≥ ₹50,000 → Deposit Reminder', trigger: 'Counter Cash Threshold Reached', action: 'Notify Cashier & Create Bank Deposit Task' },
-                { name: 'Exam Paper Submitted → Moderator Routing', trigger: 'Teacher Submits Paper Draft', action: 'Assign Examiner Moderator & Lock Draft Editing' },
+                { id: 'bank_utr_to_journal' as WorkflowRuleId, name: 'Bank Payment Confirmation → Accounting Event', trigger: 'UTR Verified + Approval Sanctioned', action: 'Queue Authoritative Journal Event & Notify Accountant' },
+                { id: 'fee_cash_deposit_threshold' as WorkflowRuleId, name: 'Fee Cash Collection ≥ ₹50,000 → Deposit Reminder', trigger: 'Counter Cash Threshold Reached', action: 'Notify Cashier & Create Bank Deposit Task' },
+                { id: 'exam_paper_moderator_routing' as WorkflowRuleId, name: 'Exam Paper Submitted → Moderator Routing', trigger: 'Teacher Submits Paper Draft', action: 'Assign Examiner Moderator & Lock Draft Editing' },
               ].map((wf) => (
                 <div key={wf.name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
                   <div>
@@ -542,11 +561,21 @@ export function DesktopOs5Hub() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() =>
-                      setWorkflowSimLog(
-                        `[${new Date().toLocaleTimeString()}] Simulated "${wf.name}" — Policy Gate PASSED (maker-checker & evidence checks respected).`
-                      )
-                    }
+                    onClick={() => {
+                      const today = new Date().toISOString().slice(0, 10);
+                      const cashToday = (data.studentReceipts || [])
+                        .filter((r: any) => String(r.date || r.createdAt || '').slice(0, 10) === today && String(r.paymentMode || r.mode || '').toLowerCase() === 'cash')
+                        .reduce((s: number, r: any) => s + (Number(r.amountPaid ?? r.amount) || 0), 0);
+                      const res = evaluateWorkflowRuleDryRun({
+                        ruleId: wf.id,
+                        userRole: data.currentUserRole || undefined,
+                        cashReceiptsToday: cashToday,
+                        unmatchedBankTxns: (data.bankStatementTransactions || []).filter((t: any) => !t.matched).length,
+                        pendingApprovals: auditSummary.criticalCount,
+                        draftExamPapers: 0,
+                      });
+                      setWorkflowSimLog(`[${new Date().toLocaleTimeString()}] ${res.summary}`);
+                    }}
                   >
                     Simulate Rule
                   </Button>
@@ -636,13 +665,25 @@ export function DesktopOs5Hub() {
                   <Lock className="h-4 w-4 text-primary" /> Encrypted Local Vault &amp; Disaster Recovery
                 </CardTitle>
                 <CardDescription>
-                  IndexedDB AES-GCM cache ({vaultRecords.length} store(s)) &amp; Electron encrypted checkpoints ({electronBackups.length}).
+                  OS/WebCrypto non-extractable AES-GCM vault ({vaultRecords.length} snapshots · {vaultDrafts.length} encrypted drafts) &amp; Electron checkpoints ({electronBackups.length}).
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
-                <Button onClick={() => void handleSyncVault()}>
-                  <Database className="mr-1.5 h-4 w-4" /> Create Encrypted Snapshot &amp; Backup
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => void handleSyncVault()}>
+                    <Database className="mr-1.5 h-4 w-4" /> Create Encrypted Snapshot &amp; Backup
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      await purgeOfflineVault({ branchId, userId: uid });
+                      await refreshLocalState();
+                      toast({ title: 'Local Vault Purged', description: 'Cleared encrypted snapshots, offline drafts, and scoped keys for this user/branch.' });
+                    }}
+                  >
+                    Purge Session Vault
+                  </Button>
+                </div>
                 <div className="space-y-1.5">
                   {vaultRecords.map((r) => (
                     <div key={r.key} className="rounded-lg border p-2.5 flex justify-between">
@@ -663,7 +704,7 @@ export function DesktopOs5Hub() {
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="rounded-xl border p-3">
-                  <b>Application Integrity:</b> SGPC Ledger Desktop 5.0 · Context Isolation Enabled
+                  <b>Application Integrity:</b> SGPC Ledger Desktop 6.0 · Context Isolation Enabled
                 </div>
                 {diagnostics && (
                   <pre className="max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] text-slate-100">

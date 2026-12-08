@@ -1,76 +1,607 @@
-/* SGPC Ledger Desktop 6.0 — Sovereign Navy 2050 Semantic Tokens
- * Strictly scoped to @media screen and html[data-sgpc-desktop='1'] so @media print
- * and public web routes remain completely unaffected.
+/*
+ * SGPC Ledger Desktop 6.0 — Scoped Desktop Presentation Tokens (SGPC 6.0 visual atlas)
+ * Strictly scoped under `html[data-sgpc-desktop="1"]` so browser/mobile layouts
+ * never inherit desktop compaction or radius overrides.
  */
+
+html[data-sgpc-desktop="1"] {
+  --desktop-radius-panel: 3px;
+  --desktop-radius-dialog: 14px;
+  --desktop-radius-tab: 8px;
+  --desktop-control-height: 32px;
+  --desktop-row-height: 32px;
+  --desktop-font-size: 13px;
+  --desktop-shell-bg: #F3F6FA;
+  --desktop-panel-bg: #FFFFFF;
+  --desktop-selected-tab: #0A1D37;
+  --desktop-border: #CBD5E1;
+  --desktop-focused-cell: #0E7490;
+  --desktop-text: #0F172A;
+  --desktop-muted-text: #475569;
+  --desktop-warning: #B45309;
+  --desktop-error: #B91C1C;
+  --desktop-success: #047857;
+  font-family: 'Inter', 'Noto Sans Gurmukhi', 'Raavi', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="dense"],
+html[data-sgpc-desktop="1"][data-sgpc-density="compact"] {
+  --desktop-control-height: 28px;
+  --desktop-row-height: 28px;
+  --desktop-font-size: 12px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="standard"] {
+  --desktop-control-height: 34px;
+  --desktop-row-height: 34px;
+  --desktop-font-size: 13px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="comfortable"] {
+  --desktop-control-height: 40px;
+  --desktop-row-height: 40px;
+  --desktop-font-size: 14px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-contrast="high"] {
+  --desktop-border: #0F172A;
+  --desktop-focused-cell: #D4A843;
+  --desktop-text: #000000;
+  --desktop-muted-text: #1E293B;
+}
+
+html[data-sgpc-desktop="1"] {
+  --desktop-motion-fast: 100ms;
+  --desktop-motion-normal: 140ms;
+  --desktop-motion-overlay: 180ms;
+  --desktop-motion-panel: 200ms;
+  --desktop-motion-exit: 110ms;
+  --desktop-motion-nudge-sm: 3px;
+  --desktop-motion-nudge-md: 6px;
+  --desktop-ease-enter: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --desktop-ease-exit: cubic-bezier(0.4, 0, 0.8, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sgpc-desktop="1"] *,
+  html[data-sgpc-desktop="1"] *::before,
+  html[data-sgpc-desktop="1"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *,
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::before,
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Desktop-scoped restrained overlay & popover motion budgets */
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
+  animation-duration: var(--desktop-motion-overlay);
+  transition-duration: var(--desktop-motion-overlay);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-sheet {
+  animation-duration: var(--desktop-motion-panel);
+  transition-duration: var(--desktop-motion-panel);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
+  border-radius: 6px;
+  animation-duration: var(--desktop-motion-normal);
+  transition-duration: var(--desktop-motion-normal);
+}
+
+/* Bespoke SGPC Ledger Launcher animations (hardware-accelerated, reduced-motion safe) */
+@keyframes sgpcLauncherFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sgpcCrestAura {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(212, 168, 67, 0.28), 0 6px 18px rgba(7, 20, 38, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(212, 168, 67, 0.14), 0 8px 24px rgba(212, 168, 67, 0.22);
+  }
+}
+
+.sgpc-launcher-crest-glow {
+  animation: sgpcCrestAura 3.6s ease-in-out infinite;
+}
+
+.sgpc-launcher-hero-in {
+  animation: sgpcLauncherFadeUp 220ms var(--desktop-ease-enter) both;
+}
+
+.sgpc-launcher-card {
+  animation: sgpcLauncherFadeUp 220ms var(--desktop-ease-enter) both;
+  animation-delay: calc(var(--sgpc-card-idx, 0) * 45ms);
+  transition: transform 160ms var(--desktop-ease-enter), border-color 140ms ease, background-color 140ms ease, box-shadow 160ms ease;
+}
+
+.sgpc-launcher-card:hover,
+.sgpc-launcher-card:focus-visible {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-launcher-crest-glow,
+  .sgpc-launcher-hero-in,
+  .sgpc-launcher-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-crest-glow,
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-hero-in,
+[data-sgpc-reduced-motion="1"] .sgpc-launcher-card {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+/* Compact desktop primitive styling applied ONLY inside trusted Electron desktop mode */
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
+  border-radius: var(--desktop-radius-dialog) !important;
+  border-color: var(--desktop-border);
+  box-shadow: 0 12px 32px rgba(7, 20, 38, 0.28);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog-header {
+  background: #0A1D37;
+  color: #FFFFFF;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(212, 168, 67, 0.35);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog-header h2 {
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-sheet {
+  border-radius: 0px !important;
+  border-color: var(--desktop-border);
+  padding: 12px 14px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-list {
+  border-radius: calc(var(--desktop-radius-tab) + 4px);
+  background: #E2E8F0;
+  color: var(--desktop-muted-text);
+  padding: 4px;
+  gap: 4px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger[data-state="inactive"] {
+  color: var(--desktop-muted-text);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger,
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"] {
+  border-radius: var(--desktop-radius-tab);
+  min-height: calc(var(--desktop-control-height) - 4px);
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger[data-state="active"],
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"][aria-selected="true"] {
+  background: var(--desktop-selected-tab);
+  border-color: transparent;
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.18);
+}
+
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] {
+  padding-block: 4px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger:focus-visible,
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"]:focus-visible {
+  outline-offset: -2px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
+  border-radius: var(--desktop-radius-panel);
+  border-color: var(--desktop-border);
+  padding: 8px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-panel {
+  border-radius: var(--desktop-radius-panel);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-currency-cell {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Visible Windows-grade keyboard focus outline inside desktop mode */
+html[data-sgpc-desktop="1"] :focus-visible {
+  outline: 2px solid var(--desktop-focused-cell);
+  outline-offset: 1px;
+}
+
+/* SGPC 6.0 presentation. All new rules are screen-only and trusted-desktop scoped.
+ * Existing 5.1 rules above remain the fallback for reports, public pages and print.
+ * v6 variables are deliberately separate from document / export theme tokens. */
 @media screen {
-  html[data-sgpc-desktop='1'] {
-    --sgpc-chrome: #102D50;
-    --sgpc-ribbon: #173B66;
-    --sgpc-gold: #D4A843;
-    --sgpc-workspace: #F1F4F8;
-    --sgpc-panel: #FFFFFF;
-    --sgpc-text-primary: #172B45;
-    --sgpc-text-muted: #52657A;
-    --sgpc-border: #D8E1EB;
-    --sgpc-selection: #E6EFF8;
-    --sgpc-focus: #2563EB;
-    --sgpc-success: #047857;
-    --sgpc-warning: #B45309;
-    --sgpc-danger: #B91C1C;
-    --sgpc-radius-panel: 6px;
-    --sgpc-radius-control: 4px;
-    --sgpc-radius-modal: 12px;
+  html[data-sgpc-desktop="1"] {
+    --desktop-v6-navy: #102D50;
+    --desktop-v6-ribbon: #173B66;
+    --desktop-v6-gold: #D4A843;
+    --desktop-v6-surface: #F1F4F8;
+    --desktop-v6-panel: #FFFFFF;
+    --desktop-v6-soft: #E8EEF5;
+    --desktop-v6-border: #CBD5E1;
+    --desktop-v6-text: #172B45;
+    --desktop-v6-muted: #52657C;
+    --desktop-v6-focus: #0E7490;
+    --desktop-v6-on-chrome: #FFFFFF;
   }
 
-  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] {
-    --sgpc-chrome: #0B1F38;
-    --sgpc-ribbon: #0F294A;
-    --sgpc-gold: #D4A843;
-    --sgpc-workspace: #09111E;
-    --sgpc-panel: #0F172A;
-    --sgpc-text-primary: #F1F5F9;
-    --sgpc-text-muted: #94A3B8;
-    --sgpc-border: #1E293B;
-    --sgpc-selection: #1E3A5F;
+  html[data-sgpc-desktop="1"][data-sgpc-theme="light"] {
+    --desktop-v6-ribbon: #E8EEF5;
+    --desktop-v6-on-chrome: #102D50;
   }
 
-  html[data-sgpc-desktop='1'][data-sgpc-theme='slate'] {
-    --sgpc-chrome: #1E293B;
-    --sgpc-ribbon: #334155;
-    --sgpc-gold: #D4A843;
-    --sgpc-workspace: #E2E8F0;
-    --sgpc-panel: #FFFFFF;
-    --sgpc-text-primary: #0F172A;
-    --sgpc-text-muted: #475569;
-    --sgpc-border: #CBD5E1;
+  html[data-sgpc-desktop="1"][data-sgpc-theme="slate"] {
+    --desktop-v6-navy: #26364B;
+    --desktop-v6-ribbon: #33465F;
+    --desktop-v6-surface: #EDF0F4;
   }
 
-  html[data-sgpc-desktop='1'][data-sgpc-theme='heritage'] {
-    --sgpc-chrome: #102D50;
-    --sgpc-ribbon: #2C200E;
-    --sgpc-gold: #D4A843;
-    --sgpc-workspace: #FAF6EE;
-    --sgpc-panel: #FFFDF8;
-    --sgpc-text-primary: #2A1F0D;
-    --sgpc-text-muted: #6B5737;
-    --sgpc-border: #E6D8B8;
+  html[data-sgpc-desktop="1"][data-sgpc-theme="heritage"] {
+    --desktop-v6-surface: #F7F3EA;
+    --desktop-v6-soft: #EEE6D5;
+    --desktop-v6-border: #D6C8AD;
+    --desktop-v6-text: #352B1B;
+    --desktop-v6-muted: #6A5C45;
   }
 
-  html[data-sgpc-desktop='1'] .tabular-nums,
-  html[data-sgpc-desktop='1'] table td,
-  html[data-sgpc-desktop='1'] table th {
-    font-variant-numeric: tabular-nums;
+  /* Dark chrome surrounds the existing document canvas; report colors stay intact. */
+  html[data-sgpc-desktop="1"][data-sgpc-theme="dark"] {
+    --desktop-v6-navy: #10243E;
+    --desktop-v6-ribbon: #173451;
+    --desktop-v6-surface: #111D2D;
+    --desktop-v6-panel: #1A2A40;
+    --desktop-v6-soft: #25384F;
+    --desktop-v6-border: #49607A;
+    --desktop-v6-text: #EDF3FC;
+    --desktop-v6-muted: #B7C8DE;
+    --desktop-v6-focus: #67D5E9;
   }
 
-  /* Ensure dark theme never leaves bare bg-white cards or dark-on-dark text unreadable */
-  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .bg-white {
-    background-color: var(--sgpc-panel, #0F172A);
-    color: var(--sgpc-text-primary, #F1F5F9);
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon {
+    min-height: calc(var(--desktop-control-height) + 12px);
+    background: var(--desktop-v6-ribbon);
+    border-bottom: 2px solid var(--desktop-v6-gold);
+    scrollbar-width: thin;
+    scrollbar-color: var(--desktop-v6-gold) transparent;
+    gap: 5px;
   }
-  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .text-slate-900 {
-    color: var(--sgpc-text-primary, #F1F5F9);
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button {
+    min-height: var(--desktop-control-height);
+    border-radius: 4px;
+    line-height: 1.5;
   }
-  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .border-slate-200 {
-    border-color: var(--sgpc-border, #1E293B);
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-current="page"] {
+    box-shadow: inset 0 -2px 0 #F8E5B4;
   }
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon [data-desktop-settings] {
+    color: var(--desktop-v6-on-chrome);
+    border-color: color-mix(in srgb, var(--desktop-v6-on-chrome) 25%, transparent);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-context {
+    height: auto;
+    min-height: calc(var(--desktop-control-height) + 14px);
+    padding-block: 5px;
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
+    border-color: var(--desktop-v6-border);
+    gap: 16px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-context h1 {
+    max-width: min(44vw, 36rem);
+    color: var(--desktop-v6-text);
+    font-size: calc(var(--desktop-font-size) + 2px);
+    line-height: 1.65;
+    font-weight: 700;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-context button {
+    height: auto;
+    min-height: var(--desktop-control-height);
+    border-radius: 4px;
+    line-height: 1.5;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspaces {
+    background: var(--desktop-v6-soft);
+    border-color: var(--desktop-v6-border);
+    padding-top: 3px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab {
+    border-radius: 5px 5px 3px 3px;
+    border-color: var(--desktop-v6-border);
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-muted);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab:has([aria-current="page"]) {
+    background: var(--desktop-v6-navy);
+    color: #FFFFFF;
+    border-color: var(--desktop-v6-navy);
+    box-shadow: inset 0 2px var(--desktop-v6-gold);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button:first-child {
+    min-width: 108px;
+    height: auto;
+    min-height: var(--desktop-control-height);
+    padding-block: 4px;
+    line-height: 1.55;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button:first-child > span[title] {
+    max-width: 210px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-utility {
+    height: auto;
+    min-height: calc(var(--desktop-control-height) + 6px);
+    background: var(--desktop-v6-soft);
+    color: var(--desktop-v6-text);
+    border-color: var(--desktop-v6-border);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-utility button {
+    min-height: var(--desktop-control-height);
+    border-radius: 4px;
+    line-height: 1.5;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-utility button:hover {
+    background: var(--desktop-v6-panel);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-utility svg {
+    color: var(--desktop-v6-muted);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-status {
+    min-height: 30px;
+    height: auto;
+    padding-block: 3px;
+    gap: 20px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-status > div { flex-shrink: 0; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-split { min-width: 0; border-color: var(--desktop-v6-border); }
+
+  /* The launcher is already desktop-exclusive. Keep each original portal and shortcut. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-launcher .sgpc-v6-portals { gap: 12px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-launcher .sgpc-v6-portal {
+    border-radius: 6px;
+    padding: 18px;
+    box-shadow: 0 2px 4px rgb(4 18 37 / 10%);
+    line-height: 1.65;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-portal:hover {
+    box-shadow: inset 3px 0 var(--desktop-v6-gold), 0 4px 12px rgb(4 18 37 / 16%);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-portal h2 { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-portal p { line-height: 1.65; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-portal > div:last-child { flex-wrap: wrap; gap: 6px; }
+
+  /* Explicit desktop overlays only. Generic report dialogs keep their current styles. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-dialog {
+    border-radius: 6px !important;
+    border-color: var(--desktop-v6-border);
+    box-shadow: 0 20px 60px rgb(5 20 39 / 32%), 0 0 0 1px rgb(255 255 255 / 10%);
+    background: var(--desktop-v6-panel);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-dialog .sgpc-desktop-dialog-header {
+    background: var(--desktop-v6-navy);
+    border-bottom: 2px solid var(--desktop-v6-gold);
+    padding: 12px 42px 12px 16px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-dialog .sgpc-desktop-dialog-header h2 {
+    gap: 12px;
+    flex-wrap: wrap;
+    line-height: 1.65;
+    font-size: calc(var(--desktop-font-size) + 1px);
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-dialog > button:last-child {
+    color: #FFFFFF;
+    opacity: 1;
+    border: 1px solid rgb(255 255 255 / 30%);
+    padding: 3px;
+    top: 12px;
+    right: 12px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway { display: flex; flex-direction: column; gap: 0; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-search { flex-shrink: 0; padding: 14px 16px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-body { min-height: 0; flex: 1 1 auto; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-results { min-height: 0; overscroll-behavior: contain; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-result { min-height: 56px; gap: 12px; padding-block: 10px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-result[data-selected="true"] { box-shadow: inset 3px 0 var(--desktop-v6-gold); }
+  html[data-sgpc-desktop="1"] :is(.sgpc-v6-filter, .sgpc-v6-property-category) {
+    min-height: var(--desktop-control-height);
+    border-radius: 4px;
+    line-height: 1.65;
+    padding-block: 7px;
+  }
+  html[data-sgpc-desktop="1"] :is(.sgpc-v6-filter, .sgpc-v6-property-category)[data-active="true"] {
+    background: var(--desktop-v6-navy);
+    box-shadow: inset 3px 0 var(--desktop-v6-gold);
+    color: #FFFFFF;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties { display: flex; flex-direction: column; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-body { min-height: 0; flex: 1 1 auto; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-panel { min-height: 0; padding: 20px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-panel button {
+    height: auto;
+    min-height: var(--desktop-control-height);
+    white-space: normal;
+    line-height: 1.5;
+    padding-block: 5px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-dialog-footer { flex-shrink: 0; flex-wrap: wrap; row-gap: 10px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-keyguide > div {
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    border-width: 1px;
+    border-top-width: 3px;
+    border-radius: 6px;
+    background: var(--desktop-v6-navy);
+    padding: 16px;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-keyguide > div > div:first-child { flex-wrap: wrap; row-gap: 12px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-keyguide button { border-radius: 4px; min-height: var(--desktop-control-height); }
+  html[data-sgpc-desktop="1"] .sgpc-v6-keyguide kbd { box-shadow: 0 2px 0 rgb(0 0 0 / 25%); }
+  html[data-sgpc-desktop="1"] .sgpc-v6-keyguide .truncate { white-space: normal; overflow: visible; line-height: 1.65; }
+
+  html[data-sgpc-desktop="1"] :is(.sgpc-v6-ribbon, .sgpc-v6-context, .sgpc-v6-workspaces, .sgpc-v6-utility, .sgpc-v6-status, .sgpc-v6-dialog, .sgpc-v6-keyguide, .sgpc-v6-launcher) :focus-visible {
+    outline: 2px solid var(--desktop-v6-focus);
+    outline-offset: -2px;
+  }
+  html[data-sgpc-desktop="1"] :is(.sgpc-v6-ribbon, .sgpc-v6-status, .sgpc-v6-keyguide) :focus-visible {
+    outline-color: #F8D26A;
+  }
+}
+
+/* Existing operational primitives: report routes and file preview are excluded by
+ * the shell scope; known embedded print/report regions are excluded here as well.
+ * Portal content is outside this scope and retains its original presentation. */
+@media screen {
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-button:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    min-height: var(--desktop-control-height); height: auto; border-radius: 4px; font-size: var(--desktop-font-size); line-height: 1.5; padding-block: 4px;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-button[data-sgpc-size="icon"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    min-width: var(--desktop-control-height); padding-inline: 0;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-button.bg-primary:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    background: #102D50; color: #FFFFFF;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-button.bg-primary:hover:not(:disabled):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    background: #173B66;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-input:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-select:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    min-height: var(--desktop-control-height); height: auto; border-radius: 4px; font-size: var(--desktop-font-size); line-height: 1.5; padding-block: 4px; border-color: #CBD5E1;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-textarea:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    border-radius: 4px; font-size: var(--desktop-font-size); line-height: 1.65; border-color: #CBD5E1;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-input[readonly]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-textarea[readonly]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    border-style: dashed;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-input[aria-invalid="true"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-textarea[aria-invalid="true"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-select[aria-invalid="true"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    border-color: #B91C1C; outline-color: #B91C1C;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-input:focus-visible:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-textarea:focus-visible:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-select:focus-visible:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *),
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-button:focus-visible:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    outline: 2px solid #0E7490; outline-offset: 2px;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-card:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    border-radius: 6px; border-color: #CBD5E1; box-shadow: 0 1px 3px rgb(16 45 80 / 6%);
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-card-header:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    padding: 16px 18px; gap: 4px;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-card-title:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    font-size: calc(var(--desktop-font-size) + 3px); line-height: 1.6; font-weight: 700; letter-spacing: -0.015em;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-card-content:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    padding: 0 18px 18px;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-table:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    font-size: var(--desktop-font-size); line-height: 1.55;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-table-head:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    height: auto; padding: 8px 12px; font-size: var(--desktop-font-size); line-height: 1.6; font-weight: 600;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-table-cell:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    padding: 7px 12px; font-variant-numeric: tabular-nums;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-table-row:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    height: var(--desktop-row-height);
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-v6-table-row[data-state="selected"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    box-shadow: inset 3px 0 #0E7490;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-desktop-tabs-list:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    display: flex; max-width: 100%; justify-content: flex-start; overflow-x: auto; border: 1px solid #CBD5E1; border-radius: 5px; padding: 3px; gap: 3px; scrollbar-width: thin;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-desktop-tabs-trigger:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    flex-shrink: 0; min-height: var(--desktop-control-height); border-radius: 3px; font-size: var(--desktop-font-size); line-height: 1.65;
+  }
+  html[data-sgpc-desktop="1"]:not([data-sgpc-file-preview-open="1"]) [data-sgpc-presentation="6"] .sgpc-desktop-tabs-trigger[data-state="active"]:not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print])):not(:where(.print-area, .print-container, .print-only, .report-preview, .report-container, [data-report], [data-sgpc-report], [data-print]) *) {
+    background: #102D50; color: #FFFFFF; box-shadow: inset 0 -2px #D4A843;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  html[data-sgpc-desktop="1"][data-sgpc-theme="system"] {
+    --desktop-v6-navy: #10243E;
+    --desktop-v6-ribbon: #173451;
+    --desktop-v6-surface: #111D2D;
+    --desktop-v6-panel: #1A2A40;
+    --desktop-v6-soft: #25384F;
+    --desktop-v6-border: #49607A;
+    --desktop-v6-text: #EDF3FC;
+    --desktop-v6-muted: #B7C8DE;
+    --desktop-v6-focus: #67D5E9;
+  }
+
+  /* The shell and status bar are painted from render-time Tailwind classes, not from
+   * the tokens above, so they kept a light frame around the dark v6 surfaces. Give
+   * them the same values the `dark` preset uses so `system` in OS dark mode renders
+   * as `dark`. The document canvas and report output stay light, exactly as `dark`. */
+  html[data-sgpc-desktop="1"][data-sgpc-theme="system"] .sgpc-v6-shell {
+    background: #020617;
+    color: #F1F5F9;
+  }
+  html[data-sgpc-desktop="1"][data-sgpc-theme="system"] .sgpc-v6-status {
+    background: #0F172A;
+    border-color: #1E293B;
+    color: #CBD5E1;
+  }
+}
+
+@media screen {
+  html[data-sgpc-desktop="1"][data-sgpc-contrast="high"] {
+    --desktop-v6-border: #0F172A;
+    --desktop-v6-text: #000000;
+    --desktop-v6-muted: #172B45;
+    --desktop-v6-panel: #FFFFFF;
+    --desktop-v6-soft: #EEF2F6;
+    --desktop-v6-focus: #005F73;
+  }
+  html[data-sgpc-desktop="1"] .sgpc-v6-form { font-size: var(--desktop-font-size); }
+  html[data-sgpc-desktop="1"] .sgpc-v6-field { padding-block: 8px; line-height: 1.65; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-transaction-footer > div:last-child { flex-wrap: wrap; }
+}
+
+@media screen and (max-width: 767px) {
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-body { overflow-y: auto; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-body > nav { max-height: 160px; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-properties-panel { overflow: visible; }
+  html[data-sgpc-desktop="1"] .sgpc-v6-gateway-body > aside { max-height: 140px; }
 }
