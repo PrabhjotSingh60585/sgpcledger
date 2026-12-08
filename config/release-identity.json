@@ -1,0 +1,11 @@
+{
+  "productName": "SGPC Ledger",
+  "edition": "1.0 Professional Edition",
+  "releaseChannelLabel": "Stable 1.0 RC1",
+  "version": "6.0.1",
+  "buildNumber": "2026.12.08-S100RC1",
+  "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
+  "minimumSupportedVersion": "5.0.0",
+  "publisher": "Prabhjot Singh",
+  "websiteUrl": "https://sgpcledger.org"
+}

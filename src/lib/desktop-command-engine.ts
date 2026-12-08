@@ -110,6 +110,7 @@ function workspaceControl(actionId: string): HTMLElement | undefined {
   const candidates = Array.from(within.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([aria-disabled="true"])')).filter(button => {
     if (!button.getClientRects().length || button.closest('[hidden],[inert],[aria-hidden="true"],[role="tabpanel"][data-state="inactive"]')) return false;
     const explicit = button.dataset.desktopAction;
+    if (actionId === 'delete') return explicit === 'delete';
     return explicit ? explicit === actionId : pattern.test((button.getAttribute('aria-label') || button.title || button.textContent || '').trim());
   });
   return candidates.length === 1 ? candidates[0] : undefined;

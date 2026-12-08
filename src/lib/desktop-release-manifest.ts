@@ -58,12 +58,12 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '6.0.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.07-D600';
+export const CURRENT_APP_VERSION = '6.0.1';
+export const CURRENT_BUILD_NUMBER = '2026.12.08-S100RC1';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
-export const PRODUCT_EDITION = 'Professional Desktop Edition';
+export const PRODUCT_EDITION = '1.0 Professional Edition';
 export const PUBLIC_WEBSITE_URL = 'https://sgpcledger.org';
 export const VERIFIED_COPYRIGHT = '© 2025–2026 Prabhjot Singh · Prepared for SGPC Institutional Evaluation';
 

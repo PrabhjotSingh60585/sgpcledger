@@ -52,6 +52,55 @@ export function isElectronDesktopRuntime(): boolean {
   return Boolean((window as any).electronAPI);
 }
 
+export function resolveDesktopTheme(
+  preset: DesktopThemePreset,
+  prefersDark: boolean
+): Exclude<DesktopThemePreset, 'system'> {
+  if (preset === 'system') return prefersDark ? 'dark' : 'light';
+  return preset;
+}
+
+export function sanitizeDesktopInternalPath(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return null;
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed, 'https://sgpc.local');
+    if (parsed.origin !== 'https://sgpc.local') return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+export function restoreWorkspaceTabs(
+  savedTabs: SavedWorkspaceTab[],
+  currentRoute: string,
+  resolveLabel: (route: string) => string
+): SavedWorkspaceTab[] {
+  const MAX_UNPINNED = 12;
+  const seen = new Set<string>();
+  const valid: SavedWorkspaceTab[] = [];
+
+  for (const tab of savedTabs || []) {
+    const safePath = sanitizeDesktopInternalPath(tab?.path);
+    if (!safePath || seen.has(safePath)) continue;
+    seen.add(safePath);
+    valid.push({ path: safePath, label: tab.label || resolveLabel(safePath), pinned: Boolean(tab.pinned) });
+  }
+
+  const safeCurrent = sanitizeDesktopInternalPath(currentRoute);
+  if (safeCurrent && !seen.has(safeCurrent)) {
+    seen.add(safeCurrent);
+    valid.push({ path: safeCurrent, label: resolveLabel(safeCurrent), pinned: false });
+  }
+
+  const pinned = valid.filter((t) => t.pinned);
+  const unpinned = valid.filter((t) => !t.pinned).slice(-MAX_UNPINNED);
+  return [...pinned, ...unpinned];
+}
+
 export function loadDesktopPreferences(userId?: string): DesktopPreferences {
   if (typeof window === 'undefined') return DEFAULT_DESKTOP_PREFERENCES;
   try {
@@ -67,6 +116,7 @@ export function loadDesktopPreferences(userId?: string): DesktopPreferences {
         : DEFAULT_DESKTOP_PREFERENCES.pinnedCommandCodes,
       recentCommandCodes: Array.isArray(parsed?.recentCommandCodes) ? parsed.recentCommandCodes : [],
       savedTabs: Array.isArray(parsed?.savedTabs) ? parsed.savedTabs : [],
+      splitScreenPath: sanitizeDesktopInternalPath(parsed?.splitScreenPath),
       tabOpeningSoundEnabled: parsed?.tabOpeningSoundEnabled === true,
     };
   } catch {

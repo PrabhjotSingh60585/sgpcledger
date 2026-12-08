@@ -1,6 +1,6 @@
 {
-  "version": "6.0.0",
-  "buildNumber": "2026.12.07-D600",
+  "version": "6.0.1",
+  "buildNumber": "2026.12.08-S100RC1",
   "releaseName": "SGPC Ledger Desktop 6.0",
   "releaseDate": "2026-12-02T10:02:34.194Z",
   "architect": "Prabhjot Singh",
@@ -40,5 +40,7 @@
   "updaterSha512": "d/LwIixoZY//taYDPZMeBHliVue+rW1E02tj4ZNHE5eE/q+cH2ttky2M5E17FFFuJR6kBMd1D8SWEkguslZ1+Q==",
   "zipSha512": "3aUX10FQMFY7gs8ZwK2rqcpA+LKqzOLTkxsnlJQjvMJFOk5HK8qL7JfyuRH1a11YSwMw48IhlsshldMf7OPclA==",
   "sizeBytes": 102538976,
-  "updaterSizeBytes": 102538976
+  "updaterSizeBytes": 102538976,
+  "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
+  "minimumSupportedVersion": "5.0.0"
 }

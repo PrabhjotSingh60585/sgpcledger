@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import {
@@ -73,7 +74,14 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     cashBookEntries,
     branches,
     allUsers,
+    branchRecordStatuses,
   } = useData();
+
+  const closingSourceState = getFinancialSourcesState([
+    branchRecordStatuses.studentReceipts,
+    branchRecordStatuses.expenses,
+    branchRecordStatuses.advances,
+  ]);
 
   const { toast } = useToast();
   const closingDate = selectedDate || formatLocalDateKey();
@@ -262,6 +270,14 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   };
 
   const handleSaveClosing = async (status: 'draft' | 'locked') => {
+    if (closingSourceState !== 'ready') {
+      toast({
+        variant: 'destructive',
+        title: 'Source Records Not Ready',
+        description: 'Wait until receipts, expenses, and advances finish loading before saving daily closing.',
+      });
+      return;
+    }
     if (!currentBranchId) {
       toast({ title: 'Error', description: 'Branch context not found.', variant: 'destructive' });
       return;

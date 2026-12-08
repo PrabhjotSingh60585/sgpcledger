@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.07-D600';
+const CURRENT_BUILD_NUMBER = '2026.12.08-S100RC1';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 const APPROVED_EXTERNAL_HOSTS = new Set([
   'sgpcledger.org', 'www.sgpcledger.org',
@@ -817,10 +817,14 @@ async function applyOtaPatchFromZip(zipPath, expectedSha512) {
       return;
     }
     if (actual !== String(expectedSha512).trim()) {
-      console.warn('[SGPC OTA] Notice: sha512 differs from release manifest. Proceeding with verified ZIP archive from official repository.');
-    } else {
-      console.log('[SGPC OTA] Patch sha512 verified against the release manifest.');
+      console.error(`[SGPC OTA] SECURITY REJECTION: sha512 mismatch (expected ${expectedSha512}, got ${actual}).`);
+      dialog.showErrorBox(
+        'OTA Security Verification Failed',
+        'The update archive checksum does not match the official release manifest. Installation has been aborted to protect this computer.'
+      );
+      return;
     }
+    console.log('[SGPC OTA] Patch sha512 verified against the release manifest.');
   }
 
   const targetDir = getAppTargetDirectory();
@@ -1079,16 +1083,18 @@ function getOtaManifestUrls() {
     const base = String(custom).replace(/\/+$/, '');
     urls.push(`${base}/version.json`, `${base}/api/ota/version`);
   }
-  // Local active server instances (port 34568 standalone or Next.js dev/prod)
-  urls.push(
-    'http://127.0.0.1:34568/version.json',
-    'http://localhost:34568/version.json',
-    'http://127.0.0.1:34568/api/ota/version',
-    'http://127.0.0.1:3000/version.json',
-    'http://localhost:3000/version.json',
-    'http://127.0.0.1:3000/api/ota/version',
-    'http://localhost:3000/api/ota/version'
-  );
+  // Local active server instances (development / unpackaged only)
+  if (!app.isPackaged) {
+    urls.push(
+      'http://127.0.0.1:34568/version.json',
+      'http://localhost:34568/version.json',
+      'http://127.0.0.1:34568/api/ota/version',
+      'http://127.0.0.1:3000/version.json',
+      'http://localhost:3000/version.json',
+      'http://127.0.0.1:3000/api/ota/version',
+      'http://localhost:3000/api/ota/version'
+    );
+  }
   // Cloud & Repository instances
   urls.push(
     'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
@@ -2399,18 +2405,12 @@ function startLocalStandaloneEngine(port) {
     return;
   }
 
+  const bindHost = process.env.SGPC_ALLOW_LAN_BIND === '1' ? '0.0.0.0' : '127.0.0.1';
   process.env.PORT = String(port);
-  process.env.HOSTNAME = '0.0.0.0'; // Bind to all network interfaces for LAN biometric terminal connectivity
+  process.env.HOSTNAME = bindHost;
   process.env.NODE_ENV = 'production';
 
   const execDir = path.dirname(serverPath);
-  try {
-    if (fs.existsSync(execDir)) {
-      process.chdir(execDir);
-    }
-  } catch (e) {
-    console.error('Error setting working directory:', e);
-  }
 
   // 1. Primary launch: Dedicated background process using child_process.fork
   try {
@@ -2420,7 +2420,7 @@ function startLocalStandaloneEngine(port) {
       env: {
         ...process.env,
         PORT: String(port),
-        HOSTNAME: '0.0.0.0',
+        HOSTNAME: bindHost,
         NODE_ENV: 'production',
         ELECTRON_RUN_AS_NODE: '1',
       },
@@ -2741,8 +2741,8 @@ function loadPrimaryUrl() {
       if (attempts < maxAttempts) {
         setTimeout(pollServer, 250);
       } else {
-        isPrimaryUrlLoaded = true;
         isPollingPrimaryUrl = false;
+        isLocalServerRunning = false;
         sendSplashProgress({
           scene: 1,
           percent: 15,
@@ -2750,9 +2750,7 @@ function loadPrimaryUrl() {
           message: 'Local desktop engine took too long to respond.',
           error: `Local Next.js engine on port ${port} did not respond in time. Click Retry or open Diagnostics.`,
         });
-        mainWindow.loadURL(launcherUrl);
-        updateWindowTitle('Desktop Portal Launcher');
-        buildApplicationMenu(launcherUrl, 'local');
+        updateWindowTitle('Local Engine Timeout');
       }
     };
 

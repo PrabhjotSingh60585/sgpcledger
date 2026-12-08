@@ -161,7 +161,7 @@ export function revalidateWorkspacesForContext(
   const allowedCategories = new Set(getAuthorizedCategories(context.portalId).map((c) => c.id));
 
   for (const tab of tabs) {
-    if (tab.branchId !== context.branchId && tab.branchId !== 'default') {
+    if (tab.branchId !== context.branchId) {
       removedCount++;
       continue;
     }

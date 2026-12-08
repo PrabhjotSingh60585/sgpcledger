@@ -258,8 +258,13 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         }
 
         const isMonthlyRent = selectedEmployee.calculationSource === 'Monthly Rent';
-        const payableDays = Math.max(0, (Number(totalDays) || 0) - (Number(lwp) || 0) - (Number(breakDays) || 0));
-        const prorate = (amount: number, isProrated: boolean) => isProrated && totalDays > 0 ? (amount / totalDays) * payableDays : amount;
+        const calcDays = Math.max(0, Number(totalDays) || 0);
+        const payableDays = calcDays <= 0 ? 0 : Math.max(0, calcDays - (Number(lwp) || 0) - (Number(breakDays) || 0));
+        const isZeroCalcDays = calcDays <= 0 || payableDays <= 0;
+        const prorate = (amount: number, isProrated: boolean) => {
+          if (isZeroCalcDays) return 0;
+          return isProrated ? (amount / calcDays) * payableDays : amount;
+        };
 
         if (isManualEdit) {
             const manualProratedBasic = roundValue(basicSalary || 0);

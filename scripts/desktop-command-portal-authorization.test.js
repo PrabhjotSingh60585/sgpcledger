@@ -41,8 +41,8 @@ test('student portal exposes only its explicitly allowed desktop categories', ()
   assert.equal(isCommandAuthorizedForPortal(command('SRK'), 'student'), false);
 });
 
-test('developer portal stays within home, governance, and system categories', () => {
-  assert.deepEqual(categoryIds('developer'), ['home', 'governance', 'system']);
+test('developer portal stays within home, infrastructure, governance, and system categories', () => {
+  assert.deepEqual(categoryIds('developer'), ['home', 'infrastructure', 'governance', 'system']);
   assert.equal(getModulesForCategory('finance', 'developer').length, 0);
   assert.equal(isCommandAuthorizedForPortal(command('DEV'), 'developer'), true);
   assert.equal(isCommandAuthorizedForPortal(command('DEV'), 'branch'), false);

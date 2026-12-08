@@ -125,10 +125,11 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 
 // 2. Generate version.json metadata (Cloud OTA & desktop release manifest)
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const releaseIdentity = JSON.parse(fs.readFileSync(path.join(rootDir, 'config', 'release-identity.json'), 'utf8'));
 const versionMeta = {
-  version: pkg.version,
-  buildNumber: '2026.12.01-D48',
-  releaseName: 'SGPC Ledger Desktop 4.0.4',
+  version: releaseIdentity.version || pkg.version,
+  buildNumber: releaseIdentity.buildNumber,
+  releaseName: `${releaseIdentity.productName || 'SGPC Ledger'} Desktop ${releaseIdentity.version || pkg.version}`,
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
