@@ -24,11 +24,13 @@ import {
   WifiOff,
   Server,
   CheckCircle2,
+  FileCheck2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { AboutDesktopDialog } from './about-desktop-dialog';
+import { DesktopAgreementDialog } from './desktop-agreement-dialog';
 import { CloudSyncDiagnosticsDialog } from './cloud-sync-diagnostics-dialog';
 import {
   CURRENT_APP_VERSION,
@@ -143,6 +145,7 @@ export function DesktopPortalLauncher() {
   const [lastPortal, setLastPortal] = useState<string>('');
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [agreementOpen, setAgreementOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [hasUnreadRelease, setHasUnreadRelease] = useState(false);
   const [statusData, setStatusData] = useState<{
@@ -426,6 +429,21 @@ export function DesktopPortalLauncher() {
               type="button"
               size="sm"
               variant="outline"
+              onClick={() => setAgreementOpen(true)}
+              className={cn(
+                'h-8 px-2.5 text-xs gap-1.5',
+                isLightTheme ? 'border-slate-300' : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+              )}
+              title={lang === 'pa' ? 'ਸਾਫਟਵੇਅਰ ਲਾਇਸੈਂਸ ਅਤੇ ਵਰਤੋਂ ਸਮਝੌਤਾ' : 'Institutional License & Governance Agreement'}
+            >
+              <FileCheck2 className="h-3.5 w-3.5 text-[#D4A843]" />
+              <span className="hidden sm:inline">{lang === 'pa' ? 'ਸਮਝੌਤਾ' : 'Agreement'}</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               onClick={() => setAboutOpen(true)}
               className={cn(
                 'h-8 px-2.5 text-xs gap-1.5',
@@ -677,9 +695,18 @@ export function DesktopPortalLauncher() {
               ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
               : <>SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
-          <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
-            {DEVELOPER_CREDIT}
-          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAgreementOpen(true)}
+              className="hover:underline text-left"
+            >
+              {lang === 'pa' ? 'ਲਾਇਸੈਂਸ ਸਮਝੌਤਾ' : 'License Agreement'}
+            </button>
+            <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
+              {DEVELOPER_CREDIT}
+            </span>
+          </div>
         </div>
       </footer>
 
@@ -693,6 +720,10 @@ export function DesktopPortalLauncher() {
       <CloudSyncDiagnosticsDialog
         open={diagnosticsOpen}
         onOpenChange={setDiagnosticsOpen}
+      />
+      <DesktopAgreementDialog
+        open={agreementOpen}
+        onOpenChange={setAgreementOpen}
       />
     </div>
   );
