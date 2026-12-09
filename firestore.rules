@@ -1414,5 +1414,11 @@ service cloud.firestore {
         (isAdmin() || isSecretaryEducation());
       allow delete: if false;
     }
+
+    // Server-only configuration such as encrypted AI provider credentials.
+    // The Admin SDK accesses these documents after API-level authorization.
+    match /system_secrets/{id} {
+      allow read, write: if false;
+    }
   }
 }

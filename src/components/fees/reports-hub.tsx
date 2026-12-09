@@ -1632,7 +1632,7 @@ export function ReportsHub({
 
         {/* Audited Data Table */}
         <CardContent className="p-0 overflow-x-auto max-h-[680px] overflow-y-auto print:max-h-none print:overflow-visible">
-          <Table>
+          <Table className="w-max min-w-max">
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-2xs">
               <TableRow className="border-none">
                 {baseReportData.headers.map((head, idx) => {

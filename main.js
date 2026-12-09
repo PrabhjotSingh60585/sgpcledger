@@ -3600,18 +3600,20 @@ ipcMain.handle('desktop:open-download-page', async () => {
   return { success: true, url: target };
 });
 
-ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
+ipcMain.handle('desktop:open-workspace-window', async (_event, routePath, requestedDisplayId) => {
   const port = process.env.PORT || 34567;
   const cleanRoute = String(routePath || '/dashboard').startsWith('/') ? String(routePath || '/dashboard') : '/dashboard';
   if (!cleanRoute.startsWith('/dashboard') && cleanRoute !== '/desktop-launcher' && !cleanRoute.startsWith('/login')) {
     return { success: false, error: 'Disallowed workspace route' };
   }
   let displayBounds = null;
+  let targetDisplay = null;
   try {
     const displays = screen?.getAllDisplays?.() || [];
-    if (displays.length > 1) {
-      displayBounds = displays[1].workArea;
-    }
+    const primaryDisplayId = screen?.getPrimaryDisplay?.()?.id;
+    targetDisplay = displays.find((display) => Number(display.id) === Number(requestedDisplayId)) ||
+      displays.find((display) => display.id !== primaryDisplayId) || displays[0] || null;
+    if (targetDisplay) displayBounds = targetDisplay.workArea;
   } catch (_) {}
 
   const win = new BrowserWindow({
@@ -3638,6 +3640,21 @@ ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
   win.on('closed', () => secondaryWindows.delete(win));
   await win.loadURL(`http://127.0.0.1:${port}${cleanRoute}`);
   return { success: true, windowId: win.id };
+});
+
+ipcMain.handle('desktop:list-displays', async () => {
+  try {
+    const primaryId = screen?.getPrimaryDisplay?.()?.id;
+    return (screen?.getAllDisplays?.() || []).map((display, index) => ({
+      id: display.id,
+      label: `Screen ${index + 1}`,
+      primary: display.id === primaryId,
+      width: display.workArea?.width || display.bounds?.width || 0,
+      height: display.workArea?.height || display.bounds?.height || 0,
+    }));
+  } catch (_) {
+    return [];
+  }
 });
 
 ipcMain.handle('desktop:list-windows', async () => {

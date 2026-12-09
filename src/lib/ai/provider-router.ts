@@ -52,15 +52,16 @@ function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: string;
   }
 }
 
-export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
-  const nimKey = Boolean(process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY);
+export async function getAiProviderDiagnostics(): Promise<AiProviderDiagnostic[]> {
+  const runtimeConfig = await import('@/lib/ai/runtime-config').then((module) => module.getRuntimeAiConfig());
+  const nimKey = Boolean(runtimeConfig.apiKey);
   const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
   return [
     {
       provider: 'nvidia_nim',
       label: 'NVIDIA NIM',
       configured: Boolean(nimKey && nimUrl.valid),
-      model: process.env.NVIDIA_NIM_MODEL || DEFAULT_NIM_MODEL,
+      model: runtimeConfig.model || DEFAULT_NIM_MODEL,
       endpointHost: nimUrl.host,
       supportsVision: false,
       supportsAdvisoryChat: true,
@@ -109,10 +110,11 @@ export async function requestAdvisoryChatCompletion({
   const startedAt = Date.now();
   const mode = preferredProvider || (process.env.SGPC_AI_PROVIDER as 'nvidia_nim' | 'openai' | 'auto') || 'auto';
 
-  const nimApiKey = process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY;
+  const runtimeConfig = await import('@/lib/ai/runtime-config').then((module) => module.getRuntimeAiConfig());
+  const nimApiKey = runtimeConfig.apiKey;
   const openAiKey = process.env.OPENAI_API_KEY;
   const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
-  const nimModel = process.env.NVIDIA_NIM_MODEL || DEFAULT_NIM_MODEL;
+  const nimModel = runtimeConfig.model || DEFAULT_NIM_MODEL;
 
   const tryNim = (mode === 'nvidia_nim' || (mode === 'auto' && Boolean(nimApiKey))) && Boolean(nimApiKey);
   if (tryNim) {

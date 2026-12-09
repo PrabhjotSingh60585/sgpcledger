@@ -1053,6 +1053,7 @@ export default function SettingsPage() {
           </Card>
           <div className="min-w-0 space-y-6">
             <TwoFactorSecurityCard />
+            {isSuperAdmin && <AiProviderSettingsCard />}
             {currentUserProfile?.role !== 'branch' && currentUserProfile?.role !== 'branch_manager' && <InstitutionalEmailSmtpCard />}
             <SecurityPostureCard />
           </div>
@@ -1060,6 +1061,84 @@ export default function SettingsPage() {
       </section>
 
     </div>
+  );
+}
+
+function AiProviderSettingsCard() {
+  const auth = useAuth();
+  const { toast } = useToast();
+  const [apiKey, setApiKey] = React.useState('');
+  const [model, setModel] = React.useState('meta/llama-3.1-70b-instruct');
+  const [keyHint, setKeyHint] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+
+  const callSettings = React.useCallback(async (method: 'GET' | 'POST') => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Please sign in again to manage AI settings.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/settings/ai-provider', {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
+      ...(method === 'POST' ? { body: JSON.stringify({ apiKey, model, keepExisting: true }) } : {}),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'AI settings request failed.');
+    return result;
+  }, [auth, apiKey, model]);
+
+  React.useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const user = auth.currentUser;
+        if (!user) return;
+        const token = await user.getIdToken();
+        const response = await fetch('/api/settings/ai-provider', { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json();
+        if (!live || !response.ok || !result.success) return;
+        setModel(result.model || 'meta/llama-3.1-70b-instruct');
+        setKeyHint(result.keyHint || '');
+      } catch {}
+    })();
+    return () => { live = false; };
+  }, [auth]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const result = await callSettings('POST');
+      setKeyHint(result.keyHint || '');
+      setApiKey('');
+      toast({ title: 'NVIDIA NIM settings saved', description: 'SGPC Copilot will use this provider for advisory responses.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Could not save NVIDIA settings', description: error?.message || 'Request failed.' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
+      <CardHeader className="bg-primary/5 py-5 px-6 border-b">
+        <CardTitle className="text-lg font-black flex items-center gap-2"><Sparkles className="h-4 w-4 text-emerald-600" /> AI Provider Settings</CardTitle>
+        <CardDescription className="text-xs">Connect NVIDIA NIM for SGPC Copilot and shared advisory AI features. The key is encrypted on the server and never returned to the browser.</CardDescription>
+      </CardHeader>
+      <CardContent className="p-6 space-y-4">
+        <div className="rounded-xl border bg-slate-50 dark:bg-slate-950 p-3 text-xs">
+          <span className="font-bold">NVIDIA key: </span>{keyHint ? `Configured (${keyHint})` : 'Not configured'}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="nvidia-api-key">NVIDIA API key</Label>
+          <Input id="nvidia-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={keyHint ? 'Leave blank to keep the current key' : 'Paste NVIDIA NIM API key'} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="nvidia-model">NIM model</Label>
+          <Input id="nvidia-model" value={model} onChange={(event) => setModel(event.target.value)} placeholder="meta/llama-3.1-70b-instruct" />
+        </div>
+        <p className="text-[11px] text-muted-foreground">Use a model enabled for your NVIDIA NIM account. Requests stay server-side; Copilot remains advisory and read-only.</p>
+        <Button className="w-full rounded-xl font-bold" onClick={save} disabled={busy || (!apiKey.trim() && !keyHint)}>
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save NVIDIA Settings
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

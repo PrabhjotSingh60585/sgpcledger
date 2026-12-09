@@ -806,7 +806,7 @@ const LivePreviewTable = React.memo(({
 
     return (
         <div className="overflow-x-auto w-full">
-            <Table className="w-full text-slate-900 border-collapse">
+            <Table className="w-max min-w-max text-slate-900 border-collapse">
                 <TableHeader className="bg-slate-900 border-none sticky top-0 z-20 shadow-xl">
                     <TableRow className="hover:bg-slate-900 border-none">
                         <TableHead className="text-white text-[9px] font-black uppercase w-12 text-center py-3.5">SR.</TableHead>

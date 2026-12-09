@@ -103,6 +103,14 @@ interface WorkspaceTab {
 
 const MAX_UNPINNED_TABS = 12;
 
+function withDesktopWorkspaceFrame(route: string): string {
+  const hashIndex = route.indexOf('#');
+  const pathnameAndQuery = hashIndex >= 0 ? route.slice(0, hashIndex) : route;
+  const hash = hashIndex >= 0 ? route.slice(hashIndex) : '';
+  const separator = pathnameAndQuery.includes('?') ? '&' : '?';
+  return `${pathnameAndQuery}${separator}desktopWorkspaceFrame=1${hash}`;
+}
+
 const THEME_STYLES: Record<
   DesktopThemePreset,
   { shellBg: string; ribbonBg: string; subRibbonBg: string; statusBg: string; text: string }
@@ -208,11 +216,24 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     return [{ path: fullRoute, label: resolveTabLabel(fullRoute) }];
   });
   const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
+  const [availableDisplays, setAvailableDisplays] = useState<Array<{ id: number; label: string; primary: boolean; width: number; height: number }>>([]);
+  const [selectedDisplayId, setSelectedDisplayId] = useState<number | null>(null);
 
   useEffect(() => {
     const loaded = loadDesktopPreferences(userId);
     setPrefs(loaded);
   }, [userId]);
+
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api?.listDisplays) return;
+    api.listDisplays().then((displays: Array<{ id: number; label: string; primary: boolean; width: number; height: number }>) => {
+      if (!Array.isArray(displays)) return;
+      setAvailableDisplays(displays);
+      const defaultTarget = displays.find((display) => !display.primary) || displays[0];
+      if (defaultTarget) setSelectedDisplayId((current) => current ?? defaultTarget.id);
+    }).catch(() => {});
+  }, []);
 
   // Apply row density & reduced motion attributes to <html>
   useEffect(() => {
@@ -1344,6 +1365,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 </select>
               </div>
               <div className="flex items-center gap-1">
+                {availableDisplays.length > 1 && (
+                  <>
+                    <select
+                      aria-label="Target monitor for workspace window"
+                      className="max-w-[180px] rounded border border-[#C7D4E4] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#102D50]"
+                      value={selectedDisplayId ?? ''}
+                      onChange={(event) => setSelectedDisplayId(Number(event.target.value))}
+                    >
+                      {availableDisplays.map((display, index) => (
+                        <option key={display.id} value={display.id}>
+                          {display.label || `Screen ${index + 1}`} · {display.width}×{display.height}{display.primary ? ' · Main' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => (window as any).electronAPI?.openWorkspaceWindow?.(prefs.splitScreenPath, selectedDisplayId)}
+                      className="rounded px-2 py-0.5 text-[11px] font-semibold text-[#102D50] hover:bg-white"
+                      title="Open this desktop workspace on the selected monitor"
+                    >
+                      Open on Screen
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => navigateTo(prefs.splitScreenPath!)}
@@ -1363,7 +1408,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             </div>
             <iframe
               title="Split Screen Workspace"
-              src={prefs.splitScreenPath}
+              src={withDesktopWorkspaceFrame(prefs.splitScreenPath)}
               className="flex-1 w-full border-0 bg-white"
             />
           </aside>

@@ -52,10 +52,23 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isDesktopWorkspaceFrame, setDesktopWorkspaceFrame] = useState(
+    () => searchParams.get('desktopWorkspaceFrame') === '1'
+  );
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isHelperOpen, setIsHelperOpen] = useState(false);
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('desktopWorkspaceFrame') === '1') setDesktopWorkspaceFrame(true);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!isDesktopWorkspaceFrame) return;
+    document.documentElement.dataset.sgpcDesktop = '1';
+    return () => { delete document.documentElement.dataset.sgpcDesktop; };
+  }, [isDesktopWorkspaceFrame]);
 
   // Real-Time Server-Side Accounting Sync across all connected computers
   useEffect(() => {
@@ -423,8 +436,15 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       </div>
     ) : (
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
-        {!isElectronDesktopRuntime() && <KeyboardShortcuts />}
-        {isElectronDesktopRuntime() ? (
+        {!isElectronDesktopRuntime() && !isDesktopWorkspaceFrame && <KeyboardShortcuts />}
+        {isDesktopWorkspaceFrame ? (
+          <main
+            data-sgpc-presentation="6"
+            className="min-h-full w-full overflow-auto bg-white p-3 text-[#172B45] md:p-4"
+          >
+            {children}
+          </main>
+        ) : isElectronDesktopRuntime() ? (
           <>
             <DesktopAppShell>{children}</DesktopAppShell>
             <ClientOnly>
