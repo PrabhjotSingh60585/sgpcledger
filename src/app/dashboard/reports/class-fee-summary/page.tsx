@@ -517,13 +517,18 @@ function ClassFeeSummaryContent() {
         body,
         foot,
         startY: 23,
-        styles: { fontSize: 7, cellPadding: 1.5, halign: 'right' },
+        styles: { fontSize: isComparative ? 5.5 : 6.5, cellPadding: isComparative ? 0.8 : 1.1, halign: 'right', overflow: 'linebreak', valign: 'middle' },
         headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
         footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
         columnStyles: {
           0: { halign: 'center', cellWidth: 8 },
           1: { halign: 'left', cellWidth: 22 }
-        }
+        },
+        margin: { top: 23, right: 5, bottom: 8, left: 5 },
+        tableWidth: 'auto',
+        horizontalPageBreak: true,
+        horizontalPageBreakRepeat: [0, 1],
+        rowPageBreak: 'avoid'
       });
 
       doc.save(`SGPC_Fee_Summary_${activeDataset.session}.pdf`);

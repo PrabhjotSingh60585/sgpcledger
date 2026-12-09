@@ -394,6 +394,7 @@ async function renderPdfReport(
     return Number(col.width) > 0 ? Number(col.width) : Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length);
   });
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
+  const minimumColumnWidth = printableWidth / Math.max(1, tableData.columns.length);
 
   const widthScale = custom?.scaleMode === 'custom' ? scale : 1;
   tableData.columns.forEach((col, idx) => {
@@ -402,7 +403,10 @@ async function renderPdfReport(
     columnStyles[idx] = {
       halign: align === 'justified' ? 'justify' : align,
       cellWidth: Math.min(printableWidth, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight),
-      minCellWidth: isCurrency ? 68 : 22,
+      // AutoTable's minimum widths override the normalized widths above. Keep
+      // that minimum within each column's fair share so wide fee reports do
+      // not silently extend past the right page margin.
+      minCellWidth: Math.min(isCurrency ? 68 : 22, minimumColumnWidth),
       overflow: custom?.textWrap === false ? 'ellipsize' : 'linebreak',
     };
   });

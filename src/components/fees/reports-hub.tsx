@@ -1911,7 +1911,7 @@ export function ReportsHub({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {FEE_REPORT_DEFINITIONS.map((def) => {
             const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
             const spec = FEE_REPORT_FILTER_SPECS[def.id];
@@ -1921,20 +1921,20 @@ export function ReportsHub({
               <Card
                 key={def.id}
                 className={cn(
-                  'group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
+                  'group flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
                   isSelected
                     ? 'border-indigo-500 ring-2 ring-indigo-500/20'
                     : 'border-slate-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800'
                 )}
               >
-                <CardHeader className="pb-3">
+                <CardHeader className="flex-1 pb-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <Badge variant="outline" className={cn('max-w-[75%] truncate text-[10px]', def.accentColor)}>
                       {def.badge}
                     </Badge>
                     {isSelected && <Badge className="bg-indigo-600 text-white">Active</Badge>}
                   </div>
-                  <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                  <CardTitle className="line-clamp-2 min-h-10 text-base leading-snug">{def.title}</CardTitle>
                   <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-0">
@@ -2020,27 +2020,27 @@ export function ReportsHub({
               </Badge>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => {
                 const isSelected = activeEnhancedReportId === def.id;
                 return (
                   <Card
                     key={def.id}
                     className={cn(
-                      'group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
+                      'group flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
                       isSelected
                         ? 'border-amber-500 ring-2 ring-amber-500/20'
                         : 'border-slate-200 hover:border-amber-300 hover:shadow-md dark:border-slate-800'
                     )}
                   >
-                    <CardHeader className="pb-3">
+                    <CardHeader className="flex-1 pb-3">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <Badge variant="outline" className="max-w-[75%] truncate text-[10px] border-amber-300 bg-amber-50 text-amber-900">
                           {def.badge}
                         </Badge>
                         {isSelected && <Badge className="bg-amber-500 text-slate-950 font-black">Active</Badge>}
                       </div>
-                      <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                      <CardTitle className="line-clamp-2 min-h-10 text-base leading-snug">{def.title}</CardTitle>
                       <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3 pt-0">
