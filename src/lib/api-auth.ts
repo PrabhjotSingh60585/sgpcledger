@@ -250,7 +250,7 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
     const rawRole = String(
       storedProfile?.role ||
       decodedToken.role ||
-      (isSuperAdminEmail ? 'superadmin' : isAdminEmail ? 'admin' : isDesignatedBranch ? 'branch' : 'admin')
+      (isSuperAdminEmail ? 'superadmin' : isAdminEmail ? 'admin' : isDesignatedBranch ? 'branch' : 'unknown')
     ).toLowerCase().trim();
 
     const profile: UserProfile = storedProfile || {

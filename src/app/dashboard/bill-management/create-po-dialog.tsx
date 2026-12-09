@@ -267,6 +267,7 @@ export function CreatePurchaseOrderDialog({
       ocrFormData.append('base64', dataUrl);
       const res = await fetch('/api/requisition-ocr', {
         method: 'POST',
+        headers:{Authorization:'Bearer '+await currentUser.getIdToken()},
         body: ocrFormData,
       });
 

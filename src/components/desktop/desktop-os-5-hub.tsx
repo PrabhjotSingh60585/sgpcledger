@@ -181,16 +181,7 @@ export function DesktopOs5Hub() {
         },
         body: JSON.stringify({
           query: q,
-          context: {
-            branchId,
-            criticalCount: auditSummary.criticalCount,
-            reviewCount: auditSummary.reviewCount,
-            evidencePct: auditSummary.evidenceCompletenessPct,
-            bankPct: auditSummary.bankReconciliationPct,
-            mappingPct: auditSummary.mappingCompletenessPct,
-            totalTasks: tasks.length,
-            pendingSalaries: (data.salaries || []).filter((s: any) => s.status !== 'Paid' && s.status !== 'paid' && s.status !== 'approved').length,
-          },
+          context: {branchId, screen:'/dashboard/desktop-os'},
         }),
       });
       const json = await res.json();

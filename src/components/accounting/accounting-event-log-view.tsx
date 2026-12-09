@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { TransactionTracePanel } from './transaction-trace-panel';
 
 export interface AccountingEventItem {
   id: string;
@@ -600,32 +601,8 @@ export function AccountingEventLogView({ onBack, branchFilterOverride }: Account
           {selectedEvent && (
             <div className="space-y-4 py-2 text-xs">
               
-              {/* Lineage Timeline Stepper */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Transaction Lineage Stepper</span>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-[9px] font-bold uppercase text-slate-400">1. Source Event</div>
-                    <div className="font-mono font-bold text-slate-900 mt-0.5 truncate">{selectedEvent.eventId}</div>
-                    <div className="text-[10px] text-emerald-600 font-bold">Verified</div>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-[9px] font-bold uppercase text-slate-400">2. Active Rule</div>
-                    <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedEvent.ruleVersion || 'v1.0'}</div>
-                    <div className="text-[10px] text-slate-500">{selectedEvent.ruleId || 'Standard'}</div>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-[9px] font-bold uppercase text-slate-400">3. Journal Voucher</div>
-                    <div className="font-mono font-bold text-indigo-700 mt-0.5 truncate">{selectedEvent.journalEntryId || 'Pending Post'}</div>
-                    <div className="text-[10px] text-slate-500">Balanced $Dr=Cr$</div>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-[9px] font-bold uppercase text-slate-400">4. Reconciliation</div>
-                    <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedEvent.reconciliationState || 'Unlinked'}</div>
-                    <div className="text-[10px] text-slate-500">1:1 Link</div>
-                  </div>
-                </div>
-              </div>
+              {/* Transaction inspector */}
+              <TransactionTracePanel event={selectedEvent} />
 
               {/* Journal Voucher Lines */}
               {selectedEvent.journalLines && selectedEvent.journalLines.length > 0 && (

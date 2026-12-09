@@ -1,5 +1,7 @@
 'use client';
 
+import { ReportIntelligence } from './report-intelligence';
+import { DocumentAiProposal } from './document-ai-proposal';
 import * as React from 'react';
 import { saveAs } from 'file-saver';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -442,6 +444,8 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
 
   return <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-slate-100 text-slate-900">
     <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-200 sm:px-3">
+      {payload.payload && <ReportIntelligence table={payload.payload.tableData}/>}
+      {payload.payload && !busy && <DocumentAiProposal key={value.settings.orientation} kind="layout" current={value.settings.orientation || 'auto'} target="Report orientation" apply={v=>{if(v!=='landscape' && v!=='portrait')return false;update('orientation',v);return true;}}/>}
       <button type="button" className={tool} aria-label="Undo" title="Undo" disabled={!history.past.length || busy} onClick={() => dispatch({ type: 'undo' })}><Undo2 className="h-4 w-4" /></button>
       <button type="button" className={tool} aria-label="Redo" title="Redo" disabled={!history.future.length || busy} onClick={() => dispatch({ type: 'redo' })}><Redo2 className="h-4 w-4" /></button>
       <button type="button" className={tool} disabled={!formattingChanged(savedLayout.current, value) || busy}

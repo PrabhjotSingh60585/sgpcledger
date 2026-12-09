@@ -4,6 +4,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/sidebar';
+import { UniversalCopilot } from '@/components/system/universal-copilot';
 import { DataProvider, useData } from '@/context/data-context';
 import { FinancialYearProvider, FinancialYearSelector } from '@/context/financial-year-context';
 import { useUser, useAuth } from '@/firebase';
@@ -637,7 +638,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <DataProvider user={activeUser}>
           <AppFinancialYearBridge>
             <ImmersiveModeProvider>
-                <DashboardContent>{children}</DashboardContent>
+                <DashboardContent>{children}<UniversalCopilot key={activeUser.uid}/></DashboardContent>
             </ImmersiveModeProvider>
           </AppFinancialYearBridge>
         </DataProvider>

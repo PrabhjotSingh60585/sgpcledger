@@ -1,5 +1,7 @@
+import { z } from 'zod';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
+import { requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
 import { getRequestPrincipal } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
@@ -171,7 +173,7 @@ export async function POST(request: Request) {
   }
 
   const action = String(body.action || '').trim();
-  const apiKey = process.env.OPENAI_API_KEY;
+  if ((!principal.isManagement && !principal.isStaff) || !await hasCompletedAccountingTwoFactor(request,principal)) return NextResponse.json({error:'Examination staff access required.'},{status:403});
 
   if (action === 'extract_questions') {
     const pages: TextbookPageInput[] = Array.isArray(body.pages) ? body.pages : [];
@@ -183,35 +185,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Provide extracted textbook pages.' }, { status: 400 });
     }
 
-    if (apiKey) {
+    {
       try {
-        const openai = new OpenAI({ apiKey });
         const sample = pages
           .slice(0, 8)
           .map((p) => `[Page ${p.pageNumber}]\n${String(p.text || '').slice(0, 2200)}`)
           .join('\n\n');
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are an institutional examination paper setter. Extract or formulate accurate textbook-aligned questions in JSON: { "questions": [{ "question": string, "type": "MCQ"|"Short answer"|"Long answer"|"Very short answer"|"Numerical", "difficulty": "Easy"|"Medium"|"Hard", "marks": number, "answer": string, "chapter": string, "sourcePage": number }] }.',
-            },
-            {
-              role: 'user',
-              content: `Class: ${className}, Subject: ${subject}, Chapter: ${chapter}.\nExtract up to 12 high-quality questions with accurate answers and page numbers from:\n${sample}`,
-            },
-          ],
-          temperature: 0.2,
-        });
-        const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
-        if (Array.isArray(parsed.questions) && parsed.questions.length) {
-          return NextResponse.json({ success: true, questions: parsed.questions, provider: 'openai' });
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'You are an institutional examination paper setter. Extract or formulate accurate textbook-aligned questions in JSON: { "questions": [{ "question": string, "type": "MCQ"|"Short answer"|"Long answer"|"Very short answer"|"Numerical", "difficulty": "Easy"|"Medium"|"Hard", "marks": number, "answer": string, "chapter": string, "sourcePage": number }] }.',userPayload:(`Class: ${className}, Subject: ${subject}, Chapter: ${chapter}.\nExtract up to 12 high-quality questions with accurate answers and page numbers from:\n${sample}`).slice(0,24000)});
+        const parsed = JSON.parse(completion.text || '{}');
+        if (z.array(z.object({question:z.string().min(1),type:z.string(),difficulty:z.enum(['Easy','Medium','Hard']),marks:z.number().nonnegative(),answer:z.string(),chapter:z.string(),sourcePage:z.number().refine(n=>pages.slice(0,8).some(p=>p.pageNumber===n))})).min(1).max(12).safeParse(parsed.questions).success) {
+          return NextResponse.json({ success: true, questions: parsed.questions, provider: completion.provider });
         }
-      } catch (err) {
-        console.warn('[exam-ai] OpenAI extract fallback to deterministic parser:', err);
+      } catch { /* Use the local parser for invalid model output. */
       }
     }
 
@@ -237,34 +222,17 @@ export async function POST(request: Request) {
 
     const matched = findBestMatchingPages(`${question} ${answer}`, pages, 3);
 
-    if (apiKey && matched.length > 0) {
+    if (matched.length > 0) {
       try {
-        const openai = new OpenAI({ apiKey });
         const context = matched
           .map((m) => `[Textbook Page ${m.pageNumber}]\n${m.text.slice(0, 1800)}`)
           .join('\n\n');
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Compare the examination question and answer against the prescribed textbook pages. Detect grammatical, spelling, conceptual, or factual errors. Respond in JSON: { "issues": [{ "kind": "Grammar"|"Spelling"|"Conceptual"|"Formatting", "detail": string }], "suggestedQuestion": string, "suggestedAnswer": string, "matchedPageNumber": number|null, "matchedExcerpt": string }.',
-            },
-            {
-              role: 'user',
-              content: `Subject: ${subject}\nQuestion: ${question}\nAnswer: ${answer}\n\nTextbook Reference:\n${context}`,
-            },
-          ],
-          temperature: 0.1,
-        });
-        const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
-        if (parsed.suggestedQuestion) {
-          return NextResponse.json({ success: true, ...parsed, provider: 'openai' });
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'Compare the examination question and answer against the prescribed textbook pages. Detect grammatical, spelling, conceptual, or factual errors. Respond in JSON: { "issues": [{ "kind": "Grammar"|"Spelling"|"Conceptual"|"Formatting", "detail": string }], "suggestedQuestion": string, "suggestedAnswer": string, "matchedPageNumber": number|null, "matchedExcerpt": string }.',userPayload:(`Subject: ${subject}\nQuestion: ${question}\nAnswer: ${answer}\n\nTextbook Reference:\n${context}`).slice(0,24000)});
+        const parsed = JSON.parse(completion.text || '{}');
+        if (z.object({suggestedQuestion:z.string().min(1),suggestedAnswer:z.string(),matchedPageNumber:z.number().nullable(),matchedExcerpt:z.string(),issues:z.array(z.object({kind:z.enum(['Grammar','Spelling','Conceptual','Formatting']),detail:z.string()}))}).strict().safeParse(parsed).success) {
+          return NextResponse.json({ success: true, ...parsed, provider: completion.provider });
         }
-      } catch (err) {
-        console.warn('[exam-ai] OpenAI correction fallback:', err);
+      } catch { /* Use the local parser for invalid model output. */
       }
     }
 
@@ -283,33 +251,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No questions supplied.' }, { status: 400 });
     }
 
-    if (apiKey) {
+    {
       try {
-        const openai = new OpenAI({ apiKey });
-        const completion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Generate verified model answers and stepwise marking schemes in JSON: { "entries": [{ "index": number, "modelAnswer": string, "stepwiseScheme": string[] }] }.',
-            },
-            {
-              role: 'user',
-              content: `Subject: ${subject}\nQuestions:\n${questions
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'Generate verified model answers and stepwise marking schemes in JSON: { "entries": [{ "index": number, "modelAnswer": string, "stepwiseScheme": string[] }] }.',userPayload:(`Subject: ${subject}\nQuestions:\n${questions
                 .map((q, i) => `${i + 1}. (${q.marks} marks) ${q.question}${q.answer ? ` [Draft key: ${q.answer}]` : ''}`)
-                .join('\n')}`,
-            },
-          ],
-          temperature: 0.2,
-        });
-        const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
-        if (Array.isArray(parsed.entries)) {
-          return NextResponse.json({ success: true, entries: parsed.entries, provider: 'openai' });
+                .join('\n')}`).slice(0,24000)});
+        const parsed = JSON.parse(completion.text || '{}');
+        if (z.array(z.object({index:z.number().int(),modelAnswer:z.string(),stepwiseScheme:z.array(z.string())})).length(questions.length).safeParse(parsed.entries).success) {
+          return NextResponse.json({ success: true, entries: parsed.entries, provider: completion.provider });
         }
-      } catch (err) {
-        console.warn('[exam-ai] OpenAI answer key fallback:', err);
+      } catch { /* Use the local parser for invalid model output. */
       }
     }
 

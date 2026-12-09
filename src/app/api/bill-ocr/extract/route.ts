@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import OpenAI from 'openai';
+import { requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasPermission } from '@/lib/permission-presets';
@@ -171,21 +171,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'The uploaded file content does not match its image type.' }, { status: 415 });
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: 'Automatic bill form reading is unavailable. Upload is blocked until OCR is configured.' }, { status: 503 });
-    }
-
-    const dataUrl = `data:${file.type};base64,${bytes.toString('base64')}`;
-    const openai = new OpenAI({ apiKey });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      temperature: 0,
-      max_tokens: 900,
-      messages: [
-        {
-          role: 'system',
-          content: `You are a strict OCR engine for institutional vendor bill forms. Read ONLY what is clearly printed on the image. Do not infer, complete, repair, or guess any field.
+        const dataUrl = `data:${file.type};base64,${bytes.toString('base64')}`;
+    // Bill reading goes through the central gateway so the saved provider policy,
+    // module permissions, usage limits and activity log all apply to it.
+    const completion = await requestAdvisoryChatCompletion({
+      module: 'ocr',
+      actor: context.uid,
+      systemPrompt: `You are a strict OCR engine for institutional vendor bill forms. Read ONLY what is clearly printed on the image. Do not infer, complete, repair, or guess any field.
 Return JSON only. Use null for anything you cannot read with confidence.
 Rules:
 - vendorName: the supplier/firm name as printed.
@@ -205,19 +197,15 @@ Rules:
 - rawNumbers: every clearly legible number on the page, in reading order.
 - systemNote: if you are not confident about any required field, explain here which fields are uncertain and why. Otherwise null.
 Do not add fields beyond this schema. Do not output markdown or text outside the JSON object.`,
-        },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'Read every clearly visible field on this vendor bill form. Return the JSON described in the system instructions.' },
-            { type: 'image_url', image_url: { url: dataUrl, detail: 'high' } },
-          ],
-        },
-      ],
-      response_format: { type: 'json_object' },
+      userPayload: 'Read every clearly visible field on this vendor bill form. Return the JSON described in the system instructions.',
+      imageUrl: dataUrl,
+      jsonResponse: true,
+      temperature: 0,
     });
-
-    const raw = response.choices[0]?.message?.content || '{}';
+    if (!completion.ok || !completion.text) {
+      return NextResponse.json({ error: completion.fallbackReason || 'Automatic bill form reading is unavailable. Upload is blocked until an OCR provider is configured.' }, { status: 503 });
+    }
+    const raw = completion.text;
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(raw);

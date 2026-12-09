@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import { useUser } from '@/firebase/auth/use-user';
 import {
   EmailAuthProvider,
@@ -1052,6 +1053,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
           <div className="min-w-0 space-y-6">
+            {(isSuperAdmin || String(currentUserProfile?.role)==='developer') && <AiConfiguration />}
             <TwoFactorSecurityCard />
             {currentUserProfile?.role !== 'branch' && currentUserProfile?.role !== 'branch_manager' && <InstitutionalEmailSmtpCard />}
             <SecurityPostureCard />

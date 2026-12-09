@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentAiProposal } from './document-ai-proposal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type ExcelJS from 'exceljs';
 import {
@@ -121,6 +122,9 @@ export function ExcelDocumentWorkspace({
   }, [payload.editableCells, sheet]);
   const rect = selectionRect(anchor, cursor);
   const selected = sheet && cellAt(sheet, cursor);
+  const formulaErrors = sheet ? [...(results.get(sheet.id)?.entries() || [])].filter(([, value]) =>
+    Boolean(value && typeof value === 'object' && 'error' in value),
+  ) : [];
   const frozen = sheet?.views.find((view) => view.state === 'frozen');
   const frozenRows = Math.min(10, (frozen as any)?.ySplit ?? 0);
   const frozenCols = Math.min(8, (frozen as any)?.xSplit ?? 0);
@@ -490,13 +494,13 @@ export function ExcelDocumentWorkspace({
         setNotice('Opened a workbook copy in Excel.');
       } else if (kind === 'cloud' && onGoogleSheets) {
         await onGoogleSheets(bytes, filename);
-        setNotice('Workbook sent to Google Sheets.');
+        setNotice('Updated the selected Google spreadsheet.');
       } else {
         await onAction?.('excel_export');
         fileDownload(bytes, filename);
         setNotice(`Saved ${filename}.`);
       }
-      if (kind === 'local' || kind === 'export') setSavedVersion(version);
+      if (kind === 'local' || kind === 'export' || kind === 'cloud') setSavedVersion(version);
     });
   }
 
@@ -629,6 +633,7 @@ export function ExcelDocumentWorkspace({
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-slate-100 px-2 py-1">
         <button type="button" className={TOOL} title="Undo" aria-label="Undo" disabled={busy || timeline.current.index < 0} onClick={() => moveHistory(-1)}><Undo2 size={16} /></button>
         <button type="button" className={TOOL} title="Redo" aria-label="Redo" disabled={busy || timeline.current.index + 1 >= timeline.current.edits.length} onClick={() => moveHistory(1)}><Redo2 size={16} /></button>
+        {!selectedReadOnly && !blockEdits && !busy && <DocumentAiProposal key={sheet.id+'-'+getAddress(cursor)+'-'+version} kind="formula" target={sheet.name+'!'+getAddress(cursor)} current={selected?cellInput(selected):''} apply={text=>updateCells([{point:cursor,text}])}/>}
         <div className="mx-1 h-5 w-px shrink-0 bg-slate-300" />
         <button type="button" className={TOOL} title="Copy selection" aria-label="Copy selection" onClick={() => void navigator.clipboard.writeText(copyText()).catch(reportError)}><ClipboardCopy size={16} /></button>
         <button type="button" className={TOOL} title="Paste from clipboard" aria-label="Paste from clipboard" disabled={busy || selectedReadOnly} onClick={() => void navigator.clipboard.readText().then(pasteText).catch(reportError)}><ClipboardPaste size={16} /></button>
@@ -652,7 +657,7 @@ export function ExcelDocumentWorkspace({
         {onSaveLocal && <button type="button" className={TOOL} disabled={busy} onClick={() => save('local')}><Save size={15} />Save locally</button>}
         <button type="button" className={TOOL} disabled={busy} onClick={() => save('export')}><Download size={15} />Save XLSX</button>
         {onOpenExternal && <button type="button" className={TOOL} disabled={busy} onClick={() => save('external')}><ExternalLink size={15} />Open in Excel</button>}
-        {onGoogleSheets && <button type="button" className={TOOL} disabled={busy} onClick={() => save('cloud')}><CloudUpload size={15} />Google Sheets</button>}
+        {onGoogleSheets && <button type="button" className={TOOL} disabled={busy} onClick={() => save('cloud')}><CloudUpload size={15} />Update existing Sheet</button>}
       </div>
 
       {panel === 'format' && (
@@ -879,6 +884,11 @@ export function ExcelDocumentWorkspace({
       <footer className="flex shrink-0 flex-wrap gap-x-4 gap-y-0.5 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-xs tabular-nums text-slate-600">
         <span>{sheet.name} · {rangeAddress(rect)}</span>
         <span>{dirty ? 'Unsaved edits' : 'Workbook ready'}</span>
+        {formulaErrors.length > 0 && <button type="button" className="font-medium text-red-700 underline" aria-label={`${formulaErrors.length} formula errors. Select the first error.`} onClick={() => {
+          const [cellAddress] = formulaErrors[0];
+          const selection = parseRange(cellAddress);
+          if (selection) selectCell(selection.start);
+        }}>{formulaErrors.length} formula error{formulaErrors.length === 1 ? '' : 's'} · inspect</button>}
         {selectedReadOnly && <span className="inline-flex items-center gap-1"><LockKeyhole size={11} />Locked cell</span>}
         {busy && <span role="status">Working…</span>}
         {notice && <span role="status" className="text-emerald-800">{notice}</span>}

@@ -3,17 +3,22 @@ import { getBranchGmailConnections, getValidAccessToken } from '@/lib/gmail/gmai
 const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
 const driveReadScope = 'https://www.googleapis.com/auth/drive.readonly';
 const driveScope = 'https://www.googleapis.com/auth/drive';
+const spreadsheetsScope = 'https://www.googleapis.com/auth/spreadsheets';
+const spreadsheetsReadScope = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const SHEETS_MIME = 'application/vnd.google-apps.spreadsheet';
 export const GOOGLE_SPREADSHEET_ID = /^[\w-]{10,160}$/;
 
 export async function getInstitutionalWorkbookToken(branchId: string, permission: 'read' | 'write') {
   if (!branchId || ['global', 'all-branches'].includes(branchId)) return null;
-  const connections = (await getBranchGmailConnections(branchId)).filter((connection) =>
-    connection.branchId === branchId && connection.status === 'Connected' && connection.hasRefreshToken &&
-    (connection.scopes || []).some((scope) => scope === driveFileScope || scope === driveScope ||
-      (permission === 'read' && scope === driveReadScope)),
-  );
+  const connections = (await getBranchGmailConnections(branchId)).filter((connection) => {
+    const scopes = connection.scopes || [];
+    const driveMetadata = scopes.some((scope) => [driveFileScope, driveScope, driveReadScope].includes(scope));
+    const sheetsPermission = permission === 'write'
+      ? scopes.some((scope) => [driveFileScope, driveScope, spreadsheetsScope].includes(scope))
+      : scopes.some((scope) => [driveFileScope, driveScope, driveReadScope, spreadsheetsScope, spreadsheetsReadScope].includes(scope));
+    return connection.branchId === branchId && connection.status === 'Connected' && connection.hasRefreshToken && driveMetadata && sheetsPermission;
+  });
   // Multiple eligible mailboxes require an explicit connection selection to
   // avoid accidentally uploading payroll to the wrong Google account.
   if (connections.length !== 1) return null;

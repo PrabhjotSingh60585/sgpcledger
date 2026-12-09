@@ -62,13 +62,13 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
 
   const copilotSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/api/desktop-copilot/route.ts'), 'utf8');
   assert.equal(copilotSrc.includes('sanitizeNumber(rawContext.bankPct, 100)'), false, 'Copilot must not fabricate 100% bankPct');
-  assert.ok(copilotSrc.includes('sanitizeOptionalPct(rawContext.bankPct)'), 'Copilot must preserve null/unknown percentages');
+  assert.ok(!copilotSrc.includes('rawContext.bankPct') && copilotSrc.includes('pendingSalaries: number | null'), 'Copilot must preserve null/unknown percentages');
 
   const hubSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/desktop/desktop-os-5-hub.tsx'), 'utf8');
   assert.equal(hubSrc.includes('pendingSalaries: (data.salaries || []).length'), false, 'Hub must not count all salaries as pending');
 
   const scanBillSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/api/scan-bill/route.ts'), 'utf8');
-  assert.ok(scanBillSrc.includes("SCAN_BILL_KEYLESS_FALLBACK === 'true'"), 'Keyless Pollinations fallback must be disabled by default');
+  assert.ok(!scanBillSrc.includes('pollinations.ai') && scanBillSrc.includes('requestAdvisoryChatCompletion'), 'Keyless Pollinations fallback must be disabled by default');
 }
 
 // 5. Phase 6B: Daily Closing Integrity & Branch Dashboard Information Centre

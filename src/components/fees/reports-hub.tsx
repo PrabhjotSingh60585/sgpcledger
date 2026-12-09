@@ -56,6 +56,8 @@ import {
 } from '@/lib/fee-reports-dataset';
 import Image from 'next/image';
 import { computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
+import { buildFigureBreakdown } from '@/lib/reporting/figure-breakdown';
+import { FigureBreakdownDialog } from '@/components/reporting/figure-breakdown-dialog';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import {
@@ -304,6 +306,7 @@ export function ReportsHub({
   );
 
   const [isCompactRows, setIsCompactRows] = React.useState(false);
+  const [breakdownColumn, setBreakdownColumn] = React.useState<number | null>(null);
 
   // Totals derived strictly from filtered rows
   const filteredTotals = React.useMemo(
@@ -1815,7 +1818,17 @@ export function ReportsHub({
                           : isRecoveryCol
                           ? `${effectiveStats.recoveryRate}%`
                           : filteredTotals.additive[index] && filteredTotals.columnTotals[index] !== 0
-                          ? currencyFormatter.format(filteredTotals.columnTotals[index])
+                          ? (
+                            <button
+                              type="button"
+                              onClick={() => setBreakdownColumn(index)}
+                              className="rounded-[2px] underline decoration-dotted decoration-amber-400/70 underline-offset-2 hover:text-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                              title="Inspect the source rows"
+                              aria-label={`Inspect the source rows of the ${header} total`}
+                            >
+                              {currencyFormatter.format(filteredTotals.columnTotals[index])}
+                            </button>
+                          )
                           : ''}
                       </TableCell>
                     );
@@ -1825,6 +1838,22 @@ export function ReportsHub({
             )}
           </Table>
         </CardContent>
+
+        {breakdownColumn !== null && (
+          <FigureBreakdownDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setBreakdownColumn(null);
+            }}
+            breakdown={buildFigureBreakdown({
+              title: baseReportData.title,
+              headers: baseReportData.headers,
+              rows: sortedRows,
+              columnIndex: breakdownColumn,
+              total: filteredTotals.columnTotals[breakdownColumn] ?? 0,
+            })}
+          />
+        )}
 
         {/* Official Print Signatory Footer (Printed cleanly below table) */}
         <div className="hidden print:grid grid-cols-3 gap-6 px-6 py-8 border-t border-slate-300 text-center text-xs text-slate-800">

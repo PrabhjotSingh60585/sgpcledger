@@ -5,7 +5,7 @@ const { execSync } = require('child_process');
 const rootDir = path.join(__dirname, '..');
 const standaloneDir = path.join(rootDir, '.next', 'standalone');
 const stagingDir = path.join(rootDir, 'dist', 'staging');
-const outputDir = path.join(rootDir, 'dist', 'installer');
+const outputDir = path.join(rootDir, 'dist', process.argv.includes('--keep-in-dist') ? 'intelligence-installer' : 'installer');
 const assetsDir = path.join(rootDir, 'assets');
 const installerOnly = process.argv.includes('--installer-only');
 const skipSigning = process.argv.includes('--skip-signing');
@@ -20,6 +20,7 @@ function copyFolderSync(from, to) {
   }
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
+    if (lower.includes('firebase-adminsdk') || lower === 'serviceaccountkey.json') return;
     if (lower === '.env' || lower.startsWith('.env.') || lower === 'local_biometric_db.json' || lower === 'desktop-config.json') {
       return;
     }
@@ -318,7 +319,7 @@ if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
-if (fs.existsSync(outputDir)) {
+if (!process.argv.includes('--keep-in-dist') && fs.existsSync(outputDir)) {
   const crypto = require('crypto');
   const files = fs.readdirSync(outputDir);
   for (const file of files) {

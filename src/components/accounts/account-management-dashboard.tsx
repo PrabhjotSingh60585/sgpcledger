@@ -71,6 +71,7 @@ import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
 import { buildIntegratedFinancialLedger, isFiscalYearMatch, summarizeExpenditureSources } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { computeFundAvailability, formatAvailability } from '@/lib/accounting/fund-availability';
 import { getBranchDisplayName } from '@/lib/branch-display';
 
 interface AccountManagementDashboardProps {
@@ -444,6 +445,16 @@ export function AccountManagementDashboard({
       (po) => matchesBranch(po.branchId) && matchesFinancialYear(po) && ['pending', 'submitted', 'draft'].includes(String(po.status).toLowerCase())
     );
 
+    // F. Committed and unpaid money that the loaded records already describe.
+    const openCommitmentTotal = (purchaseOrders || [])
+      .filter((po) => matchesBranch(po.branchId) && matchesFinancialYear(po) && String(po.status || '').toLowerCase() === 'approved')
+      .reduce((sum, po) => sum + (po.items || []).reduce((line, item) => line + (Number(item.estimatedAmount) || 0), 0), 0);
+    const salaryPayableTotal = (salaries || [])
+      .filter((s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && String(s.status || '').toLowerCase() === 'approved')
+      .reduce((sum, s) => sum + (Number((s as any).netSalary ?? (s as any).grossSalary ?? 0) || 0), 0);
+    const vendorPayableTotal = (bills || [])
+      .filter((b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && ['approved', 'passed'].includes(String(b.status || '').toLowerCase()))
+      .reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount ?? 0) || 0), 0);
     const pendingApprovalsCount = pendingExpenses.length + pendingBills.length + pendingAdvances.length + pendingPOs.length;
     const highPriorityApprovals = pendingExpenses.filter(e => (Number(e.amount) || 0) >= 25000).length +
       pendingBills.filter(b => (Number((b as any).amount || (b as any).netPayable) || 0) >= 25000).length;
@@ -457,6 +468,9 @@ export function AccountManagementDashboard({
       bankAndCashBalance,
       managementAdvanceFunds,
       netSurplus,
+      openCommitmentTotal,
+      salaryPayableTotal,
+      vendorPayableTotal,
       pendingApprovalsCount,
       highPriorityApprovals,
       totalDayBookVouchers,
@@ -464,6 +478,17 @@ export function AccountManagementDashboard({
       cashMovementInFY,
     };
   }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear, reportableTransactions, dataSourceFilter]);
+
+  // Committed availability from the figures this dashboard already loads.
+  const fundAvailability = useMemo(() => computeFundAvailability({
+    bankBalance: metrics.bankTotal,
+    cashInHand: metrics.cashTotal,
+    pendingCommitments: metrics.openCommitmentTotal,
+    salaryPayable: metrics.salaryPayableTotal,
+    vendorPayable: metrics.vendorPayableTotal,
+    otherLiabilities: null,
+    restrictedGrantBalance: null,
+  }, { exclude: ['otherLiabilities', 'restrictedGrantBalance'] }), [metrics]);
 
   // 2. MONTHLY INCOME VS EXPENDITURE (REAL LAST 6 MONTHS)
   const monthlyData = useMemo(() => {
@@ -1068,6 +1093,39 @@ export function AccountManagementDashboard({
         </Card>
       </div>
 
+      {/* ─── 2C. FUNDS AVAILABLE AFTER COMMITMENTS ─────────────────────────────── */}
+      <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-teal-500 bg-white shadow-xs">
+        <CardContent className="p-5 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Funds Available After Commitments</p>
+              <p className="text-[11px] text-slate-500">{fundAvailability.formula}</p>
+            </div>
+            <h3 className={`text-2xl font-black tracking-tight ${!fundAvailability.ready ? 'text-slate-400' : (fundAvailability.available !== null && fundAvailability.available < 0) ? 'text-rose-600' : 'text-teal-700'}`}>
+              {formatAvailability(fundAvailability.available)}
+            </h3>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-5">
+            {fundAvailability.lines.filter((line) => !line.excluded).map((line) => (
+              <div key={line.id} className="flex justify-between gap-2 border-b border-dashed border-slate-200 py-1">
+                <dt className="text-slate-600">{line.label}</dt>
+                <dd className={`font-semibold tabular-nums ${line.kind === 'asset' ? 'text-emerald-700' : 'text-rose-700'}`}>{formatAvailability(line.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+          {fundAvailability.warnings.map((warning) => (
+            <p key={warning} className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>{warning}</span>
+            </p>
+          ))}
+          {fundAvailability.excluded.length > 0 && (
+            <p className="text-[11px] text-slate-500">
+              Not included in this figure: {fundAvailability.excluded.join(', ')}. These records are not loaded on this screen, so they are not counted as zero.
+            </p>
+          )}
+        </CardContent>
+      </Card>
       {/* ─── 2B. EXTENDED OPERATIONAL & STATUTORY CONTROL KPIS ─────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* KPI 6: Total Day Book Vouchers */}

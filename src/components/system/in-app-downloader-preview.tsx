@@ -1,5 +1,6 @@
 'use client';
 
+import { GoogleAiProposal } from './google-ai-proposal';
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { usePathname } from 'next/navigation';
@@ -603,22 +604,50 @@ export function InAppDownloaderPreviewDialog() {
     if (!result.success) throw new Error(result.error || (result.canceled ? 'Excel launch was cancelled.' : 'Could not open Microsoft Excel.'));
   };
 
+  const openGoogleDocs = () => {
+    const entered = window.prompt('Enter the link or ID of an existing Google document. Ledger will open that original document for editing.');
+    if (!entered?.trim()) return;
+    const documentId = entered.match(/\/document\/d\/([\w-]+)/)?.[1] || entered.trim();
+    if (!/^[\w-]{10,160}$/.test(documentId)) {
+      window.alert('Enter a valid link or ID for an existing Google document.');
+      return;
+    }
+    window.open(`https://docs.google.com/document/d/${encodeURIComponent(documentId)}/edit`, '_blank', 'noopener,noreferrer');
+  };
+
   const openGoogleSheets = async (bytes: Uint8Array<ArrayBuffer>, fileName: string) => {
     if (!user || !branchId) throw new Error('An institutional sign-in is required for Google Sheets.');
+    const entered = window.prompt('Enter the link or ID of the existing Google spreadsheet to update. Ledger will keep its current spreadsheet ID.');
+    if (!entered?.trim()) return;
+    const spreadsheetId = entered.match(/\/spreadsheets\/d\/([\w-]+)/)?.[1] || entered.trim();
+    if (!/^[\w-]{10,160}$/.test(spreadsheetId)) throw new Error('Enter a valid link or ID for an existing Google spreadsheet.');
     const token = await user.getIdToken();
+    const baseline = await fetch(`/api/documents/google-sheets?id=${encodeURIComponent(spreadsheetId)}&branchId=${encodeURIComponent(branchId)}`, {
+      method: 'HEAD', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+    });
+    if (!baseline.ok) {
+      const result = await baseline.json().catch(() => null);
+      throw new Error(result?.error || 'Could not open the selected existing Google spreadsheet.');
+    }
+    const expectedVersion = baseline.headers.get('X-Google-Drive-Version');
+    const targetName = decodeURIComponent(baseline.headers.get('X-Google-File-Name') || 'existing spreadsheet');
+    if (!window.confirm(`Update values and formulas in “${targetName}”? Its spreadsheet ID and formatting will be kept. Check that you selected the correct existing file.`)) return;
+    if (!expectedVersion) throw new Error('Could not verify the selected spreadsheet revision. Reload and try again.');
     const body = new FormData();
     body.set('branchId', branchId);
+    body.set('spreadsheetId', spreadsheetId);
+    body.set('expectedVersion', expectedVersion);
     body.set('workbook', new Blob([bytes]), fileName);
     const response = await fetch('/api/documents/google-sheets', {
-      method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
+      method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body,
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.spreadsheetId) {
+    if (!response.ok || result?.spreadsheetId !== spreadsheetId) {
       throw new Error(result?.error || 'Google Sheets is unavailable. Continue editing this workbook in Ledger.');
     }
     const openSpreadsheet = getBridge()?.openGoogleSpreadsheet;
-    if (openSpreadsheet) await openSpreadsheet(result.spreadsheetId);
-    else window.open(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(result.spreadsheetId)}/edit`, '_blank', 'noopener,noreferrer');
+    if (openSpreadsheet) await openSpreadsheet(spreadsheetId);
+    else window.open(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`, '_blank', 'noopener,noreferrer');
   };
 
   const copyText = async () => {
@@ -735,6 +764,8 @@ export function InAppDownloaderPreviewDialog() {
                   }}>Back to Excel</Button>}
                   {activeWorkspace.kind === 'excel' && <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('edit')}>Edit cell</Button>}
                   <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('save')} aria-keyshortcuts="Control+S Meta+S">Save</Button>
+                  {user && branchId && <GoogleAiProposal key={branchId} branchId={branchId}/>}
+                  <Button variant="outline" className={TOOL_BUTTON} onClick={openGoogleDocs}><ArrowUpRight aria-hidden="true" className="h-4 w-4" />Open existing Google Doc</Button>
                   <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand(activeWorkspace.kind === 'excel' ? 'print' : 'toggle-designer')}>PDF Layout</Button>
                   <Button variant="outline" className={TOOL_BUTTON} onClick={() => setHelp((value) => !value)} aria-keyshortcuts="F1" aria-expanded={help}>F1 Help</Button>
                 </>

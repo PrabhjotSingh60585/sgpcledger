@@ -4,7 +4,7 @@
  * Never logs or exposes API keys, and never silently hops to unapproved keyless services.
  */
 
-export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'deterministic';
+export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'deterministic';
 
 export interface AiProviderDiagnostic {
   provider: Exclude<AiProviderId, 'deterministic'>;
@@ -20,6 +20,7 @@ export interface AiCompletionResult {
   ok: boolean;
   provider: AiProviderId;
   model: string;
+  tokens?: number;
   text?: string;
   fallbackReason?: string;
   latencyMs: number;
@@ -29,11 +30,11 @@ export interface AiCompletionResult {
 const DEFAULT_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const DEFAULT_NIM_MODEL = 'meta/llama-3.1-70b-instruct';
 
-function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: string; host: string; error?: string } {
+export function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: string; host: string; error?: string } {
   const candidate = (rawUrl || DEFAULT_NIM_BASE_URL).trim().replace(/\/+$/, '');
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol !== 'https:' && parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') {
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
       return { valid: false, baseUrl: candidate, host: parsed.host, error: 'Non-HTTPS NIM endpoint rejected' };
     }
     const allowedHosts = new Set([
@@ -78,169 +79,82 @@ export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
       provider: 'groq',
       label: 'GroqCloud',
       configured: Boolean(process.env.GROQ_API_KEY),
-      model: 'llama-3.3-70b-versatile',
+      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
       endpointHost: 'api.groq.com',
-      supportsVision: true,
+      supportsVision: Boolean(process.env.GROQ_VISION_MODEL),
       supportsAdvisoryChat: true,
     },
     {
       provider: 'mistral',
       label: 'Mistral AI',
       configured: Boolean(process.env.MISTRAL_API_KEY),
-      model: 'pixtral-12b-2409',
+      model: process.env.MISTRAL_MODEL || 'mistral-small-latest',
       endpointHost: 'api.mistral.ai',
       supportsVision: true,
       supportsAdvisoryChat: true,
     },
+    { provider: 'gemini', label: 'Google Gemini', configured: Boolean(process.env.GEMINI_API_KEY),
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash', endpointHost: 'generativelanguage.googleapis.com',
+      supportsVision: true, supportsAdvisoryChat: true },
   ];
 }
 
-export async function requestAdvisoryChatCompletion({
-  systemPrompt,
-  userPayload,
-  preferredProvider,
-  timeoutMs = 15000,
-}: {
+export type Provider = Exclude<AiProviderId, 'deterministic'>;
+export type AiModule = 'copilot' | 'examinations' | 'ocr' | 'documents' | 'diagnostics';
+export interface CompletionInput {
   systemPrompt: string;
   userPayload: string;
-  preferredProvider?: 'nvidia_nim' | 'openai' | 'auto';
-  timeoutMs?: number;
-}): Promise<AiCompletionResult> {
-  const startedAt = Date.now();
-  const mode = preferredProvider || (process.env.SGPC_AI_PROVIDER as 'nvidia_nim' | 'openai' | 'auto') || 'auto';
+  module: AiModule;
+  actor: string;
+  imageUrl?: string;
+  /** Ask the provider for a JSON object body. Used by OCR field mapping. */
+  jsonResponse?: boolean;
+  /** Use 0 for extraction tasks that must not paraphrase. */
+  temperature?: number;
+  testProvider?: Provider;
+}
 
-  const nimApiKey = process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY;
-  const openAiKey = process.env.OPENAI_API_KEY;
-  const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
-  const nimModel = process.env.NVIDIA_NIM_MODEL || DEFAULT_NIM_MODEL;
-
-  const tryNim = (mode === 'nvidia_nim' || (mode === 'auto' && Boolean(nimApiKey))) && Boolean(nimApiKey);
-  if (tryNim) {
-    if (!nimUrl.valid) {
-      return {
-        ok: false,
-        provider: 'nvidia_nim',
-        model: nimModel,
-        fallbackReason: nimUrl.error,
-        latencyMs: Date.now() - startedAt,
-        status: 'unavailable',
-      };
+export async function requestAdvisoryChatCompletion(input: CompletionInput): Promise<AiCompletionResult> {
+  const start = Date.now();
+  let reason = 'No approved provider is configured for this request.';
+  try {
+    const { loadPolicy, credentials, reserve, logAttempt } = await import('./server-policy');
+    const policy = await loadPolicy();
+    if (input.module !== 'diagnostics' && policy.disabled.includes(input.module)) throw new Error('Module disabled');
+    const order = input.testProvider ? [input.testProvider] : [policy.primary, policy.backup];
+    for (const id of new Set(order)) {
+      if (!id) continue;
+      if (input.module !== 'diagnostics' && policy.privacy[id] && !policy.privacy[id]!.includes(input.module)) continue;
+      const target = credentials(id, policy, Boolean(input.imageUrl));
+      if (!target) continue;
+      await reserve(policy);
+      const started = Date.now();
+      let result: AiCompletionResult = { ok: false, provider: id, model: target.model, status: 'unavailable', latencyMs: 0 };
+      try {
+        const content = input.imageUrl ? [{ type: 'text', text: input.userPayload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : input.userPayload;
+        const response = await fetch(target.url + '/chat/completions', {
+          method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000),
+          headers: { Authorization: 'Bearer ' + target.key, 'Content-Type': 'application/json' },
+          // Undefined options are dropped by JSON.stringify, so plain chat is unchanged.
+          body: JSON.stringify({ model: target.model, max_tokens: input.testProvider ? 16 : 2000,
+            temperature: input.temperature,
+            response_format: input.jsonResponse ? { type: 'json_object' } : undefined,
+            messages: [{role: 'system', content: input.systemPrompt}, {role: 'user', content}] }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          const text = data.choices?.[0]?.message?.content;
+          if (typeof text === 'string' && text.trim()) result = { ...result, ok: true, status: 'healthy', text: text.trim(), tokens: data.usage?.total_tokens };
+          else reason = target.label + ' returned no completion.';
+        } else reason = target.label + ' returned HTTP ' + response.status;
+      } catch { reason = target.label + ' could not be reached.'; }
+      result.latencyMs = Date.now() - started;
+      await logAttempt(input, result, policy);
+      if (result.ok) return result;
     }
-    try {
-      const res = await fetch(`${nimUrl.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${nimApiKey}`,
-        },
-        body: JSON.stringify({
-          model: nimModel,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPayload },
-          ],
-          temperature: 0.2,
-          max_tokens: 700,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const text = String(json?.choices?.[0]?.message?.content || '').trim();
-        if (text) {
-          return {
-            ok: true,
-            provider: 'nvidia_nim',
-            model: nimModel,
-            text,
-            latencyMs: Date.now() - startedAt,
-            status: 'healthy',
-          };
-        }
-      }
-      if (mode === 'nvidia_nim') {
-        return {
-          ok: false,
-          provider: 'nvidia_nim',
-          model: nimModel,
-          fallbackReason: `NVIDIA NIM returned HTTP ${res.status}`,
-          latencyMs: Date.now() - startedAt,
-          status: 'degraded',
-        };
-      }
-    } catch (err: any) {
-      if (mode === 'nvidia_nim') {
-        return {
-          ok: false,
-          provider: 'nvidia_nim',
-          model: nimModel,
-          fallbackReason: err?.name === 'TimeoutError' ? 'NVIDIA NIM request timed out' : 'NVIDIA NIM unreachable',
-          latencyMs: Date.now() - startedAt,
-          status: 'unavailable',
-        };
-      }
-    }
+  } catch (error) {
+    reason = error instanceof Error && ['Usage limit reached', 'Module disabled'].includes(error.message)
+      ? error.message : 'AI settings or usage tracking unavailable.';
   }
-
-  if (openAiKey && (mode === 'openai' || mode === 'auto')) {
-    const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-    try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPayload },
-          ],
-          temperature: 0.2,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const text = String(json?.choices?.[0]?.message?.content || '').trim();
-        if (text) {
-          return {
-            ok: true,
-            provider: 'openai',
-            model,
-            text,
-            latencyMs: Date.now() - startedAt,
-            status: 'healthy',
-          };
-        }
-      }
-      return {
-        ok: false,
-        provider: 'openai',
-        model,
-        fallbackReason: `OpenAI returned HTTP ${res.status}`,
-        latencyMs: Date.now() - startedAt,
-        status: 'degraded',
-      };
-    } catch (err: any) {
-      return {
-        ok: false,
-        provider: 'openai',
-        model,
-        fallbackReason: err?.name === 'TimeoutError' ? 'OpenAI request timed out' : 'OpenAI unreachable',
-        latencyMs: Date.now() - startedAt,
-        status: 'unavailable',
-      };
-    }
-  }
-
-  return {
-    ok: false,
-    provider: 'deterministic',
-    model: 'rule-based-snapshot',
-    fallbackReason: 'No active LLM API key configured (OPENAI_API_KEY / NVIDIA_API_KEY)',
-    latencyMs: Date.now() - startedAt,
-    status: 'degraded',
-  };
+  return { ok: false, provider: 'deterministic', model: 'rule-based', status: 'unavailable', latencyMs: Date.now()-start, fallbackReason: reason };
 }

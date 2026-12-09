@@ -93,9 +93,11 @@ export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions 
 
   onProgress?.({ status: 'Mapping the extracted details…', progress: 100 });
 
+  const { auth } = await import('@/firebase');
+  const token = await auth.currentUser?.getIdToken();
   const response = await fetch('/api/scan-bill', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+token },
     body: JSON.stringify({ rawOcrText: data.text, branchCode, documentType: type }),
     signal,
   });
