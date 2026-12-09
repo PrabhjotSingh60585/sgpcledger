@@ -192,6 +192,7 @@ service cloud.firestore {
       // collection rule below; a generic wildcard must never bypass branch approvals,
       // accounting controls, or Admin-owned permission settings.
       allow read: if isSuperAdmin() &&
+        collection != 'ai_private' &&
         collection != 'student_portal_secrets' &&
         collection != 'student_portal_challenges';
       allow write: if false;
@@ -715,6 +716,63 @@ service cloud.firestore {
       allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    // HR hub records. A record is stored under the employee's own branch, so
+    // branch ALL stays a view and never becomes a stored value. The creator must
+    // be the signed-in user, and an employee must exist in that branch.
+    match /hr_duties/{id} {
+      allow read, list: if canReadBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId is string &&
+        request.resource.data.branchId != 'ALL' &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.employeeId is string &&
+        exists(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.branchId ==
+          request.resource.data.branchId;
+      allow update: if belongsToBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.employeeId == resource.data.employeeId &&
+        request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /hr_tasks/{id} {
+      allow read, list: if canReadBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId is string &&
+        request.resource.data.branchId != 'ALL' &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.assignedEmployeeIds is list &&
+        request.resource.data.assignedEmployeeIds.size() > 0;
+      allow update: if belongsToBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    // A service chronology entry starts unverified. The creator cannot grant
+    // its own verification through an update.
+    match /employee_service_events/{id} {
+      allow read, list: if canReadBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId is string &&
+        request.resource.data.branchId != 'ALL' &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.employeeId is string &&
+        request.resource.data.get('verificationStatus', 'pending') == 'pending' &&
+        request.resource.data.get('verifiedBy', null) == null &&
+        exists(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.branchId ==
+          request.resource.data.branchId;
+      allow update: if belongsToBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.employeeId == resource.data.employeeId &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        request.resource.data.get('verificationStatus', 'pending') ==
+          resource.data.get('verificationStatus', 'pending');
     }
 
     match /purchase_orders/{id} {

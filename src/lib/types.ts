@@ -3393,6 +3393,10 @@ export type NonTeachingDuty = {
   supportingDocUrl?: string;
   createdAt: string;
   updatedAt: string;
+  createdBy?: string;
+  createdByName?: string;
+  verificationStatus?: 'pending' | 'verified' | 'rejected' | 'expired';
+  schemaVersion?: number;
 };
 
 export type HrTask = {
@@ -3414,6 +3418,8 @@ export type HrTask = {
   createdByName: string;
   createdAt: string;
   updatedAt: string;
+  verificationStatus?: 'pending' | 'verified' | 'rejected' | 'expired';
+  schemaVersion?: number;
 };
 
 export type RecruitmentVacancy = {
@@ -3491,6 +3497,12 @@ export type EmployeeServiceBookEntry = {
   previousBasicPay?: number;
   newBasicPay?: number;
   authorizedBy: string;
+  verificationStatus?: 'pending' | 'verified' | 'rejected' | 'expired';
+  verifiedBy?: string | null;
+  verifiedAt?: string | null;
+  createdBy?: string;
+  createdByName?: string;
+  schemaVersion?: number;
   supportingDocUrl?: string;
   remarks?: string;
   createdAt: string;

@@ -76,6 +76,15 @@ import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-d
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
 import { StaffBeneficiariesTab } from '@/components/staff/staff-beneficiaries-tab';
+import { useHrRecords } from '@/hooks/use-hr-records';
+import {
+  buildDutyRecord,
+  buildTaskRecord,
+  buildServiceEntryRecord,
+  evaluateEmployeeDeletion,
+  evaluateServiceBookCertification,
+  serviceEntryVerificationLabel,
+} from '@/lib/hr/hr-record-integrity';
 import type {
   Employee,
   NonTeachingDuty,
@@ -109,6 +118,7 @@ export function StaffManagementHub() {
     staffDocuments = [],
     leaveRequests = [],
     salaries = [],
+    currentUser,
     currentUserProfile,
     currentUserRole,
     addEmployeesBatch,
@@ -172,6 +182,11 @@ export function StaffManagementHub() {
 
   const handleHubDeleteEmployee = async () => {
     if (!hubEmpToDelete) return;
+    const decision = evaluateEmployeeDeletion(hubEmpToDelete.id, getEmployeeRecordLinks(hubEmpToDelete));
+    if (!decision.allowed) {
+      toast({ variant: 'destructive', title: 'Deletion blocked', description: decision.message });
+      return;
+    }
     try {
       await deleteEmployee(hubEmpToDelete.id);
       toast({
@@ -394,7 +409,47 @@ export function StaffManagementHub() {
   // ---------------------------------------------------------------------------
   // 3. Non-Teaching Duties State & Handlers
   // ---------------------------------------------------------------------------
-  const [duties, setDuties] = React.useState<NonTeachingDuty[]>([]);
+  // Duties, tasks and service entries are stored in the branch-scoped HR
+  // collections, so they survive a reload and a restart.
+  const hrScopeBranchIds = React.useMemo(
+    () => (selectedBranchId === 'ALL'
+      ? (branches || []).map((branch: any) => String(branch?.id || '').trim()).filter(Boolean)
+      : [selectedBranchId]),
+    [selectedBranchId, branches],
+  );
+  const {
+    duties,
+    tasks,
+    serviceEntries: serviceBookEntries,
+    loading: hrRecordsLoading,
+    error: hrRecordsError,
+    newRecordId,
+    saveRecord,
+    updateRecord,
+  } = useHrRecords(hrScopeBranchIds);
+  const hrActor = React.useMemo(() => ({
+    uid: (currentUserProfile as any)?.uid || currentUser?.uid || '',
+    name: (currentUserProfile as any)?.name || (currentUserProfile as any)?.displayName || currentUser?.displayName || '',
+    role: currentUserRole,
+  }), [currentUserProfile, currentUser, currentUserRole]);
+  const getEmployeeRecordLinks = React.useCallback((employee: Employee | null) => {
+    const id = String(employee?.id || '');
+    const name = String(employee?.name || '');
+    if (!id) return null;
+    const matches = (record: any) => Boolean(id) && (record?.employeeId === id || (Boolean(name) && record?.employeeId === name));
+    return {
+      salaries: (salaries || []).filter(matches).length,
+      leaveApplications: (leaveRequests || []).filter(matches).length,
+      documents: (staffDocuments || []).filter(matches).length,
+      duties: duties.filter((duty) => duty.employeeId === id).length,
+      tasks: tasks.filter((task) => (task.assignedEmployeeIds || []).includes(id)).length,
+      serviceEntries: serviceBookEntries.filter((entry) => entry.employeeId === id).length,
+    };
+  }, [salaries, leaveRequests, staffDocuments, duties, tasks, serviceBookEntries]);
+  const hubDeleteDecision = React.useMemo(
+    () => evaluateEmployeeDeletion(hubEmpToDelete?.id || '', getEmployeeRecordLinks(hubEmpToDelete)),
+    [hubEmpToDelete, getEmployeeRecordLinks],
+  );
 
   const [isAddDutyOpen, setIsAddDutyOpen] = React.useState(false);
   const [allowTeachingForDuty, setAllowTeachingForDuty] = React.useState(false);
@@ -414,38 +469,35 @@ export function StaffManagementHub() {
     return nonTeachingStaff;
   }, [allowTeachingForDuty, branchEmployees, nonTeachingStaff]);
 
-  const handleCreateDuty = () => {
-    if (!newDutyForm.dutyTitle.trim() || !newDutyForm.employeeId) {
-      toast({ variant: 'destructive', title: 'Missing Information', description: 'Select an employee and enter a duty title.' });
+  const handleCreateDuty = async () => {
+    const recordId = newRecordId('duty');
+    if (!recordId) {
+      toast({ variant: 'destructive', title: 'Duty not saved', description: 'HR storage is not available. Check the connection and try again.' });
       return;
     }
-    const emp = branchEmployees.find(e => e.id === newDutyForm.employeeId);
-    const item: NonTeachingDuty = {
-      id: `duty_${Date.now()}`,
-      employeeId: newDutyForm.employeeId,
-      employeeName: emp?.name || 'Assigned Officer',
-      branchId: selectedBranchId,
-      department: newDutyForm.department,
-      dutyTitle: newDutyForm.dutyTitle.trim(),
-      description: newDutyForm.description.trim(),
-      frequency: newDutyForm.frequency,
-      assignedDate: todayStr,
-      dueDate: newDutyForm.dueDate || undefined,
-      assignedOfficerName: newDutyForm.assignedOfficerName,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setDuties(prev => [item, ...prev]);
-    setIsAddDutyOpen(false);
-    setNewDutyForm({ employeeId: '', dutyTitle: '', department: 'Administration', description: '', frequency: 'daily', dueDate: '', assignedOfficerName: 'Principal' });
-    toast({ title: 'Duty Assigned', description: `Assigned "${item.dutyTitle}" to ${item.employeeName}.` });
+    const result = buildDutyRecord(newDutyForm, {
+      id: recordId,
+      actor: hrActor,
+      employees: branchEmployees,
+      now: new Date().toISOString(),
+    });
+    if (!result.ok) {
+      toast({ variant: 'destructive', title: 'Duty not saved', description: result.errors.join(' ') });
+      return;
+    }
+    try {
+      await saveRecord('duty', result.payload);
+      setIsAddDutyOpen(false);
+      setNewDutyForm({ employeeId: '', dutyTitle: '', department: 'Administration', description: '', frequency: 'daily', dueDate: '', assignedOfficerName: 'Principal' });
+      toast({ title: 'Duty Assigned', description: `Assigned "${result.payload.dutyTitle}" to ${result.payload.employeeName}.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Duty not saved', description: error?.message || 'The duty record could not be saved.' });
+    }
   };
 
   // ---------------------------------------------------------------------------
   // 4. Tasks & Allocations State
   // ---------------------------------------------------------------------------
-  const [tasks, setTasks] = React.useState<HrTask[]>([]);
 
   const [isAddTaskOpen, setIsAddTaskOpen] = React.useState(false);
   const [allowTeachingForTask, setAllowTeachingForTask] = React.useState(false);
@@ -464,33 +516,30 @@ export function StaffManagementHub() {
     return nonTeachingStaff;
   }, [allowTeachingForTask, branchEmployees, nonTeachingStaff]);
 
-  const handleCreateTask = () => {
-    if (!newTaskForm.title.trim() || !newTaskForm.employeeId) {
-      toast({ variant: 'destructive', title: 'Required Fields', description: 'Enter task title and select an employee.' });
+  const handleCreateTask = async () => {
+    const recordId = newRecordId('task');
+    if (!recordId) {
+      toast({ variant: 'destructive', title: 'Task not saved', description: 'HR storage is not available. Check the connection and try again.' });
       return;
     }
-    const emp = branchEmployees.find(e => e.id === newTaskForm.employeeId);
-    const item: HrTask = {
-      id: `task_${Date.now()}`,
-      title: newTaskForm.title.trim(),
-      description: newTaskForm.description.trim(),
-      assignedEmployeeIds: [newTaskForm.employeeId],
-      assignedEmployeeNames: [emp?.name || 'Assigned Staff'],
-      branchId: selectedBranchId,
-      department: newTaskForm.department,
-      priority: newTaskForm.priority,
-      dueDate: newTaskForm.dueDate || todayStr,
-      status: 'todo',
-      progressPercent: 0,
-      createdBy: 'admin',
-      createdByName: 'Administrator',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setTasks(prev => [item, ...prev]);
-    setIsAddTaskOpen(false);
-    setNewTaskForm({ title: '', description: '', employeeId: '', department: 'General Administration', priority: 'medium', dueDate: '' });
-    toast({ title: 'Task Created', description: `Task "${item.title}" allocated to ${item.assignedEmployeeNames[0]}.` });
+    const result = buildTaskRecord(newTaskForm, {
+      id: recordId,
+      actor: hrActor,
+      employees: branchEmployees,
+      now: new Date().toISOString(),
+    });
+    if (!result.ok) {
+      toast({ variant: 'destructive', title: 'Task not saved', description: result.errors.join(' ') });
+      return;
+    }
+    try {
+      await saveRecord('task', result.payload);
+      setIsAddTaskOpen(false);
+      setNewTaskForm({ title: '', description: '', employeeId: '', department: 'General Administration', priority: 'medium', dueDate: '' });
+      toast({ title: 'Task Created', description: `Task "${result.payload.title}" allocated to ${result.payload.assignedEmployeeNames[0]}.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Task not saved', description: error?.message || 'The task record could not be saved.' });
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -500,7 +549,6 @@ export function StaffManagementHub() {
     branchEmployees[0]?.id || ''
   );
 
-  const [serviceBookEntries, setServiceBookEntries] = React.useState<EmployeeServiceBookEntry[]>([]);
 
   const [isAddServiceBookOpen, setIsAddServiceBookOpen] = React.useState(false);
   const [newServiceEntryForm, setNewServiceEntryForm] = React.useState({
@@ -514,31 +562,28 @@ export function StaffManagementHub() {
     authorizedBy: 'Secretary, SGPC',
   });
 
-  const handleCreateServiceBookEntry = () => {
-    if (!newServiceEntryForm.title.trim()) {
-      toast({ variant: 'destructive', title: 'Required Fields', description: 'Enter title and description for service entry.' });
+  const handleCreateServiceBookEntry = async () => {
+    const recordId = newRecordId('serviceEntry');
+    if (!recordId) {
+      toast({ variant: 'destructive', title: 'Service entry not saved', description: 'HR storage is not available. Check the connection and try again.' });
       return;
     }
-    const emp = branchEmployees.find(e => e.id === selectedServiceBookEmpId) || branchEmployees[0];
-    const item: EmployeeServiceBookEntry = {
-      id: `sb_${Date.now()}`,
-      employeeId: emp?.id || 'emp',
-      employeeName: emp?.name || 'Staff Member',
-      branchId: selectedBranchId,
-      entryType: newServiceEntryForm.entryType,
-      entryDate: newServiceEntryForm.entryDate,
-      title: newServiceEntryForm.title.trim(),
-      description: newServiceEntryForm.description.trim(),
-      orderNumber: newServiceEntryForm.orderNumber.trim() || undefined,
-      newDesignation: newServiceEntryForm.newDesignation.trim() || undefined,
-      newBasicPay: Number(newServiceEntryForm.newBasicPay) || undefined,
-      authorizedBy: newServiceEntryForm.authorizedBy,
-      createdAt: new Date().toISOString(),
-    };
-    setServiceBookEntries(prev => [...prev, item]);
-    setIsAddServiceBookOpen(false);
-    setNewServiceEntryForm({ entryType: 'Promotion', entryDate: todayStr, title: '', description: '', orderNumber: '', newDesignation: '', newBasicPay: '', authorizedBy: 'Secretary, SGPC' });
-    toast({ title: 'Service Book Updated', description: `Added "${item.title}" to ${emp?.name}'s service record.` });
+    const result = buildServiceEntryRecord(
+      { ...newServiceEntryForm, employeeId: selectedServiceBookEmpId },
+      { id: recordId, actor: hrActor, employees: branchEmployees, now: new Date().toISOString() },
+    );
+    if (!result.ok) {
+      toast({ variant: 'destructive', title: 'Service entry not saved', description: result.errors.join(' ') });
+      return;
+    }
+    try {
+      await saveRecord('serviceEntry', result.payload);
+      setIsAddServiceBookOpen(false);
+      setNewServiceEntryForm({ entryType: 'Promotion', entryDate: todayStr, title: '', description: '', orderNumber: '', newDesignation: '', newBasicPay: '', authorizedBy: 'Secretary, SGPC' });
+      toast({ title: 'Service entry saved', description: `"${result.payload.title}" is saved as pending verification.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Service entry not saved', description: error?.message || 'The service entry could not be saved.' });
+    }
   };
 
   // Export Service Book PDF
@@ -573,12 +618,13 @@ export function StaffManagementHub() {
       e.title,
       e.description,
       e.orderNumber || '-',
-      e.authorizedBy,
+      e.authorizedBy || 'Not recorded',
+      serviceEntryVerificationLabel(e as any),
     ]);
 
     (doc as any).autoTable({
       startY: 52,
-      head: [['#', 'Date', 'Event Type', 'Subject / Title', 'Particulars & Remarks', 'Order Ref', 'Sanctioning Authority']],
+      head: [['#', 'Date', 'Event Type', 'Subject / Title', 'Particulars & Remarks', 'Order Ref', 'Sanctioning Authority', 'Verification']],
       body: tableData,
       theme: 'grid',
       headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
@@ -586,10 +632,14 @@ export function StaffManagementHub() {
       columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 20 }, 2: { cellWidth: 25 }, 3: { cellWidth: 35 }, 4: { cellWidth: 50 } },
     });
 
-    const finalY = (doc as any).lastAutoTable.finalY + 25;
+    const certification = evaluateServiceBookCertification(empEntries as any[]);
+    const finalY = (doc as any).lastAutoTable.finalY + 12;
     doc.setFontSize(8);
-    doc.text('Certified that the above service record has been verified against SGPC Central Secretariat orders.', 14, finalY);
-    doc.text('Head of Institution / Principal', 150, finalY + 12);
+    doc.text(certification.statement, 14, finalY, { maxWidth: 180 });
+    doc.text(`${certification.verified} of ${certification.total} entries verified`, 14, finalY + 6);
+    if (certification.certified) {
+      doc.text('Head of Institution / Principal', 150, finalY + 14);
+    }
     doc.save(`SGPC_Service_Book_${emp.name.replace(/\s+/g, '_')}.pdf`);
     toast({ title: 'Service Book Downloaded', description: 'Generated official PDF service ledger.' });
   };
@@ -660,6 +710,15 @@ export function StaffManagementHub() {
         </div>
       </div>
 
+      {(hrRecordsError || hrRecordsLoading || !newRecordId('duty')) && (
+        <div className={`rounded-2xl border p-3 text-[11px] font-semibold ${hrRecordsError ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+          {hrRecordsError
+            ? `Duty, task and service book records could not be loaded. ${hrRecordsError}`
+            : hrRecordsLoading
+              ? 'Loading saved duty, task and service book records…'
+              : 'HR storage is not available. Duties, tasks and service entries cannot be saved right now.'}
+        </div>
+      )}
       {/* Main Staff Management Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
@@ -1398,9 +1457,14 @@ export function StaffManagementHub() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => {
-                                setDuties(prev => prev.map(item => item.id === d.id ? { ...item, status: item.status === 'completed' ? 'pending' : 'completed' } : item));
-                                toast({ title: 'Duty Status Updated' });
+                              onClick={async () => {
+                                const nextStatus = d.status === 'completed' ? 'pending' : 'completed';
+                                try {
+                                  await updateRecord('duty', d.id, { status: nextStatus, updatedAt: new Date().toISOString() });
+                                  toast({ title: 'Duty Status Updated', description: `${d.dutyTitle} is now ${nextStatus}.` });
+                                } catch (error: any) {
+                                  toast({ variant: 'destructive', title: 'Duty status not saved', description: error?.message || 'Try again.' });
+                                }
                               }}
                               className="h-8 text-xs font-bold"
                             >
@@ -1744,16 +1808,21 @@ export function StaffManagementHub() {
                       <div className="absolute -left-2.5 top-1 h-5 w-5 rounded-full border-2 border-white bg-indigo-600 shadow-xs" />
                       <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="text-[10px] uppercase font-black bg-indigo-50 text-indigo-700 border-indigo-200">
-                            {entry.entryType}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-[10px] uppercase font-black bg-indigo-50 text-indigo-700 border-indigo-200">
+                              {entry.entryType}
+                            </Badge>
+                            <span className={`text-[10px] font-bold ${entry.verificationStatus === 'verified' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                              {serviceEntryVerificationLabel(entry as any)}
+                            </span>
+                          </div>
                           <span className="text-xs font-mono font-bold text-slate-500">{entry.entryDate}</span>
                         </div>
                         <h4 className="text-sm font-black text-slate-900">{entry.title}</h4>
                         <p className="text-xs text-slate-600 leading-relaxed">{entry.description}</p>
                         <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500 font-medium">
                           <span>Sanction: {entry.orderNumber || 'SGPC Secretariat Order'}</span>
-                          <span>Authorized by: {entry.authorizedBy}</span>
+                          <span>Authorized by: {entry.authorizedBy || 'Not recorded'}</span>
                         </div>
                       </div>
                     </div>
@@ -1928,14 +1997,47 @@ export function StaffManagementHub() {
               <span>Delete Staff Record?</span>
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-slate-600 font-medium">
-              Are you sure you want to permanently delete the staff record for <strong className="text-slate-900">{hubEmpToDelete?.name}</strong>? This action cannot be undone.
-            </AlertDialogDescription>
+            Permanent deletion of <strong className="text-slate-900">{hubEmpToDelete?.name}</strong> is checked against linked salary, attendance, leave, advance, service, duty, task and document records before it runs.
+          </AlertDialogDescription>
+          <div className={`rounded-2xl border p-3 text-[11px] font-semibold ${hubDeleteDecision.allowed ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
+            <p>{hubDeleteDecision.message}</p>
+            {hubDeleteDecision.blockers.length > 0 && (
+              <ul className="mt-2 list-disc pl-4 space-y-0.5">
+                {hubDeleteDecision.blockers.map((blocker) => (
+                  <li key={blocker.key}>{blocker.label}: {blocker.count}</li>
+                ))}
+              </ul>
+            )}
+          </div>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex justify-end gap-2 pt-4">
+          <AlertDialogFooter className="flex flex-wrap justify-end gap-2 pt-4">
             <AlertDialogCancel className="rounded-xl font-bold">
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleHubDeleteEmployee} className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">
+            {!hubDeleteDecision.allowed && (
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl border-amber-300 font-bold text-amber-800"
+                onClick={() => {
+                  const employee = hubEmpToDelete;
+                  setHubEmpToDelete(null);
+                  if (employee) {
+                    setHubStatusEmp(employee);
+                    setHubNewStatus('Inactive');
+                    setHubCompletionDate(new Date().toISOString().split('T')[0]);
+                    setHubStatusRemarks('Archived instead of permanent deletion');
+                  }
+                }}
+              >
+                Archive instead
+              </Button>
+            )}
+            <AlertDialogAction
+              onClick={handleHubDeleteEmployee}
+              disabled={!hubDeleteDecision.allowed}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold disabled:opacity-50"
+            >
               Confirm Delete
             </AlertDialogAction>
           </AlertDialogFooter>
