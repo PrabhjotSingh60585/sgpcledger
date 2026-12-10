@@ -7,7 +7,9 @@ coupi-pg/
 Attendance.in/
 fee reports/
 patches/
-security/
+# Root-only: `/security/` is the standalone security project.
+# Do NOT use `security/`; that also ignores `src/lib/security/` and breaks the build.
+/security/
 
 # Desktop packaging and installers (hundreds of MBs not needed by Vercel web app)
 assets/
