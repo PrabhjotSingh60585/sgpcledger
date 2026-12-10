@@ -521,6 +521,7 @@ export default function IndividualAttendanceTab() {
 
   const handleSaveSelected = async (targetStatus: 'draft' | 'approved' = 'draft', employeeIds: string[] = Array.from(selectedIds)) => {
     if (!db || !user || !currentUserProfile || employeeIds.length === 0) return;
+    if (targetStatus !== 'draft') { toast({ variant: 'destructive', title: 'Approval required', description: 'Submit draft salaries through the authorized Salary Desk approval workflow.' }); return; }
     setIsSaving(true);
     const batch = writeBatch(db);
     const branchId = currentUserProfile.branchId || user.uid;
@@ -528,7 +529,9 @@ export default function IndividualAttendanceTab() {
     let processedCount = 0;
     attendanceData.filter(r => employeeIds.includes(r.employeeId)).forEach(rowData => {
         const employee = (employees || []).find(e => e.id === rowData.employeeId);
-        if (!employee) return;
+        if (!employee || employee.branchId !== branchId) return;
+        const existing = (salaries || []).find(s => s.employeeId === employee.id && s.branchId === branchId && s.month === month && s.year === year);
+        if (existing && (existing.isLocked || existing.status !== 'draft')) return;
         
         const payrollDate = `${year}-${String(month).padStart(2, '0')}-01`;
         const assignment = [...(employee.salaryStructureAssignments || [])]
