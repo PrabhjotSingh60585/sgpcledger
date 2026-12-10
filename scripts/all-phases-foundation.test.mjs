@@ -103,6 +103,20 @@ test('PDF preview supports selected alignment, font size, wrapping and merged ce
   assert.match(typesSource, /mergeWithNext/);
 });
 
+test('attendance save queues salary for background calculator and worker locks draft', () => {
+  const contextSource = fs.readFileSync(path.join(process.cwd(), 'src/context/data-context.tsx'), 'utf8');
+  const workerSource = fs.readFileSync(path.join(process.cwd(), 'src/app/api/payroll/scheduled/route.ts'), 'utf8');
+  const attendanceSource = fs.readFileSync(path.join(process.cwd(), 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
+  assert.match(contextSource, /payrollQueueRequested:\s*true/);
+  assert.match(contextSource, /isLocked:\s*false/);
+  assert.match(contextSource, /attendanceLocked:\s*true/);
+  assert.doesNotMatch(contextSource, /calculateSalaryForEmployee/);
+  assert.match(workerSource, /payrollQueueRequested:false/);
+  assert.match(workerSource, /attendanceLocked:true/);
+  assert.match(workerSource, /isLocked:true/);
+  assert.match(attendanceSource, /saveBiometricAttendance/);
+});
+
 test('institutional day closing requires every source-verified gate', () => {
   const ready = closing.buildInstitutionalDayClosingReadiness({
     feeCollectionVerified: true, feeCollectionCount: 10, feeCollectionVariance: 0,

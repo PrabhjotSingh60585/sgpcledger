@@ -96,10 +96,10 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { buildCalcInputFingerprint, resolveServiceWindow } from '@/lib/payroll/payroll-policy';
+
 import { writeBatch, doc, setDoc, getDoc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
-import { v4 as uuidv4 } from 'uuid';
+
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 
@@ -198,6 +198,7 @@ function BiometricUploadCard({
 }) {
   const {
     saveBiometricData,
+    saveBiometricAttendance,
     employees,
     salaries,
     salaryStructures,
@@ -510,136 +511,8 @@ function BiometricUploadCard({
     return records;
   }, [month, year]);
 
-  // Compute draft salary document with structure formulas for an employee summary
-  const computeDraftSalaryFromSummary = React.useCallback((summary: EmployeeAttendanceSummary, branchId: string) => {
-    const empId = summary.employee.id;
-    const existingSalary = (salaries || []).find(
-      (s) => s.employeeId === empId && s.month === month && s.year === year
-    );
-    const sid = existingSalary ? existingSalary.id : uuidv4();
-
-    const empStructure = summary.employee.salaryStructureId
-      ? (salaryStructures || []).find((s) => s.id === summary.employee.salaryStructureId)
-      : null;
-
-    const payableDays = summary.payableDays;
-    const proratedBasic = summary.proratedBasic;
-    const totalDays = summary.totalDays;
-
-    let salaryEarnings = existingSalary?.earnings || [];
-    let salaryDeductions = existingSalary?.deductions || [];
-    let epfVal = existingSalary?.epfDeduction || 0;
-    let esiVal = existingSalary?.esiDeduction || 0;
-    let otherDedVal = existingSalary?.otherDeductions || 0;
-    let grossSalary = existingSalary?.grossSalary || proratedBasic;
-    let netSalary = existingSalary?.netSalary || proratedBasic;
-
-    if (empStructure) {
-      let totalEarningsSum = 0;
-      const newEarnings: any[] = [];
-      (empStructure.earnings || []).forEach((e) => {
-        let amt = 0;
-        if (e.calculationType === 'Percentage') {
-          amt = Math.round((proratedBasic * (Number(e.value) || 0)) / 100);
-        } else {
-          amt = (e as any).isAttendanceBased && totalDays > 0
-            ? Math.round(((Number(e.value) || 0) / totalDays) * payableDays)
-            : (Number(e.value) || 0);
-        }
-        newEarnings.push({ name: e.name, value: amt, isApplicable: amt > 0 });
-        totalEarningsSum += amt;
-      });
-
-      grossSalary = proratedBasic + totalEarningsSum;
-
-      let totalDedSum = 0;
-      const newDeductions: any[] = [];
-      (empStructure.deductions || []).forEach((d) => {
-        let amt = 0;
-        if (d.name.toLowerCase().includes('epf')) {
-          amt = proratedBasic > 0 ? (proratedBasic >= 15000 ? 3600 : Math.round(Math.min(proratedBasic, 15000) * 0.24)) : 0;
-          epfVal = amt;
-        } else if (d.name.toLowerCase().includes('esi')) {
-          amt = proratedBasic <= 21000 ? Math.round(proratedBasic * 0.0075) : 0;
-          esiVal = amt;
-        } else if (d.calculationType === 'Percentage') {
-          amt = Math.round((proratedBasic * (Number(d.value) || 0)) / 100);
-        } else {
-          amt = Number(d.value) || 0;
-        }
-        newDeductions.push({ name: d.name, value: amt, isApplicable: amt > 0 });
-        totalDedSum += amt;
-      });
-
-      salaryEarnings = newEarnings;
-      salaryDeductions = newDeductions;
-      otherDedVal = Math.max(0, totalDedSum - epfVal - esiVal);
-      netSalary = Math.max(0, grossSalary - totalDedSum);
-    } else if (!existingSalary) {
-      grossSalary = proratedBasic;
-      netSalary = proratedBasic;
-    } else {
-      const totalDed = (existingSalary.deductions || []).reduce((sum, d: any) => sum + (Number(d.value) || 0), 0);
-      grossSalary = proratedBasic + (existingSalary.earnings || []).reduce((sum, e: any) => sum + (Number(e.value) || 0), 0);
-      netSalary = Math.max(0, grossSalary - totalDed);
-    }
-
-    const savedAt = new Date().toISOString();
-    const serviceWindow = resolveServiceWindow(summary.employee, year, month);
-    const calcInputFingerprint = buildCalcInputFingerprint({
-      employeeId: empId,
-      month,
-      year,
-      amount: summary.employee.amount,
-      calculationSource: summary.employee.calculationSource,
-      salaryStructureId: summary.employee.salaryStructureId,
-      structure: empStructure,
-      totalDays,
-      cl: summary.casualLeaves || 0,
-      ml: summary.medicalLeaves || 0,
-      lwp: summary.lwp || 0,
-      breakDays: summary.breakDays || 0,
-      od: 0,
-      hd: 0,
-      attendanceSavedAt: savedAt,
-      payrollDate: `${year}-${String(month).padStart(2, '0')}-01`,
-    });
-
-    const draftSalary: Partial<Salary> = {
-      id: sid,
-      employeeId: empId,
-      branchId,
-      month,
-      year,
-      totalDays,
-      payableDays,
-      breakDays: summary.breakDays || 0,
-      lwp: summary.lwp || 0,
-      cl: summary.casualLeaves || 0,
-      ml: summary.medicalLeaves || 0,
-      baseAmount: Number(summary.employee.amount) || 0,
-      basicSalary: proratedBasic,
-      grossSalary,
-      epfDeduction: epfVal,
-      esiDeduction: esiVal,
-      otherDeductions: otherDedVal,
-      netSalary,
-      earnings: salaryEarnings as any,
-      deductions: salaryDeductions as any,
-      status: existingSalary?.status || 'draft',
-      createdBy: existingSalary?.createdBy || currentUser?.uid || 'system',
-      isLocked: true,
-      attendanceSavedAt: savedAt,
-      attendanceVerificationStatus: 'verified',
-      attendanceVerifiedAt: savedAt,
-      attendanceVerifiedBy: currentUser?.uid || '',
-      calcInputFingerprint,
-      exemptDays: serviceWindow.exemptDays,
-      description: `Institutional Attendance Audit (${payableDays}/${totalDays} days, ₹${netSalary.toLocaleString('en-IN')})`,
-    };
-
-    return { sid, draftSalary };
-  }, [salaries, salaryStructures, month, year, currentUser]);
+  // Salary calculation is intentionally not performed here. Attendance save
+  // queues a verified draft and the background payroll worker is authoritative.
 
   // Distinct groups for Audit filter
   const distinctGroups = React.useMemo(() => {
@@ -715,9 +588,17 @@ function BiometricUploadCard({
         } : current);
       }
 
-      // 2. Compute and save Draft Salary to Firestore `salaries`
-      const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
-      await setDoc(doc(firestore, 'salaries', sid), draftSalary, { merge: true });
+      // 2. Queue a minimal verified attendance draft for the background payroll worker.
+      await saveBiometricAttendance(
+        empId,
+        month,
+        year,
+        summary.casualLeaves || 0,
+        summary.medicalLeaves || 0,
+        summary.lwp || 0,
+        summary.breakDays || 0,
+        branchId
+      );
 
       manuallyUnlockedIdsRef.current.delete(empId);
       localLockedIdsRef.current.add(empId);
@@ -725,8 +606,8 @@ function BiometricUploadCard({
       setLockedEmpIds((prev) => new Set(prev).add(empId));
 
       toast({
-        title: 'Attendance & Salary Updated 🟢',
-        description: `Saved and locked attendance & draft salary for ${summary.employee.name} (${summary.payableDays}/${summary.totalDays} payable days, ₹${(draftSalary.netSalary || 0).toLocaleString('en-IN')}).`,
+        title: 'Attendance Queued for Payroll 🟢',
+        description: `Saved and locked attendance for ${summary.employee.name}. The background calculator will create the draft salary (${summary.payableDays}/${summary.totalDays} payable days).`,
       });
     } catch (err: any) {
       toast({
@@ -736,47 +617,6 @@ function BiometricUploadCard({
       });
     } finally {
       setIsUpdatingSingleEmp(null);
-    }
-  };
-
-  const handleUnlockSingleStaff = async (empId: string, empName: string) => {
-    const existingSalary = salaries.find(
-      (s) => s.employeeId === empId && s.month === month && s.year === year
-    );
-    if (existingSalary?.status === 'approved') {
-      toast({
-        variant: 'destructive',
-        title: 'Salary Already Approved',
-        description: 'Approved salary records cannot be unlocked from the Attendance Matrix.',
-      });
-      return;
-    }
-    try {
-      if (firestore && existingSalary?.id) {
-        await setDoc(doc(firestore, 'salaries', existingSalary.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true });
-      }
-      localLockedIdsRef.current.delete(empId);
-      manuallyUnlockedIdsRef.current.add(empId);
-      setLockedEmpIds((prev) => {
-        const next = new Set(prev);
-        next.delete(empId);
-        return next;
-      });
-      setSavedEmpIds((prev) => {
-        const next = new Set(prev);
-        next.delete(empId);
-        return next;
-      });
-      toast({
-        title: 'Attendance Unlocked',
-        description: `${empName} is unlocked for attendance editing.`,
-      });
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Unlock Failed',
-        description: err?.message || 'Could not unlock attendance record.',
-      });
     }
   };
 
@@ -1807,16 +1647,19 @@ function BiometricUploadCard({
 
       await saveBiometricData(allBiometricRecords);
 
-      // 2. Batch commit Draft Salaries to Firestore `salaries`
-      const batch = writeBatch(firestore);
-
-      parseResult.summaries.forEach((summary) => {
-        const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
-        const docRef = doc(firestore, 'salaries', sid);
-        batch.set(docRef, draftSalary, { merge: true });
-      });
-
-      await batch.commit();
+      // 2. Queue one verified attendance draft per employee for background salary calculation.
+      for (const summary of parseResult.summaries) {
+        await saveBiometricAttendance(
+          summary.employee.id,
+          month,
+          year,
+          summary.casualLeaves || 0,
+          summary.medicalLeaves || 0,
+          summary.lwp || 0,
+          summary.breakDays || 0,
+          branchId
+        );
+      }
 
       const nextLocked = new Set(lockedEmpIds);
       const nextSaved = new Set(savedEmpIds);
@@ -1831,8 +1674,8 @@ function BiometricUploadCard({
       setSavedEmpIds(nextSaved);
 
       toast({
-        title: "Audit Sync Complete 🟢",
-        description: `Successfully synchronized & locked attendance & draft salaries for all ${parseResult.summaries.length} staff members.`,
+        title: "Attendance Queued for Background Payroll 🟢",
+        description: `Saved and locked attendance for ${parseResult.summaries.length} staff. The background calculator will create and lock each draft salary.`,
       });
 
       setConfirmOpen(false);

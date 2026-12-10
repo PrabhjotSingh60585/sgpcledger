@@ -1008,6 +1008,7 @@ export type Salary = {
   breakDays?: number;
   attendanceSavedAt?: string;
   attendanceVerificationStatus?: 'verified' | 'unverified' | 'missing';
+  attendanceLocked?: boolean;
   attendanceVerifiedAt?: string;
   attendanceVerifiedBy?: string;
   calcInputFingerprint?: string;

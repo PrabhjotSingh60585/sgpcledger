@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const expected = Buffer.from('Bearer ' + (secret || ''));
   if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected))
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (process.env.PAYROLL_SCHEDULER_ENABLED !== 'true')
+  if (process.env.PAYROLL_SCHEDULER_ENABLED === 'false')
     return NextResponse.json({ enabled: false });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable' }, { status: 503 });
@@ -30,6 +30,9 @@ export async function GET(request: NextRequest) {
       const s = snap.data();
       if (!s || s.payrollQueueRequested !== true) return;
       if (s.status !== 'draft' || s.isLocked || !s.attendanceSavedAt || !s.branchId || !s.employeeId) {
+        tx.update(candidate.ref,{payrollQueueRequested:false}); return;
+      }
+      if (s.attendanceVerificationStatus === 'unverified' || s.attendanceVerificationStatus === 'missing') {
         tx.update(candidate.ref,{payrollQueueRequested:false}); return;
       }
       const id = candidate.id + '-' + encodeURIComponent(String(s.attendanceSavedAt));
@@ -102,7 +105,7 @@ export async function GET(request: NextRequest) {
         const serviceWindow = resolveServiceWindow(employee, year, month);
         const { od, hd, ...amounts } = calculateSalaryForEmployee(employee,structure,{totalDays,cl,ml,lwp,breakDays,od:0,hd:0},structures,true,payrollDate);
         if (![amounts.netSalary, amounts.grossSalary, amounts.payableDays].every(v=>typeof v==='number' && Number.isFinite(v))) throw new Error('Invalid calculation');
-        tx.update(ref,{...amounts,calcInputFingerprint,exemptDays:serviceWindow.exemptDays,attendanceVerificationStatus:'verified',status:'draft',isLocked:true,payrollPreparedAt:new Date().toISOString()});
+        tx.update(ref,{...amounts,calcInputFingerprint,exemptDays:serviceWindow.exemptDays,attendanceVerificationStatus:'verified',attendanceLocked:true,status:'draft',isLocked:true,payrollQueueRequested:false,payrollPreparedAt:new Date().toISOString()});
         tx.update(job.ref,{state:'completed',completedAt:new Date().toISOString()});
         return true;
       });

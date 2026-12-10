@@ -80,10 +80,10 @@ interface IndividualPunchDay {
     statusLabel: string;
 }
 
-import { calculateSalaryForEmployee } from '@/lib/payroll/attendance-salary-calculator';
+
 
 export default function IndividualAttendanceTab() {
-  const { employees, salaries, currentUser: user, employeeGroups, salaryStructures, currentUserProfile, getGroupName, currentUserRole, holidays } = useData();
+  const { employees, salaries, currentUser: user, employeeGroups, currentUserProfile, getGroupName, currentUserRole, holidays, saveBiometricAttendance } = useData();
   const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
@@ -523,55 +523,28 @@ export default function IndividualAttendanceTab() {
     if (!db || !user || !currentUserProfile || employeeIds.length === 0) return;
     if (targetStatus !== 'draft') { toast({ variant: 'destructive', title: 'Approval required', description: 'Submit draft salaries through the authorized Salary Desk approval workflow.' }); return; }
     setIsSaving(true);
-    const batch = writeBatch(db);
     const branchId = currentUserProfile.branchId || user.uid;
-    
     let processedCount = 0;
-    attendanceData.filter(r => employeeIds.includes(r.employeeId)).forEach(rowData => {
+
+    try {
+      for (const rowData of attendanceData.filter(r => employeeIds.includes(r.employeeId))) {
         const employee = (employees || []).find(e => e.id === rowData.employeeId);
-        if (!employee || employee.branchId !== branchId) return;
+        if (!employee || employee.branchId !== branchId) continue;
         const existing = (salaries || []).find(s => s.employeeId === employee.id && s.branchId === branchId && s.month === month && s.year === year);
-        if (existing && (existing.isLocked || existing.status !== 'draft')) return;
-        
-        const payrollDate = `${year}-${String(month).padStart(2, '0')}-01`;
-        const assignment = [...(employee.salaryStructureAssignments || [])]
-            .sort((a, b) => b.fromDate.localeCompare(a.fromDate))
-            .find(item => payrollDate >= item.fromDate && (!item.toDate || payrollDate <= item.toDate));
-        const structure = salaryStructures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
-        const calculated = calculateSalaryForEmployee(employee, structure, { totalDays: totalDaysInMonth, cl: rowData.cl, ml: rowData.ml, lwp: rowData.lwp, breakDays: rowData.breakDays, od: rowData.od, hd: rowData.hd }, salaryStructures, true, payrollDate);
-        
-        const updateData: Partial<Salary> = { 
-            cl: rowData.cl, 
-            ml: rowData.ml, 
-            lwp: rowData.lwp, 
-            breakDays: rowData.breakDays,
-            od: rowData.od,
-            hd: rowData.hd,
-            ...calculated, 
-            branchId 
-        };
-
-        if (rowData.salaryId) {
-            batch.update(doc(db, 'salaries', rowData.salaryId), { ...updateData, status: targetStatus });
-        } else {
-            const id = uuidv4();
-            batch.set(doc(db, 'salaries', id), { 
-                ...updateData, 
-                id, 
-                employeeId: employee.id, 
-                month, 
-                year, 
-                status: targetStatus, 
-                createdBy: user.uid, 
-                totalDays: totalDaysInMonth 
-            });
-        }
+        if (existing && (existing.status !== 'draft' || existing.isLocked)) continue;
+        await saveBiometricAttendance(
+          employee.id,
+          month,
+          year,
+          rowData.cl,
+          rowData.ml,
+          rowData.lwp,
+          rowData.breakDays,
+          branchId
+        );
         processedCount++;
-    });
-
-    try { 
-        await batch.commit(); 
-        toast({ title: 'Success', description: `Recorded ${processedCount} entries as ${targetStatus}.` }); 
+      }
+        toast({ title: 'Attendance Queued', description: `Queued ${processedCount} attendance drafts for background salary calculation.` });
         isEditingRef.current = false;
         setSelectedIds(new Set()); 
     } catch (e) { 

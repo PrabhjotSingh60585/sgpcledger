@@ -5,9 +5,9 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock, Unlock } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock } from 'lucide-react';
 import { firestore } from '@/firebase';
-import { doc, setDoc, writeBatch } from 'firebase/firestore';
+
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -357,7 +357,7 @@ function validatePayrollAttendance(records: BiometricRecord[], periodLabel?: str
 
 type TimeCorrection = { inTime?: string; outTime?: string };
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -390,7 +390,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
         if (isLocked) {
-            toast({ title: 'Attendance Matrix Locked', description: 'Click Unlock to edit attendance cells.', variant: 'destructive' });
+            toast({ title: 'Attendance Matrix Read-Only', description: 'Biometric attendance editing is disabled in Salary Desk.', variant: 'destructive' });
             return;
         }
         const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP', 'CL', 'ML'];
@@ -635,7 +635,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                             type="button"
                                                             disabled={isLocked}
                                                             onClick={() => cycleDayStatus(dayInfo.day, val)}
-                                                            title={isLocked ? 'Locked — click Unlock to edit' : `Day ${dayInfo.day} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
+                                                            title={isLocked ? 'Attendance is read-only' : `Day ${dayInfo.day} (${val}). CL/ML above the remaining allowance count as LWP.`}
                                                             className={cn(
                                                                 "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform flex items-center justify-center shadow-xs",
                                                                 isLocked ? "opacity-75 cursor-not-allowed" : "active:scale-90 hover:ring-2 hover:ring-primary/40",
@@ -715,11 +715,6 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                         {leaveOverflow > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{leaveOverflow} CL/ML day(s) exceed the remaining allowance and will be counted as LWP.</div>}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
-                        {isLocked && onUnlock && (
-                            <Button type="button" variant="outline" onClick={onUnlock} className="h-10 rounded-xl border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-800 hover:bg-amber-100">
-                                <Unlock className="mr-2 h-4 w-4" />Unlock
-                            </Button>
-                        )}
                         <Button type="button" variant="outline" disabled={isSavingAttendance || isLocked} className="h-10 rounded-xl border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void saveEmployeeAttendance()}>
                             {isSavingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isLocked ? <Lock className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
                             {isLocked ? 'Locked' : 'Save Attendance'}
@@ -1243,41 +1238,6 @@ export default function DetailedAttendanceReport({
         setLockedEmpIds(prev => new Set(prev).add(eid));
     };
 
-    const handleUnlockEmployee = async (eid: string, empName: string) => {
-        const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
-        if (existing && existing.status !== 'draft') {
-            toast({ title: 'Salary Already Approved', description: 'Non-draft salary records cannot be unlocked from the Attendance Matrix.', variant: 'destructive' });
-            return;
-        }
-        if (firestore && existing?.id) {
-            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true });
-        }
-        localLockedIdsRef.current.delete(eid);
-        manuallyUnlockedIdsRef.current.add(eid);
-        setLockedEmpIds(prev => {
-            const next = new Set(prev);
-            next.delete(eid);
-            return next;
-        });
-        toast({ title: 'Attendance Unlocked', description: `${empName} is unlocked for editing.` });
-    };
-
-    const handleUnlockAll = async () => {
-        if (firestore) {
-            const targets = salaries.filter(s => s.month === activeMonth && s.year === year && s.isLocked && s.status === 'draft' && employeesInReport.some(e => e.id === s.employeeId && getAttendanceBranchId(e.id) === s.branchId));
-            if (targets.length > 0) {
-                const batch = writeBatch(firestore);
-                targets.forEach(s => batch.set(doc(firestore, 'salaries', s.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true }));
-                await batch.commit().catch(() => {});
-            }
-        }
-        employeesInReport.forEach(e => manuallyUnlockedIdsRef.current.add(e.id));
-        localLockedIdsRef.current.forEach(id => manuallyUnlockedIdsRef.current.add(id));
-        localLockedIdsRef.current.clear();
-        setLockedEmpIds(new Set());
-        toast({ title: 'Attendance Matrix Unlocked', description: 'All draft attendance cards are unlocked for editing.' });
-    };
-
     const handleMassCommit = async () => {
         setIsMassProcessing(true);
         try {
@@ -1603,7 +1563,6 @@ export default function DetailedAttendanceReport({
                                 onStatusOverrideChange={(day, status) => handleStatusOverrideChange(emp.id, day, status)}
                                 reverseLogOrder={reverseLogOrder}
                                 isLocked={true}
-                                onUnlock={undefined}
                             />
                         </div>
                     ))
