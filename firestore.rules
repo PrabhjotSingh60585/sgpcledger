@@ -922,6 +922,10 @@ service cloud.firestore {
     }
 
     match /salaries/{id} {
+      match /leave_reconciliation/{entryId} {
+        allow read: if canReadBranch(resource.data.branchId);
+        allow write: if false;
+      }
       allow read, list: if canReadBranch(resource.data.branchId) ||
         (isSignedIn() && resource.data.get('createdBy', '') == request.auth.uid);
       // Approved payroll requires server-side branch authorization, journal
