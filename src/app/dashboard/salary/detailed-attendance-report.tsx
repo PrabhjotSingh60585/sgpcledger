@@ -1138,13 +1138,9 @@ export default function DetailedAttendanceReport({
     };
 
     const handleCommit = async (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => {
-        const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
         const targetBranch = getAttendanceBranchId(eid);
         if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
         await saveBiometricAttendance(eid, activeMonth, year, cl, ml, lwp, breakDays, targetBranch);
-        if (firestore && existing?.id) {
-            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: true }, { merge: true }).catch(() => {});
-        }
         manuallyUnlockedIdsRef.current.delete(eid);
         localLockedIdsRef.current.add(eid);
         setLockedEmpIds(prev => new Set(prev).add(eid));
@@ -1152,12 +1148,12 @@ export default function DetailedAttendanceReport({
 
     const handleUnlockEmployee = async (eid: string, empName: string) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
-        if (existing?.status === 'approved') {
-            toast({ title: 'Salary Already Approved', description: 'Approved salary records cannot be unlocked from the Attendance Matrix.', variant: 'destructive' });
+        if (existing && existing.status !== 'draft') {
+            toast({ title: 'Salary Already Approved', description: 'Non-draft salary records cannot be unlocked from the Attendance Matrix.', variant: 'destructive' });
             return;
         }
         if (firestore && existing?.id) {
-            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false }, { merge: true }).catch(() => {});
+            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false }, { merge: true });
         }
         localLockedIdsRef.current.delete(eid);
         manuallyUnlockedIdsRef.current.add(eid);
@@ -1171,7 +1167,7 @@ export default function DetailedAttendanceReport({
 
     const handleUnlockAll = async () => {
         if (firestore) {
-            const targets = salaries.filter(s => s.month === activeMonth && s.year === year && s.isLocked && s.status !== 'approved');
+            const targets = salaries.filter(s => s.month === activeMonth && s.year === year && s.isLocked && s.status === 'draft' && employeesInReport.some(e => e.id === s.employeeId && getAttendanceBranchId(e.id) === s.branchId));
             if (targets.length > 0) {
                 const batch = writeBatch(firestore);
                 targets.forEach(s => batch.set(doc(firestore, 'salaries', s.id), { isLocked: false }, { merge: true }));
@@ -1191,13 +1187,14 @@ export default function DetailedAttendanceReport({
             const recordsByBranch = new Map<string, BiometricRecord[]>();
             let count = 0;
             for (const emp of employeesInReport) {
+                if (lockedEmpIds.has(emp.id)) continue;
                 const records = getMatrixRecordsForEmployee(emp);
                 const targetBranch = getAttendanceBranchId(emp.id);
                 if (!targetBranch) throw new Error(`Select a branch before saving ${emp.name}'s attendance.`);
                 recordsByBranch.set(targetBranch, [...(recordsByBranch.get(targetBranch) || []), ...records]);
                 const countStatus = (status: string) => records.filter(record => record.status === status).length;
-                const existing = salaries.find(s => s.employeeId === emp.id && s.month === activeMonth && s.year === year);
-                const prior = salaries.filter(record => record.employeeId === emp.id && record.year === year && record.month < activeMonth);
+                const existing = salaries.find(s => s.employeeId === emp.id && s.month === activeMonth && s.year === year && s.branchId === targetBranch);
+                const prior = salaries.filter(record => record.employeeId === emp.id && record.year === year && record.month < activeMonth && record.branchId === targetBranch && record.status === 'approved');
                 const clLimit = Math.max(0, Math.min(Number(emp.allowedLeavesPerMonth ?? 3), Number(emp.allowedCL ?? 12) + Number(emp.carriedForwardLeaves || 0) - prior.reduce((sum, record) => sum + Number(record.cl || 0), 0)));
                 const mlLimit = Math.max(0, Number(emp.allowedML ?? 10) - prior.reduce((sum, record) => sum + Number(record.ml || 0), 0));
                 const rawCl = countStatus('CL') || Number(existing?.cl || 0);
@@ -1206,18 +1203,14 @@ export default function DetailedAttendanceReport({
                 const ml = Math.min(rawMl, mlLimit);
                 const overflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
                 const absentLwp = countStatus('LWP') + countStatus('A') + countStatus('HD') * 0.5;
-                const lwp = Math.max(Number(existing?.lwp || 0), absentLwp + overflow);
+                const lwp = absentLwp + overflow;
                 await handleCommit(emp.id, cl, ml, lwp, Number(existing?.breakDays || 0));
                 count++;
             }
             const totalRecords = Array.from(recordsByBranch.values()).reduce((sum, records) => sum + records.length, 0);
             for (const [branchId, records] of recordsByBranch) await saveBiometricData(records, branchId);
             const nextLocked = new Set(lockedEmpIds);
-            employeesInReport.forEach(e => {
-                manuallyUnlockedIdsRef.current.delete(e.id);
-                localLockedIdsRef.current.add(e.id);
-                nextLocked.add(e.id);
-            });
+            localLockedIdsRef.current.forEach(id => nextLocked.add(id));
             setLockedEmpIds(nextLocked);
             toast({ title: 'Attendance saved and sent', description: `Saved & locked ${totalRecords.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
         } catch (error) {
