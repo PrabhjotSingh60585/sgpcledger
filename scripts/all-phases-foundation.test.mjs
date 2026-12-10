@@ -89,6 +89,20 @@ test('release validation preserves public identity and gates runtime MSI/pilot e
   assert.equal(pilotGate.status, 'NOT_RUN');
 });
 
+test('PDF preview supports selected alignment, font size, wrapping and merged cells', () => {
+  const settingsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/system/pdf-report-settings.tsx'), 'utf8');
+  const generatorSource = fs.readFileSync(path.join(process.cwd(), 'src/lib/report-designer/custom-pdf-generator.ts'), 'utf8');
+  const typesSource = fs.readFileSync(path.join(process.cwd(), 'src/lib/report-designer/template-types.ts'), 'utf8');
+  assert.match(settingsSource, /Selected:/);
+  assert.match(settingsSource, /Merge cells/);
+  assert.match(settingsSource, /Font size/);
+  assert.match(settingsSource, /Wrap text/);
+  assert.match(generatorSource, /mergeRowForPdf/);
+  assert.match(generatorSource, /colSpan: 2/);
+  assert.match(generatorSource, /col\.fontSize/);
+  assert.match(typesSource, /mergeWithNext/);
+});
+
 test('institutional day closing requires every source-verified gate', () => {
   const ready = closing.buildInstitutionalDayClosingReadiness({
     feeCollectionVerified: true, feeCollectionCount: 10, feeCollectionVariance: 0,

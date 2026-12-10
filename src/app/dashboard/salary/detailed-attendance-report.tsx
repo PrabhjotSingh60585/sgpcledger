@@ -1449,7 +1449,7 @@ export default function DetailedAttendanceReport({
                             </Badge>
                         </div>
                         <CardDescription className="font-medium text-slate-600">
-                            High-speed verification and real-time editing of biometric logs across all staff.
+                            Read-only verification of synchronized biometric attendance across all staff.
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -1467,30 +1467,6 @@ export default function DetailedAttendanceReport({
                             {reverseLogOrder ? "Reverse Order (31 → 1)" : "Normal Order (1 → 31)"}
                         </Button>
 
-                        <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
-                            <DialogTrigger asChild>
-                                <Button variant="outline" size="sm" className="rounded-2xl font-bold h-11 border-red-200 text-red-700 gap-1.5">
-                                    <Trash2 className="h-4 w-4" /> Clear Incorrect Data
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle>Clear calculated attendance</DialogTitle>
-                                    <DialogDescription>
-                                        Clears {selectedEmployeeIds.length ? selectedEmployeeIds.length + ' selected employees' : 'all displayed employees'} for {format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')}.
-                                        Original machine punches remain untouched. Approved payroll is protected. A backup is kept for audit.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <Label htmlFor="attendance-correction-reason">Reason for correction</Label>
-                                <Input id="attendance-correction-reason" value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="Explain why this data is incorrect" />
-                                <DialogFooter>
-                                    <Button variant="outline" onClick={() => setCorrectionOpen(false)}>Cancel</Button>
-                                    <Button variant="destructive" disabled={correctionBusy || correctionReason.trim().length < 10} onClick={clearMatrixAttendance}>
-                                        {correctionBusy ? 'Clearing...' : 'Confirm Clear & Backup'}
-                                    </Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
                         <Button
                             variant="outline"
                             size="sm"
@@ -1517,26 +1493,9 @@ export default function DetailedAttendanceReport({
                         </Dialog>
                         <Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold" onClick={handleExportMatrixPdf}><FileDown className="h-4 w-4" /> Export PDF</Button>
 
-                        {lockedEmpIds.size > 0 && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-11 rounded-2xl border-amber-300 bg-amber-50 px-5 font-black text-amber-800 hover:bg-amber-100 gap-1.5"
-                                onClick={() => void handleUnlockAll()}
-                            >
-                                <Unlock className="h-4 w-4" />
-                                Unlock Matrix
-                            </Button>
-                        )}
-                        <Button
-                            size="sm"
-                            className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5"
-                            onClick={handleMassCommit}
-                            disabled={isMassProcessing || employeesInReport.length === 0 || (employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id)))}
-                        >
-                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : (employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id))) ? <Lock className="h-4 w-4 text-amber-400" /> : <SaveAll className="h-4 w-4 text-amber-400" />}
-                            {(employeesInReport.length > 0 && employeesInReport.every(e => lockedEmpIds.has(e.id))) ? 'Matrix Locked (Sent)' : 'Save All & Send to Salary'}
-                        </Button>
+                        <Badge className="h-11 rounded-2xl border border-emerald-300 bg-emerald-50 px-5 text-sm font-black text-emerald-800">
+                            <Lock className="mr-2 h-4 w-4" /> Attendance is read-only
+                        </Badge>
                     </div>
                 </CardHeader>
                 <CardContent className="p-8 px-10 text-slate-900">
@@ -1643,8 +1602,8 @@ export default function DetailedAttendanceReport({
                                 statusOverrides={statusOverrides[emp.id] || {}}
                                 onStatusOverrideChange={(day, status) => handleStatusOverrideChange(emp.id, day, status)}
                                 reverseLogOrder={reverseLogOrder}
-                                isLocked={lockedEmpIds.has(emp.id)}
-                                onUnlock={() => void handleUnlockEmployee(emp.id, emp.name)}
+                                isLocked={true}
+                                onUnlock={undefined}
                             />
                         </div>
                     ))

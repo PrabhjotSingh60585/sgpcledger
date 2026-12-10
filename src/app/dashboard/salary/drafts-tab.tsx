@@ -34,7 +34,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { DraftSalaryOverrideDialog } from '@/components/salary/draft-salary-override-dialog';
 import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
-import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SalaryPdfFormattingDialog } from '@/components/salary/salary-pdf-formatting-dialog';
@@ -66,7 +66,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
   const [overrideSalaryId, setOverrideSalaryId] = React.useState<string | null>(null);
   const [statutoryDialogOpen, setStatutoryDialogOpen] = React.useState(false);
-  const [spreadsheetOpen, setSpreadsheetOpen] = React.useState(false);
+
   const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
   const [pdfPreviewTitle, setPdfPreviewTitle] = React.useState<string>('Preliminary Draft Salary Bill (Verified with QR Code)');
   const [pdfPreviewFilename, setPdfPreviewFilename] = React.useState<string>('Draft_Salary_Bill.pdf');
@@ -597,16 +597,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   Pay ESI, EPF & TDS
                 </Button>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setSpreadsheetOpen(true)}
-                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs active:scale-95 transition-all"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  Formula Spreadsheet
-                </Button>
                 {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
                 <ImportSalaryDialog
                   onImportSuccess={(importedMonth, importedYear) => {
@@ -743,14 +733,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         year={year}
       />
 
-      {spreadsheetOpen && (
-        <AttendanceSpreadsheetDialog
-          initialMonth={startMonth}
-          initialYear={year}
-          open={spreadsheetOpen}
-          onOpenChange={setSpreadsheetOpen}
-        />
-      )}
 
       <SalaryPdfFormattingDialog
         open={pdfLayoutDialogOpen}

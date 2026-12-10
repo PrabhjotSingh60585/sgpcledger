@@ -59,6 +59,8 @@ export interface CustomColumnConfig {
   textColor?: string;
   bgColor?: string;
   wrapText?: boolean;
+  fontSize?: number;
+  mergeWithNext?: boolean;
   order: number;
 }
 

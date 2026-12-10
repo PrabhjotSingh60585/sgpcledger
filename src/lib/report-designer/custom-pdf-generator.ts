@@ -199,6 +199,22 @@ export async function generateCustomPdf(
     const raw = col.customHeader || col.id;
     return safePdfText(raw.replace(/₹/g, 'Rs.'));
   });
+  const mergeRowForPdf = (cells: any[], columns: CustomColumnConfig[]) => {
+    const merged: any[] = [];
+    for (let index = 0; index < cells.length; index += 1) {
+      if (columns[index]?.mergeWithNext && index + 1 < cells.length) {
+        const first = cells[index];
+        merged.push(typeof first === 'object' && first !== null
+          ? { ...first, colSpan: 2 }
+          : { content: String(first ?? ''), colSpan: 2 });
+        index += 1;
+      } else {
+        merged.push(cells[index]);
+      }
+    }
+    return merged;
+  };
+  const headRow = mergeRowForPdf(headHeaders, finalColumns);
   const columnStyles: Record<number, any> = {};
 
   // Auto-fit calculation: measure header & content lengths, allocate generous weights to Currency & Running Balance
@@ -226,7 +242,8 @@ export async function generateCustomPdf(
       halign: col.align || (isCurrency ? 'right' : 'left'),
       cellWidth: Math.max(isCurrency ? 76 : 24, (printableWidth * widthWeights[idx]) / totalWidthWeight),
       minCellWidth: isCurrency ? 76 : 24,
-      overflow: 'linebreak',
+      overflow: col.wrapText === false ? 'ellipsize' : 'linebreak',
+      ...(Number(col.fontSize) > 0 ? { fontSize: Number(col.fontSize) } : {}),
     };
   });
 
@@ -260,7 +277,7 @@ export async function generateCustomPdf(
 
       return safePdfText(String(val).replace(/₹/g, 'Rs.'));
     });
-    bodyRows.push(rowCells);
+    bodyRows.push(mergeRowForPdf(rowCells, finalColumns));
   });
 
   // Add Grand Totals Row if enabled
@@ -277,7 +294,7 @@ export async function generateCustomPdf(
       return '';
     });
 
-    bodyRows.push(
+    bodyRows.push(mergeRowForPdf(
       totalRowCells.map((content) => ({
         content,
         styles: {
@@ -285,13 +302,14 @@ export async function generateCustomPdf(
           fillColor: [totalsBgRgb[0], totalsBgRgb[1], totalsBgRgb[2]],
           textColor: [totalsTextRgb[0], totalsTextRgb[1], totalsTextRgb[2]],
         },
-      }))
-    );
+      })),
+      finalColumns
+    ));
   }
 
   // 4. Render Table with autoTable
   (doc as any).autoTable({
-    head: [headHeaders],
+    head: [headRow],
     body: bodyRows,
     startY: currentY,
     theme: 'grid',

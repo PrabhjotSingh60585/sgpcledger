@@ -15,11 +15,10 @@ import { UserProfile, Salary } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import DraftsTab from './drafts-tab';
-import IndividualAttendanceTab from './individual-attendance-tab';
-import { InteractiveSalaryGlanceSheet } from '@/components/salary/interactive-salary-glance-sheet';
+
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
-import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+
 import { PayrollRunWizard } from '@/components/salary/payroll-run-wizard';
 import { SalaryRevisionsDesk } from '@/components/salary/salary-revisions-desk';
 import { ClaimsLoansDesk } from '@/components/salary/claims-loans-desk';
@@ -36,7 +35,6 @@ import {
   Filter,
   X,
   FileText,
-  FileSpreadsheet,
   ExternalLink,
   Wallet,
   Users,
@@ -108,9 +106,6 @@ export default function SalaryManagementPage() {
             ? 'attendance'
             : initialTabFromUrl) || 'setup'
   );
-  const [attendanceView, setAttendanceView] = React.useState<'matrix' | 'sheet'>(
-    initialTabFromUrl === 'attendance-spreadsheet' ? 'sheet' : 'matrix'
-  );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
   const [isWizardModalOpen, setIsWizardModalOpen] = React.useState(
@@ -130,10 +125,8 @@ export default function SalaryManagementPage() {
         setActiveTab('setup');
       } else if (tabParam === 'attendance-spreadsheet') {
         // Keep older spreadsheet bookmarks working after consolidating the views.
-        setAttendanceView('sheet');
         setActiveTab('attendance');
       } else if (tabParam === 'attendance') {
-        setAttendanceView('matrix');
         setActiveTab('attendance');
       } else if (['setup', 'config', 'apply'].includes(tabParam)) {
         setActiveTab('setup');
@@ -198,7 +191,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
+
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -211,7 +204,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
+
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -224,7 +217,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
+
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -391,28 +384,13 @@ export default function SalaryManagementPage() {
             <EmployeesTab />
           </TabsContent>
           <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
-            <Tabs value={attendanceView} onValueChange={(view: string) => setAttendanceView(view as 'matrix' | 'sheet')} className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50/70 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4 dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30">
-                <div className="space-y-1">
-                  <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-slate-50">Monthly Staff Attendance</h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">Review the attendance matrix or edit the interactive sheet before sending verified attendance to the salary calculator.</p>
-                </div>
-                <TabsList aria-label="Salary Desk attendance views" className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-slate-100 p-1 sm:w-auto dark:bg-slate-800">
-                  <TabsTrigger value="matrix" className="gap-2 rounded-lg px-3 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-950">
-                    <LayoutDashboard className="h-4 w-4" /> Attendance Matrix Grid
-                  </TabsTrigger>
-                  <TabsTrigger value="sheet" className="gap-2 rounded-lg px-3 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-950">
-                    <Users className="h-4 w-4" /> Individual Attendance
-                  </TabsTrigger>
-                </TabsList>
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50/70 p-3 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 sm:p-4">
+                <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-slate-50">Monthly Staff Attendance</h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300">Read-only verified attendance. Payroll runs automatically create draft salaries with locked attendance.</p>
               </div>
-              <TabsContent value="matrix" className="m-0 focus-visible:ring-0">
-                <DetailedAttendanceReport />
-              </TabsContent>
-              <TabsContent value="sheet" className="m-0 focus-visible:ring-0">
-                <IndividualAttendanceTab />
-              </TabsContent>
-            </Tabs>
+              <DetailedAttendanceReport />
+            </div>
           </TabsContent>
           <TabsContent value="process" className="m-0 focus-visible:ring-0">
             <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
@@ -420,9 +398,7 @@ export default function SalaryManagementPage() {
           <TabsContent value="drafts" className="m-0 focus-visible:ring-0">
             <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>
-          <TabsContent value="interactive_sheet" className="m-0 focus-visible:ring-0">
-            <InteractiveSalaryGlanceSheet />
-          </TabsContent>
+
           <TabsContent value="review" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>

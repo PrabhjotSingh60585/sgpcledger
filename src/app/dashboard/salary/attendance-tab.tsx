@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import IndividualAttendanceTab from './individual-attendance-tab';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
@@ -102,7 +102,7 @@ import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
-import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-setup-hub';
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
@@ -349,7 +349,7 @@ function BiometricUploadCard({
     }
   }, [year, month]);
   // Spreadsheet & Formula Dialog State
-  const [spreadsheetDialogOpen, setSpreadsheetDialogOpen] = React.useState<boolean>(false);
+
 
   // Attendance Inline Correction Handlers for Audit
   const handleToggleAuditDayStatus = (empId: string, day: number) => {
@@ -2644,16 +2644,9 @@ function BiometricUploadCard({
                                   </Button>
 
                                   {isRowLocked && (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 text-[10px] font-black uppercase rounded-lg gap-1 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                                      onClick={() => handleUnlockSingleStaff(emp.id, emp.name)}
-                                      title={`Unlock ${emp.name} attendance`}
-                                    >
-                                      <Unlock className="h-3 w-3" />
-                                      Unlock
-                                    </Button>
+                                    <span className="inline-flex h-7 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[10px] font-black uppercase text-emerald-800">
+                                      <Lock className="mr-1 h-3 w-3" /> Locked
+                                    </span>
                                   )}
 
                                   <Button
@@ -2748,16 +2741,6 @@ function BiometricUploadCard({
 
           <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="rounded-xl font-bold h-11 px-5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-2 shadow-xs"
-                onClick={() => setSpreadsheetDialogOpen(true)}
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Open In-App Spreadsheet
-              </Button>
-
               <Button
                 variant="ghost"
                 className="rounded-xl font-bold h-11 px-6 text-slate-600 hover:bg-slate-200"
@@ -2868,19 +2851,7 @@ function BiometricUploadCard({
         defaultYear={year}
       />
 
-      {/* In-App Spreadsheet & Google Sheets Dialog */}
-      <AttendanceSpreadsheetDialog
-        open={spreadsheetDialogOpen}
-        onOpenChange={setSpreadsheetDialogOpen}
-        initialMonth={month}
-        initialYear={year}
-        onPeriodChange={onPeriodChange}
-        initialRecords={parseResult?.records}
-        onSyncComplete={() => {
-          setConfirmOpen(false);
-          setParseResult(null);
-        }}
-      />
+
     </Card>
   );
 }
@@ -3856,8 +3827,7 @@ export default function AttendanceManagementTab() {
       badgeColor: 'bg-emerald-600 text-white',
       subtabs: [
         { id: 'detailed-report', label: 'Attendance Matrix Grid', icon: LayoutGrid },
-        { id: 'individual-attendance', label: 'Individual Attendance', icon: UserCheck },
-        { id: 'spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
+
       ],
     },
     {
@@ -4097,15 +4067,7 @@ export default function AttendanceManagementTab() {
         <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
         <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
-        <TabsContent value="individual-attendance" className="m-0 focus-visible:ring-0"><IndividualAttendanceTab /></TabsContent>
-        <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0">
-          <AttendanceSpreadsheetDialog
-            isEmbedded={true}
-            initialMonth={month}
-            initialYear={year}
-            onPeriodChange={handleAttendancePeriodChange}
-          />
-        </TabsContent>
+
         
         {/* DEDICATED PROFESSIONAL SLIDE PRESENTATION FOR LEAVE MANAGEMENT */}
         <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-right-4 duration-300">

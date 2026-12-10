@@ -76,6 +76,30 @@ export function PdfReportSettings({
   onHideZeroBalance: (value: boolean) => void;
 }) {
   const [dragged, setDragged] = React.useState<number | null>(null);
+  const [selectedColumnIds, setSelectedColumnIds] = React.useState<Set<string>>(new Set());
+  const toggleSelectedColumn = (id: string) => setSelectedColumnIds((previous) => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const applySelectedFormatting = (patch: Partial<CustomColumnConfig>) => {
+    if (selectedColumnIds.size === 0) return;
+    onColumns(columns.map((column) => selectedColumnIds.has(column.id) ? { ...column, ...patch } : column));
+  };
+  const mergeSelectedColumns = () => {
+    const selectedIndexes = columns
+      .map((column, index) => ({ column, index }))
+      .filter(({ column }) => selectedColumnIds.has(column.id));
+    if (selectedIndexes.length < 2) return;
+    const indexes = selectedIndexes.map(({ index }) => index);
+    const first = Math.min(...indexes);
+    const last = Math.max(...indexes);
+    if (indexes.some((index) => index < first || index > last) || !indexes.every((index, offset) => index === first + offset)) return;
+    onColumns(columns.map((column, index) => ({
+      ...column,
+      mergeWithNext: index >= first && index < last ? true : false,
+    })));
+  };
   const moveColumn = (from: number, to: number) => {
     if (to < 0 || to >= columns.length || from === to) return;
     const next = [...columns];
@@ -162,6 +186,25 @@ export function PdfReportSettings({
     </PdfSection>
     {columns.length > 0 && <PdfSection title="Columns">
       <div className="grid gap-2">
+        {selectedColumnIds.size > 0 && <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded border border-sky-200 bg-sky-50 p-2">
+          <span className="mr-1 text-[11px] font-bold text-sky-900">Selected: {selectedColumnIds.size}</span>
+          {(['left', 'center', 'right'] as const).map((align) => <button key={align} type="button" className="rounded border border-sky-200 bg-white px-2 py-1 text-[11px] font-bold capitalize text-sky-900 hover:bg-sky-100"
+            onClick={() => applySelectedFormatting({ align })}>{align}</button>)}
+          <button type="button" className="rounded border border-sky-200 bg-white px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+            onClick={() => applySelectedFormatting({ wrapText: true })}>Wrap</button>
+          <button type="button" className="rounded border border-sky-200 bg-white px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+            onClick={() => applySelectedFormatting({ wrapText: false })}>No wrap</button>
+          <label className="flex items-center gap-1 text-[11px] font-bold text-sky-900">Font
+            <input type="number" min={4} max={30} className="h-7 w-14 rounded border border-sky-200 px-1 text-right"
+              defaultValue={settings.fontSize ?? 8}
+              onBlur={(event) => {
+                const value = Math.max(4, Math.min(30, Number(event.target.value) || 8));
+                applySelectedFormatting({ fontSize: value });
+              }} /> pt
+          </label>
+          <button type="button" className="rounded border border-sky-200 bg-white px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+            onClick={mergeSelectedColumns}>Merge cells</button>
+        </div>}
         {columns.map((column, index) => (
           <div key={column.id} className="border border-slate-200 bg-white px-2 py-1.5"
             onDragOver={(event) => { if (dragged !== null) event.preventDefault(); }}
@@ -170,6 +213,8 @@ export function PdfReportSettings({
               <span className="cursor-grab text-slate-400" title="Drag to reorder" draggable
                 onDragStart={(event) => { setDragged(index); event.dataTransfer.setData('text/plain', column.id); }}
                 onDragEnd={() => setDragged(null)}><GripVertical className="h-4 w-4" /></span>
+              <input type="checkbox" aria-label={`Select ${column.customHeader} for formatting`} className="accent-sky-700"
+                checked={selectedColumnIds.has(column.id)} onChange={() => toggleSelectedColumn(column.id)} />
               <label className="flex min-w-0 flex-1 items-center gap-1.5" title={column.customHeader}>
                 <input type="checkbox" className="accent-sky-700" checked={column.visible}
                   disabled={column.visible && columns.filter((item) => item.visible).length === 1}
@@ -181,7 +226,7 @@ export function PdfReportSettings({
               <button className={miniButton} type="button" disabled={index === columns.length - 1} title="Move down"
                 aria-label={`Move ${column.customHeader} down`} onClick={() => moveColumn(index, index + 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
             </div>
-            {column.visible && <div className="mt-1 grid grid-cols-[1fr_5rem] gap-2">
+            {column.visible && <div className="mt-1 grid grid-cols-2 gap-2">
               <PdfField label="Width weight">
                 <input className="h-8 w-full accent-sky-700" type="range" min={1} max={Math.max(100, column.width)}
                   defaultValue={column.width} key={column.width} title={String(column.width)}
@@ -191,6 +236,18 @@ export function PdfReportSettings({
               <PdfSelect label="Alignment" value={column.align}
                 options={[[ 'left', 'Left' ], [ 'center', 'Center' ], [ 'right', 'Right' ], [ 'justified', 'Justified' ]]}
                 onChange={(value) => changeColumn(index, { align: value })} />
+              <PdfNumberField label="Font size (pt)" value={column.fontSize ?? settings.fontSize ?? 8} min={4} max={30}
+                onChange={(value) => changeColumn(index, { fontSize: value })} />
+              <div className="flex flex-col gap-1 pt-1">
+                <PdfCheck label="Wrap text" checked={column.wrapText !== false}
+                  onChange={(value) => changeColumn(index, { wrapText: value })} />
+                <PdfCheck label="Merge with next" checked={Boolean(column.mergeWithNext)}
+                  onChange={(value) => {
+                    const isLast = index === columns.length - 1;
+                    if (isLast && value) return;
+                    changeColumn(index, { mergeWithNext: value });
+                  }} />
+              </div>
             </div>}
           </div>
         ))}
