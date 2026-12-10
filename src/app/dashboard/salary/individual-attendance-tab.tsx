@@ -95,12 +95,8 @@ const calculateSalaryForEmployee = (
     const hd = Math.max(0, Number(attendance.hd || 0));
     const roundValue = (num: number) => (isRoundingOn ? Math.round(num) : num);
     
-    // Payable days: present + HD*0.5 + OD - LWP - breakDays
-    // OD counts as full working day, HD counts as half day
-    const totalPresent = totalDays - lwp - breakDays - od - hd;
-    const totalHalfDayEquivalent = hd * 0.5;
-    const totalWorking = Math.max(0, totalPresent + totalHalfDayEquivalent);
-    const payableDays = Math.max(0, totalWorking - lwp - breakDays);
+    // OD is paid. LWP and break days are deducted once; HD is a separate half-day deduction.
+    const payableDays = Math.max(0, Math.min(totalDays, totalDays - lwp - breakDays - hd * 0.5));
     const prorate = (amount: number, isProrated: boolean) => isProrated && totalDays > 0 ? (amount / totalDays) * payableDays : amount;
 
     if (employee.calculationSource === 'Monthly Rent' && (employee.fleet || []).length > 0) {
@@ -111,7 +107,7 @@ const calculateSalaryForEmployee = (
 
         (employee.fleet || []).forEach(van => {
             const vanAmount = Number(van.amount) || 0;
-            const vanPayable = roundValue((vanAmount / totalDays) * payableDays); 
+            const vanPayable = totalDays > 0 ? roundValue((vanAmount / totalDays) * payableDays) : 0; 
             
             totalGross += vanPayable;
             
