@@ -35,7 +35,7 @@ export interface PrePayrollValidationItem {
   id: string;
   employeeId: string;
   employeeName: string;
-  category: 'ATTENDANCE' | 'SALARY_STRUCTURE' | 'BANK_DETAILS' | 'LOAN_ADVANCE' | 'BUDGET_OVERRUN';
+  category: 'ATTENDANCE' | 'SALARY_STRUCTURE' | 'BANK_DETAILS' | 'LOAN_ADVANCE' | 'BUDGET_OVERRUN' | 'PENDING_LEAVE' | 'DUPLICATE_SALARY' | 'NEGATIVE_NET';
   severity: 'CRITICAL' | 'WARNING' | 'INFO';
   message: string;
   suggestedFix: string;
@@ -157,15 +157,107 @@ export function runPrePayrollValidation(params: {
   salaries?: any[];
   advances?: any[];
   approvedBudgetMonthly?: number;
+  /** Per-employee attendance verification derived from salary drafts. */
+  attendanceStatuses?: Array<{ employeeId: string; employeeName?: string; verified: boolean; missing: boolean }>;
+  /** Employees with leave requests still awaiting approval. */
+  pendingLeaveEmployees?: Array<{ employeeId: string; employeeName?: string }>;
+  /** Employees whose draft diverges from the approved salary structure. */
+  structureMismatches?: Array<{ employeeId: string; employeeName?: string; message?: string }>;
+  /** Employees with more than one salary record for the same period. */
+  duplicateSalaryEmployeeIds?: string[];
+  /** Employees whose computed net payable is below zero. */
+  negativeNetEmployeeIds?: string[];
 }): PrePayrollValidationItem[] {
   const {
     employees = [],
     salaries = [],
     advances = [],
     approvedBudgetMonthly = 450000,
+    attendanceStatuses = [],
+    pendingLeaveEmployees = [],
+    structureMismatches = [],
+    duplicateSalaryEmployeeIds = [],
+    negativeNetEmployeeIds = [],
   } = params;
 
   const issues: PrePayrollValidationItem[] = [];
+
+  // 0. Attendance must be verified and locked before payroll preparation.
+  attendanceStatuses.forEach((row) => {
+    if (row.missing) {
+      issues.push({
+        id: `VAL-ATT-MISSING-${row.employeeId}`,
+        employeeId: row.employeeId,
+        employeeName: row.employeeName || 'Staff Member',
+        category: 'ATTENDANCE',
+        severity: 'CRITICAL',
+        message: 'Attendance has not been saved for this salary period.',
+        suggestedFix: 'Save and verify the attendance matrix before preparing salary.',
+      });
+    } else if (!row.verified) {
+      issues.push({
+        id: `VAL-ATT-UNVERIFIED-${row.employeeId}`,
+        employeeId: row.employeeId,
+        employeeName: row.employeeName || 'Staff Member',
+        category: 'ATTENDANCE',
+        severity: 'CRITICAL',
+        message: 'Attendance is saved but not verified and locked.',
+        suggestedFix: 'Verify attendance in the matrix, then send it to the salary calculator.',
+      });
+    }
+  });
+
+  // 0b. One salary record per employee and period.
+  duplicateSalaryEmployeeIds.forEach((employeeId) => {
+    issues.push({
+      id: `VAL-DUP-SALARY-${employeeId}`,
+      employeeId,
+      employeeName: employees.find((emp) => (emp.id || emp.uid) === employeeId)?.name || 'Staff Member',
+      category: 'DUPLICATE_SALARY',
+      severity: 'CRITICAL',
+      message: 'More than one salary record exists for this employee and period.',
+      suggestedFix: 'Remove the duplicate draft before processing payroll.',
+    });
+  });
+
+  // 0c. Negative net salary must never reach approval.
+  negativeNetEmployeeIds.forEach((employeeId) => {
+    issues.push({
+      id: `VAL-NEG-NET-${employeeId}`,
+      employeeId,
+      employeeName: employees.find((emp) => (emp.id || emp.uid) === employeeId)?.name || 'Staff Member',
+      category: 'NEGATIVE_NET',
+      severity: 'CRITICAL',
+      message: 'Net payable salary is below zero.',
+      suggestedFix: 'Review recoveries, deductions and attendance before approval.',
+    });
+  });
+
+  // 0d. Salary must not diverge from the approved structure.
+  structureMismatches.forEach((row) => {
+    issues.push({
+      id: `VAL-STRUCT-${row.employeeId}`,
+      employeeId: row.employeeId,
+      employeeName: row.employeeName || 'Staff Member',
+      category: 'SALARY_STRUCTURE',
+      severity: 'CRITICAL',
+      message: row.message || 'Draft salary does not match the approved salary structure.',
+      suggestedFix: 'Reapply the approved structure or record an authorized revision.',
+    });
+  });
+
+  // 0e. Unapproved leave holds the affected salary.
+  pendingLeaveEmployees.forEach((row) => {
+    issues.push({
+      id: `VAL-LEAVE-${row.employeeId}`,
+      employeeId: row.employeeId,
+      employeeName: row.employeeName || 'Staff Member',
+      category: 'PENDING_LEAVE',
+      severity: 'WARNING',
+      message: 'Leave request is still awaiting approval. Salary is held for review.',
+      suggestedFix: 'Approve or reject the leave request before finalizing payroll.',
+    });
+  });
 
   // 1. Missing Bank Details Check
   employees.forEach((emp: any) => {

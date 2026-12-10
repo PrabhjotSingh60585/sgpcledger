@@ -96,6 +96,7 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
+import { buildCalcInputFingerprint, resolveServiceWindow } from '@/lib/payroll/payroll-policy';
 import { writeBatch, doc, setDoc, getDoc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
@@ -583,6 +584,27 @@ function BiometricUploadCard({
       netSalary = Math.max(0, grossSalary - totalDed);
     }
 
+    const savedAt = new Date().toISOString();
+    const serviceWindow = resolveServiceWindow(summary.employee, year, month);
+    const calcInputFingerprint = buildCalcInputFingerprint({
+      employeeId: empId,
+      month,
+      year,
+      amount: summary.employee.amount,
+      calculationSource: summary.employee.calculationSource,
+      salaryStructureId: summary.employee.salaryStructureId,
+      structure: empStructure,
+      totalDays,
+      cl: summary.casualLeaves || 0,
+      ml: summary.medicalLeaves || 0,
+      lwp: summary.lwp || 0,
+      breakDays: summary.breakDays || 0,
+      od: 0,
+      hd: 0,
+      attendanceSavedAt: savedAt,
+      payrollDate: `${year}-${String(month).padStart(2, '0')}-01`,
+    });
+
     const draftSalary: Partial<Salary> = {
       id: sid,
       employeeId: empId,
@@ -607,6 +629,12 @@ function BiometricUploadCard({
       status: existingSalary?.status || 'draft',
       createdBy: existingSalary?.createdBy || currentUser?.uid || 'system',
       isLocked: true,
+      attendanceSavedAt: savedAt,
+      attendanceVerificationStatus: 'verified',
+      attendanceVerifiedAt: savedAt,
+      attendanceVerifiedBy: currentUser?.uid || '',
+      calcInputFingerprint,
+      exemptDays: serviceWindow.exemptDays,
       description: `Institutional Attendance Audit (${payableDays}/${totalDays} days, ₹${netSalary.toLocaleString('en-IN')})`,
     };
 
@@ -725,7 +753,7 @@ function BiometricUploadCard({
     }
     try {
       if (firestore && existingSalary?.id) {
-        await setDoc(doc(firestore, 'salaries', existingSalary.id), { isLocked: false }, { merge: true });
+        await setDoc(doc(firestore, 'salaries', existingSalary.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true });
       }
       localLockedIdsRef.current.delete(empId);
       manuallyUnlockedIdsRef.current.add(empId);

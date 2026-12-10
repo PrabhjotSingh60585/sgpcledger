@@ -1,1 +1,2 @@
 assets/*.msi filter=lfs diff=lfs merge=lfs -text
+assets/SGPC[[:space:]]Ledger[[:space:]]Setup.exe filter=lfs diff=lfs merge=lfs -text

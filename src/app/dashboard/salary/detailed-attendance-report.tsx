@@ -1250,7 +1250,7 @@ export default function DetailedAttendanceReport({
             return;
         }
         if (firestore && existing?.id) {
-            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false }, { merge: true });
+            await setDoc(doc(firestore, 'salaries', existing.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true });
         }
         localLockedIdsRef.current.delete(eid);
         manuallyUnlockedIdsRef.current.add(eid);
@@ -1267,7 +1267,7 @@ export default function DetailedAttendanceReport({
             const targets = salaries.filter(s => s.month === activeMonth && s.year === year && s.isLocked && s.status === 'draft' && employeesInReport.some(e => e.id === s.employeeId && getAttendanceBranchId(e.id) === s.branchId));
             if (targets.length > 0) {
                 const batch = writeBatch(firestore);
-                targets.forEach(s => batch.set(doc(firestore, 'salaries', s.id), { isLocked: false }, { merge: true }));
+                targets.forEach(s => batch.set(doc(firestore, 'salaries', s.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true }));
                 await batch.commit().catch(() => {});
             }
         }

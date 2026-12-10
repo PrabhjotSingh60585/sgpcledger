@@ -1,6 +1,7 @@
 'use client';
 
 import { calculateSalaryForEmployee } from '@/lib/payroll/attendance-salary-calculator';
+import { buildCalcInputFingerprint, resolveServiceWindow } from '@/lib/payroll/payroll-policy';
 import * as React from 'react';
 import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, AccountHead, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries, DailyClosingRecord } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
@@ -3007,6 +3008,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const employee = (employees || []).find(e => e.id === eid && e.branchId === targetBranch);
     if (!employee) throw new Error('Employee is not available in the selected branch.');
     const payrollDate = `${y}-${String(m).padStart(2, '0')}-01`;
+    const savedAt = new Date().toISOString();
     const assignment = [...(employee.salaryStructureAssignments || [])].sort((a, b) => b.fromDate.localeCompare(a.fromDate)).find(item => payrollDate >= item.fromDate && (!item.toDate || payrollDate <= item.toDate));
     const structures = salaryStructures || [];
     const structure = structures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
@@ -3015,19 +3017,43 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const queueRequested = process.env.NEXT_PUBLIC_PAYROLL_BACKGROUND_ENABLED === 'true';
     const calculated = calculateSalaryForEmployee(employee, structure, { totalDays, cl, ml, lwp, breakDays: b, od: 0, hd: 0 }, structures, true, payrollDate);
     const { od: _od, hd: _hd, ...amounts } = calculated;
+    const serviceWindow = resolveServiceWindow(employee, y, m);
+    const calcInputFingerprint = buildCalcInputFingerprint({
+      employeeId: eid,
+      month: m,
+      year: y,
+      amount: employee.amount,
+      calculationSource: employee.calculationSource,
+      salaryStructureId: assignment?.salaryStructureId || employee.salaryStructureId,
+      structure,
+      totalDays,
+      cl,
+      ml,
+      lwp,
+      breakDays: b,
+      od: 0,
+      hd: 0,
+      attendanceSavedAt: savedAt,
+      payrollDate,
+    });
     const data: any = {
       ...amounts,
       cl,
       ml,
       lwp,
       breakDays: b,
-      attendanceSavedAt: new Date().toISOString(),
+      attendanceSavedAt: savedAt,
+      attendanceVerificationStatus: 'verified',
+      attendanceVerifiedAt: savedAt,
+      attendanceVerifiedBy: user.uid,
+      calcInputFingerprint,
+      exemptDays: serviceWindow.exemptDays,
       status: 'draft',
       month: m,
       year: y,
       employeeId: eid,
       totalDays,
-      payableDays: totalDays - lwp - b,
+      payableDays: typeof calculated.payableDays === 'number' ? calculated.payableDays : totalDays - lwp - b,
       isLocked: !queueRequested,
       payrollQueueRequested: queueRequested,
       createdBy: user.uid,

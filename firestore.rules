@@ -1390,6 +1390,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /automation_events/{eventId} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow write: if false;
+      match /executions/{executionId} {
+        allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+          isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+        );
+        allow write: if false;
+      }
+    }
+
     match /accounting_posting_mappings/{branchId} {
       allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
       allow write: if false;
@@ -1415,6 +1428,13 @@ service cloud.firestore {
     }
 
     // --- Internal Audit Engine: Objections, Inspections, Calendar, Compliance & Rules ---
+    match /continuous_audit_findings/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow write: if false;
+    }
+
     match /audit_objections/{id} {
       allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
         isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)

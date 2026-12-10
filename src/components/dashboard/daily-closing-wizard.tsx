@@ -44,6 +44,7 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { buildInstitutionalDayClosingReadiness } from '@/lib/institutional-day-closing';
 
 interface DailyClosingWizardProps {
   open: boolean;
@@ -269,6 +270,25 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     setDenominations((prev) => ({ ...prev, [key]: num }));
   };
 
+  const institutionalReadiness = buildInstitutionalDayClosingReadiness({
+    feeCollectionVerified: unverifiedOnlinePaymentsCount === 0 && missingSupportingDocsCount === 0,
+    feeCollectionCount: dayReceipts.length,
+    feeCollectionVariance: Math.abs(cashVariance),
+    cashCustodyVerified: Math.abs(cashVariance) === 0,
+    cashCountVariance: cashVariance,
+    bankDepositsMatched: unverifiedOnlinePaymentsCount === 0,
+    bankDepositVariance: unverifiedOnlinePaymentsCount > 0 ? digitalGatewayCollectionsToday : 0,
+    attendanceVerified: false,
+    attendanceVerifiedCount: 0,
+    attendanceExpectedCount: 0,
+    purchasesReviewed: missingSupportingDocsCount === 0,
+    pendingPurchaseCount: missingSupportingDocsCount,
+    accountingVouchersReconciled: missingSupportingDocsCount === 0,
+    accountingVariance: 0,
+    openExceptionCount: unverifiedOnlinePaymentsCount + missingSupportingDocsCount,
+    snapshotGenerated: false,
+  });
+
   const handleSaveClosing = async (status: 'draft' | 'locked') => {
     if (closingSourceState !== 'ready') {
       toast({
@@ -306,6 +326,24 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         closedAt: new Date().toISOString(),
         notes,
         denominations,
+      };
+      (payload as any).institutionalReadiness = {
+        feeCollectionVerified: unverifiedOnlinePaymentsCount === 0 && missingSupportingDocsCount === 0,
+        feeCollectionCount: dayReceipts.length,
+        feeCollectionVariance: Math.abs(cashVariance),
+        cashCustodyVerified: Math.abs(cashVariance) === 0,
+        cashCountVariance: cashVariance,
+        bankDepositsMatched: unverifiedOnlinePaymentsCount === 0,
+        bankDepositVariance: unverifiedOnlinePaymentsCount > 0 ? digitalGatewayCollectionsToday : 0,
+        attendanceVerified: false,
+        attendanceVerifiedCount: 0,
+        attendanceExpectedCount: 0,
+        purchasesReviewed: missingSupportingDocsCount === 0,
+        pendingPurchaseCount: missingSupportingDocsCount,
+        accountingVouchersReconciled: missingSupportingDocsCount === 0,
+        accountingVariance: 0,
+        openExceptionCount: unverifiedOnlinePaymentsCount + missingSupportingDocsCount,
+        snapshotGenerated: status === 'locked',
       };
 
       const idempotencyKey = `close_${currentBranchId}_${closingDate}_${status}_${Date.now()}`;

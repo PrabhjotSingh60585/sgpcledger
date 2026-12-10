@@ -29,6 +29,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase';
+import { buildCalcInputFingerprint, resolveClQuota } from '@/lib/payroll/payroll-policy';
 import { writeBatch, doc, setDoc, runTransaction } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
@@ -638,8 +639,13 @@ export function AttendanceSpreadsheetDialog({
       const priorYearLeaves = (type: 'CL' | 'ML') => (salaries || [])
         .filter((salary) => salary.employeeId === row.employeeId && salary.year === year && salary.month < month && salary.status === 'approved')
         .reduce((sum, salary) => sum + Number(type === 'CL' ? salary.cl || 0 : salary.ml || 0), 0);
-      const clAnnualBalance = Math.max(0, Number(employee?.allowedCL ?? 12) + Number(employee?.carriedForwardLeaves || 0) - priorYearLeaves('CL'));
-      const clLimit = Math.max(0, Math.min(Number(employee?.allowedLeavesPerMonth ?? 3), clAnnualBalance));
+      const clQuota = resolveClQuota({
+        allowedCL: employee?.allowedCL ?? 12,
+        allowedLeavesPerMonth: employee?.allowedLeavesPerMonth ?? 3,
+        carriedForwardLeaves: employee?.carriedForwardLeaves,
+        priorApprovedClInYear: priorYearLeaves('CL'),
+      });
+      const clLimit = clQuota.effectiveCap;
       const mlLimit = Math.max(0, Number(employee?.allowedML ?? 10) - priorYearLeaves('ML'));
       const clCount = Math.min(rawClCount, clLimit);
       const mlCount = Math.min(rawMlCount, mlLimit);
@@ -1848,6 +1854,28 @@ export function AttendanceSpreadsheetDialog({
         const epfVal = targetRow.calculatedDeductionsList.find((d) => d.code === 'EPF')?.amount || 0;
         const esiVal = targetRow.calculatedDeductionsList.find((d) => d.code === 'ESI')?.amount || 0;
         const otherDedVal = Math.max(0, targetRow.totalDeductionsSum - epfVal - esiVal);
+        const savedAt = new Date().toISOString();
+        const calcInputFingerprint = buildCalcInputFingerprint({
+          employeeId: targetRow.employeeId,
+          month,
+          year,
+          amount: targetRow.baseAmount,
+          calculationSource: targetRow.calculationSource,
+          salaryStructureId: targetRow.salaryStructureId,
+          structure: {
+            structure: (salaryStructures || []).find((s) => s.id === targetRow.salaryStructureId) || null,
+            overrides: targetRow.overrides || null,
+          },
+          totalDays,
+          cl: targetRow.clCount,
+          ml: targetRow.mlCount,
+          lwp: targetRow.totalLwp,
+          breakDays: targetRow.breakDays,
+          od: 0,
+          hd: 0,
+          attendanceSavedAt: savedAt,
+          payrollDate: `${year}-${String(month).padStart(2, '0')}-01`,
+        });
 
         const draftSalary: Partial<Salary> = {
           id: sid,
@@ -1858,7 +1886,11 @@ export function AttendanceSpreadsheetDialog({
           totalDays,
           payableDays: targetRow.payableDays,
           breakDays: targetRow.breakDays,
-          attendanceSavedAt: new Date().toISOString(),
+          attendanceSavedAt: savedAt,
+          attendanceVerificationStatus: 'verified',
+          attendanceVerifiedAt: savedAt,
+          attendanceVerifiedBy: currentUser.uid,
+          calcInputFingerprint,
           lwp: targetRow.totalLwp,
           cl: targetRow.clCount,
           ml: targetRow.mlCount,
@@ -1986,6 +2018,28 @@ export function AttendanceSpreadsheetDialog({
         const epfVal = row.calculatedDeductionsList.find(d => d.code === 'EPF')?.amount || 0;
         const esiVal = row.calculatedDeductionsList.find(d => d.code === 'ESI')?.amount || 0;
         const otherDedVal = Math.max(0, row.totalDeductionsSum - epfVal - esiVal);
+        const savedAt = new Date().toISOString();
+        const calcInputFingerprint = buildCalcInputFingerprint({
+          employeeId: row.employeeId,
+          month,
+          year,
+          amount: row.baseAmount,
+          calculationSource: row.calculationSource,
+          salaryStructureId: row.salaryStructureId,
+          structure: {
+            structure: (salaryStructures || []).find((s) => s.id === row.salaryStructureId) || null,
+            overrides: row.overrides || null,
+          },
+          totalDays,
+          cl: row.clCount,
+          ml: row.mlCount,
+          lwp: row.totalLwp,
+          breakDays: row.breakDays,
+          od: 0,
+          hd: 0,
+          attendanceSavedAt: savedAt,
+          payrollDate: `${year}-${String(month).padStart(2, '0')}-01`,
+        });
 
         const draftSalary: Partial<Salary> = {
           id: sid,
@@ -1996,7 +2050,11 @@ export function AttendanceSpreadsheetDialog({
           totalDays,
           payableDays: row.payableDays,
           breakDays: row.breakDays,
-          attendanceSavedAt: new Date().toISOString(),
+          attendanceSavedAt: savedAt,
+          attendanceVerificationStatus: 'verified',
+          attendanceVerifiedAt: savedAt,
+          attendanceVerifiedBy: currentUser.uid,
+          calcInputFingerprint,
           lwp: row.totalLwp,
           cl: row.clCount,
           ml: row.mlCount,
@@ -2067,7 +2125,7 @@ export function AttendanceSpreadsheetDialog({
         if (targets.length > 0) {
           const batch = writeBatch(firestore);
           targets.forEach((s) => {
-            batch.set(doc(firestore, 'salaries', s.id), { isLocked: false }, { merge: true });
+            batch.set(doc(firestore, 'salaries', s.id), { isLocked: false, attendanceVerificationStatus: 'unverified' }, { merge: true });
           });
           await batch.commit();
         }

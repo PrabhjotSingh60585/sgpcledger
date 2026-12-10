@@ -10,11 +10,140 @@ export interface AutomationRuleDef {
   consequentialFinanceOrApproval: boolean;
 }
 
+export type AutomationExecutionStatus =
+  | 'pending'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'skipped'
+  | 'duplicate';
+
+export interface CanonicalAutomationEvent {
+  eventId: string;
+  eventType: string;
+  branchId: string;
+  sourceModule: string;
+  sourceRecordId: string;
+  sourceRevision: number;
+  latestAuthoritativeRevision: number;
+  verificationState: 'verified' | 'unverified' | 'missing';
+  occurredAt: string;
+  dedupeKey: string;
+}
+
+export interface AutomationExecutionAttempt {
+  executionId: string;
+  eventId: string;
+  ruleId: string;
+  ruleVersion: number;
+  branchId: string;
+  status: AutomationExecutionStatus;
+  mode: 'draft_suggestion' | 'notification' | 'skipped';
+  dedupeKey: string;
+  retryCount: number;
+  startedAt: string;
+  completedAt?: string;
+  reason?: string;
+}
+
 export interface AutomationExecutionResult {
   executed: boolean;
   mode: 'draft_suggestion' | 'notification' | 'skipped';
   dedupeKey: string;
   reason?: string;
+}
+
+export function buildAutomationDedupeKey(params: {
+  eventId: string;
+  ruleId: string;
+  ruleVersion: number;
+}): string {
+  return `${params.eventId}::${params.ruleId}::v${params.ruleVersion}`;
+}
+
+export function createCanonicalAutomationEvent(params: {
+  eventId: string;
+  eventType: string;
+  branchId: string;
+  sourceModule: string;
+  sourceRecordId: string;
+  sourceRevision: number;
+  latestAuthoritativeRevision?: number;
+  verificationState: CanonicalAutomationEvent['verificationState'];
+  occurredAt?: string;
+  ruleId?: string;
+  ruleVersion?: number;
+}): CanonicalAutomationEvent {
+  const latest = params.latestAuthoritativeRevision ?? params.sourceRevision;
+  const eventId = String(params.eventId || '').trim();
+  const eventType = String(params.eventType || '').trim();
+  const branchId = String(params.branchId || '').trim();
+  const sourceModule = String(params.sourceModule || '').trim();
+  const sourceRecordId = String(params.sourceRecordId || '').trim();
+  if (!eventId || !eventType || !branchId || !sourceModule || !sourceRecordId) {
+    throw new Error('Canonical automation event requires eventId, eventType, branchId, sourceModule and sourceRecordId.');
+  }
+  if (!Number.isFinite(params.sourceRevision) || params.sourceRevision < 0 || !Number.isFinite(latest) || latest < 0) {
+    throw new Error('Automation source revisions must be finite non-negative numbers.');
+  }
+  return {
+    eventId,
+    eventType,
+    branchId,
+    sourceModule,
+    sourceRecordId,
+    sourceRevision: params.sourceRevision,
+    latestAuthoritativeRevision: latest,
+    verificationState: params.verificationState,
+    occurredAt: params.occurredAt || new Date().toISOString(),
+    dedupeKey: params.ruleId
+      ? buildAutomationDedupeKey({ eventId, ruleId: params.ruleId, ruleVersion: params.ruleVersion || 1 })
+      : eventId,
+  };
+}
+
+export function evaluateAutomationExecution(params: {
+  event: Pick<CanonicalAutomationEvent, 'eventId' | 'sourceRevision' | 'latestAuthoritativeRevision' | 'verificationState' | 'branchId'>;
+  rule: AutomationRuleDef;
+  executedKeys: Set<string>;
+  retryCount?: number;
+  now?: string;
+}): AutomationExecutionAttempt {
+  const dedupeKey = buildAutomationDedupeKey({
+    eventId: params.event.eventId,
+    ruleId: params.rule.id,
+    ruleVersion: params.rule.version,
+  });
+  const base: AutomationExecutionAttempt = {
+    executionId: dedupeKey,
+    eventId: params.event.eventId,
+    ruleId: params.rule.id,
+    ruleVersion: params.rule.version,
+    branchId: params.event.branchId,
+    status: 'pending',
+    mode: 'skipped',
+    dedupeKey,
+    retryCount: params.retryCount || 0,
+    startedAt: params.now || new Date().toISOString(),
+  };
+  if (!params.rule.enabled) {
+    return { ...base, status: 'skipped', reason: 'Rule is disabled.', completedAt: base.startedAt };
+  }
+  if (params.executedKeys.has(dedupeKey)) {
+    return { ...base, status: 'duplicate', reason: 'Duplicate event ignored.', completedAt: base.startedAt };
+  }
+  if (params.event.verificationState !== 'verified') {
+    return { ...base, status: 'skipped', reason: 'Source event is not verified.', completedAt: base.startedAt };
+  }
+  if (params.event.sourceRevision < params.event.latestAuthoritativeRevision) {
+    return { ...base, status: 'skipped', reason: 'Stale revision ignored.', completedAt: base.startedAt };
+  }
+  params.executedKeys.add(dedupeKey);
+  return {
+    ...base,
+    status: 'succeeded',
+    mode: params.rule.consequentialFinanceOrApproval ? 'draft_suggestion' : 'notification',
+  };
 }
 
 /**
@@ -28,23 +157,29 @@ export function executeAutomationRuleIdempotently(params: {
   latestAuthoritativeRevision: number;
   executedKeys: Set<string>;
 }): AutomationExecutionResult {
-  const dedupeKey = `${params.sourceEventId}::${params.rule.id}::v${params.rule.version}`;
+  const dedupeKey = buildAutomationDedupeKey({
+    eventId: params.sourceEventId,
+    ruleId: params.rule.id,
+    ruleVersion: params.rule.version,
+  });
 
-  if (!params.rule.enabled) {
-    return { executed: false, mode: 'skipped', dedupeKey, reason: 'Rule is disabled.' };
-  }
-  if (params.executedKeys.has(dedupeKey)) {
-    return { executed: false, mode: 'skipped', dedupeKey, reason: 'Duplicate event ignored.' };
-  }
-  if (params.sourceRevision < params.latestAuthoritativeRevision) {
-    return { executed: false, mode: 'skipped', dedupeKey, reason: 'Stale revision ignored.' };
-  }
+  const attempt = evaluateAutomationExecution({
+    event: {
+      eventId: params.sourceEventId,
+      branchId: '',
+      sourceRevision: params.sourceRevision,
+      latestAuthoritativeRevision: params.latestAuthoritativeRevision,
+      verificationState: 'verified',
+    },
+    rule: params.rule,
+    executedKeys: params.executedKeys,
+  });
 
-  params.executedKeys.add(dedupeKey);
   return {
-    executed: true,
-    mode: params.rule.consequentialFinanceOrApproval ? 'draft_suggestion' : 'notification',
+    executed: attempt.status === 'succeeded',
+    mode: attempt.mode,
     dedupeKey,
+    reason: attempt.reason,
   };
 }
 

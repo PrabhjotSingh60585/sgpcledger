@@ -1,4 +1,5 @@
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent } from '@/lib/types';
+import { computePayableDays, resolveServiceWindow } from './payroll-policy';
 
 export const calculateSalaryForEmployee = (
     employee: Employee,
@@ -14,10 +15,29 @@ export const calculateSalaryForEmployee = (
     const od = Math.max(0, Number(attendance.od || 0));
     const hd = Math.max(0, Number(attendance.hd || 0));
     const roundValue = (num: number) => (isRoundingOn ? Math.round(num) : num);
-    
+
+    // Joining / contract dates are stored on the employee. Days outside the
+    // service window are exempt from liability rather than scored as absence.
+    const period = /^(\d{4})-(\d{2})/.exec(String(payrollDate || ''));
+    const serviceWindow = period
+      ? resolveServiceWindow(employee, Number(period[1]), Number(period[2]))
+      : null;
+    const payable = computePayableDays({
+      monthDays: totalDays,
+      serviceDays: serviceWindow ? serviceWindow.serviceDays : totalDays,
+      lwp,
+      breakDays,
+      halfDays: hd
+    });
     // OD is paid. LWP and break days are deducted once; HD is a separate half-day deduction.
-    const payableDays = Math.max(0, Math.min(totalDays, totalDays - lwp - breakDays - hd * 0.5));
-    const prorate = (amount: number, isProrated: boolean) => isProrated && totalDays > 0 ? (amount / totalDays) * payableDays : amount;
+    const payableDays = payable.payableDays;
+    const prorationDays = payable.prorationDays;
+    const prorate = (amount: number, isProrated: boolean) => {
+      if (!isProrated) return amount;
+      // A month fully outside the service window carries no liability.
+      if (serviceWindow && payable.serviceDays === 0) return 0;
+      return (amount / prorationDays) * payableDays;
+    };
 
     if (employee.calculationSource === 'Monthly Rent' && (employee.fleet || []).length > 0) {
         let totalGross = 0;
@@ -27,7 +47,7 @@ export const calculateSalaryForEmployee = (
 
         (employee.fleet || []).forEach(van => {
             const vanAmount = Number(van.amount) || 0;
-            const vanPayable = totalDays > 0 ? roundValue((vanAmount / totalDays) * payableDays) : 0; 
+            const vanPayable = prorationDays > 0 ? roundValue((vanAmount / prorationDays) * payableDays) : 0;
             
             totalGross += vanPayable;
             

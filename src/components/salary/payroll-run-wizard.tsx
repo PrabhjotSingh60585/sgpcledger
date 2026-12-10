@@ -53,6 +53,7 @@ import {
   getStoredPayrollRuns,
   MONTH_NAMES,
 } from '@/lib/payroll/payroll-processing-engine';
+import { resolveAttendanceVerification } from '@/lib/payroll/payroll-integrity';
 
 interface PayrollRunWizardProps {
   onComplete?: (run: PayrollRunRecord) => void;
@@ -62,7 +63,7 @@ interface PayrollRunWizardProps {
 
 export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfile }: PayrollRunWizardProps) {
   const { toast } = useToast();
-  const { employees, salaries, selectedUserIdForAdmin } = useData();
+  const { employees, salaries, selectedUserIdForAdmin, leaveRequests } = useData();
 
   const today = new Date();
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -102,16 +103,80 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
   // Dynamic pre-payroll validations based on genuine staff data
   const validations = useMemo<PrePayrollValidationItem[]>(() => {
     if (employees.length === 0) return [];
+    const branch = selectedUserIdForAdmin || currentUserProfile?.branchId;
+    const scopedEmployees = (employees as any[]).filter((employee) => !branch || employee.branchId === branch);
+    const salaryByEmployee = new Map<string, any>();
+    (relevantSalaries as any[]).forEach((salary) => {
+      if (!salaryByEmployee.has(salary.employeeId)) salaryByEmployee.set(salary.employeeId, salary);
+    });
+
+    const attendanceStatuses = scopedEmployees.map((employee) => {
+      const salary = salaryByEmployee.get(employee.id);
+      const verification = resolveAttendanceVerification(salary || null);
+      return {
+        employeeId: employee.id,
+        employeeName: employee.name || employee.displayName,
+        verified: verification === 'verified' || verification === 'legacy',
+        missing: !salary || verification === 'missing',
+      };
+    });
+
+    const duplicateSalaryEmployeeIds = Array.from(
+      (relevantSalaries as any[]).reduce<Set<string>>((duplicates, salary) => {
+        const count = (relevantSalaries as any[]).filter((row) => row.employeeId === salary.employeeId).length;
+        if (count > 1) duplicates.add(salary.employeeId);
+        return duplicates;
+      }, new Set<string>())
+    );
+
+    const negativeNetEmployeeIds = (relevantSalaries as any[])
+      .filter((salary) => Number(salary.netSalary ?? salary.netPayable ?? 0) < 0)
+      .map((salary) => salary.employeeId);
+
+    const pendingLeaveEmployees = (leaveRequests || [])
+      .filter((leave: any) => ['Pending', 'HR_Verified'].includes(String(leave.status || '')))
+      .filter((leave: any) => scopedEmployees.some((employee) => employee.id === leave.employeeId))
+      .map((leave: any) => ({
+        employeeId: leave.employeeId,
+        employeeName: scopedEmployees.find((employee) => employee.id === leave.employeeId)?.name,
+      }));
+
     return runPrePayrollValidation({
       month: selectedMonth,
       year: selectedYear,
-      employees: employees as any,
+      employees: scopedEmployees,
       salaries: relevantSalaries as any,
-      approvedBudgetMonthly: approvedMonthlyBudget
+      approvedBudgetMonthly: approvedMonthlyBudget,
+      attendanceStatuses,
+      pendingLeaveEmployees,
+      duplicateSalaryEmployeeIds,
+      negativeNetEmployeeIds,
     });
-  }, [employees, relevantSalaries, selectedMonth, selectedYear, approvedMonthlyBudget]);
+  }, [employees, relevantSalaries, selectedMonth, selectedYear, approvedMonthlyBudget, selectedUserIdForAdmin, currentUserProfile?.branchId, leaveRequests]);
 
-  const syncTimestamp = 'Not verified in this wizard';
+  const attendanceCoverage = useMemo(() => {
+    const branch = selectedUserIdForAdmin || currentUserProfile?.branchId;
+    const scopedEmployees = (employees as any[]).filter((employee) => !branch || employee.branchId === branch);
+    const salaryByEmployee = new Map<string, any>();
+    (relevantSalaries as any[]).forEach((salary) => {
+      if (!salaryByEmployee.has(salary.employeeId)) salaryByEmployee.set(salary.employeeId, salary);
+    });
+    let verified = 0;
+    let unverified = 0;
+    let lastSaved = '';
+    scopedEmployees.forEach((employee) => {
+      const salary = salaryByEmployee.get(employee.id);
+      const state = resolveAttendanceVerification(salary || null);
+      if (state === 'verified' || state === 'legacy') verified++;
+      else unverified++;
+      if (salary?.attendanceSavedAt && salary.attendanceSavedAt > lastSaved) lastSaved = salary.attendanceSavedAt;
+    });
+    return { verified, unverified, total: scopedEmployees.length, lastSaved };
+  }, [employees, relevantSalaries, selectedUserIdForAdmin, currentUserProfile?.branchId]);
+
+  const syncTimestamp = attendanceCoverage.lastSaved
+    ? new Date(attendanceCoverage.lastSaved).toLocaleString('en-IN')
+    : 'No attendance saved';
   const totalStaff = activeStaffCount;
   const presentDaysAvg = relevantSalaries.length > 0
     ? Number((relevantSalaries.reduce((sum, s) => sum + Number((s as any).presentDays || (s as any).salaryDays || 0), 0) / relevantSalaries.length).toFixed(1))
@@ -273,7 +338,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               <div className="bg-blue-50 p-4 rounded-2xl border border-blue-200">
                 <span className="text-xs font-bold text-blue-700 uppercase">Biometric Status</span>
                 <p className="text-base font-black text-blue-900 mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600" /> Not verified
+                  <CheckCircle2 className="h-4 w-4 text-blue-600" /> {attendanceCoverage.verified}/{attendanceCoverage.total} verified
                 </p>
                 <span className="text-[11px] text-blue-600">Synced: {syncTimestamp}</span>
               </div>

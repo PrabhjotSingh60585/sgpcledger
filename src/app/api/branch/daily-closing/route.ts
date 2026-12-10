@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { DailyClosingRecord } from '@/lib/types';
+import { buildInstitutionalDayClosingReadiness } from '@/lib/institutional-day-closing';
 
 export const dynamic = 'force-dynamic';
 
@@ -166,7 +167,36 @@ export async function POST(request: Request) {
       const actualCash = Number(body.actualPhysicalCash || 0);
       const variance = Number((actualCash - expectedCash).toFixed(2));
 
-      const payload: DailyClosingRecord & { idempotencyKey?: string } = {
+      const readinessInput = (body as any).institutionalReadiness;
+      const institutionalReadiness = readinessInput
+        ? buildInstitutionalDayClosingReadiness({
+            feeCollectionVerified: Boolean(readinessInput.feeCollectionVerified),
+            feeCollectionCount: Number(readinessInput.feeCollectionCount || 0),
+            feeCollectionVariance: Number(readinessInput.feeCollectionVariance || 0),
+            cashCustodyVerified: Boolean(readinessInput.cashCustodyVerified),
+            cashCountVariance: Number(readinessInput.cashCountVariance || variance),
+            bankDepositsMatched: Boolean(readinessInput.bankDepositsMatched),
+            bankDepositVariance: Number(readinessInput.bankDepositVariance || 0),
+            attendanceVerified: Boolean(readinessInput.attendanceVerified),
+            attendanceVerifiedCount: Number(readinessInput.attendanceVerifiedCount || 0),
+            attendanceExpectedCount: Number(readinessInput.attendanceExpectedCount || 0),
+            purchasesReviewed: Boolean(readinessInput.purchasesReviewed),
+            pendingPurchaseCount: Number(readinessInput.pendingPurchaseCount || 0),
+            accountingVouchersReconciled: Boolean(readinessInput.accountingVouchersReconciled),
+            accountingVariance: Number(readinessInput.accountingVariance || 0),
+            openExceptionCount: Number(readinessInput.openExceptionCount || 0),
+            snapshotGenerated: Boolean(readinessInput.snapshotGenerated),
+          })
+        : null;
+
+      if (targetStatus === 'locked' && institutionalReadiness && !institutionalReadiness.canLock) {
+        return {
+          status: 409,
+          error: `Institutional closing is not ready (${institutionalReadiness.pendingCheckCount} pending checks). Resolve the linked exceptions before locking.`,
+        };
+      }
+
+      const payload: DailyClosingRecord & { idempotencyKey?: string; institutionalReadiness?: any } = {
         id: docId,
         branchId,
         closingDate,
@@ -188,6 +218,7 @@ export async function POST(request: Request) {
         closedAt: now,
         notes: String(body.notes || '').slice(0, 500),
         denominations: body.denominations || {},
+        ...(institutionalReadiness ? { institutionalReadiness } : {}),
         ...(typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
           ? { idempotencyKey: body.idempotencyKey.trim() }
           : {}),

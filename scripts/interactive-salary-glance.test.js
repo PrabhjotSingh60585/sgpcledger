@@ -24,8 +24,20 @@ function loadTs(relPath) {
   }).outputText;
 
   const mod = { exports: {} };
+  const dir = path.dirname(fullPath);
+  const localRequire = (specifier) => {
+    if (specifier.startsWith('@/')) {
+      const target = path.join(ROOT, 'src', specifier.slice(2));
+      return loadTs(path.relative(ROOT, /\.tsx?$/.test(target) ? target : `${target}.ts`));
+    }
+    if (specifier.startsWith('.')) {
+      const target = path.resolve(dir, specifier);
+      return loadTs(path.relative(ROOT, /\.tsx?$/.test(target) ? target : `${target}.ts`));
+    }
+    return require(specifier);
+  };
   const fn = new Function('exports', 'require', 'module', '__filename', '__dirname', transpiled);
-  fn(mod.exports, require, mod, fullPath, path.dirname(fullPath));
+  fn(mod.exports, localRequire, mod, fullPath, dir);
   return mod.exports;
 }
 

@@ -53,6 +53,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { computePayableDays, buildCalcInputFingerprint, resolveServiceWindow } from '@/lib/payroll/payroll-policy';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSearchParams } from 'next/navigation';
 
@@ -144,7 +145,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     const [isRoundingOn, setIsRoundingOn] = React.useState(true);
     const [boxSize, setBoxSize] = React.useState<'compact' | 'standard' | 'spacious' | 'large'>('standard');
     const [showAdjustment, setShowAdjustment] = React.useState(false);
-    const [existingSalaryInfo, setExistingSalaryInfo] = React.useState<{ id: string, status: string } | null>(null);
+    const [existingSalaryInfo, setExistingSalaryInfo] = React.useState<Partial<Salary> & { id: string; status: string } | null>(null);
     const [splitConfig, setSplitConfig] = React.useState<SalarySplitConfig | null>(null);
     const [isSplitDialogOpen, setIsSplitDialogOpen] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
@@ -259,11 +260,19 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
         const isMonthlyRent = selectedEmployee.calculationSource === 'Monthly Rent';
         const calcDays = Math.max(0, Number(totalDays) || 0);
-        const payableDays = calcDays <= 0 ? 0 : Math.max(0, calcDays - (Number(lwp) || 0) - (Number(breakDays) || 0));
+        const serviceWindow = resolveServiceWindow(selectedEmployee, selectedYear, selectedMonth);
+        const payableResult = computePayableDays({
+          monthDays: calcDays,
+          serviceDays: serviceWindow.serviceDays,
+          lwp: Number(lwp) || 0,
+          breakDays: Number(breakDays) || 0,
+        });
+        const payableDays = payableResult.payableDays;
+        const prorationDays = payableResult.prorationDays;
         const isZeroCalcDays = calcDays <= 0 || payableDays <= 0;
         const prorate = (amount: number, isProrated: boolean) => {
           if (isZeroCalcDays) return 0;
-          return isProrated ? (amount / calcDays) * payableDays : amount;
+          return isProrated ? (amount / prorationDays) * payableDays : amount;
         };
 
         if (isManualEdit) {
@@ -727,7 +736,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             s.year === selectedYear
         );
         if (existingSalary) {
-            setExistingSalaryInfo({ id: existingSalary.id, status: existingSalary.status });
+            setExistingSalaryInfo({ ...existingSalary, id: existingSalary.id, status: existingSalary.status });
         } else {
             setExistingSalaryInfo(null);
         }
@@ -806,9 +815,34 @@ async function saveSalary(status: 'draft' | 'approved') {
             showAdjustment && isEligibleForIncrements &&
             (data.salaryAdjustment?.percentage || data.salaryAdjustment?.amount)
         );
+        const payrollDate = `${data.year}-${String(data.month).padStart(2, '0')}-01`;
+        const calcInputFingerprint = buildCalcInputFingerprint({
+            employeeId: data.employeeId,
+            month: data.month,
+            year: data.year,
+            amount: data.basicSalary,
+            calculationSource: selectedEmployee.calculationSource,
+            salaryStructureId: selectedEmployee.salaryStructureId,
+            structure: selectedEmployee.salaryStructureId
+              ? salaryStructures.find((structure) => structure.id === selectedEmployee.salaryStructureId) || null
+              : null,
+            totalDays: data.totalDays,
+            cl: data.cl,
+            ml: data.ml,
+            lwp: data.lwp,
+            breakDays: data.breakDays || 0,
+            od: 0,
+            hd: 0,
+            payrollDate,
+        });
+        const serviceWindow = resolveServiceWindow(selectedEmployee, data.year, data.month);
         const updatedSalaryData: Partial<Salary> = {
             employeeId: data.employeeId, month: data.month, year: data.year, totalDays: data.totalDays,
             cl: data.cl, ml: data.ml, lwp: data.lwp, breakDays: data.breakDays || 0,
+            attendanceVerificationStatus: existingSalaryInfo?.attendanceVerificationStatus,
+            attendanceSavedAt: existingSalaryInfo?.attendanceSavedAt,
+            calcInputFingerprint,
+            exemptDays: serviceWindow.exemptDays,
             baseAmount: data.basicSalary, basicSalary: roundValue(totals.proratedBasic), grossSalary: totals.totalEarnings, netSalary: roundValue(totals.netSalary), payableDays: totals.payableDays,
             calculationRoundingDecimals: isManualEdit ? null : isRoundingOn ? 0 : 2,
             status, createdBy: existingSalaryInfo ? salaries.find(s => s.id === existingSalaryInfo.id)?.createdBy : user.uid, branchId,

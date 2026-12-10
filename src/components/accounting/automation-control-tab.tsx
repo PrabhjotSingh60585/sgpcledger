@@ -61,12 +61,34 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
       setMetrics(data.metrics || {});
       setModules(data.modules || []);
 
-      // Fetch recent authentic events for the activity table
-      const eventsRes = await authorizedFetch(`/api/accounting/engine?limit=5${branchId && branchId !== 'all' ? `&branchId=${branchId}` : ''}`);
-      if (eventsRes.ok) {
-        const eventsData = await eventsRes.json();
-        if (eventsData.success && Array.isArray(eventsData.events)) {
-          setRecentEvents(eventsData.events.slice(0, 5));
+      // Fetch recent canonical automation executions. Accounting source events remain
+      // the fallback for legacy installations that do not yet have execution history.
+      const automationRes = await authorizedFetch(`/api/automation/executions?branchId=${branchId || 'all'}`);
+      if (automationRes.ok) {
+        const automationData = await automationRes.json();
+        if (automationData.success && Array.isArray(automationData.events)) {
+          setRecentEvents(automationData.events.slice(0, 5).map((event: any) => {
+            const latestAttempt = event.executions?.[0];
+            return {
+              id: event.eventId || event.id,
+              eventId: event.eventId || event.id,
+              sourceModule: event.sourceModule,
+              accountingDate: event.occurredAt,
+              amount: event.amount || null,
+              postingStatus: latestAttempt?.status || 'pending',
+              executionHistory: event.executions || [],
+              isAutomationExecution: true,
+            };
+          }));
+        }
+      }
+      if (!automationRes.ok) {
+        const eventsRes = await authorizedFetch(`/api/accounting/engine?limit=5${branchId && branchId !== 'all' ? `&branchId=${branchId}` : ''}`);
+        if (eventsRes.ok) {
+          const eventsData = await eventsRes.json();
+          if (eventsData.success && Array.isArray(eventsData.events)) {
+            setRecentEvents(eventsData.events.slice(0, 5));
+          }
         }
       }
     } catch (err: any) {
@@ -120,6 +142,29 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
       });
     } finally {
       setIsUpdating(null);
+    }
+  };
+
+  const handleRetryExecution = async (event: any) => {
+    const latestAttempt = event.executionHistory?.[0];
+    if (!latestAttempt?.id) return;
+    try {
+      const res = await authorizedFetch('/api/automation/executions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'retry_execution',
+          eventId: event.eventId || event.id,
+          executionId: latestAttempt.id,
+          branchId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Retry could not be queued.');
+      toast({ title: 'Automation Retry Queued', description: `Retry ${data.retryCount || 1}/3 is pending verification.` });
+      await fetchStatus();
+    } catch (err: any) {
+      toast({ title: 'Retry Blocked', description: err.message, variant: 'destructive' });
     }
   };
 
@@ -466,20 +511,38 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
                       </td>
                       <td className="p-3.5">
                         <Badge variant="outline" className={`text-[10px] font-bold ${
-                          evt.postingStatus === 'posted' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-amber-50 text-amber-700 border-amber-300'
+                          evt.postingStatus === 'posted' || evt.postingStatus === 'succeeded'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                            : evt.postingStatus === 'failed' || evt.postingStatus === 'duplicate'
+                              ? 'bg-rose-50 text-rose-700 border-rose-300'
+                              : 'bg-amber-50 text-amber-700 border-amber-300'
                         }`}>
-                          {evt.postingStatus === 'posted' ? 'POSTED TO GL' : 'PENDING'}
+                          {evt.postingStatus === 'posted' || evt.postingStatus === 'succeeded'
+                            ? (evt.isAutomationExecution ? 'EXECUTION SUCCEEDED' : 'POSTED TO GL')
+                            : String(evt.postingStatus || 'PENDING').toUpperCase()}
                         </Badge>
                       </td>
                       <td className="p-3.5 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onNavigateTab('logs')}
-                          className="h-7 px-2.5 rounded-lg text-xs font-bold text-indigo-600 hover:bg-indigo-50 gap-1"
-                        >
-                          <Eye className="h-3 w-3" /> Trace
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          {evt.isAutomationExecution && ['failed', 'skipped'].includes(evt.postingStatus) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRetryExecution(evt)}
+                              className="h-7 px-2.5 rounded-lg text-xs font-bold text-amber-700 hover:bg-amber-50 gap-1"
+                            >
+                              <RefreshCw className="h-3 w-3" /> Retry
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onNavigateTab('logs')}
+                            className="h-7 px-2.5 rounded-lg text-xs font-bold text-indigo-600 hover:bg-indigo-50 gap-1"
+                          >
+                            <Eye className="h-3 w-3" /> Trace
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))

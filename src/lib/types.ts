@@ -1007,6 +1007,13 @@ export type Salary = {
   hd?: number;
   breakDays?: number;
   attendanceSavedAt?: string;
+  attendanceVerificationStatus?: 'verified' | 'unverified' | 'missing';
+  attendanceVerifiedAt?: string;
+  attendanceVerifiedBy?: string;
+  calcInputFingerprint?: string;
+  payrollPreparedAt?: string;
+  payrollQueueRequested?: boolean;
+  exemptDays?: number;
   payableDays: number;
   baseAmount: number;
   basicSalary: number;

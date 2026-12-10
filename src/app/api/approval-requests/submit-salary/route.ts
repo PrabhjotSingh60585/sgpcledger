@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getApprovalPolicy } from '@/lib/approval-policy';
 import { isBabaAjapalIdentifier } from '@/lib/branch-alias-resolver';
+import { evaluatePayrollSubmissionGate } from '@/lib/payroll/payroll-integrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,10 @@ export async function POST(request: NextRequest) {
       if (!['draft', 'review', 'submitted'].includes(String(salary.status || '').toLowerCase())) {
         throw new Error('Only a draft or previously submitted salary record can enter approval.');
       }
+      const payrollGate = evaluatePayrollSubmissionGate({ salary });
+      if (!payrollGate.allowed) {
+        throw new Error(`Payroll cannot be submitted: ${payrollGate.blockers.join(' ')}`);
+      }
       const stableSourceKey = `${branchId}:Salary:${salaryRef.id}`;
       approvalId = `approval_${createHash('sha256').update(stableSourceKey).digest('hex').slice(0, 32)}`;
       const approvalRef = db.collection('approval_requests').doc(approvalId);
@@ -53,6 +58,7 @@ export async function POST(request: NextRequest) {
           transaction.update(approvalRef, {
             status: 'Pending', approvalStage: 'principal', currentStage: 'principal', currentApproverRole: 'principal',
             currentStepIndex: 0, approvalStatus: 'Pending Principal', version: Number(saved.version || 0) + 1,
+            attendanceVerification: payrollGate.verification, payrollGateFlags: payrollGate.flags,
             history: [...(saved.history || []), { stepIndex: 0, stepRole: 'Requester', action: 'Resubmitted', actionBy: caller.uid, actionByName: actorName, timestamp: now, comments: 'Submitted again after cancellation.' }],
             updatedAt: now,
           });
@@ -93,6 +99,8 @@ export async function POST(request: NextRequest) {
         currentStepIndex: 0,
         status: 'Pending',
         approvalStatus: 'Pending Principal',
+        attendanceVerification: payrollGate.verification,
+        payrollGateFlags: payrollGate.flags,
         disbursementStatus: 'Not Started',
         accountingStatus: 'Not Posted',
         supportingDocuments: salary.supportingDocuments || salary.documents || [],

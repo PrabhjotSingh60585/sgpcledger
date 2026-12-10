@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { calculateSalaryForEmployee } from '@/lib/payroll/attendance-salary-calculator';
+import {
+  buildCalcInputFingerprint,
+  resolveServiceWindow,
+  shouldRecalculatePayroll,
+} from '@/lib/payroll/payroll-policy';
 import type { Employee, SalaryStructure } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -68,9 +73,36 @@ export async function GET(request: NextRequest) {
         const structure = structures.find(v=>v.id===structureId);
         if (structureId && !structure) throw new Error('Missing salary structure');
         const [cl,ml,lwp,breakDays] = values;
+        const calcInputFingerprint = buildCalcInputFingerprint({
+          employeeId: j.employeeId,
+          month,
+          year,
+          amount: employee.amount,
+          calculationSource: employee.calculationSource,
+          salaryStructureId: structureId,
+          structure,
+          totalDays,
+          cl,
+          ml,
+          lwp,
+          breakDays,
+          od: 0,
+          hd: 0,
+          attendanceSavedAt: s.attendanceSavedAt,
+          payrollDate,
+        });
+        const decision = shouldRecalculatePayroll(s, {
+          fingerprint: calcInputFingerprint,
+          attendanceSavedAt: s.attendanceSavedAt,
+        });
+        if (!decision.recalculate) {
+          tx.update(job.ref,{state:'completed',completedAt:new Date().toISOString(),reason:`skipped:${decision.reason}`});
+          return false;
+        }
+        const serviceWindow = resolveServiceWindow(employee, year, month);
         const { od, hd, ...amounts } = calculateSalaryForEmployee(employee,structure,{totalDays,cl,ml,lwp,breakDays,od:0,hd:0},structures,true,payrollDate);
         if (![amounts.netSalary, amounts.grossSalary, amounts.payableDays].every(v=>typeof v==='number' && Number.isFinite(v))) throw new Error('Invalid calculation');
-        tx.update(ref,{...amounts,status:'draft',isLocked:true,payrollPreparedAt:new Date().toISOString()});
+        tx.update(ref,{...amounts,calcInputFingerprint,exemptDays:serviceWindow.exemptDays,attendanceVerificationStatus:'verified',status:'draft',isLocked:true,payrollPreparedAt:new Date().toISOString()});
         tx.update(job.ref,{state:'completed',completedAt:new Date().toISOString()});
         return true;
       });
