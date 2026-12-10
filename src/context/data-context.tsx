@@ -2996,10 +2996,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const targetBranch = branchIdOverride || branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || (isBranch ? user.uid : null);
     if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
     const existingSalary = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y && s.branchId === targetBranch);
-    if (existingSalary?.status === 'approved' || existingSalary?.isLocked) {
+    if (existingSalary && (existingSalary.status !== 'draft' || existingSalary.isLocked)) {
       throw new Error('This salary period is approved or locked. Use a controlled payroll adjustment instead of changing its attendance totals.');
     }
-    const sid = existingSalary?.id;
+    const sid = existingSalary?.id || `attendance-${encodeURIComponent(targetBranch)}-${encodeURIComponent(eid)}-${y}-${m}`;
+    if (![cl, ml, lwp, b].every(v => Number.isFinite(v) && v >= 0) || m < 1 || m > 12 || !Number.isInteger(m) || !Number.isInteger(y)) throw new Error('Invalid attendance totals or period.');
+    const totalDays = new Date(y, m, 0).getDate();
+    if (cl + ml + lwp + b > totalDays) throw new Error('Attendance deductions exceed the month length.');
     const data: any = {
       cl,
       ml,
@@ -3010,15 +3013,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       month: m,
       year: y,
       employeeId: eid,
-      totalDays: new Date(y, m, 0).getDate(),
+      totalDays,
+      payableDays: totalDays - lwp - b,
+      isLocked: true,
       createdBy: user.uid,
       branchId: targetBranch
     };
-    if (sid) await updateDoc(doc(db, 'salaries', sid), data);
-    else {
-      const id = uuidv4();
-      await setDoc(doc(db, 'salaries', id), { ...data, id });
-    }
+    await runTransaction(db, async tx => {
+      const ref = doc(db, 'salaries', sid);
+      const latest = await tx.get(ref);
+      if (latest.exists() && (latest.data().branchId !== targetBranch || latest.data().employeeId !== eid || latest.data().status !== 'draft' || latest.data().isLocked)) throw new Error('Salary is protected or has changed. Refresh and retry.');
+      tx.set(ref, { ...data, id: sid, createdBy: latest.exists() ? latest.data().createdBy || user.uid : user.uid }, { merge: true });
+    });
   }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile?.branchId, isBranch, salaries]);
 
   const clearBiometricData = React.useCallback(async () => {
