@@ -302,6 +302,14 @@ export function SalaryPdfFormattingDialog({
                     className="data-[state=checked]:bg-teal-600"
                   />
                 </div>
+                <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200">
+                  <Label className="text-xs font-bold cursor-pointer">Center All Text</Label>
+                  <Switch
+                    checked={pdfSettings.isAllTextCentered}
+                    onCheckedChange={(v) => setPdfSettings((s) => ({ ...s, isAllTextCentered: v }))}
+                    className="data-[state=checked]:bg-teal-600"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -333,11 +341,11 @@ export function SalaryPdfFormattingDialog({
                   padding: `${Math.max(2, (pdfSettings.cellPadding || 3))}px`,
                 }}
               >
-                <span>Staff Name</span>
-                <span className="text-right">Basic</span>
+                <span className={pdfSettings.isAllTextCentered ? 'text-center' : ''}>Staff Name</span>
+                <span className={pdfSettings.isAllTextCentered ? 'text-center' : 'text-right'}>Basic</span>
                 <span className="text-center">Days</span>
-                <span className="text-right">Deductions</span>
-                <span className="text-right">Net Pay</span>
+                <span className={pdfSettings.isAllTextCentered ? 'text-center' : 'text-right'}>Deductions</span>
+                <span className={pdfSettings.isAllTextCentered ? 'text-center' : 'text-right'}>Net Pay</span>
               </div>
               {[1, 2, 3].map((row) => (
                 <div
@@ -349,11 +357,11 @@ export function SalaryPdfFormattingDialog({
                     fontWeight: pdfSettings.isAllTextBold ? 'bold' : 'normal',
                   }}
                 >
-                  <span className="truncate">Employee {row} (Faculty)</span>
-                  <span className="text-right">₹32,000</span>
+                  <span className={pdfSettings.isAllTextCentered ? 'text-center truncate' : 'truncate'}>Employee {row} (Faculty)</span>
+                  <span className={pdfSettings.isAllTextCentered ? 'text-center' : 'text-right'}>₹32,000</span>
                   <span className="text-center">26/31</span>
-                  <span className="text-right">₹3,200</span>
-                  <span className="text-right font-bold text-emerald-700">₹28,800</span>
+                  <span className={pdfSettings.isAllTextCentered ? 'text-center' : 'text-right'}>₹3,200</span>
+                  <span className={pdfSettings.isAllTextCentered ? 'text-center font-bold text-emerald-700' : 'text-right font-bold text-emerald-700'}>₹28,800</span>
                 </div>
               ))}
             </div>

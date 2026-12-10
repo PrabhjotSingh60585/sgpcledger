@@ -215,6 +215,9 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.equal(classFeeSrc.includes("schoolName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'"), false, 'RPT-14: class-fee-summary must not hardcode Nabha school name for live data');
   assert.equal(classFeeSrc.includes('liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26'), false, 'RPT-14: class-fee-summary must not fall back to 2025-26 archive when live rows are empty');
   assert.ok(classFeeSrc.includes('isRealizedFeeReceipt'), 'RPT-14: live fee totals must exclude pending/cancelled/unverified receipts');
+  const salaryPdfDialogSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/salary/salary-pdf-formatting-dialog.tsx'), 'utf8');
+  assert.ok(salaryPdfDialogSrc.includes('Center All Text'), 'Salary PDF: final-review formatting must expose center-all-text');
+  assert.ok(salaryPdfDialogSrc.includes('isAllTextCentered'), 'Salary PDF: center-all-text preference must be saved');
   assert.ok(classFeeSrc.includes('liveSession'), 'RPT-14: live fee report must use the active financial session label');
   assert.equal((classFeeSrc.match(/'Concession'/g) || []).length >= 1, true, 'RPT-14: comparative PDF must include fee concession');
 

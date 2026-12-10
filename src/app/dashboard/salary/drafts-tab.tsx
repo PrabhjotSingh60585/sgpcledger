@@ -391,7 +391,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           lineColor: [0, 0, 0],
           textColor: [0, 0, 0],
           fontStyle: isAllTextBold ? 'bold' : 'normal',
-          halign: 'center',
+          halign: userPdfSettings?.isAllTextCentered ? 'center' : 'left',
           valign: 'middle',
           minCellHeight: userPdfSettings?.minCellHeight || 0,
         },
@@ -400,11 +400,9 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           halign: 'center',
           textColor: [0, 0, 0],
         },
-        columnStyles: {
-          1: { halign: 'left' },
-          2: { halign: 'left' },
-          3: { halign: 'left' }
-        }
+        columnStyles: userPdfSettings?.isAllTextCentered
+          ? { 0: { halign: 'center' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' } }
+          : { 1: { halign: 'left' }, 2: { halign: 'left' }, 3: { halign: 'left' } }
       });
 
       await generateSecurePdf(
