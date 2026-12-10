@@ -315,6 +315,13 @@ function ConfirmAttendanceDialog({
     );
 }
 
+function validatePayrollAttendance(records: BiometricRecord[]) {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    if (!records.length || records.some(record => record.date > today)) throw new Error('Payroll requires a completed attendance period; future dates cannot be finalized.');
+    const missing = records.find(record => ['P', 'HD'].includes(String(record.status)) && (!record.inTime || !record.outTime || record.inTime === '00:00' || record.outTime === '00:00') && !String(record.remarks || '').includes('manual override'));
+    if (missing) throw new Error('Incomplete attendance punches on ' + missing.date + '. Verify or manually correct attendance before preparing payroll.');
+}
+
 const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
@@ -438,7 +445,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const ml = Math.min(overridesActive || rawMl > 0 ? rawMl : Number(salaryRecord?.ml || 0), mlLimit);
     const leaveOverflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
     const absentLwp = dailyData.filter(day => day.status === 'LWP').length + dailyData.filter(day => day.status === 'A').length + (dailyData.filter(day => day.status === 'HD').length * 0.5);
-    const matrixLwp = Math.max(Number(salaryRecord?.lwp || 0), absentLwp + leaveOverflow);
+    const matrixLwp = absentLwp + leaveOverflow;
     const paidDays = pCount + hCount + wCount + cl + ml - breakDays;
 
     const saveEmployeeAttendance = async () => {
@@ -1101,8 +1108,8 @@ export default function DetailedAttendanceReport({
                 employeeId: emp.id,
                 name: emp.name,
                 date,
-                inTime: punch?.inTime || (status === 'P' || status === 'HD' ? '09:00' : '00:00'),
-                outTime: punch?.outTime || (status === 'P' ? '17:00' : status === 'HD' ? '13:00' : '00:00'),
+                inTime: punch?.inTime || '',
+                outTime: punch?.outTime || '',
                 status,
                 isHalfDay: status === 'HD',
                 isOnDuty: status === 'OD',
@@ -1134,6 +1141,7 @@ export default function DetailedAttendanceReport({
     const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => {
         const targetBranch = records[0]?.employeeId ? getAttendanceBranchId(records[0].employeeId) : undefined;
         if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
+        validatePayrollAttendance(records);
         await saveBiometricData(records, targetBranch);
     };
 
@@ -1189,6 +1197,7 @@ export default function DetailedAttendanceReport({
             for (const emp of employeesInReport) {
                 if (lockedEmpIds.has(emp.id)) continue;
                 const records = getMatrixRecordsForEmployee(emp);
+                validatePayrollAttendance(records);
                 const targetBranch = getAttendanceBranchId(emp.id);
                 if (!targetBranch) throw new Error(`Select a branch before saving ${emp.name}'s attendance.`);
                 recordsByBranch.set(targetBranch, [...(recordsByBranch.get(targetBranch) || []), ...records]);
