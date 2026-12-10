@@ -1,5 +1,6 @@
 'use client';
 
+import { calculateSalaryForEmployee } from '@/lib/payroll/attendance-salary-calculator';
 import * as React from 'react';
 import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, AccountHead, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries, DailyClosingRecord } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
@@ -3003,7 +3004,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (![cl, ml, lwp, b].every(v => Number.isFinite(v) && v >= 0) || m < 1 || m > 12 || !Number.isInteger(m) || !Number.isInteger(y)) throw new Error('Invalid attendance totals or period.');
     const totalDays = new Date(y, m, 0).getDate();
     if (cl + ml + lwp + b > totalDays) throw new Error('Attendance deductions exceed the month length.');
+    const employee = (employees || []).find(e => e.id === eid && e.branchId === targetBranch);
+    if (!employee) throw new Error('Employee is not available in the selected branch.');
+    const payrollDate = `${y}-${String(m).padStart(2, '0')}-01`;
+    const assignment = [...(employee.salaryStructureAssignments || [])].sort((a, b) => b.fromDate.localeCompare(a.fromDate)).find(item => payrollDate >= item.fromDate && (!item.toDate || payrollDate <= item.toDate));
+    const structures = salaryStructures || [];
+    const structure = structures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
+    if ((assignment?.salaryStructureId || employee.salaryStructureId) && !structure) throw new Error('Salary structure is unavailable.');
+    // Matrix LWP already includes half-day equivalents; do not deduct HD again.
+    const calculated = calculateSalaryForEmployee(employee, structure, { totalDays, cl, ml, lwp, breakDays: b, od: 0, hd: 0 }, structures, true, payrollDate);
+    const { od: _od, hd: _hd, ...amounts } = calculated;
     const data: any = {
+      ...amounts,
       cl,
       ml,
       lwp,
@@ -3025,7 +3037,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (latest.exists() && (latest.data().branchId !== targetBranch || latest.data().employeeId !== eid || latest.data().status !== 'draft' || latest.data().isLocked)) throw new Error('Salary is protected or has changed. Refresh and retry.');
       tx.set(ref, { ...data, id: sid, createdBy: latest.exists() ? latest.data().createdBy || user.uid : user.uid }, { merge: true });
     });
-  }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile?.branchId, isBranch, salaries]);
+  }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile?.branchId, isBranch, salaries, employees, salaryStructures]);
 
   const clearBiometricData = React.useCallback(async () => {
     if (!branchRootId) return;
