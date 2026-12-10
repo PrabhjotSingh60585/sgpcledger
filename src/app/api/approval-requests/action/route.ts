@@ -123,15 +123,25 @@ export async function POST(request: NextRequest) {
       let employeeSnapshot: FirebaseFirestore.DocumentSnapshot | null = null;
       const employeeUpdates: Record<string, any> = {};
       const salaryUpdates: Record<string, any> = {};
+      let leaveLedgerRef: FirebaseFirestore.DocumentReference | null = null;
+      let leaveLedgerEntry: Record<string, any> | null = null;
       if (data.module === 'Salary' && sourceSnapshot?.exists && action === 'Approved' && finalStatus === 'Approved') {
         const salary = sourceSnapshot.data() as any;
+        if (salary.branchId !== data.branchId) throw new Error('Salary institution mismatch.');
+        if (['approved', 'disbursed'].includes(String(salary.status))) throw new Error('Salary already finalized.');
         if (salary.employeeId) {
           employeeRef = db.collection('employees').doc(String(salary.employeeId));
           employeeSnapshot = await transaction.get(employeeRef);
           if (employeeSnapshot.exists) {
             const employee = employeeSnapshot.data() as any;
-            const clTaken = Number(salary.cl) || 0;
-            const mlTaken = Number(salary.ml) || 0;
+            if (employee.branchId !== salary.branchId) throw new Error('Employee institution mismatch.');
+            const clTaken = Number(salary.cl || 0);
+            const mlTaken = Number(salary.ml || 0);
+            if (![clTaken, mlTaken].every(v => Number.isFinite(v) && v >= 0)) throw new Error('Invalid salary leave totals.');
+            leaveLedgerRef = sourceRef!.collection('leave_reconciliation').doc('final_approval');
+            const previous = await transaction.get(leaveLedgerRef);
+            if (previous.exists) throw new Error('Leave reconciliation already recorded; use controlled adjustment.');
+            leaveLedgerEntry = { branchId: salary.branchId, employeeId: salary.employeeId, salaryId: sourceRef!.id, month: salary.month, year: salary.year, cl: clTaken, ml: mlTaken, lwp: Number(salary.lwp || 0), approvalRequestId: requestId, approvedBy: caller.uid, approvedAt: now };
             if (clTaken > 0 || mlTaken > 0) {
               const usedCL = (Number(employee.usedCL) || 0) + clTaken;
               const usedML = (Number(employee.usedML) || 0) + mlTaken;
@@ -169,6 +179,7 @@ export async function POST(request: NextRequest) {
           }
         }
       }
+      if (leaveLedgerRef && leaveLedgerEntry) transaction.create(leaveLedgerRef, leaveLedgerEntry);
       transaction.update(ref, update);
       if (sourceRef && sourceSnapshot?.exists) {
         const sourceStatus = data.module === 'Salary'
