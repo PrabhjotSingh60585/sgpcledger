@@ -214,6 +214,9 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.ok(classFeeSrc.includes("useState<string>('live')"), 'RPT-14: class-fee-summary must default to live institutional dataset');
   assert.equal(classFeeSrc.includes("schoolName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'"), false, 'RPT-14: class-fee-summary must not hardcode Nabha school name for live data');
   assert.equal(classFeeSrc.includes('liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26'), false, 'RPT-14: class-fee-summary must not fall back to 2025-26 archive when live rows are empty');
+  assert.ok(classFeeSrc.includes('isRealizedFeeReceipt'), 'RPT-14: live fee totals must exclude pending/cancelled/unverified receipts');
+  assert.ok(classFeeSrc.includes('liveSession'), 'RPT-14: live fee report must use the active financial session label');
+  assert.equal((classFeeSrc.match(/'Concession'/g) || []).length >= 1, true, 'RPT-14: comparative PDF must include fee concession');
 
   const copilotRouteSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/api/desktop-copilot/route.ts'), 'utf8');
   assert.equal(copilotRouteSrc.includes("? body.preferredProvider\r\n      : 'auto'") || copilotRouteSrc.includes("? body.preferredProvider\n      : 'auto'"), false, 'Phase 5B: Copilot route must not force implicit auto override over SGPC_AI_PROVIDER');

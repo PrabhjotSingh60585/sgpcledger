@@ -29,7 +29,7 @@ import { format } from 'date-fns';
 import { Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { ReportsHub } from '@/components/fees/reports-hub';
-import { calculateStudentFeeSummary, isCountableReceipt } from '@/lib/fee-calculation';
+import { calculateStudentFeeSummary, isRealizedFeeReceipt } from '@/lib/fee-calculation';
 import {
   OFFICIAL_SGPC_FEE_DATA_2024_25,
   OFFICIAL_SGPC_FEE_DATA_2025_26,
@@ -54,7 +54,7 @@ const numberFormatter = new Intl.NumberFormat('en-IN', {
 
 function ClassFeeSummaryContent() {
   const { isPunjabi } = useLanguage();
-  const { classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts } = useData();
+  const { classFees, currentUser, currentUserProfile, studentReceipts, students, feeStructures, feeDiscounts } = useData();
   const { toast } = useToast();
 
   // Active view tab:
@@ -93,7 +93,7 @@ function ClassFeeSummaryContent() {
         const perStudentBase = (cf.fees || []).reduce((sum, f) => sum + (f.amount || 0), 0);
         totalGrossFee = perStudentBase * studentCount;
         totalPaid = (studentReceipts || [])
-          .filter(isCountableReceipt)
+          .filter(isRealizedFeeReceipt)
           .filter(r => (students || []).find(s => s.id === r.studentId)?.classId === cf.id)
           .reduce((sum, r) => sum + (r.amount || 0), 0);
       }
@@ -128,14 +128,21 @@ function ClassFeeSummaryContent() {
     const totalOutstanding = rows.reduce((s, r) => s + r.outstandingFee, 0);
     const totalConcessions = rows.reduce((s, r) => s + r.feeConcession, 0);
 
+    const today = new Date();
+    const liveStartYear = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+    const liveSession = `${liveStartYear}-${String(liveStartYear + 1).slice(-2)}`;
+
     const institutionLabel =
+      (currentUserProfile as any)?.schoolName ||
+      (currentUserProfile as any)?.branchName ||
+      (currentUserProfile as any)?.institutionName ||
       (currentUser as any)?.schoolName ||
       (currentUser as any)?.branchName ||
       (currentUser as any)?.institutionName ||
       'Authorized Institution';
 
     return {
-      session: 'Live Active Academic Year',
+      session: liveSession,
       schoolName: institutionLabel,
       titleGurmukhi: 'ਲਾਈਵ ਵਿਦਿਅਕ ਸੈਸ਼ਨ - ਰੀਅਲ-ਟਾਈਮ ਫੀਸ ਕੁਲੈਕਸ਼ਨ ਰਜਿਸਟਰ',
       titleEnglish: 'Live Academic Session - Real-time Firestore Ledger Sync',
@@ -161,7 +168,7 @@ function ClassFeeSummaryContent() {
         carryoverArrearsToNextSession: totalOutstanding
       }
     };
-  }, [classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts]);
+  }, [classFees, currentUser, currentUserProfile, studentReceipts, students, feeStructures, feeDiscounts]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     const base: SgpcFeeSessionDataset = (() => {
@@ -216,7 +223,7 @@ function ClassFeeSummaryContent() {
       // Row 1: Title
       wsData.push([activeDataset.schoolName]);
       wsData.push([]);
-      wsData.push([isComparative ? 'FEE REPORT {SESSION- 2025-26}' : 'FEE REPORT {SESSION- 2024-25}']);
+      wsData.push([`FEE REPORT {SESSION- ${activeDataset.session}}`]);
       wsData.push([]);
 
       // Row 5: Headers
@@ -356,6 +363,19 @@ function ClassFeeSummaryContent() {
       }
 
       const ws = XLSX.utils.aoa_to_sheet(wsData);
+      const totalColumns = isComparative ? 20 : 16;
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: totalColumns - 1 } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: totalColumns - 1 } },
+      ];
+      ws['!freeze'] = { xSplit: 2, ySplit: 5, topLeftCell: 'C6', activePane: 'bottomRight', state: 'frozen' };
+      ws['!cols'] = Array.from({ length: totalColumns }, (_, index) => ({
+        wch: index === 0 ? 8 : index === 1 ? 22 : index <= 7 ? 14 : 16,
+      }));
+      ws['!rows'] = [{ hpt: 24 }, { hpt: 8 }, { hpt: 22 }, { hpt: 8 }, { hpt: 38 }];
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: wsData.length - 1, c: totalColumns - 1 } }) };
+      ws['!pageMargins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+      if (ws['A1']) ws['A1'].s = { font: { bold: true, sz: 16 }, alignment: { horizontal: 'center' } };
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, `FEE_DETAIL_${activeDataset.session.replace(/[^a-zA-Z0-9]/g, '_')}`);
       XLSX.writeFile(wb, `SGPC_Fee_Detail_Report_${activeDataset.session}.xlsx`);
@@ -397,6 +417,7 @@ function ClassFeeSummaryContent() {
             'Total Fee',
             'Dec 31 Recv',
             'Balance',
+            'Concession',
             'Drop',
             'Uncollectible',
             'Net Arrear',
@@ -439,6 +460,7 @@ function ClassFeeSummaryContent() {
             numberFormatter.format(r.totalCollectibleFee),
             numberFormatter.format(r.collectionsUpToCutoff || r.feeCollected),
             numberFormatter.format(r.outstandingFee),
+            numberFormatter.format(r.feeConcession),
             r.dropoutCount,
             numberFormatter.format(r.uncollectibleBadDebts),
             numberFormatter.format(r.netRealizableArrears),
@@ -484,6 +506,7 @@ function ClassFeeSummaryContent() {
             numberFormatter.format(t.totalCollectibleFee),
             numberFormatter.format(t.collectionsUpToCutoff || t.feeCollected),
             numberFormatter.format(t.outstandingFee),
+            numberFormatter.format(t.feeConcession),
             t.dropoutCount,
             numberFormatter.format(t.uncollectibleBadDebts),
             numberFormatter.format(t.netRealizableArrears),
@@ -517,7 +540,9 @@ function ClassFeeSummaryContent() {
         body,
         foot,
         startY: 23,
-        styles: { fontSize: 7, cellPadding: 1.5, halign: 'right' },
+        margin: { top: 23, left: 4, right: 4, bottom: 10 },
+        tableWidth: 'wrap',
+        styles: { fontSize: isComparative ? 5.5 : 6.5, cellPadding: 1.2, halign: 'right', overflow: 'linebreak', valign: 'middle' },
         headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
         footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
         columnStyles: {
@@ -752,7 +777,13 @@ function ClassFeeSummaryContent() {
 
               {/* Table Data Rows */}
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {activeDataset.rows.map((row, idx) => (
+                {activeDataset.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={isComparative ? 20 : 16} className="p-8 text-center text-sm font-semibold text-slate-500">
+                      No fee records are available for this institution/session. Select Live after records are loaded.
+                    </td>
+                  </tr>
+                ) : activeDataset.rows.map((row, idx) => (
                   <tr
                     key={row.srNo || idx}
                     className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors"
