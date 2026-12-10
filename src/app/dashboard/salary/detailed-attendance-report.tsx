@@ -327,17 +327,37 @@ function ConfirmAttendanceDialog({
     );
 }
 
+function isBlankPunchTime(value?: string) {
+    const time = String(value ?? '').trim();
+    return !time || /^0{1,2}:?0{0,2}(:?0{0,2})?$/.test(time) || ['--:--', '--', '-', '—'].includes(time);
+}
+
 function validatePayrollAttendance(records: BiometricRecord[], periodLabel?: string) {
     const today = format(new Date(), 'yyyy-MM-dd');
     const period = periodLabel ? ` for ${periodLabel}` : '';
     if (!records.length || records.some(record => record.date > today)) throw new Error(`Payroll requires a completed attendance period${period}; future dates cannot be finalized.`);
-    const missing = records.find(record => ['P', 'HD'].includes(String(record.status)) && (!record.inTime || !record.outTime || record.inTime === '00:00' || record.outTime === '00:00') && !String(record.remarks || '').includes('manual override'));
-    if (missing) throw new Error('Incomplete attendance punches on ' + missing.date + period + '. Verify or manually correct attendance before preparing payroll.');
+    const incomplete = records.filter(record => {
+        const status = String(record.status);
+        if (!['P', 'HD'].includes(status)) return false;
+        if (String(record.remarks || '').includes('manual override')) return false;
+        const blankIn = isBlankPunchTime(record.inTime);
+        const blankOut = isBlankPunchTime(record.outTime);
+        // A half day can have only one punch. A full present day needs both.
+        return status === 'HD' ? blankIn && blankOut : blankIn || blankOut;
+    });
+    if (incomplete.length > 0) {
+        const first = incomplete[0];
+        const name = String(first.name || '').trim();
+        const dates = incomplete.slice(0, 3).map(record => record.date).join(', ');
+        const more = incomplete.length > 3 ? ` and ${incomplete.length - 3} more day(s)` : '';
+        const day = incomplete.length === 1 ? 'day' : 'days';
+        throw new Error(`${name ? name + ': ' : ''}incomplete attendance punch on ${dates}${more}${period}. Type the missing time in Arrived Time or Dept. Time, or click the day status to set HD, A or LWP. Then save again.`);
+    }
 }
 
 type TimeCorrection = { inTime?: string; outTime?: string };
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -347,13 +367,11 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const orderedDays = effectiveReverseOrder ? [...daysArray].reverse() : daysArray;
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
 
-    const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
     const [timeEdits, setTimeEdits] = React.useState<Record<string, TimeCorrection>>(timeCorrections);
     const [breakDays, setBreakDays] = React.useState(Number(salaryRecord?.breakDays || 0));
     const [isSavingAttendance, setIsSavingAttendance] = React.useState(false);
 
     React.useEffect(() => setBreakDays(Number(salaryRecord?.breakDays || 0)), [salaryRecord?.breakDays, employee?.id, month, year]);
-    React.useEffect(() => setDayOverrides({}), [employee?.id, month, year]);
     React.useEffect(() => setTimeEdits({}), [employee?.id, month, year]);
 
     const handleTimeEdit = (date: string, field: 'inTime' | 'outTime', value: string) => {
@@ -376,10 +394,10 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             return;
         }
         const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP', 'CL', 'ML'];
-        const active = dayOverrides[day] || currentStatus;
+        const active = statusOverrides[day] || currentStatus;
         const currentIdx = cycle.indexOf(active);
         const nextStatus = cycle[(currentIdx + 1) % cycle.length];
-        setDayOverrides(prev => ({ ...prev, [day]: nextStatus }));
+        onStatusOverrideChange(day, nextStatus);
     };
 
     let pCount = 0, hdCount = 0, odCount = 0, hCount = 0, wCount = 0, workMins = 0, lateMins = 0, overMins = 0;
@@ -400,9 +418,9 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         });
         const isH = (holidays?.holidays || []).includes(dateStr);
         const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
-        let s = dayOverrides[day] || 'A';
+        let s = statusOverrides[day] || 'A';
 
-        if (!dayOverrides[day]) {
+        if (!statusOverrides[day]) {
             if (isW) {
                 s = 'WO';
             } else if (isH) {
@@ -471,7 +489,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         };
     });
 
-    const overridesActive = Object.keys(dayOverrides).length > 0;
+    const overridesActive = Object.keys(statusOverrides).length > 0;
     const rawCl = dailyData.filter(day => day.status === 'CL').length;
     const rawMl = dailyData.filter(day => day.status === 'ML').length;
     const priorYearCl = employee ? salaries.filter(record => record.employeeId === employee.id && record.year === year && record.month < month).reduce((sum, record) => sum + Number(record.cl || 0), 0) : 0;
@@ -509,7 +527,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                     status: dayItem.status,
                     isHalfDay: dayItem.status === 'HD',
                     isOnDuty: dayItem.status === 'OD',
-                    remarks: dayOverrides[dayItem.day] || dayItem.hasTimeEdit ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
+                    remarks: statusOverrides[dayItem.day] || dayItem.hasTimeEdit ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
                 };
             });
             await onSaveAttendance(records);
@@ -627,7 +645,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                                 (val === 'A' || val === 'LWP') && "text-white bg-red-600 font-black border-2 border-red-700 shadow-md ring-1 ring-red-400",
                                                                 (val === 'WO' || val === 'H') && "text-indigo-900 bg-indigo-100 font-black border border-indigo-300",
                                                                 (val === 'CL' || val === 'ML') && "text-teal-900 bg-teal-200 font-black border border-teal-400",
-                                                                dayOverrides[dayInfo.day] && "ring-2 ring-amber-500 shadow-sm"
+                                                                statusOverrides[dayInfo.day] && "ring-2 ring-amber-500 shadow-sm"
                                                             )}
                                                         >
                                                             {val}
@@ -737,6 +755,14 @@ export default function DetailedAttendanceReport({
     const [isPdfSettingsOpen, setIsPdfSettingsOpen] = React.useState(false);
     const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
     const [timeCorrections, setTimeCorrections] = React.useState<Record<string, Record<string, TimeCorrection>>>({});
+    const [statusOverrides, setStatusOverrides] = React.useState<Record<string, Record<number, string>>>({});
+
+    const handleStatusOverrideChange = React.useCallback((employeeId: string, day: number, status: string) => {
+        setStatusOverrides(prev => ({
+            ...prev,
+            [employeeId]: { ...prev[employeeId], [day]: status },
+        }));
+    }, []);
 
     const handleTimeCorrectionChange = React.useCallback((employeeId: string, date: string, field: 'inTime' | 'outTime', value: string) => {
         setTimeCorrections(prev => ({
@@ -815,7 +841,7 @@ export default function DetailedAttendanceReport({
     // Active month for matrix calculation
     const activeMonth = startMonth;
 
-    React.useEffect(() => setTimeCorrections({}), [activeMonth, year]);
+    React.useEffect(() => { setTimeCorrections({}); setStatusOverrides({}); }, [activeMonth, year]);
 
     React.useEffect(() => {
         const periodKey = `${activeMonth}-${year}`;
@@ -1156,6 +1182,8 @@ export default function DetailedAttendanceReport({
             else if (isHoliday) status = 'H';
             else if (punch) status = punch.isOnDuty || punch.status === 'OD' ? 'OD' : punch.isHalfDay || punch.status === 'HD' ? 'HD' : punch.status || 'P';
             else status = approvedLeave?.type || 'A';
+            const override = statusOverrides[emp.id]?.[day];
+            if (override) status = override;
             const correction = timeCorrections[emp.id]?.[date];
             const isCorrected = correction?.inTime !== undefined || correction?.outTime !== undefined;
             return {
@@ -1167,12 +1195,12 @@ export default function DetailedAttendanceReport({
                 status,
                 isHalfDay: status === 'HD',
                 isOnDuty: status === 'OD',
-                remarks: isCorrected
+                remarks: isCorrected || override
                     ? `Attendance Matrix manual override${punch?.remarks ? ' — ' + punch.remarks : ''}`
                     : punch?.remarks || approvedLeave?.reason || `Attendance matrix (${status})`,
             };
         });
-    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests, timeCorrections]);
+    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests, timeCorrections, statusOverrides]);
 
     const handleScrollMatrixTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1612,6 +1640,8 @@ export default function DetailedAttendanceReport({
                                 onSaveAttendance={handleSaveMatrixAttendance}
                                 timeCorrections={timeCorrections[emp.id] || {}}
                                 onTimeCorrectionChange={(date, field, value) => handleTimeCorrectionChange(emp.id, date, field, value)}
+                                statusOverrides={statusOverrides[emp.id] || {}}
+                                onStatusOverrideChange={(day, status) => handleStatusOverrideChange(emp.id, day, status)}
                                 reverseLogOrder={reverseLogOrder}
                                 isLocked={lockedEmpIds.has(emp.id)}
                                 onUnlock={() => void handleUnlockEmployee(emp.id, emp.name)}
