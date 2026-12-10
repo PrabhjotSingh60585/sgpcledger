@@ -194,6 +194,18 @@ const formatTimeValue = (timeStr: any): string => {
     return String(timeStr);
 };
 
+const normalizeTimeInput = (value: string | undefined | null): string | null => {
+    if (value === undefined || value === null) return null;
+    const trimmed = String(value).trim();
+    if (!trimmed) return '';
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return null;
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours > 23 || minutes > 59) return null;
+    return `${String(hours).padStart(2, '0')}:${match[2]}`;
+};
+
 function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string; nameFromFile: string }) {
     const { employees, updateEmployee } = useData();
     const [open, setOpen] = React.useState(false);
@@ -322,7 +334,9 @@ function validatePayrollAttendance(records: BiometricRecord[]) {
     if (missing) throw new Error('Incomplete attendance punches on ' + missing.date + '. Verify or manually correct attendance before preparing payroll.');
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
+type TimeCorrection = { inTime?: string; outTime?: string };
+
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, reverseLogOrder = false, isLocked = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, onUnlock?: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -333,11 +347,27 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
 
     const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
+    const [timeEdits, setTimeEdits] = React.useState<Record<string, TimeCorrection>>(timeCorrections);
     const [breakDays, setBreakDays] = React.useState(Number(salaryRecord?.breakDays || 0));
     const [isSavingAttendance, setIsSavingAttendance] = React.useState(false);
 
     React.useEffect(() => setBreakDays(Number(salaryRecord?.breakDays || 0)), [salaryRecord?.breakDays, employee?.id, month, year]);
     React.useEffect(() => setDayOverrides({}), [employee?.id, month, year]);
+    React.useEffect(() => setTimeEdits({}), [employee?.id, month, year]);
+
+    const handleTimeEdit = (date: string, field: 'inTime' | 'outTime', value: string) => {
+        setTimeEdits(prev => ({ ...prev, [date]: { ...prev[date], [field]: value } }));
+    };
+
+    const commitTimeEdit = (date: string, field: 'inTime' | 'outTime', value: string) => {
+        const normalized = normalizeTimeInput(value);
+        if (normalized === null) {
+            toast({ title: 'Invalid time', description: 'Enter the time as HH:MM, for example 09:00.', variant: 'destructive' });
+            return;
+        }
+        setTimeEdits(prev => ({ ...prev, [date]: { ...prev[date], [field]: normalized } }));
+        onTimeCorrectionChange(date, field, normalized);
+    };
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
         if (isLocked) {
@@ -398,12 +428,17 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         else if (s === 'WO') wCount++;
         else if (s === 'H') hCount++;
 
+        const timeEdit = timeEdits[dateStr];
+        const hasInEdit = timeEdit?.inTime !== undefined;
+        const hasOutEdit = timeEdit?.outTime !== undefined;
+        const effectiveIn = hasInEdit ? (normalizeTimeInput(timeEdit?.inTime) || '') : (record?.inTime || '');
+        const effectiveOut = hasOutEdit ? (normalizeTimeInput(timeEdit?.outTime) || '') : (record?.outTime || '');
         let inT = '00:00', outT = '00:00', durT = '00:00', ovT = '00:00';
         let isLate = false;
         let lateMinutes = 0;
-        if (record) {
-            inT = formatTimeValue(record.inTime); outT = formatTimeValue(record.outTime);
-            const inTimeDate = parseTime(record.inTime); const outTimeDate = parseTime(record.outTime);
+        if (effectiveIn || effectiveOut) {
+            inT = formatTimeValue(effectiveIn); outT = formatTimeValue(effectiveOut);
+            const inTimeDate = parseTime(effectiveIn); const outTimeDate = parseTime(effectiveOut);
             if (inTimeDate && outTimeDate) {
                 let duration = (outTimeDate.getTime() - inTimeDate.getTime()) / (1000 * 60);
                 if (duration < 0) duration += 1440;
@@ -423,6 +458,9 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             dateStr,
             inTime: inT,
             outTime: outT,
+            inTimeInput: hasInEdit ? String(timeEdit?.inTime ?? '') : (inT === '00:00' ? '' : inT),
+            outTimeInput: hasOutEdit ? String(timeEdit?.outTime ?? '') : (outT === '00:00' ? '' : outT),
+            hasTimeEdit: hasInEdit || hasOutEdit,
             workingHrs: durT,
             overTimeHrs: ovT,
             status: s,
@@ -450,6 +488,13 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
 
     const saveEmployeeAttendance = async () => {
         if (!employee) return false;
+        const badEdit = Object.entries(timeEdits).find(([, edit]) =>
+            (edit.inTime !== undefined && normalizeTimeInput(edit.inTime) === null) ||
+            (edit.outTime !== undefined && normalizeTimeInput(edit.outTime) === null));
+        if (badEdit) {
+            toast({ title: 'Could not save attendance', description: `Enter the time as HH:MM for ${badEdit[0]}.`, variant: 'destructive' });
+            return false;
+        }
         setIsSavingAttendance(true);
         try {
             const records: BiometricRecord[] = dailyData.map((dayItem) => {
@@ -463,7 +508,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                     status: dayItem.status,
                     isHalfDay: dayItem.status === 'HD',
                     isOnDuty: dayItem.status === 'OD',
-                    remarks: dayOverrides[dayItem.day] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
+                    remarks: dayOverrides[dayItem.day] || dayItem.hasTimeEdit ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
                 };
             });
             await onSaveAttendance(records);
@@ -543,7 +588,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                 <TableRow className="hover:bg-slate-900 border-none text-white">
                                     <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-xs uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
                                     {orderedDays.map(day => (
-                                        <TableHead key={day} className="text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[42px]">{day.toString().padStart(2, '0')}</TableHead>
+                                        <TableHead key={day} className="text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[64px]">{day.toString().padStart(2, '0')}</TableHead>
                                     ))}
                                 </TableRow>
                             </TableHeader>
@@ -586,39 +631,32 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                         >
                                                             {val}
                                                         </button>
-                                                    ) : row.label === 'Arrived Time' ? (
-                                                        isLateComer ? (
-                                                            <span
-                                                                title={`Late arrival: ${val} (Shift start: ${employeeShift?.timing ? employeeShift.timing.split('-')[0] : '9:00 AM'}, late by ${Math.round(dayInfo.lateMinutes)} mins)`}
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full border-2 border-red-500 bg-red-100 text-red-700 font-black ring-1 ring-red-400 shadow-xs text-xs"
-                                                            >
-                                                                {val}
-                                                            </span>
-                                                        ) : isHalfDay ? (
-                                                            <span
-                                                                title="Half Day Arrival"
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
-                                                            >
-                                                                {val}
-                                                            </span>
-                                                        ) : isAbsent ? (
-                                                            <span className="text-red-500 font-black text-xs">{val === '00:00' ? '---' : val}</span>
-                                                        ) : (
-                                                            <span className="text-emerald-700 font-black text-xs">{val}</span>
-                                                        )
-                                                    ) : row.label === 'Dept. Time' ? (
-                                                        isHalfDay ? (
-                                                            <span
-                                                                title="Half Day Departure"
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
-                                                            >
-                                                                {val}
-                                                            </span>
-                                                        ) : isAbsent ? (
-                                                            <span className="text-red-500 font-black text-xs">{val === '00:00' ? '---' : val}</span>
-                                                        ) : (
-                                                            <span className="text-slate-800 font-black text-xs">{val}</span>
-                                                        )
+                                                    ) : (row.label === 'Arrived Time' || row.label === 'Dept. Time') ? (
+                                                        <div className="flex flex-col items-center gap-0.5">
+                                                            {!isLocked ? (
+                                                                <Input
+                                                                    value={(row.label === 'Arrived Time' ? dayInfo.inTimeInput : dayInfo.outTimeInput) || ''}
+                                                                    onChange={event => handleTimeEdit(dayInfo.dateStr, row.label === 'Arrived Time' ? 'inTime' : 'outTime', event.target.value)}
+                                                                    onBlur={event => commitTimeEdit(dayInfo.dateStr, row.label === 'Arrived Time' ? 'inTime' : 'outTime', event.target.value)}
+                                                                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                                                    inputMode="numeric"
+                                                                    placeholder="--:--"
+                                                                    aria-label={`${row.label} day ${dayInfo.day}`}
+                                                                    title={`Day ${dayInfo.day}: type the punch time as HH:MM, then press Enter or click away.`}
+                                                                    className={cn(
+                                                                        "h-7 w-[58px] rounded-md border bg-white px-1 text-center font-mono text-xs font-bold text-slate-900",
+                                                                        dayInfo.hasTimeEdit ? "border-amber-500 ring-2 ring-amber-300" : "border-slate-300",
+                                                                        row.label === 'Arrived Time' && isLateComer && "border-red-400 text-red-700",
+                                                                        isHalfDay && "border-amber-400"
+                                                                    )}
+                                                                />
+                                                            ) : (
+                                                                <span className={cn("font-mono font-black text-xs", val === '00:00' ? 'text-slate-400' : row.label === 'Arrived Time' ? 'text-emerald-700' : 'text-slate-800')}>
+                                                                    {val === '00:00' ? '---' : val}
+                                                                </span>
+                                                            )}
+                                                            {dayInfo.hasTimeEdit && <span className="text-[9px] font-black uppercase text-amber-700">edited</span>}
+                                                        </div>
                                                     ) : row.label === 'Working Hrs.' ? (
                                                         isHalfDay ? (
                                                             <span
@@ -697,6 +735,17 @@ export default function DetailedAttendanceReport({
     const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => ({ ...defaultAttendancePdfSettings, ...(currentUserProfile?.salaryPdfSettings || {}) }));
     const [isPdfSettingsOpen, setIsPdfSettingsOpen] = React.useState(false);
     const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
+    const [timeCorrections, setTimeCorrections] = React.useState<Record<string, Record<string, TimeCorrection>>>({});
+
+    const handleTimeCorrectionChange = React.useCallback((employeeId: string, date: string, field: 'inTime' | 'outTime', value: string) => {
+        setTimeCorrections(prev => ({
+            ...prev,
+            [employeeId]: {
+                ...prev[employeeId],
+                [date]: { ...prev[employeeId]?.[date], [field]: value },
+            },
+        }));
+    }, []);
     const localLockedPeriodRef = React.useRef<string>('');
     const localLockedIdsRef = React.useRef<Set<string>>(new Set());
     const manuallyUnlockedIdsRef = React.useRef<Set<string>>(new Set());
@@ -764,6 +813,8 @@ export default function DetailedAttendanceReport({
 
     // Active month for matrix calculation
     const activeMonth = startMonth;
+
+    React.useEffect(() => setTimeCorrections({}), [activeMonth, year]);
 
     React.useEffect(() => {
         const periodKey = `${activeMonth}-${year}`;
@@ -1104,19 +1155,23 @@ export default function DetailedAttendanceReport({
             else if (isHoliday) status = 'H';
             else if (punch) status = punch.isOnDuty || punch.status === 'OD' ? 'OD' : punch.isHalfDay || punch.status === 'HD' ? 'HD' : punch.status || 'P';
             else status = approvedLeave?.type || 'A';
+            const correction = timeCorrections[emp.id]?.[date];
+            const isCorrected = correction?.inTime !== undefined || correction?.outTime !== undefined;
             return {
                 employeeId: emp.id,
                 name: emp.name,
                 date,
-                inTime: punch?.inTime || '',
-                outTime: punch?.outTime || '',
+                inTime: correction?.inTime !== undefined ? correction.inTime : (punch?.inTime || ''),
+                outTime: correction?.outTime !== undefined ? correction.outTime : (punch?.outTime || ''),
                 status,
                 isHalfDay: status === 'HD',
                 isOnDuty: status === 'OD',
-                remarks: punch?.remarks || approvedLeave?.reason || `Attendance matrix (${status})`,
+                remarks: isCorrected
+                    ? `Attendance Matrix manual override${punch?.remarks ? ' — ' + punch.remarks : ''}`
+                    : punch?.remarks || approvedLeave?.reason || `Attendance matrix (${status})`,
             };
         });
-    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests]);
+    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests, timeCorrections]);
 
     const handleScrollMatrixTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1548,6 +1603,8 @@ export default function DetailedAttendanceReport({
                                 getShiftName={getShiftName}
                                 onConfirm={handleCommit}
                                 onSaveAttendance={handleSaveMatrixAttendance}
+                                timeCorrections={timeCorrections[emp.id] || {}}
+                                onTimeCorrectionChange={(date, field, value) => handleTimeCorrectionChange(emp.id, date, field, value)}
                                 reverseLogOrder={reverseLogOrder}
                                 isLocked={lockedEmpIds.has(emp.id)}
                                 onUnlock={() => void handleUnlockEmployee(emp.id, emp.name)}
