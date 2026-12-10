@@ -327,11 +327,12 @@ function ConfirmAttendanceDialog({
     );
 }
 
-function validatePayrollAttendance(records: BiometricRecord[]) {
+function validatePayrollAttendance(records: BiometricRecord[], periodLabel?: string) {
     const today = format(new Date(), 'yyyy-MM-dd');
-    if (!records.length || records.some(record => record.date > today)) throw new Error('Payroll requires a completed attendance period; future dates cannot be finalized.');
+    const period = periodLabel ? ` for ${periodLabel}` : '';
+    if (!records.length || records.some(record => record.date > today)) throw new Error(`Payroll requires a completed attendance period${period}; future dates cannot be finalized.`);
     const missing = records.find(record => ['P', 'HD'].includes(String(record.status)) && (!record.inTime || !record.outTime || record.inTime === '00:00' || record.outTime === '00:00') && !String(record.remarks || '').includes('manual override'));
-    if (missing) throw new Error('Incomplete attendance punches on ' + missing.date + '. Verify or manually correct attendance before preparing payroll.');
+    if (missing) throw new Error('Incomplete attendance punches on ' + missing.date + period + '. Verify or manually correct attendance before preparing payroll.');
 }
 
 type TimeCorrection = { inTime?: string; outTime?: string };
@@ -516,7 +517,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             toast({ title: 'Attendance saved', description: `${employee.name}'s ${format(new Date(year, month - 1, 1), 'MMMM yyyy')} attendance and leave totals are ready in the salary record.` });
             return true;
         } catch (error) {
-            toast({ title: 'Could not save attendance', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+            toast({ title: `Could not save ${format(new Date(year, month - 1, 1), 'MMMM yyyy')} attendance`, description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
             return false;
         } finally {
             setIsSavingAttendance(false);
@@ -1196,8 +1197,13 @@ export default function DetailedAttendanceReport({
     const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => {
         const targetBranch = records[0]?.employeeId ? getAttendanceBranchId(records[0].employeeId) : undefined;
         if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
-        validatePayrollAttendance(records);
-        await saveBiometricData(records, targetBranch);
+        const periodLabel = format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy');
+        const periodPrefix = `${year}-${String(activeMonth).padStart(2, '0')}-`;
+        const periodRecords = records.filter(record => normalizeDateStr(record.date).startsWith(periodPrefix));
+        if (!periodRecords.length) throw new Error(`No ${periodLabel} attendance rows were found to save. Reload the matrix and try again.`);
+        if (periodRecords.length !== records.length) throw new Error(`Only ${periodLabel} attendance can be saved. Reload the matrix and try again.`);
+        validatePayrollAttendance(periodRecords, periodLabel);
+        await saveBiometricData(periodRecords, targetBranch);
     };
 
     const handleCommit = async (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => {
@@ -1252,7 +1258,7 @@ export default function DetailedAttendanceReport({
             for (const emp of employeesInReport) {
                 if (lockedEmpIds.has(emp.id)) continue;
                 const records = getMatrixRecordsForEmployee(emp);
-                validatePayrollAttendance(records);
+                validatePayrollAttendance(records, format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy'));
                 const targetBranch = getAttendanceBranchId(emp.id);
                 if (!targetBranch) throw new Error(`Select a branch before saving ${emp.name}'s attendance.`);
                 recordsByBranch.set(targetBranch, [...(recordsByBranch.get(targetBranch) || []), ...records]);
@@ -1278,7 +1284,7 @@ export default function DetailedAttendanceReport({
             setLockedEmpIds(nextLocked);
             toast({ title: 'Attendance saved and sent', description: `Saved & locked ${totalRecords.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
         } catch (error) {
-            toast({ title: 'Could not save all attendance', description: error instanceof Error ? error.message : 'Please retry the save.', variant: 'destructive' });
+            toast({ title: `Could not save ${format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')} attendance`, description: error instanceof Error ? error.message : 'Please retry the save.', variant: 'destructive' });
         } finally { setIsMassProcessing(false); }
     };
 
@@ -1591,6 +1597,7 @@ export default function DetailedAttendanceReport({
                     employeesInReport.map((emp, idx) => (
                         <div key={emp.id} id={`attendance-emp-card-${idx}`} className="scroll-mt-24">
                             <EmployeePerformanceCard
+                                key={`${emp.id}-${year}-${activeMonth}`}
                                 employee={emp}
                                 salaries={salaries}
                                 biometricData={getLogsForEmployee(emp)}
