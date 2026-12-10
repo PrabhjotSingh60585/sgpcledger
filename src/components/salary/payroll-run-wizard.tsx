@@ -69,20 +69,20 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
   const [selectedMonth, setSelectedMonth] = useState<number>(today.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(today.getFullYear());
   const [selectedPayGroup, setSelectedPayGroup] = useState<PayGroup>('all');
-  const [isProcessing, setIsProcessing] = useState(false);
+  const isProcessing = false;
 
   // Filter actual salaries for selected period and branch
   const relevantSalaries = useMemo(() => {
     return salaries.filter(s => {
       const matchPeriod = s.month === selectedMonth && s.year === selectedYear;
       if (!matchPeriod) return false;
-      if (selectedUserIdForAdmin) return s.branchId === selectedUserIdForAdmin;
-      return true;
+      const branch = selectedUserIdForAdmin || currentUserProfile?.branchId;
+      return Boolean(branch) && s.branchId === branch;
     });
-  }, [salaries, selectedMonth, selectedYear, selectedUserIdForAdmin]);
+  }, [salaries, selectedMonth, selectedYear, selectedUserIdForAdmin, currentUserProfile?.branchId]);
 
   // Actual staff count
-  const activeStaffCount = relevantSalaries.length > 0 ? relevantSalaries.length : employees.length;
+  const activeStaffCount = relevantSalaries.length;
 
   // Real financial aggregates (0 if no draft computed yet, not hardcoded demo data)
   const grossSalary = useMemo(() => {
@@ -111,8 +111,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
     });
   }, [employees, relevantSalaries, selectedMonth, selectedYear, approvedMonthlyBudget]);
 
-  const [attendanceSynced, setAttendanceSynced] = useState(true);
-  const [syncTimestamp, setSyncTimestamp] = useState('Verified Live Biometric Punch Log');
+  const syncTimestamp = 'Not verified in this wizard';
   const totalStaff = activeStaffCount;
   const presentDaysAvg = relevantSalaries.length > 0
     ? Number((relevantSalaries.reduce((sum, s) => sum + Number((s as any).presentDays || (s as any).salaryDays || 0), 0) / relevantSalaries.length).toFixed(1))
@@ -136,56 +135,9 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
     }
   };
 
-  // Submit and Finalize Payroll Run
+  // This wizard is a review workspace, not an approval or posting authority.
   const handleFinalizePayroll = () => {
-    setIsProcessing(true);
-    try {
-      const newRun: PayrollRunRecord = {
-        id: `RUN-${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${selectedPayGroup.toUpperCase()}`,
-        branchId: 'central',
-        month: selectedMonth,
-        year: selectedYear,
-        monthName: `${monthName} ${selectedYear}`,
-        payGroup: selectedPayGroup,
-        runType: 'REGULAR_MONTHLY',
-        status: 'APPROVED',
-        employeeCount: totalStaff,
-        grossTotal: grossSalary,
-        totalDeductions,
-        netPayable,
-        holdCount: 0,
-        holdAmount: 0,
-        validations,
-        budgetComparison: {
-          allocatedMonthlyBudget: approvedMonthlyBudget,
-          actualSalaryBill: grossSalary,
-          variance: -budgetVariance,
-          isOverBudget: !isBudgetSafe,
-        },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        approvedAt: new Date().toISOString(),
-        approvedBy: currentUserProfile?.displayName || 'Principal & Manager',
-      };
-
-      const existing = getStoredPayrollRuns();
-      saveStoredPayrollRuns([newRun, ...existing.filter(r => r.id !== newRun.id)]);
-
-      toast({
-        title: 'Payroll Run Finalized & Posted 🎉',
-        description: `${monthName} ${selectedYear} payroll for ${totalStaff} employees approved. Net payable: ₹${netPayable.toLocaleString('en-IN')}`,
-      });
-
-      if (onComplete) onComplete(newRun);
-    } catch (err: any) {
-      toast({
-        title: 'Finalization Failed',
-        description: err.message,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
+    toast({ title: 'Review salary records', description: 'Use Salary Desk Final Review for authorized submission and approval. No salary has been posted or paid.' });
   };
 
   return (
@@ -199,7 +151,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                 Zoho Payroll Standard
               </Badge>
               <Badge variant="outline" className="border-emerald-400/40 text-emerald-300 text-[10px] font-bold">
-                <Fingerprint className="mr-1 h-3 w-3" /> Biometric Sync Active
+                <Fingerprint className="mr-1 h-3 w-3" /> Attendance review required
               </Badge>
             </div>
             <CardTitle className="text-xl md:text-2xl font-black text-white">
@@ -246,7 +198,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
             { num: 2, title: 'Salary Structure', punjabi: 'ਤਨਖਾਹ ਢਾਂਚਾ' },
             { num: 3, title: 'Calculations', punjabi: 'ਕਟੌਤੀਆਂ ਤੇ ਨੈੱਟ' },
             { num: 4, title: 'Audit & Exceptions', punjabi: 'ਆਡਿਟ ਜਾਂਚ' },
-            { num: 5, title: 'Approve & Pay', punjabi: 'ਮਨਜ਼ੂਰੀ ਤੇ ਪੋਸਟ' },
+            { num: 5, title: 'Review', punjabi: 'ਮਨਜ਼ੂਰੀ ਤੇ ਪੋਸਟ' },
           ].map(step => {
             const isActive = currentStep === step.num;
             const isCompleted = currentStep > step.num;
@@ -292,13 +244,10 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setSyncTimestamp(new Date().toLocaleTimeString('en-IN'));
-                  toast({ title: 'Biometric Attendance Refreshed', description: 'Zero pending punch discrepancies found.' });
-                }}
+                onClick={() => toast({ title: 'Attendance verification required', description: 'Use the Attendance Matrix and save verified attendance before reviewing salary.' })}
                 className="rounded-xl text-xs font-bold"
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Re-Sync RealTime
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Attendance instructions
               </Button>
             </div>
 
@@ -312,7 +261,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
                 <span className="text-xs font-bold text-emerald-700 uppercase">Average Present Days</span>
                 <p className="text-2xl font-black text-emerald-800 mt-1">{presentDaysAvg} Days</p>
-                <span className="text-[11px] text-emerald-600">Out of 26 working days</span>
+                <span className="text-[11px] text-emerald-600">From saved salary records</span>
               </div>
 
               <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200">
@@ -324,16 +273,16 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               <div className="bg-blue-50 p-4 rounded-2xl border border-blue-200">
                 <span className="text-xs font-bold text-blue-700 uppercase">Biometric Status</span>
                 <p className="text-base font-black text-blue-900 mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600" /> Finalized
+                  <CheckCircle2 className="h-4 w-4 text-blue-600" /> Not verified
                 </p>
                 <span className="text-[11px] text-blue-600">Synced: {syncTimestamp}</span>
               </div>
             </div>
 
             <div className="bg-slate-100 p-4 rounded-2xl border text-xs text-slate-700 space-y-1">
-              <p className="font-bold text-slate-900">SGPC Attendance Freeze Guarantee:</p>
+              <p className="font-bold text-slate-900">Attendance locking:</p>
               <p>
-                Once payroll processing begins, biometric attendance for {monthName} {selectedYear} is locked against retrospective modifications. Corrections require an authorized attendance adjustment slip.
+                Verify the attendance lock in Attendance Matrix. This wizard does not lock attendance.
               </p>
             </div>
           </div>
@@ -409,13 +358,13 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200">
                 <span className="text-xs font-bold text-rose-700 uppercase">Total Deductions</span>
                 <p className="text-3xl font-black text-rose-700 mt-1">₹{totalDeductions.toLocaleString('en-IN')}</p>
-                <p className="text-xs text-rose-600 mt-1">EPF (₹24k) + ESI (₹4.5k) + Advances (₹10k)</p>
+                <p className="text-xs text-rose-600 mt-1">Recorded deductions</p>
               </div>
 
               <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <span className="text-xs font-bold text-emerald-700 uppercase">Net Disbursable</span>
                 <p className="text-3xl font-black text-emerald-700 mt-1">₹{netPayable.toLocaleString('en-IN')}</p>
-                <p className="text-xs text-emerald-600 mt-1">Direct Bank NEFT to 29 Staff Accounts</p>
+                <p className="text-xs text-emerald-600 mt-1">Recorded net salary; payment not initiated</p>
               </div>
             </div>
           </div>
@@ -439,13 +388,13 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-700">Monthly Approved Budget Comparison:</span>
                 <span className={isBudgetSafe ? 'text-emerald-700 font-black' : 'text-rose-700 font-black'}>
-                  {isBudgetSafe ? `Under Budget by ₹${budgetVariance.toLocaleString('en-IN')}` : `Over Budget!`}
+                  {approvedMonthlyBudget <= 0 ? 'Budget not verified' : isBudgetSafe ? `Under Budget by ₹${budgetVariance.toLocaleString('en-IN')}` : `Over Budget!`}
                 </span>
               </div>
               <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
                 <div
                   className={`h-full transition-all ${isBudgetSafe ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                  style={{ width: `${Math.min(100, Math.round((grossSalary / approvedMonthlyBudget) * 100))}%` }}
+                  style={{ width: `${approvedMonthlyBudget > 0 ? Math.min(100, Math.round((grossSalary / approvedMonthlyBudget) * 100)) : 0}%` }}
                 />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500">
@@ -482,10 +431,10 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
             <div className="border-b pb-3">
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <Send className="h-5 w-5 text-primary" />
-                Step 5: Authorize, Post to Accounts & Prepare Bank Payment
+                Step 5: Review before authorized submission
               </h3>
               <p className="text-xs text-slate-500">
-                Final approval sign-off. Generates verified double-entry salary journal and NEFT disbursement file.
+                This preview does not approve, post or initiate payment.
               </p>
             </div>
 
@@ -501,15 +450,15 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                   </div>
                   <div className="flex justify-between py-1 border-b">
                     <span className="text-slate-600">Cr. EPF Payable (12%)</span>
-                    <span className="text-rose-600 font-bold">₹24,000</span>
+                    <span className="text-rose-600 font-bold">Not verified</span>
                   </div>
                   <div className="flex justify-between py-1 border-b">
                     <span className="text-slate-600">Cr. ESI Payable (0.75%)</span>
-                    <span className="text-rose-600 font-bold">₹4,500</span>
+                    <span className="text-rose-600 font-bold">Not verified</span>
                   </div>
                   <div className="flex justify-between py-1 border-b">
                     <span className="text-slate-600">Cr. Staff Advances Recovered</span>
-                    <span className="text-rose-600 font-bold">₹10,000</span>
+                    <span className="text-rose-600 font-bold">Not verified</span>
                   </div>
                   <div className="flex justify-between py-1 font-bold bg-emerald-50 p-1.5 rounded-lg text-emerald-800">
                     <span>Cr. Net Salary Payable (Bank)</span>
@@ -523,12 +472,12 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                   <Landmark className="h-4 w-4 text-blue-600" /> Bank NEFT Disbursement Batch
                 </h4>
                 <p className="text-slate-700">
-                  Ready to disburse <strong>₹{netPayable.toLocaleString('en-IN')}</strong> to <strong>{totalStaff}</strong> verified employee bank accounts.
+                  Recorded net salary of <strong>₹{netPayable.toLocaleString('en-IN')}</strong> to <strong>{totalStaff}</strong> employee salary records; bank verification required.
                 </p>
                 <div className="p-3 bg-white rounded-xl border border-blue-100 space-y-1">
                   <p className="font-bold text-slate-900">SGPC Approval Trail:</p>
                   <p className="text-slate-600 text-[11px]">
-                    Institutional Principal ✓ → Auditor Review ✓ → Ready for Post & Bank NEFT Transfer
+                    Approval status must be verified in Salary Desk.
                   </p>
                 </div>
               </div>
@@ -565,7 +514,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
               disabled={isProcessing}
               className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30"
             >
-              <CheckCircle2 className="mr-1.5 h-4 w-4" /> Finalize, Post & Pay
+              <CheckCircle2 className="mr-1.5 h-4 w-4" /> Review submission instructions
             </Button>
           )}
         </div>
