@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.PAYROLL_CRON_SECRET;
+  const secret = process.env.CRON_SECRET || process.env.PAYROLL_CRON_SECRET;
   const actual = Buffer.from(request.headers.get('authorization') || '');
   const expected = Buffer.from('Bearer ' + (secret || ''));
   if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected))
@@ -17,7 +17,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ enabled: false });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable' }, { status: 503 });
-  const jobs = await db.collection('payroll_draft_jobs').where('state', 'in', ['pending', 'retry']).limit(20).get();
+  // Only explicitly queued, verified attendance drafts are eligible.
+  const candidates = await db.collection('salaries').where('payrollQueueRequested','==',true).limit(20).get();
+  for (const candidate of candidates.docs) {
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(candidate.ref);
+      const s = snap.data();
+      if (!s || s.payrollQueueRequested !== true) return;
+      if (s.status !== 'draft' || s.isLocked || !s.attendanceSavedAt || !s.branchId || !s.employeeId) {
+        tx.update(candidate.ref,{payrollQueueRequested:false}); return;
+      }
+      const id = candidate.id + '-' + encodeURIComponent(String(s.attendanceSavedAt));
+      const ref = db.collection('payroll_draft_jobs').doc(id);
+      const existing = await tx.get(ref);
+      if (!existing.exists) tx.create(ref,{salaryId:candidate.id,branchId:s.branchId,employeeId:s.employeeId,attendanceSavedAt:s.attendanceSavedAt,state:'pending',attempts:0,nextAttemptAt:0});
+      tx.update(candidate.ref,{payrollQueueRequested:false});
+    });
+  }
+  const jobs = await db.collection('payroll_draft_jobs').where('state', 'in', ['pending', 'retry']).where('nextAttemptAt','<=',Date.now()).limit(20).get();
   let completed = 0, failed = 0;
   for (const job of jobs.docs) {
     try {
