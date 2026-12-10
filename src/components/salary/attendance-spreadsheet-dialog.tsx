@@ -29,7 +29,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase';
-import { writeBatch, doc, setDoc } from 'firebase/firestore';
+import { writeBatch, doc, setDoc, runTransaction } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
@@ -527,7 +527,9 @@ export function AttendanceSpreadsheetDialog({
           }
         });
 
-        if (punch) {
+        if (approvedLeave && (!punch || punch.status === 'A')) {
+          dailyAttendance[d] = approvedLeave.type as AttendanceStatus;
+        } else if (punch) {
           if (punch.isOnDuty || punch.status === 'OD') dailyAttendance[d] = 'OD';
           else if (punch.isHalfDay || punch.status === 'HD') dailyAttendance[d] = 'HD';
           else if (punch.status === 'WO') dailyAttendance[d] = 'WO';
@@ -634,7 +636,7 @@ export function AttendanceSpreadsheetDialog({
       const rawClCount = row.overrides?.cl !== undefined ? Number(row.overrides.cl) : (row.cl !== undefined && row.cl > 0 && clPunches === 0 ? row.cl : clPunches);
       const rawMlCount = row.ml !== undefined && row.ml > 0 && mlPunches === 0 ? row.ml : mlPunches;
       const priorYearLeaves = (type: 'CL' | 'ML') => (salaries || [])
-        .filter((salary) => salary.employeeId === row.employeeId && salary.year === year && salary.month < month)
+        .filter((salary) => salary.employeeId === row.employeeId && salary.year === year && salary.month < month && salary.status === 'approved')
         .reduce((sum, salary) => sum + Number(type === 'CL' ? salary.cl || 0 : salary.ml || 0), 0);
       const clAnnualBalance = Math.max(0, Number(employee?.allowedCL ?? 12) + Number(employee?.carriedForwardLeaves || 0) - priorYearLeaves('CL'));
       const clLimit = Math.max(0, Math.min(Number(employee?.allowedLeavesPerMonth ?? 3), clAnnualBalance));
@@ -1787,7 +1789,7 @@ export function AttendanceSpreadsheetDialog({
 
   // Update Attendance in Individual Record (Single Employee)
   const handleUpdateSingleIndividualAttendance = async (empId: string): Promise<boolean> => {
-    if (!empId) return false;
+    if (!empId || !firestore || !currentUser) return false;
     const targetRow = calculatedRows.find((r) => r.employeeId === empId);
     if (!targetRow) return false;
 
@@ -1796,6 +1798,8 @@ export function AttendanceSpreadsheetDialog({
       const branchId = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
       const monthPrefix = `${year}-${month.toString().padStart(2, '0')}`;
 
+      const protectedSalary = (salaries || []).find(s => s.branchId === branchId && s.employeeId === empId && s.month === month && s.year === year && (s.isLocked || s.status !== 'draft'));
+      if (protectedSalary) throw new Error('Salary is locked or no longer a draft. Use the authorized correction workflow.');
       // 1. Build BiometricRecord[] for this employee for all days of the month
       const empBiometricRecords: BiometricRecord[] = [];
       for (let d = 1; d <= totalDays; d++) {
@@ -1807,8 +1811,8 @@ export function AttendanceSpreadsheetDialog({
           employeeId: targetRow.employeeId,
           name: targetRow.name,
           date: dateStr,
-          inTime: punchDetail.inTime || (st === 'P' || st === 'HD' ? '09:00' : '00:00'),
-          outTime: punchDetail.outTime || (st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00'),
+          ...(punchDetail.inTime ? { inTime: punchDetail.inTime } : {}),
+          ...(punchDetail.outTime ? { outTime: punchDetail.outTime } : {}),
           status: st,
           isHalfDay: st === 'HD',
           isOnDuty: st === 'OD',
@@ -1826,9 +1830,9 @@ export function AttendanceSpreadsheetDialog({
       // 2. Also update/create this employee's draft salary record in Firestore
       if (firestore && currentUser) {
         const existingSalary = (salaries || []).find(
-          (s) => s.employeeId === targetRow.employeeId && s.month === month && s.year === year
+          (s) => s.branchId === branchId && s.employeeId === targetRow.employeeId && s.month === month && s.year === year
         );
-        const sid = existingSalary ? existingSalary.id : uuidv4();
+        const sid = existingSalary ? existingSalary.id : `attendance-${encodeURIComponent(branchId)}-${encodeURIComponent(targetRow.employeeId)}-${year}-${month}`;
         const docRef = doc(firestore, 'salaries', sid);
 
         const salaryEarnings = targetRow.calculatedEarningsList.map((ce) => ({
@@ -1873,7 +1877,11 @@ export function AttendanceSpreadsheetDialog({
           description: `Individual attendance updated (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay)${targetRow.overrides ? ' [Overrides Active]' : ''}`,
         };
 
-        await setDoc(docRef, draftSalary, { merge: true });
+        await runTransaction(firestore, async tx => {
+          const latest = await tx.get(docRef);
+          if (latest.exists() && (latest.data().branchId !== branchId || latest.data().isLocked || latest.data().status !== 'draft')) throw new Error('Salary changed or is protected. Refresh and retry.');
+          tx.set(docRef, draftSalary, { merge: true });
+        });
       }
 
       manuallyUnlockedIdsRef.current.delete(targetRow.employeeId);
@@ -1945,21 +1953,21 @@ export function AttendanceSpreadsheetDialog({
       await saveBiometricData(biometricRecordsToSave);
 
       // 2. Batch commit Draft Salaries to Firestore `salaries`
-      const batch = writeBatch(firestore);
+      const pendingWrites: { ref: ReturnType<typeof doc>; data: Partial<Salary> }[] = [];
 
       let protectedSalaryCount = 0;
       calculatedRows.forEach((row) => {
         const existingSalary = (salaries || []).find(
-          (s) => s.employeeId === row.employeeId && s.month === month && s.year === year
+          (s) => s.branchId === branchId && s.employeeId === row.employeeId && s.month === month && s.year === year
         );
         // Attendance can still be refreshed, but a finalized/locked payroll period
         // must never be silently rewritten by a later biometric pull.
-        if (existingSalary && (existingSalary.status === 'approved' || existingSalary.isLocked)) {
+        if (existingSalary && (existingSalary.status !== 'draft' || existingSalary.isLocked)) {
           protectedSalaryCount += 1;
           return;
         }
 
-        const sid = existingSalary ? existingSalary.id : uuidv4();
+        const sid = existingSalary ? existingSalary.id : `attendance-${encodeURIComponent(branchId)}-${encodeURIComponent(row.employeeId)}-${year}-${month}`;
         const docRef = doc(firestore, 'salaries', sid);
 
         // Map calculated earnings & deductions to structured arrays
@@ -2004,13 +2012,19 @@ export function AttendanceSpreadsheetDialog({
           status: existingSalary?.status || 'draft',
           createdBy: existingSalary?.createdBy || currentUser.uid,
           isLocked: true,
-          description: `Updated directly from In-App Spreadsheet (EPF @ 24%, ${row.payableDays} payable days, ₹${row.netSalary.toLocaleString('en-IN')} net pay)${row.overrides ? ' [Component Overrides Applied]' : ''}`,
+          description: `Updated directly from In-App Spreadsheet ( ${row.payableDays} payable days, ₹${row.netSalary.toLocaleString('en-IN')} net pay)${row.overrides ? ' [Component Overrides Applied]' : ''}`,
         };
 
-        batch.set(docRef, draftSalary, { merge: true });
+        pendingWrites.push({ ref: docRef, data: draftSalary });
       });
 
-      await batch.commit();
+      await runTransaction(firestore, async tx => {
+        const snapshots = await Promise.all(pendingWrites.map(w => tx.get(w.ref)));
+        snapshots.forEach(snapshot => {
+          if (snapshot.exists() && (snapshot.data().branchId !== branchId || snapshot.data().isLocked || snapshot.data().status !== 'draft')) throw new Error('A salary changed or is protected. Refresh and retry.');
+        });
+        pendingWrites.forEach(w => tx.set(w.ref, w.data, { merge: true }));
+      });
 
       const nextLocked = new Set(lockedEmpIds);
       calculatedRows.forEach((r) => {
@@ -2046,7 +2060,8 @@ export function AttendanceSpreadsheetDialog({
             s.month === month &&
             s.year === year &&
             s.isLocked &&
-            s.status !== 'approved' &&
+            s.status === 'draft' &&
+            s.branchId === (branchRootId || currentUserProfile?.branchId || currentUser?.uid) &&
             (!targetEmployeeId || s.employeeId === targetEmployeeId)
         );
         if (targets.length > 0) {
