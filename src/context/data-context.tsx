@@ -3012,6 +3012,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const structure = structures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
     if ((assignment?.salaryStructureId || employee.salaryStructureId) && !structure) throw new Error('Salary structure is unavailable.');
     // Matrix LWP already includes half-day equivalents; do not deduct HD again.
+    const queueRequested = process.env.NEXT_PUBLIC_PAYROLL_BACKGROUND_ENABLED === 'true';
     const calculated = calculateSalaryForEmployee(employee, structure, { totalDays, cl, ml, lwp, breakDays: b, od: 0, hd: 0 }, structures, true, payrollDate);
     const { od: _od, hd: _hd, ...amounts } = calculated;
     const data: any = {
@@ -3027,7 +3028,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       employeeId: eid,
       totalDays,
       payableDays: totalDays - lwp - b,
-      isLocked: true,
+      isLocked: !queueRequested,
+      payrollQueueRequested: queueRequested,
       createdBy: user.uid,
       branchId: targetBranch
     };
