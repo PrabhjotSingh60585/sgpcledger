@@ -939,7 +939,11 @@ service cloud.firestore {
         (request.resource.data.status != 'approved' || resource.data.status == 'approved') &&
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isLocked']) ||
           (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked']) &&
-            request.resource.data.isLocked is bool));
+            request.resource.data.isLocked is bool) ||
+          (resource.data.status == 'draft' && request.resource.data.status == 'draft' &&
+            resource.data.get('isLocked', false) == false && request.resource.data.isLocked == true &&
+            request.resource.data.employeeId == resource.data.employeeId &&
+            request.resource.data.month == resource.data.month && request.resource.data.year == resource.data.year));
     }
 
     match /dispatch_letters/{id} {
