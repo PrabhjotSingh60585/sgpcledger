@@ -40,7 +40,7 @@ const receiptFormSchema = z.object({
   narration: z.string().optional(),
   items: z.array(z.object({
     headName: z.string(),
-    paidAmount: z.coerce.number(),
+    paidAmount: z.coerce.number().finite().nonnegative(),
   })),
 });
 
@@ -85,6 +85,10 @@ export function EditReceiptDialog({ receipt }: { receipt: StudentReceipt }) {
   async function onSubmit(data: FormValues) {
     setIsSubmitting(true);
     try {
+      if (receipt.isLocked) throw new Error('This receipt is locked. Use the approved correction workflow.');
+      if (data.items.length !== receipt.items.length || receipt.items.some((item, index) => !item.headId || item.headName !== data.items[index].headName)) {
+        throw new Error('Original fee-head allocations are required for a correction.');
+      }
       const totalAmount = data.items.reduce((sum, i) => sum + i.paidAmount, 0);
       
       const updates: Partial<StudentReceipt> = {
@@ -94,7 +98,7 @@ export function EditReceiptDialog({ receipt }: { receipt: StudentReceipt }) {
         transactionId: data.referenceNo,
         narration: data.narration,
         amount: totalAmount,
-        items: data.items as any,
+        items: receipt.items.map((item, index) => ({ ...item, paidAmount: data.items[index].paidAmount })),
       };
 
       await updateStudentReceipt(receipt.id, updates);

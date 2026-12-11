@@ -245,7 +245,7 @@ export function VehicleLogbookWorkspace({
       month: selectedMonth,
       entries,
       fuelExpenditure: monthFuel.reduce((s, f) => s + Number(f.totalCost || f.amount || 0), 0),
-      fuelPurchasedLitres: monthFuel.reduce((s, f) => s + Number(f.litres || f.quantity || 0), 0),
+      fuelPurchasedLitres: monthFuel.reduce((s, f) => s + Number(f.quantityLiters ?? f.litres ?? f.quantity ?? 0), 0),
       maintenanceExpenditure: monthMaint.reduce((s, m) => s + Number(m.cost || 0), 0),
     });
   }, [branchId, selectedVehicle, selectedMonth, entries, fuelLogs, maintenanceLogs]);
@@ -347,7 +347,7 @@ export function VehicleLogbookWorkspace({
         'Date,Vehicle,Litres,TotalCost,Odometer,Vendor',
         ...filteredFuelLogs.map(
           (f) =>
-            `${f.date || ''},"${vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || ''}",${f.litres || f.quantity || 0},${f.totalCost || f.amount || 0},${f.odometer || 0},"${f.vendorName || f.station || ''}"`
+            `${f.date || ''},"${vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || ''}",${f.quantityLiters ?? f.litres ?? f.quantity ?? 0},${f.totalCost || f.amount || 0},${f.odometer || 0},"${f.vendorName || f.station || ''}"`
         ),
       ];
     } else {
@@ -720,7 +720,7 @@ export function VehicleLogbookWorkspace({
                           {vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || f.vehicleId}
                         </TableCell>
                         <TableCell className="text-xs">{f.vendorName || f.station || '—'}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{f.litres || f.quantity || 0} L</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{f.quantityLiters ?? f.litres ?? f.quantity ?? 0} L</TableCell>
                         <TableCell className="text-right font-mono text-xs">{f.odometer || 0} km</TableCell>
                         <TableCell className="text-right font-mono text-xs font-semibold">
                           ₹{Number(f.totalCost || f.amount || 0).toLocaleString('en-IN')}

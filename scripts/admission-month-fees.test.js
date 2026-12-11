@@ -23,9 +23,23 @@ function loadTypeScriptModule(relativePath) {
 }
 
 const {
+  isRealizedFeeReceipt,
   calculateStudentFeeSummary,
   getAdmissionMonthBillingWindow,
 } = loadTypeScriptModule('src/lib/fee-calculation.ts');
+
+test('only realized collections reduce dues', () => {
+  assert.equal(isRealizedFeeReceipt({ amount: 100, mode: 'Cash' }), true);
+  assert.equal(isRealizedFeeReceipt({ amount: 100, mode: 'UPI', source: 'online_upi', onlinePaymentStatus: 'verified' }), true);
+  for (const receipt of [
+    { amount: 100, source: 'online_upi' },
+    { amount: 100, onlinePaymentStatus: 'pending_verification' },
+    { amount: 100, mode: 'Cheque', chequeStatus: 'Pending Clearance' },
+    { amount: 100, status: 'reversed' },
+    { amount: NaN, mode: 'Cash' },
+    { amount: -10, mode: 'Cash' },
+  ]) assert.equal(isRealizedFeeReceipt(receipt), false);
+});
 
 const student = (overrides = {}) => ({
   id: 'student-1',

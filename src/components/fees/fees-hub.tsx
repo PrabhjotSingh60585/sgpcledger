@@ -65,7 +65,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { StudentFeeLedger } from './student-fee-ledger';
-import { resolveStudentFeePosition } from '@/lib/fee-calculation';
+import { resolveStudentFeePosition, isRealizedFeeReceipt } from '@/lib/fee-calculation';
 import { AddStudentDialog } from './add-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { AddClassDialog } from './add-class-dialog';
@@ -170,6 +170,9 @@ export function FeesHub() {
     const [pendingOnlineCount, setPendingOnlineCount] = React.useState<number>(0);
     const [activeAction, setActiveAction] = React.useState<FeeActionTab>('collect');
     const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
+    const [feeStudentPage, setFeeStudentPage] = React.useState(0);
+    const [paymentSyncError, setPaymentSyncError] = React.useState<string | null>(null);
+    const [paymentSyncRetry, setPaymentSyncRetry] = React.useState(0);
     const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
     const [feeClassFilter, setFeeClassFilter] = React.useState('all');
     const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
@@ -280,17 +283,20 @@ export function FeesHub() {
             );
             const unsubscribe = onSnapshot(q, (snapshot) => {
                 setPendingOnlineCount(snapshot.size);
-            }, () => {});
+                setPaymentSyncError(null);
+            }, error => setPaymentSyncError(error.message || 'Payment synchronization failed.'));
             return () => unsubscribe();
-        } catch (_) {}
-    }, [db, branchId]);
+        } catch (error) {
+            setPaymentSyncError(error instanceof Error ? error.message : 'Payment synchronization failed.');
+        }
+    }, [db, branchId, paymentSyncRetry]);
 
     const selectedStudent = React.useMemo(() => 
         students?.find(s => s.id === selectedStudentId) || null, 
     [students, selectedStudentId]);
 
     const receipts = React.useMemo(
-        () => (studentReceipts || []).filter(r => isDateInSelectedFinancialYear(r.transactionDate)),
+        () => (studentReceipts || []).filter(isRealizedFeeReceipt).filter(r => isDateInSelectedFinancialYear(r.transactionDate)),
         [studentReceipts, isDateInSelectedFinancialYear]
     );
 
@@ -389,6 +395,7 @@ export function FeesHub() {
     const feeStudentResults = React.useMemo(() => {
         const queryText = feeStudentSearch.trim().toLowerCase();
         return (students || []).filter(student => {
+            if (!isAdmin && !isBranch && staffInChargeClassIds.size > 0 && !staffInChargeClassIds.has(student.classId)) return false;
             if (feeClassFilter !== 'all' && student.classId !== feeClassFilter) return false;
             if (queryText && ![student.name, student.admissionNo, student.fatherName, student.phoneNumber]
                 .some(value => String(value || '').toLowerCase().includes(queryText))) return false;
@@ -399,8 +406,11 @@ export function FeesHub() {
                 if (feeBalanceFilter === 'unpaid' && p.paid > 0) return false;
             }
             return true;
-        }).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 50);
-    }, [students, feeStudentSearch, feeClassFilter, feeBalanceFilter, receipts, classFees, feeStructures, feeDiscounts]);
+        }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    }, [students, feeStudentSearch, feeClassFilter, feeBalanceFilter, receipts, classFees, feeStructures, feeDiscounts, isAdmin, isBranch, staffInChargeClassIds]);
+
+    React.useEffect(() => { setFeeStudentPage(0); }, [feeStudentSearch, feeClassFilter, feeBalanceFilter]);
+    const currentFeeStudentPage = Math.min(feeStudentPage, Math.max(0, Math.ceil(feeStudentResults.length / 50) - 1));
 
     const handleActionTabChange = (value: string) => {
         setActiveAction(value as FeeActionTab);
@@ -438,7 +448,7 @@ export function FeesHub() {
         const hasClasses = Boolean(classFees && classFees.length > 0);
         const hasStructures = Boolean(feeStructures && feeStructures.length > 0);
         const hasMappedStudents = Boolean(students && students.some(s => s.feeStructureId || s.classId));
-        const hasOnlineGateway = Boolean(pendingOnlineCount >= 0); // Gateway configured/listening
+        // Pending payment counts do not establish gateway readiness.
         const hasReceipts = Boolean(studentReceipts && studentReceipts.length > 0);
 
         return [
@@ -472,8 +482,8 @@ export function FeesHub() {
             {
                 id: 'gateway',
                 title: 'Online Payment Channels',
-                description: 'COUPI sovereign zero-fee UPI and Razorpay instant gateway.',
-                done: true,
+                description: 'Gateway readiness is unverified. Review configuration and test connectivity; cash collection does not require a gateway.',
+                done: false,
                 actionLabel: 'Verify Gateway',
                 targetTab: 'verification',
                 targetSubtab: null
@@ -682,7 +692,7 @@ export function FeesHub() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Today's receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.todayCollected)}</p></CardContent></Card>
                 <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">This month's receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.thisMonthCollected)}</p></CardContent></Card>
-                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Pending online verification</p><p className="text-xl font-bold tabular-nums">{pendingOnlineCount}</p></CardContent></Card>
+                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Pending online verification</p><p className="text-xl font-bold tabular-nums">{paymentSyncError ? 'Unavailable' : pendingOnlineCount}</p>{paymentSyncError && <div role="alert"><p className="text-sm text-red-700">Payment synchronization failed: {paymentSyncError}</p><Button variant="outline" onClick={() => setPaymentSyncRetry(value => value + 1)}>Retry</Button></div>}</CardContent></Card>
             </div>
             </TabsContent>
 
@@ -930,10 +940,11 @@ export function FeesHub() {
                                 <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
                                 <SelectContent><SelectItem value="all">All balances</SelectItem><SelectItem value="due">Balance due</SelectItem><SelectItem value="paid">Fully paid</SelectItem><SelectItem value="unpaid">No payment</SelectItem></SelectContent>
                             </Select>
-                            <span className="self-center text-xs text-slate-500">Showing {feeStudentResults.length} students (maximum 50)</span>
+                            <span className="self-center text-xs text-slate-500">Page {currentFeeStudentPage + 1} of {Math.max(1, Math.ceil(feeStudentResults.length / 50))} · {feeStudentResults.length} students</span>
                         </div>
+                        <div className="flex gap-2 mt-3"><Button variant="outline" disabled={currentFeeStudentPage === 0} onClick={() => setFeeStudentPage(currentFeeStudentPage - 1)}>Previous</Button><Button variant="outline" disabled={(currentFeeStudentPage + 1) * 50 >= feeStudentResults.length} onClick={() => setFeeStudentPage(currentFeeStudentPage + 1)}>Next</Button></div>
                         <div className="mt-6 divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden shadow-xs">
-                            {feeStudentResults.length > 0 ? feeStudentResults.map(student => {
+                            {feeStudentResults.length > 0 ? feeStudentResults.slice(currentFeeStudentPage * 50, (currentFeeStudentPage + 1) * 50).map(student => {
                                 const className = classFees?.find(classFee => classFee.id === student.classId)?.name;
                                 const position = resolveStudentFeePosition({ student, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: 12 });
                                 return (

@@ -2,6 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import type { ParsedBankAlert } from './gmail-types';
 import { hashTransactionKey } from './gmail-crypto';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
+import { validateFeeAllocations } from '@/lib/payments/fee-allocation-validation';
 
 export async function confirmGmailBankPayment(db: Firestore, params: { alertId: string; branchId: string; reviewedBy: string }) {
   const alertRef = db.collection('bank_email_transactions').doc(params.alertId);
@@ -39,9 +40,6 @@ export async function confirmGmailBankPayment(db: Firestore, params: { alertId: 
   const receiptRef = db.collection('student_receipts').doc('gmail_bank_' + hashTransactionKey([params.branchId, paymentId]));
   const observationRef = db.collection('bank_credit_observations').doc('gmail_' + hashTransactionKey([params.branchId, alert.referenceNo]));
   const auditRef = db.collection('audit_logs').doc();
-  const feeHeads = Array.isArray(payment.feeHeads) && payment.feeHeads.length ? payment.feeHeads : [{
-    headId: 'tuition-fee', headName: 'Online Fee Payment (Bank Email Reviewed)', dueAmount: alert.amount, paidAmount: alert.amount,
-  }];
 
   const result = await db.runTransaction(async tx => {
     const [currentPaymentSnap, currentAlertSnap, currentReceiptSnap, observationSnap] = await Promise.all([
@@ -50,6 +48,10 @@ export async function confirmGmailBankPayment(db: Firestore, params: { alertId: 
     if (!currentPaymentSnap.exists || !currentAlertSnap.exists) throw new Error('Payment or bank alert disappeared during confirmation.');
     const currentPayment = currentPaymentSnap.data() || {};
     const currentAlert = currentAlertSnap.data() || {};
+    const feeHeads = validateFeeAllocations(currentPayment.feeHeads, alert.amount);
+    if (currentAlert.isSimulated || currentAlert.transactionType !== 'CREDIT') {
+      throw new Error('Only an actual incoming bank credit can be confirmed.');
+    }
     if (currentAlert.branchId !== params.branchId || currentAlert.paymentMatchStatus !== 'EXACT_UTR_AMOUNT_MATCH' ||
         currentAlert.matchedPaymentId !== paymentId || currentAlert.referenceNo !== alert.referenceNo ||
         Math.round(Number(currentAlert.amount || 0) * 100) !== Math.round(alert.amount * 100)) {
@@ -61,7 +63,7 @@ export async function confirmGmailBankPayment(db: Firestore, params: { alertId: 
       throw new Error('Payment session changed during confirmation.');
     }
     if (String(currentPayment.status || '').toLowerCase() === 'verified' && currentPayment.receiptId) {
-      return { receiptId: String(currentPayment.receiptId), receiptNo: String(currentPayment.receiptNo || receiptNo), alreadyVerified: true };
+      return { receiptId: String(currentPayment.receiptId), receiptNo: String(currentPayment.receiptNo || receiptNo), alreadyVerified: true, feeHeads };
     }
     if (String(currentPayment.status || '').toLowerCase() !== 'pending') throw new Error('Payment is no longer pending.');
     if (observationSnap.exists) {
@@ -107,7 +109,7 @@ export async function confirmGmailBankPayment(db: Firestore, params: { alertId: 
     tx.set(paymentRef, { status: 'verified', utrNumber: alert.referenceNo, verifiedBy: params.reviewedBy, verifiedAt: now, receiptId: receiptRef.id, receiptNo, updatedAt: now }, { merge: true });
     tx.set(alertRef, { reconciliationStatus: 'VERIFIED', status: 'VERIFIED', paymentMatchStatus: 'ALREADY_VERIFIED', requiresAccountantApproval: false, approvedBy: params.reviewedBy, approvedAt: now, matchedVoucherId: receiptRef.id, matchedVoucherType: 'Student Fee Receipt', updatedAt: now }, { merge: true });
     tx.create(auditRef, { action: 'BANK_EMAIL_PAYMENT_CONFIRMED', module: 'bank_reconciliation', recordId: alert.id, paymentId, receiptId: receiptRef.id, receiptNo, branchId: params.branchId, actor: params.reviewedBy, sourceEmailMessageId: alert.originalEmailReference?.messageId || '', bankReference: alert.referenceNo, amount: alert.amount, createdAt: now });
-    return { receiptId: receiptRef.id, receiptNo, alreadyVerified: false };
+    return { receiptId: receiptRef.id, receiptNo, alreadyVerified: false, feeHeads };
   });
 
   // Idempotent accounting finalization runs on retries too, so a crash after
@@ -115,7 +117,7 @@ export async function confirmGmailBankPayment(db: Firestore, params: { alertId: 
   const accounting = await recordVerifiedFeeAccountingEvent(db, {
     provider: String(payment.gateway || 'sgpc_bank_email'), paymentId, receiptId: result.receiptId, receiptNo: result.receiptNo,
     branchId: params.branchId, studentId: String(payment.studentId || ''), amount: alert.amount,
-    accountingDate: (alert.transactionDate || alert.date || now.slice(0, 10)).slice(0, 10), items: feeHeads,
+    accountingDate: (alert.transactionDate || alert.date || now.slice(0, 10)).slice(0, 10), items: result.feeHeads,
     narration: 'Accountant-confirmed bank email credit ' + alert.referenceNo,
   });
   const accountingStatus = accounting.status;

@@ -126,14 +126,25 @@ export type ClassFeeAccountingSummary = {
 
 /**
  * Filter receipts that count toward official paid totals.
- * Cancelled and rejected receipts are strictly excluded.
+ * Only realized collections reduce dues; pending instruments remain in receipt history.
  */
 export function isCountableReceipt(receipt: StudentReceipt): boolean {
   if (!receipt) return false;
-  const statusStr = String(receipt.status || '').toLowerCase();
-  if (statusStr === 'cancelled' || statusStr === 'rejected') return false;
-  const onlineStatusStr = String(receipt.onlinePaymentStatus || '').toLowerCase();
-  if (onlineStatusStr === 'cancelled' || onlineStatusStr === 'rejected') return false;
+  const status = String(receipt.status || '').trim().toLowerCase();
+  const onlineStatus = String(receipt.onlinePaymentStatus || '').trim().toLowerCase();
+  return !['cancelled', 'rejected'].includes(status) && !['cancelled', 'rejected'].includes(onlineStatus);
+}
+
+/** Financial realization is distinct from retaining a record in audit registers. */
+export function isRealizedFeeReceipt(receipt: StudentReceipt): boolean {
+  if (!receipt) return false;
+  const statusStr = String(receipt.status || '').trim().toLowerCase();
+  if (['pending', 'cancelled', 'rejected', 'failed', 'expired', 'deleted', 'void', 'reversed', 'refunded'].includes(statusStr)) return false;
+  const onlineStatusStr = String(receipt.onlinePaymentStatus || '').trim().toLowerCase();
+  if (onlineStatusStr && onlineStatusStr !== 'verified') return false;
+  if (['online_upi', 'parent_portal'].includes(String(receipt.source || '').toLowerCase()) && onlineStatusStr !== 'verified') return false;
+  if (String(receipt.mode || '').toLowerCase() === 'cheque' && String(receipt.chequeStatus || '').toLowerCase() !== 'cleared') return false;
+  if (!Number.isFinite(receipt.amount) || receipt.amount <= 0) return false;
   return true;
 }
 
@@ -207,12 +218,11 @@ export function calculateStudentFeeSummary({
         new Date(a.receivedOn || a.transactionDate || 0).getTime()
     );
 
-  const activeReceipts = myReceipts.filter(isCountableReceipt);
-  const pendingReceipts = activeReceipts.filter(
+  const activeReceipts = myReceipts.filter(isRealizedFeeReceipt);
+  const pendingReceipts = myReceipts.filter(
     (r) =>
       r.onlinePaymentStatus === 'pending_verification' ||
-      r.source === 'online_upi' ||
-      r.source === 'parent_portal'
+      (String(r.mode || '').toLowerCase() === 'cheque' && String(r.chequeStatus || '').toLowerCase() === 'pending clearance')
   );
 
   // 2. Index payments by fee head name

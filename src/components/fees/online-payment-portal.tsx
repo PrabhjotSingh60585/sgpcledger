@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useAuth, useFirestore } from '@/firebase/provider';
-import { doc, setDoc, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, updateDoc, runTransaction } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import {
   ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, History, ArrowRight, Zap
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
+import { validateFeeAllocations } from '@/lib/payments/fee-allocation-validation';
 import type { PosDevice } from '@/lib/pos-types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
@@ -430,56 +431,37 @@ export function OnlinePaymentPortal({
     if (!db) return;
     setUpdatingId(paymentId);
     try {
+      if (status === 'verified' && !payment.receiptId) {
+        throw new Error('Link a receipt with valid fee-head allocations before verifying this payment.');
+      }
       const verifier = currentUserProfile?.displayName || currentUserProfile?.email || 'Branch Officer';
       const now = new Date().toISOString();
 
-      // 1. Update online_fee_payments document
-      await updateDoc(doc(db, 'online_fee_payments', paymentId), {
-        status,
-        verifiedBy: verifier,
-        verifiedAt: now,
+      await runTransaction(db, async transaction => {
+        const paymentRef = doc(db, 'online_fee_payments', paymentId);
+        const snapshot = await transaction.get(paymentRef);
+        if (!snapshot.exists()) throw new Error('Payment no longer exists.');
+        const live = snapshot.data();
+        if (live.status === status) return;
+        if (live.status !== 'pending') throw new Error('Only pending payments can be verified or rejected.');
+        if (!live.receiptId && status === 'verified') throw new Error('Link an allocated receipt before verification.');
+        const receiptRef = live.receiptId ? doc(db, 'student_receipts', live.receiptId) : null;
+        const receiptSnapshot = receiptRef ? await transaction.get(receiptRef) : null;
+        if (receiptRef) {
+          if (!receiptSnapshot?.exists()) throw new Error('Linked receipt was not found.');
+          const receipt = receiptSnapshot.data();
+          if (receipt.isLocked) throw new Error('Receipt is locked. Use the approved correction workflow.');
+          if (receipt.branchId !== live.branchId || receipt.studentId !== live.studentId) throw new Error('Receipt and payment scope do not match.');
+          if (status === 'verified') {
+            validateFeeAllocations(receipt.items, live.amount);
+            if (!Number.isFinite(receipt.amount) || Math.round(receipt.amount * 100) !== Math.round(live.amount * 100)) throw new Error('Receipt and payment totals do not match.');
+          }
+        }
+        transaction.update(paymentRef, { status, verifiedBy: verifier, verifiedAt: now });
+        if (receiptRef) transaction.update(receiptRef, status === 'verified'
+          ? { onlinePaymentStatus: 'verified', chequeStatus: 'Cleared', authorizedBy: verifier }
+          : { onlinePaymentStatus: 'rejected', rejectionRecordedAt: now, rejectionRecordedBy: verifier });
       });
-
-      // 2. Synchronize with student_receipts
-      if (status === 'verified') {
-        if (payment.receiptId) {
-          await updateDoc(doc(db, 'student_receipts', payment.receiptId), {
-            onlinePaymentStatus: 'verified',
-            chequeStatus: 'Cleared',
-            authorizedBy: verifier,
-          });
-        } else {
-          const newReceiptRef = doc(collection(db, 'student_receipts'));
-          await setDoc(newReceiptRef, {
-            id: newReceiptRef.id,
-            studentId: payment.studentId,
-            branchId: payment.branchId,
-            receiptNo: `UPI-${(payment.utrNumber || 'REC').slice(-6)}`,
-            amount: payment.amount,
-            balanceAmount: 0,
-            mode: 'UPI',
-            receivedOn: now,
-            transactionDate: now,
-            period: payment.period || 'Current Cycle',
-            items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: payment.amount, paidAmount: payment.amount }],
-            transactionId: payment.utrNumber,
-            narration: `Verified Online UPI Payment — UTR: ${payment.utrNumber}, Payer: ${payment.payerName} (${payment.payerPhone})`,
-            source: 'online_upi',
-            utrNumber: payment.utrNumber,
-            onlinePaymentStatus: 'verified',
-            authorizedBy: verifier,
-          });
-          await updateDoc(doc(db, 'online_fee_payments', paymentId), { receiptId: newReceiptRef.id });
-        }
-      } else if (status === 'rejected') {
-        if (payment.receiptId) {
-          await updateDoc(doc(db, 'student_receipts', payment.receiptId), {
-            onlinePaymentStatus: 'rejected',
-            rejectionRecordedAt: now,
-            rejectionRecordedBy: verifier,
-          });
-        }
-      }
 
       toast({
         title: status === 'verified' ? '✅ Payment Verified & Ledger Updated' : '❌ Payment Rejected',
@@ -488,7 +470,7 @@ export function OnlinePaymentPortal({
       await loadPayments();
     } catch (err: any) {
       console.error('Update payment error:', err);
-      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update payment status.' });
+      toast({ variant: 'destructive', title: 'Update Failed', description: err.message || 'Could not update payment status.' });
     } finally {
       setUpdatingId(null);
     }
