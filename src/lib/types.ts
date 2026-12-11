@@ -701,6 +701,7 @@ export type SalaryStructure = {
   id: string;
   userId: string;
   branchId: string;
+  revision?: number;
   name: string;
   paymentMode: 'Fully SGPC Paid' | 'Grant-in-Aid' | 'Bill Mukta';
   predefinedGovernmentShare?: number;

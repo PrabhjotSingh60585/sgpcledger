@@ -68,6 +68,38 @@ function testFirestoreRules() {
       `Financial reads for ${collectionName} must enforce two-factor verification`);
   }
 
+  const salaryStructureRules = content.match(/match\s+\/salary_structures\/\{[^}]+\}\s*\{([\s\S]*?)\r?\n\s*\}/);
+  assert.ok(salaryStructureRules, 'Missing salary structure Firestore rules');
+  assert.match(salaryStructureRules[1], /allow create: if canManageSalaryStructure\(request\.resource\.data\.branchId\)/,
+    'Salary structure creation must enforce salary-configuration authorization');
+  assert.match(salaryStructureRules[1], /allow update: if resource\.data\.branchId == request\.resource\.data\.branchId/,
+    'Salary structure updates must not move records across branches');
+  assert.match(salaryStructureRules[1], /request\.resource\.data\.get\('revision', 1\) == resource\.data\.get\('revision', 0\) \+ 1/,
+    'Salary structure updates must atomically advance the revision');
+  assert.match(salaryStructureRules[1], /allow update: if[\s\S]*canUpdateSalaryStructure\(resource\.data\.branchId\)/,
+    'Salary structure updates must enforce lock state and role authorization');
+  assert.match(salaryStructureRules[1], /allow delete: if canDeleteSalaryStructure\(resource\.data\.branchId\)/,
+    'Salary structure deletion must enforce salary-configuration authorization');
+
+  const salaryStructurePermission = content.match(/function\s+canManageSalaryStructure\s*\([^)]*\)\s*\{([\s\S]*?)\r?\n\s*\}/);
+  assert.ok(salaryStructurePermission, 'Missing salary configuration authorization helper');
+  assert.match(salaryStructurePermission[1], /hasCompletedTwoFactor\(\)/,
+    'Salary structure mutations must enforce configured two-factor verification');
+  assert.match(salaryStructurePermission[1], /canManageSalaryConfig/,
+    'Salary structure authorization must honor the salary configuration duty');
+  assert.match(salaryStructurePermission[1], /!isSuperAdmin\(\)/,
+    'Super Admin must not bypass operational salary configuration permissions');
+  const salaryStructureUpdatePermission = content.match(/function\s+canUpdateSalaryStructure\s*\([^)]*\)\s*\{([\s\S]*?)\r?\n\s*\}/);
+  assert.ok(salaryStructureUpdatePermission, 'Missing salary structure update authorization helper');
+  assert.match(salaryStructureUpdatePermission[1], /isLocked/,
+    'Locked salary structures must not accept normal updates');
+  assert.match(salaryStructureUpdatePermission[1], /isAdmin\(\)/,
+    'Only Admin may change salary structure lock state');
+  const salaryStructureDeletePermission = content.match(/function\s+canDeleteSalaryStructure\s*\([^)]*\)\s*\{([\s\S]*?)\r?\n\s*\}/);
+  assert.ok(salaryStructureDeletePermission, 'Missing salary structure delete authorization helper');
+  assert.match(salaryStructureDeletePermission[1], /isLocked/,
+    'Locked salary structures must not be deleted');
+
   // 5. Balanced brackets and braces syntax check
   let braceCount = 0;
   for (let i = 0; i < content.length; i++) {

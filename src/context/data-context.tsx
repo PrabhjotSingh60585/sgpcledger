@@ -275,7 +275,7 @@ interface DataContextType {
   clearBiometricData: () => void;
   updateHolidays: (holidays: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => Promise<void>;
   addSalaryStructure: (structureData: Omit<SalaryStructure, 'id' | 'branchId'>) => Promise<void>;
-  updateSalaryStructure: (id: string, structureData: Partial<Omit<SalaryStructure, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  updateSalaryStructure: (id: string, structureData: Partial<Omit<SalaryStructure, 'id' | 'userId' | 'branchId'>>, expectedRevision?: number) => Promise<void>;
   deleteSalaryStructure: (id: string) => Promise<void>;
   lockAllSalaryStructures: () => Promise<void>;
   unlockAllSalaryStructures: () => Promise<void>;
@@ -3083,11 +3083,79 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
   }, [db, branchRootId, user, holidays]);
 
-  const addSalaryStructure = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'salary_structures', id), { ...sanitizeUpdate(d), id, branchId: branchRootId, userId: user.uid }); } }, [user, db, branchRootId, sanitizeUpdate]);
-  const updateSalaryStructure = React.useCallback(async (id: string, d: any) => { if (db) await updateDoc(doc(db, 'salary_structures', id), sanitizeUpdate(d)); }, [db, sanitizeUpdate]);
-  const deleteSalaryStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salary_structures', id)); }, [db]);
-  const lockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: true })); await batch.commit(); } }, [db, salaryStructures]);
-  const unlockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: false })); await batch.commit(); } }, [db, salaryStructures]);
+  const addSalaryStructure = React.useCallback(async (d: Omit<SalaryStructure, 'id' | 'branchId'>) => {
+    if (!user || !db || !branchRootId) {
+      throw new Error('Salary structures require an authenticated user and active branch.');
+    }
+
+    const id = uuidv4();
+    await setDoc(doc(db, 'salary_structures', id), {
+      ...sanitizeUpdate(d),
+      id,
+      branchId: branchRootId,
+      userId: user.uid,
+      revision: 1,
+    });
+  }, [user, db, branchRootId, sanitizeUpdate]);
+  const updateSalaryStructure = React.useCallback(async (
+    id: string,
+    d: Partial<Omit<SalaryStructure, 'id' | 'userId' | 'branchId'>>,
+    expectedRevision?: number
+  ) => {
+    if (!db) {
+      throw new Error('Firestore is unavailable; the salary structure was not updated.');
+    }
+
+    const structureRef = doc(db, 'salary_structures', id);
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(structureRef);
+      if (!snapshot.exists()) {
+        throw new Error('Salary structure no longer exists.');
+      }
+
+      const data = snapshot.data();
+      const currentRevision = data.revision === undefined ? 0 : data.revision;
+      if (typeof currentRevision !== 'number' || !Number.isSafeInteger(currentRevision) || currentRevision < 0) {
+        throw new Error('Salary structure revision is invalid; contact an administrator.');
+      }
+      if (expectedRevision !== undefined && currentRevision !== expectedRevision) {
+        throw new Error('This salary structure changed since it was opened. Reload it and reapply your changes.');
+      }
+
+      transaction.update(structureRef, {
+        ...sanitizeUpdate(d),
+        revision: currentRevision + 1,
+      });
+    });
+  }, [db, sanitizeUpdate]);
+  const deleteSalaryStructure = React.useCallback(async (id: string) => {
+    if (!db) {
+      throw new Error('Firestore is unavailable; the salary structure was not deleted.');
+    }
+    await deleteDoc(doc(db, 'salary_structures', id));
+  }, [db]);
+  const lockAllSalaryStructures = React.useCallback(async () => {
+    if (!db || !salaryStructures) {
+      throw new Error('Salary structures are unavailable; lock status was not changed.');
+    }
+    const batch = writeBatch(db);
+    salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), {
+      isLocked: true,
+      revision: (s.revision ?? 0) + 1,
+    }));
+    await batch.commit();
+  }, [db, salaryStructures]);
+  const unlockAllSalaryStructures = React.useCallback(async () => {
+    if (!db || !salaryStructures) {
+      throw new Error('Salary structures are unavailable; lock status was not changed.');
+    }
+    const batch = writeBatch(db);
+    salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), {
+      isLocked: false,
+      revision: (s.revision ?? 0) + 1,
+    }));
+    await batch.commit();
+  }, [db, salaryStructures]);
   const applyStructureToEmployees = React.useCallback(async (sid: string | null, eids: string[], effectiveDate?: string, endDate?: string, advanced = false) => {
     if (db) {
       const batch = writeBatch(db);

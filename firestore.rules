@@ -185,6 +185,38 @@ service cloud.firestore {
       return canAccessBranch(branchId);
     }
 
+    function canManageSalaryStructure(branchId) {
+      return isActiveUser() &&
+        hasCompletedTwoFactor() &&
+        !isSuperAdmin() &&
+        canAccessBranch(branchId) &&
+        currentProfile().data.get('assignedDuties', {}).get('canManageSalaryConfig', null) != false &&
+        (
+          isAdmin() ||
+          isPrincipal() ||
+          isBranchOwnerForBranch(branchId) ||
+          currentProfile().data.get('assignedDuties', {}).get('canManageSalaryConfig', false) == true
+        );
+    }
+
+    function canUpdateSalaryStructure(branchId) {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      return canManageSalaryStructure(branchId) &&
+        (
+          resource.data.get('isLocked', false) != true ||
+          (
+            isAdmin() &&
+            changedKeys.hasOnly(['isLocked', 'revision'])
+          )
+        ) &&
+        (!changedKeys.hasAny(['isLocked']) || isAdmin());
+    }
+
+    function canDeleteSalaryStructure(branchId) {
+      return canManageSalaryStructure(branchId) &&
+        resource.data.get('isLocked', false) != true;
+    }
+
     // Super Admin may retain system-level data access, but cannot bypass operational
     // workflow records or the Admin-owned permission settings through a wildcard grant.
     match /{collection}/{document=**} {
@@ -1010,7 +1042,12 @@ service cloud.firestore {
 
     match /salary_structures/{id} {
       allow read: if canReadBranch(resource.data.branchId);
-      allow write: if belongsToBranch(request.resource.data.branchId);
+      allow create: if canManageSalaryStructure(request.resource.data.branchId) &&
+        request.resource.data.get('revision', 1) == 1;
+      allow update: if resource.data.branchId == request.resource.data.branchId &&
+        request.resource.data.get('revision', 1) == resource.data.get('revision', 0) + 1 &&
+        canUpdateSalaryStructure(resource.data.branchId);
+      allow delete: if canDeleteSalaryStructure(resource.data.branchId);
     }
 
     match /employee_groups/{id} {

@@ -29,7 +29,7 @@ import {
     FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { ALL_CONTRACT_TYPES, type SalaryStructure, type EarningComponent, type DeductionComponent, type ContractType, type SalaryCeilingRule } from '@/lib/types';
+import { type SalaryStructure, type EarningComponent, type DeductionComponent, type ContractType, type SalaryCeilingRule } from '@/lib/types';
 import { getUnifiedContractTypes } from '@/lib/designations-and-contracts';
 import { DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES } from '@/lib/salary-increment-policy';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -51,6 +51,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
+import { hasPermission } from '@/lib/permission-presets';
 
 const earningComponentSchema = z.object({
     id: z.string(),
@@ -100,6 +101,12 @@ const structureFormSchema = z.object({
 
 type StructureFormValues = z.infer<typeof structureFormSchema>;
 
+type CeilingRulesPath = `earnings.${number}.ceilingRules` | `deductions.${number}.ceilingRules`;
+
+function getErrorMessage(error: unknown, fallback: string) {
+    return error instanceof Error ? error.message : fallback;
+}
+
 const defaultEarnings: EarningComponent[] = [
     { id: uuidv4(), name: 'Employer EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true, hasCeiling: true, ceilingCap: 15000 },
     { id: uuidv4(), name: 'Employer ESI', isCustom: false, calculationType: 'Percentage', value: 4, isAttendanceBased: true, hasCeiling: true, ceilingCap: 21000 },
@@ -117,7 +124,7 @@ const defaultDeductions: DeductionComponent[] = [
     { id: uuidv4(), name: 'TDS', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
 ];
 
-function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { initialValues?: Partial<SalaryStructure>, onSubmit: (data: StructureFormValues) => void, onCancel: () => void, submitText: string }) {
+function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { initialValues?: Partial<SalaryStructure>, onSubmit: (data: StructureFormValues) => Promise<void>, onCancel: () => void, submitText: string }) {
     const form = useForm<StructureFormValues>({
         resolver: zodResolver(structureFormSchema),
         defaultValues: {
@@ -131,7 +138,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
             applyMaxSgpcShareToAll: initialValues?.applyMaxSgpcShareToAll ?? false,
             enableContractTypeIncrements: initialValues?.enableContractTypeIncrements ?? true,
             eligibleContractTypesForIncrement: initialValues?.eligibleContractTypesForIncrement ?? DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES,
-            contractTypeIncrementRules: (initialValues?.contractTypeIncrementRules as any) ?? {},
+            contractTypeIncrementRules: initialValues?.contractTypeIncrementRules ?? {},
             earnings: initialValues?.earnings || defaultEarnings,
             deductions: initialValues?.deductions || defaultDeductions,
         },
@@ -147,9 +154,9 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
     const eligibleContractTypes = (form.watch('eligibleContractTypesForIncrement') || []) as ContractType[];
 
     const renderCeilingRules = (componentType: 'earnings' | 'deductions', index: number) => {
-        const path = `${componentType}.${index}.ceilingRules` as any;
-        const rules = (form.watch(path) || []) as SalaryCeilingRule[];
-        const setRules = (nextRules: SalaryCeilingRule[]) => form.setValue(path, nextRules as any, { shouldDirty: true });
+        const path: CeilingRulesPath = `${componentType}.${index}.ceilingRules`;
+        const rules = form.watch(path) || [];
+        const setRules = (nextRules: SalaryCeilingRule[]) => form.setValue(path, nextRules, { shouldDirty: true });
 
         return (
             <div className="col-span-2 md:col-span-5 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-3 space-y-2">
@@ -469,7 +476,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
 
                 <DialogFooter>
                     <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
-                    <Button type="submit">{submitText}</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>{submitText}</Button>
                 </DialogFooter>
             </form>
         </Form>
@@ -479,18 +486,22 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
 function AddStructureDialog() {
     const { user } = useUser();
     const { toast } = useToast();
-    const { addSalaryStructure, isSuperAdmin, currentUserRole } = useData();
-    const canLockStructures = isSuperAdmin || currentUserRole === 'admin';
+    const { addSalaryStructure } = useData();
     const [open, setOpen] = React.useState(false);
+    const submissionInProgress = React.useRef(false);
 
     async function onSubmit(data: StructureFormValues) {
-        if (!user) return;
+        if (submissionInProgress.current) return;
+        submissionInProgress.current = true;
         try {
-            await addSalaryStructure({ ...data, userId: user.uid } as any);
+            if (!user) throw new Error('You must be signed in to create a salary structure.');
+            await addSalaryStructure({ ...data, userId: user.uid });
             toast({ title: 'Success', description: 'New salary structure has been created.' });
             setOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to create salary structure.') });
+        } finally {
+            submissionInProgress.current = false;
         }
     }
 
@@ -517,16 +528,21 @@ function AddStructureDialog() {
 
 function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
     const { toast } = useToast();
-    const { updateSalaryStructure, isSuperAdmin, currentUserRole } = useData();
+    const { updateSalaryStructure } = useData();
     const [open, setOpen] = React.useState(false);
+    const submissionInProgress = React.useRef(false);
 
     async function onSubmit(data: StructureFormValues) {
+        if (submissionInProgress.current) return;
+        submissionInProgress.current = true;
         try {
-            await updateSalaryStructure(structure.id, data as any);
+            await updateSalaryStructure(structure.id, data, structure.revision ?? 0);
             toast({ title: 'Success', description: 'Salary structure has been updated.' });
             setOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to update salary structure.') });
+        } finally {
+            submissionInProgress.current = false;
         }
     }
 
@@ -540,7 +556,7 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
             <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Edit Salary Structure</DialogTitle>
-                    <DialogDescription>Update the rules for the "{structure.name}" structure.</DialogDescription>
+                    <DialogDescription>Update the rules for the &quot;{structure.name}&quot; structure.</DialogDescription>
                 </DialogHeader>
                 <StructureForm initialValues={structure} onSubmit={onSubmit} onCancel={() => setOpen(false)} submitText="Save Changes" />
             </DialogContent>
@@ -549,25 +565,77 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 }
 
 export default function SalaryStructuresTab() {
-    const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin, currentUserRole } = useData();
+    const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin, isExecutive, currentUserRole, currentUserProfile } = useData();
     const { toast } = useToast();
-    const canLockStructures = isSuperAdmin || currentUserRole === 'admin';
+    const canManageStructures = !isSuperAdmin && !isExecutive &&
+        hasPermission('canManageSalaryConfig', currentUserRole, currentUserProfile?.assignedDuties);
+    const canLockStructures = currentUserRole === 'admin' && canManageStructures;
+    const [pendingStructureIds, setPendingStructureIds] = React.useState<ReadonlySet<string>>(() => new Set());
+    const pendingStructureIdsRef = React.useRef(new Set<string>());
+    const [isUpdatingAll, setIsUpdatingAll] = React.useState(false);
+    const updateAllInProgress = React.useRef(false);
 
     const handleToggleActive = async (structureId: string, isActive: boolean) => {
+        if (pendingStructureIdsRef.current.has(structureId)) return;
+        pendingStructureIdsRef.current.add(structureId);
+        setPendingStructureIds(new Set(pendingStructureIdsRef.current));
         try {
             await updateSalaryStructure(structureId, { isActive });
             toast({ title: 'Success', description: `Structure has been ${isActive ? 'enabled' : 'disabled'}.` });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to update status.' });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to update status.') });
+        } finally {
+            pendingStructureIdsRef.current.delete(structureId);
+            setPendingStructureIds(new Set(pendingStructureIdsRef.current));
         }
     };
 
     const handleLock = async (structureId: string, lock: boolean) => {
+        if (pendingStructureIdsRef.current.has(structureId)) return;
+        pendingStructureIdsRef.current.add(structureId);
+        setPendingStructureIds(new Set(pendingStructureIdsRef.current));
         try {
             await updateSalaryStructure(structureId, { isLocked: lock });
             toast({ title: 'Success', description: `Structure has been ${lock ? 'locked' : 'unlocked'}.` });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to update lock status.' });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to update lock status.') });
+        } finally {
+            pendingStructureIdsRef.current.delete(structureId);
+            setPendingStructureIds(new Set(pendingStructureIdsRef.current));
+        }
+    };
+
+    const handleDelete = async (structureId: string) => {
+        if (pendingStructureIdsRef.current.has(structureId)) return;
+        pendingStructureIdsRef.current.add(structureId);
+        setPendingStructureIds(new Set(pendingStructureIdsRef.current));
+        try {
+            await deleteSalaryStructure(structureId);
+            toast({ title: 'Success', description: 'Salary structure has been deleted.' });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to delete salary structure.') });
+        } finally {
+            pendingStructureIdsRef.current.delete(structureId);
+            setPendingStructureIds(new Set(pendingStructureIdsRef.current));
+        }
+    };
+
+    const handleToggleAll = async (lock: boolean) => {
+        if (updateAllInProgress.current) return;
+        updateAllInProgress.current = true;
+        setIsUpdatingAll(true);
+        try {
+            if (lock) {
+                await lockAllSalaryStructures();
+            } else {
+                await unlockAllSalaryStructures();
+            }
+            toast({ title: 'Success', description: lock ? 'All salary structures have been locked.' : 'All salary structures have been unlocked.' });
+        } catch (error: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: getErrorMessage(error, 'Failed to update salary structure locks.') });
+        } finally {
+            updateAllInProgress.current = false;
+            setIsUpdatingAll(false);
         }
     };
 
@@ -579,17 +647,17 @@ export default function SalaryStructuresTab() {
                     <div>
                         <CardTitle>Salary Structures</CardTitle>
                         <CardDescription>
-                            Create and manage templates for salary calculation. Inactive structures won't appear in processing forms.
+                            Create and manage templates for salary calculation. Inactive structures will not appear in processing forms.
                         </CardDescription>
                     </div>
                     <div className='flex items-center gap-2 mt-4 sm:mt-0'>
                         {canLockStructures && (
                             <>
-                                <Button size="sm" variant="destructive" onClick={lockAllSalaryStructures}><Lock className="mr-2 h-4 w-4" /> Lock All</Button>
-                                <Button size="sm" variant="outline" onClick={unlockAllSalaryStructures}><Unlock className="mr-2 h-4 w-4" /> Unlock All</Button>
+                                <Button size="sm" variant="destructive" onClick={() => handleToggleAll(true)} disabled={isUpdatingAll}><Lock className="mr-2 h-4 w-4" /> Lock All</Button>
+                                <Button size="sm" variant="outline" onClick={() => handleToggleAll(false)} disabled={isUpdatingAll}><Unlock className="mr-2 h-4 w-4" /> Unlock All</Button>
                             </>
                         )}
-                        <AddStructureDialog />
+                        {canManageStructures && <AddStructureDialog />}
                     </div>
                 </div>
             </CardHeader>
@@ -641,7 +709,7 @@ export default function SalaryStructuresTab() {
                                                 id={`active-${structure.id}`}
                                                 checked={structure.isActive ?? true}
                                                 onCheckedChange={(checked) => handleToggleActive(structure.id, checked)}
-                                                disabled={structure.isLocked}
+                                                disabled={!canManageStructures || structure.isLocked || pendingStructureIds.has(structure.id)}
                                             />
                                             <Label htmlFor={`active-${structure.id}`} className="text-xs font-bold cursor-pointer">
                                                 {(structure.isActive ?? true) ? 'Enabled' : 'Disabled'}
@@ -649,31 +717,35 @@ export default function SalaryStructuresTab() {
                                         </div>
                                         {canLockStructures && (
                                             structure.isLocked ? (
-                                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, false)}><Unlock className="h-4 w-4" /></Button>
+                                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, false)} disabled={pendingStructureIds.has(structure.id)}><Unlock className="h-4 w-4" /></Button>
                                             ) : (
-                                                <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, true)}><Lock className="h-4 w-4" /></Button>
+                                            <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, true)} disabled={pendingStructureIds.has(structure.id)}><Lock className="h-4 w-4" /></Button>
                                             )
                                         )}
-                                        <EditStructureDialog structure={structure} />
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <Button variant="destructive" size="icon" className="h-8 w-8" disabled={structure.isLocked}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        This will permanently delete the "{structure.name}" structure. This cannot be undone.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => deleteSalaryStructure(structure.id)}>Delete</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
+                                        {canManageStructures && (
+                                            <>
+                                                <EditStructureDialog structure={structure} />
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="destructive" size="icon" className="h-8 w-8" disabled={structure.isLocked || pendingStructureIds.has(structure.id)}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This will permanently delete the &quot;{structure.name}&quot; structure. This cannot be undone.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDelete(structure.id)} disabled={pendingStructureIds.has(structure.id)}>Delete</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             ))
