@@ -112,9 +112,15 @@ test('2. buildExcelReport + XLSX read-back preserves 10,000 rows, genuine zero v
   assert.equal(matrix[dataStart + 9999][2], 'FINAL-10000');
 });
 
-test('3. Report audit inventory reconciles all 256 seed IDs and 5 linked universal providers', () => {
+test('3. Report audit distinguishes declared reports from verified reports', () => {
   const inv = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'report-audit-inventory.json'), 'utf8'));
+  const gates = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'report-release-gates.json'), 'utf8'));
   assert.equal(inv.seedReportsCount, 256);
+  assert.equal(inv.summary.declarationPresent, 256);
+  assert.equal(inv.summary.verified, 0);
+  assert.equal(inv.summary.unverified, 256);
   assert.equal(inv.summary.unresolved, 0);
   assert.equal(inv.fiveLinkedUniversalProviders.length, 5);
+  assert.equal(gates.releaseReadiness, 'BLOCKED');
+  assert.equal(gates.gates.G02_data_contract.status, 'BLOCKED');
 });

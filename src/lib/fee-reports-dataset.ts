@@ -4,7 +4,8 @@ import { downloadExcelReport } from '@/lib/reporting/excel-report-builder';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting/report-types';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
-import { buildFeeTotalsById, computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, remapReportRowsToColumns, toFeeNumber } from '@/lib/fee-report-totals';
+import { buildFeeTotalsById, computeFeeColumnTotals, remapReportRowsToColumns, toFeeNumber } from '@/lib/fee-report-totals';
+import { buildFeeReportColumnContracts, buildUploadedFeeColumnContracts } from '@/lib/fee-report-column-contracts';
 import { formatInstitutionDate, getReportFinancialYearRange, parseReportRecordDate } from '@/lib/reporting/report-record-period';
 import { openPdfDesignerWorkspace } from '@/lib/desktop-document-workspace';
 import { buildPdfReportBytes, downloadPdfReport } from '@/lib/reporting/pdf-report-builder';
@@ -205,6 +206,7 @@ export interface FeeReportData {
   filterSummary?: string;
   warnings?: string[];
   headers: string[];
+  columnContracts: ReportColumn[];
   rows: (string | number)[][];
   stats: {
     totalStudents: number;
@@ -1021,7 +1023,11 @@ export function generateLiveDatabaseReport(
   return {
     reportId, title: meta.title, branchName, branchAddress, session,
     generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-    sourceType: 'live', headers, rows, warnings,
+    sourceType: 'live',
+    headers,
+    columnContracts: buildFeeReportColumnContracts(reportId, headers),
+    rows,
+    warnings,
     stats: {
       totalStudents: reportId === 'classwise-summary' ? totalClassStrength : activeStudentList.length,
       totalDemand,
@@ -1071,8 +1077,6 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
     return cleanHeaders.map((_, colIdx) => r[colIdx] ?? '');
   });
 
-  const stats = deriveFeeReportStats(cleanHeaders, computeFeeColumnTotals(cleanHeaders, cleanRows));
-
   return {
     reportId: 'custom',
     title: `Uploaded Audit: ${file.name.replace(/\.[^/.]+$/, '')}`,
@@ -1082,13 +1086,17 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
     generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
     sourceType: 'uploaded',
     headers: cleanHeaders,
+    columnContracts: buildUploadedFeeColumnContracts(cleanHeaders, cleanRows),
     rows: cleanRows,
-    warnings: ['Uploaded workbook values have not been reconciled to institutional records.'],
+    warnings: [
+      'Uploaded workbook values have not been reconciled to institutional records.',
+      'Financial totals are withheld until columns are mapped to an approved report contract.',
+    ],
     stats: {
       totalStudents: cleanRows.length,
-      totalDemand: stats.totalDemand ?? 0,
-      totalCollected: stats.totalCollected ?? 0,
-      totalOutstanding: stats.totalOutstanding ?? 0,
+      totalDemand: 0,
+      totalCollected: 0,
+      totalOutstanding: 0,
       recoveryRate: 0,
     },
   };
@@ -1100,13 +1108,12 @@ export function buildFeeReportPayload(
   session: string,
   qrCodeUrl?: string
 ): UniversalReportPayload {
-  const columns: ReportColumn[] = reportData.headers.map((header, idx) => {
+  const columns: ReportColumn[] = reportData.columnContracts.map((contract, idx) => {
+    const header = reportData.headers[idx] || contract.header;
     const lower = header.toLowerCase();
-    // Same rule as the TOTAL row: money columns are currency, labels and
-    // counts are not (so "Fee Head" is never formatted as rupees).
-    const isCurrency = isFeeMoneyColumn(header);
-    const isCount = isFeeCountColumn(header);
-    const isRate = /recovery|percent|rate\b|%/.test(lower);
+    const isCurrency = contract.type === 'currency';
+    const isCount = contract.aggregation === 'count';
+    const isRate = contract.type === 'percentage';
 
     const isCenter =
       lower.includes('sr') ||
@@ -1118,14 +1125,14 @@ export function buildFeeReportPayload(
       lower.includes('date');
 
     return {
+      ...contract,
       id: `col_${idx}`,
-      header: header,
+      header,
       align: (isCurrency || isCount || isRate) ? 'right' : isCenter ? 'center' : 'left',
-      type: isCurrency ? 'currency' : isCount ? 'number' : 'text',
     };
   });
 
-  const strengthColIdx = reportData.headers.findIndex((h) => isFeeCountColumn(h));
+  const strengthColIdx = reportData.columnContracts.findIndex(column => column.aggregation === 'count');
   const computedEnrolled = strengthColIdx >= 0
     ? reportData.rows.reduce((sum, row) => sum + toFeeNumber(row[strengthColIdx]), 0)
     : reportData.stats.totalStudents;
@@ -1142,9 +1149,16 @@ export function buildFeeReportPayload(
 
   // Totals are keyed by column id so a school template can hide, relabel or
   // reorder columns without shifting amounts into the wrong column.
-  const totalsRow = buildFeeTotalsById(columns, reportData.rows);
-  const incomplete = Boolean(reportData.warnings?.length) || reportData.sourceType === 'uploaded';
-  const reportNotes = [reportData.filterSummary, ...(reportData.warnings || [])].filter(Boolean);
+  const calculatedTotals = computeFeeColumnTotals(reportData.columnContracts, reportData.rows);
+  const totalsRow = calculatedTotals.invalidValueCount === 0
+    ? buildFeeTotalsById(reportData.columnContracts, reportData.rows)
+    : undefined;
+  const warnings = [...(reportData.warnings || [])];
+  if (calculatedTotals.invalidValueCount > 0) {
+    warnings.push(`${calculatedTotals.invalidValueCount} invalid additive value(s) found; totals were withheld.`);
+  }
+  const incomplete = warnings.length > 0 || reportData.sourceType === 'uploaded';
+  const reportNotes = [reportData.filterSummary, ...warnings].filter(Boolean);
 
   return {
     metadata: {

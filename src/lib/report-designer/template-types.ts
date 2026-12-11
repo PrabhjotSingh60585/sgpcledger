@@ -1,3 +1,5 @@
+import type { ReportAggregation, ReportFinancialRole } from '@/lib/reporting/report-types';
+
 export type ReportModuleId =
   | 'accounting'
   | 'fee_management'
@@ -19,6 +21,12 @@ export interface ReportFieldDefinition {
   id: string;
   label: string;
   type: ReportDataType;
+  sourceField?: string;
+  aggregation?: ReportAggregation;
+  financialRole?: ReportFinancialRole;
+  required?: boolean;
+  exportable?: boolean;
+  identity?: boolean;
   defaultVisible: boolean;
   defaultWidth?: number; // character width for Excel, percent width for PDF
   defaultAlign?: ReportAlignment;
@@ -37,6 +45,7 @@ export interface ReportDefinition {
   category: string;
   description: string;
   fields: ReportFieldDefinition[];
+  identityFields?: string[];
   defaultSortField?: string;
   defaultSortOrder?: 'asc' | 'desc';
   supportedFormats: ('excel' | 'pdf')[];

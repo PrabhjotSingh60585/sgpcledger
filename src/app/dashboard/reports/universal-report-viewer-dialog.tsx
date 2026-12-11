@@ -44,7 +44,10 @@ import {
 import Link from 'next/link';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
 import { generateUniversalReportData, ReportFilterCriteria } from '@/lib/reporting/universal-report-data-adapter';
-import { validateReportCompleteness } from '@/lib/reporting/report-completeness-validator';
+import {
+  calculateReportColumnTotals,
+  validateReportCompleteness,
+} from '@/lib/reporting/report-completeness-validator';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { useReportContext } from '@/lib/reporting/report-context';
 import { useData } from '@/context/data-context';
@@ -165,29 +168,58 @@ export function UniversalReportViewerDialog({
 
   const completeness = React.useMemo(() => {
     if (!report || !reportData) return null;
-    const expectedTotals: Record<string, number> = {};
-    const previewTotals: Record<string, number> = {};
-    if (reportData.totals) {
-      for (const [key, val] of Object.entries(reportData.totals)) {
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          expectedTotals[key] = val;
-          previewTotals[key] = val;
-        }
+    const expectedTotals: Record<string, unknown> = {};
+    for (const column of reportData.columns) {
+      if (column.aggregation !== 'sum') continue;
+      if (reportData.totals && Object.prototype.hasOwnProperty.call(reportData.totals, column.id)) {
+        expectedTotals[column.id] = reportData.totals[column.id];
       }
     }
+    const previewTotals = calculateReportColumnTotals(reportData.columns, reportData.rows) || {};
+
     return validateReportCompleteness({
       reportId: report.id,
-      sourceRecordCount: reportData.rows.length,
+      sourceRecordCount: reportData.totalRecordsCount,
       previewRows: reportData.rows,
       expectedColumns: reportData.columns,
       renderedColumnIds: reportData.columns.map((c) => c.id),
       expectedTotals,
       previewTotals,
+      identityFields: reportData.identityFields,
+      sourceState: reportData.state,
     });
   }, [report, reportData]);
 
+  const filteredTotalsRow = React.useMemo(() => {
+    if (!reportData) return undefined;
+    const totals = calculateReportColumnTotals(reportData.columns, filteredRows);
+    if (!totals) return undefined;
+    const labelColumn = reportData.columns.find(column => column.aggregation !== 'sum');
+    return labelColumn ? { [labelColumn.id]: 'GRAND TOTAL', ...totals } : totals;
+  }, [reportData, filteredRows]);
+
+  const canExportValidatedReport = () => {
+    if (!completeness || completeness.status === 'empty') {
+      toast({
+        title: 'Export unavailable',
+        description: completeness?.summaryText || 'Report validation is unavailable.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    if (completeness.isExportBlocked) {
+      toast({
+        title: 'Export blocked by report validation',
+        description: completeness.issues.join(' '),
+        variant: 'destructive',
+      });
+      return false;
+    }
+    return true;
+  };
+
   const handleExportPdf = async () => {
-    if (!report || !reportData) return;
+    if (!report || !reportData || !canExportValidatedReport()) return;
     setIsExporting(true);
     try {
       await exportPdf({
@@ -206,7 +238,7 @@ export function UniversalReportViewerDialog({
             align: c.align,
           })),
           rows: filteredRows,
-          totalsRow: reportData.totals,
+          totalsRow: filteredTotalsRow,
         },
         orientation: (report.fields || []).length > 6 ? 'landscape' : 'portrait',
       });
@@ -227,7 +259,7 @@ export function UniversalReportViewerDialog({
   };
 
   const handleExportExcel = () => {
-    if (!report || !reportData) return;
+    if (!report || !reportData || !canExportValidatedReport()) return;
     try {
       exportExcel({
         filename: `${report.id}_${selectedFy}`,
@@ -245,7 +277,7 @@ export function UniversalReportViewerDialog({
             align: c.align,
           })),
           rows: filteredRows,
-          totalsRow: reportData.totals,
+          totalsRow: filteredTotalsRow,
         },
       });
       toast({
@@ -331,18 +363,18 @@ export function UniversalReportViewerDialog({
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
                 onClick={() => {
-                  if (!report || !reportData) return;
+                  if (!report || !reportData || !canExportValidatedReport()) return;
                   void exportExcel({
                     filename: `${report.id}_${selectedFy}`,
                     metadata: { title: report.title, reportTemplateId: report.id, branchName: resolvedSchoolDetails.name, sessionOrPeriod: resolvedPeriod },
                     tableData: {
                       columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
                       rows: filteredRows,
-                      totalsRow: reportData.totals,
+                      totalsRow: filteredTotalsRow,
                     },
                   }, { openInWorkspace: true });
                 }}
-                disabled={!hasRows}
+                disabled={!hasRows || Boolean(completeness?.isExportBlocked)}
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 Excel Workspace
@@ -352,19 +384,19 @@ export function UniversalReportViewerDialog({
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 shadow-md"
                 onClick={() => {
-                  if (!report || !reportData) return;
+                  if (!report || !reportData || !canExportValidatedReport()) return;
                   void exportPdf({
                     filename: `${report.id}_${selectedFy}`,
                     metadata: { title: report.title, reportTemplateId: report.id, branchName: resolvedSchoolDetails.name, sessionOrPeriod: resolvedPeriod },
                     tableData: {
                       columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
                       rows: filteredRows,
-                      totalsRow: reportData.totals,
+                      totalsRow: filteredTotalsRow,
                     },
                     orientation: (report.fields || []).length > 6 ? 'landscape' : 'portrait',
                   }, { openInWorkspace: true });
                 }}
-                disabled={isExporting || !hasRows}
+                disabled={isExporting || !hasRows || Boolean(completeness?.isExportBlocked)}
               >
                 <FileText className="h-3.5 w-3.5" />
                 {isExporting ? 'Generating...' : 'PDF Designer'}
@@ -428,10 +460,19 @@ export function UniversalReportViewerDialog({
                 }`}
                 title={completeness.summaryText}
               >
-                {completeness.completenessPercent}% Complete
+                {completeness.status === 'empty'
+                  ? 'No records'
+                  : completeness.status === 'complete'
+                    ? `${completeness.completenessPercent}% Validated`
+                    : `${completeness.completenessPercent}% Incomplete`}
               </Badge>
             )}
           </div>
+          {completeness?.isExportBlocked && (
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              Export blocked: {completeness.issues.join(' ')}
+            </div>
+          )}
         </div>
 
         {/* Interactive Data Table */}

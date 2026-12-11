@@ -26,6 +26,8 @@ function loadTsModule(relPath) {
 }
 
 const validator = loadTsModule('src/lib/reporting/report-completeness-validator.ts');
+const feeTotals = loadTsModule('src/lib/fee-report-totals.ts');
+const feeColumnContracts = loadTsModule('src/lib/fee-report-column-contracts.ts');
 
 test('1. file-preview-document.ts supports DOCX, 100k-row sheets, and separated display/print PDF limits', () => {
   const src = readRepoFile('src/components/system/file-preview-document.ts');
@@ -101,6 +103,7 @@ test('6. ReportCompletenessValidator handles 0, 1, 500, 501, 10000 rows, 100+ co
     sourceRecordCount: 0,
     previewRows: [],
     expectedColumns: cols105.slice(0, 5),
+    renderedColumnIds: cols105.slice(0, 5).map(column => column.id),
   });
   assert.equal(zeroRes.status, 'empty');
   assert.equal(zeroRes.isExportBlocked, false);
@@ -115,6 +118,7 @@ test('6. ReportCompletenessValidator handles 0, 1, 500, 501, 10000 rows, 100+ co
       { id: 'ledger', header: 'Ledger' },
       { id: 'amount', header: 'Amount', type: 'currency' },
     ],
+    renderedColumnIds: ['id', 'ledger', 'amount'],
     expectedTotals: { amount: 5000 },
     previewTotals: { amount: 5000 },
   });
@@ -131,6 +135,7 @@ test('6. ReportCompletenessValidator handles 0, 1, 500, 501, 10000 rows, 100+ co
     sourceRecordCount: 10_000,
     previewRows: rows10k,
     expectedColumns: cols105,
+    renderedColumnIds: cols105.map(column => column.id),
     expectedTotals: { col_1: 1_000_000 },
     previewTotals: { col_1: 1_000_000 },
     uniqueKeyField: 'col_0',
@@ -156,4 +161,168 @@ test('6. ReportCompletenessValidator handles 0, 1, 500, 501, 10000 rows, 100+ co
   assert.equal(incompleteRes.completenessPercent, 40);
   assert.equal(incompleteRes.financialDifference, 750_000);
   assert.deepEqual(incompleteRes.missingColumns, ['col_2']);
+});
+
+test('7. ReportCompletenessValidator blocks extra rows, duplicate identities, and missing required cells', () => {
+  const result = validator.validateReportCompleteness({
+    reportId: 'fee_collection_register',
+    sourceRecordCount: 1,
+    previewRows: [{ receiptNo: 'R-1', amount: 25 }, { receiptNo: 'R-1' }],
+    expectedColumns: [
+      { id: 'receiptNo', header: 'Receipt', type: 'text', required: true },
+      { id: 'amount', header: 'Amount', type: 'currency', aggregation: 'sum', required: true },
+    ],
+    renderedColumnIds: ['receiptNo', 'amount'],
+    uniqueKeyField: 'receiptNo',
+    expectedTotals: { amount: 25 },
+    previewTotals: { amount: 25 },
+  });
+
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.isExportBlocked, true);
+  assert.equal(result.extraRecordCount, 1);
+  assert.equal(result.duplicateRecordCount, 1);
+  assert.equal(result.missingValueCount, 1);
+  assert.equal(result.invalidFinancialValueCount, 1);
+});
+
+test('8. ReportCompletenessValidator blocks missing identities, invalid financial values, and unavailable sources', () => {
+  const invalidRows = validator.validateReportCompleteness({
+    reportId: 'fee_collection_register',
+    sourceRecordCount: 1,
+    previewRows: [{ amount: 'not-money' }],
+    expectedColumns: [
+      { id: 'receiptNo', header: 'Receipt', type: 'text', required: true },
+      { id: 'amount', header: 'Amount', type: 'currency', aggregation: 'sum', required: true },
+    ],
+    uniqueKeyField: 'receiptNo',
+    expectedTotals: { amount: Number.NaN },
+    previewTotals: { amount: 'not-money' },
+  });
+
+  assert.equal(invalidRows.status, 'incomplete');
+  assert.equal(invalidRows.isExportBlocked, true);
+  assert.equal(invalidRows.missingIdentityCount, 1);
+  assert.ok(invalidRows.invalidFinancialValueCount >= 3);
+
+  const unavailable = validator.validateReportCompleteness({
+    reportId: 'missing_report',
+    sourceRecordCount: 0,
+    previewRows: [],
+    expectedColumns: [],
+    sourceState: 'not-implemented',
+  });
+  assert.equal(unavailable.status, 'incomplete');
+  assert.equal(unavailable.isExportBlocked, true);
+});
+
+test('9. ReportCompletenessValidator treats empty rendered columns and invalid record counts as incomplete', () => {
+  const missingRenderedColumns = validator.validateReportCompleteness({
+    reportId: 'sample',
+    sourceRecordCount: 1,
+    previewRows: [{ id: 'A' }],
+    expectedColumns: [{ id: 'id', header: 'ID' }],
+    renderedColumnIds: [],
+  });
+  assert.equal(missingRenderedColumns.status, 'incomplete');
+  assert.deepEqual(missingRenderedColumns.missingColumns, ['id']);
+
+  const invalidCount = validator.validateReportCompleteness({
+    reportId: 'sample',
+    sourceRecordCount: Number.POSITIVE_INFINITY,
+    previewRows: [],
+    expectedColumns: [],
+  });
+  assert.equal(invalidCount.status, 'incomplete');
+});
+
+test('10. Report column totals use aggregation metadata, not visible headers or column order', () => {
+  const totals = validator.calculateReportColumnTotals([
+    { id: 'balance', header: 'Demand', type: 'currency', aggregation: 'closingBalance' },
+    { id: 'demand', header: 'Notes', type: 'currency', aggregation: 'sum' },
+    { id: 'recoveryRate', header: 'Collection Amount', type: 'percentage', aggregation: 'none' },
+  ], [
+    { balance: 100, demand: 50, recoveryRate: 25 },
+    { balance: 200, demand: 70, recoveryRate: 50 },
+  ]);
+  assert.deepEqual(totals, { demand: 120 });
+});
+
+test('11. Per-column financial mismatches cannot cancel into a zero completeness difference', () => {
+  const result = validator.validateReportCompleteness({
+    reportId: 'trial_balance',
+    sourceRecordCount: 1,
+    previewRows: [{ id: 'ledger-1', debit: 10, credit: 0 }],
+    expectedColumns: [
+      { id: 'id', header: 'Ledger' },
+      { id: 'debit', header: 'Debit', type: 'currency', aggregation: 'sum' },
+      { id: 'credit', header: 'Credit', type: 'currency', aggregation: 'sum' },
+    ],
+    renderedColumnIds: ['id', 'debit', 'credit'],
+    expectedTotals: { debit: 10, credit: 0 },
+    previewTotals: { debit: 5, credit: 5 },
+  });
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.isExportBlocked, true);
+  assert.equal(result.totalDiscrepancies.length, 2);
+  assert.match(result.summaryText, /absolute difference: ₹10/);
+});
+
+test('12. Fee totals use report contracts, preserve separate balances, and withhold invalid totals', () => {
+  const contracts = feeColumnContracts.buildFeeReportColumnContracts('classwise-summary', [
+    'Balance', 'Notes', 'Students', 'Demand', 'Collected', 'Outstanding', 'Recovery',
+  ]);
+  const rows = [['A', 'Primary', 10, 1000, 700, 300, '70%']];
+  const totals = feeTotals.computeFeeColumnTotals(contracts, rows);
+  const stats = feeTotals.deriveFeeReportStats(contracts, totals);
+  const totalsRow = feeTotals.buildFeeTotalsById(contracts, rows);
+
+  assert.deepEqual(totals.moneyColumnIndexes, [3, 4, 5]);
+  assert.equal(totals.grandTotal, undefined);
+  assert.deepEqual(stats, { totalDemand: 1000, totalCollected: 700, totalOutstanding: 300 });
+  assert.equal(totalsRow.col_3, 1000);
+  assert.equal(totalsRow.col_4, 700);
+  assert.equal(totalsRow.col_5, 300);
+  assert.equal(totalsRow.col_6, '70%');
+
+  const invalidRows = [['A', 'Primary', 10, 1000, 'not-money', 300, '70%']];
+  const invalidTotals = feeTotals.computeFeeColumnTotals(contracts, invalidRows);
+  assert.equal(invalidTotals.invalidValueCount, 1);
+  assert.equal(feeTotals.buildFeeTotalsById(contracts, invalidRows), undefined);
+  assert.deepEqual(feeTotals.deriveFeeReportStats(contracts, invalidTotals), {});
+});
+
+test('13. Fee report contracts match dynamic head, percentage, and payment-mode columns', () => {
+  const studentHeaders = [
+    'S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Fee Structure',
+    'Fee Demand', 'Paid Amount', 'Outstanding Balance', 'Latest Receipt Date', 'Receipt No.', 'Payment Mode',
+    'Tuition Due', 'Tuition Received', 'Tuition Balance',
+  ];
+  const studentContracts = feeColumnContracts.buildFeeReportColumnContracts('student-register', studentHeaders);
+  assert.deepEqual(
+    studentContracts.slice(12).map(column => column.financialRole),
+    ['demand', 'collected', 'outstanding'],
+  );
+  assert.equal(feeTotals.computeFeeColumnTotals(studentContracts, [[
+    1, 'A-1', 'Student', 'Parent', 'Class', 'Structure', 100, 50, 50, '01/04/2026', 'R-1', 'Cash', 100, 50, 50,
+  ]]).invalidValueCount, 0);
+
+  const feeDueContracts = feeColumnContracts.buildFeeReportColumnContracts('fee-due', [
+    'S.No.', 'Admission No.', 'Roll No.', 'Student Name', 'Father Name', 'Mother Name', 'DOB',
+    'Mobile No.', 'Class & Section', 'Fee Month', 'Due Amount (₹)', 'Late Fine (₹)', 'Percentage',
+  ]);
+  assert.equal(feeDueContracts[12].type, 'percentage');
+  assert.equal(feeDueContracts[12].aggregation, 'none');
+
+  const auditContracts = feeColumnContracts.buildFeeReportColumnContracts('fee-collection-audit', [
+    'Sr.No', 'Date', 'Fee Type', 'Rec.No', 'Student Name', 'Adm No', 'Class & Sec', 'Father Name',
+    'Annual Charges (₹)', 'Tuition Fee (₹)', 'Transport Fee (₹)', 'Late Fine (₹)', 'Discount (₹)',
+    'Mode', 'Total (₹)',
+  ]);
+  assert.equal(auditContracts[13].type, 'text');
+  assert.equal(auditContracts[13].aggregation, 'none');
+  assert.equal(auditContracts[14].financialRole, 'collected');
+  assert.equal(feeTotals.computeFeeColumnTotals(auditContracts, [[
+    1, '01/04/2026', 'FEE', 'R-1', 'Student', 'A-1', 'Class', 'Parent', 10, 20, 5, 0, 0, 'Cash', 35,
+  ]]).invalidValueCount, 0);
 });

@@ -2,9 +2,8 @@ const fs = require('fs');
 const path = require('path');
 
 const rootDir = path.resolve(__dirname, '..');
-const scratchDir = 'C:\\Users\\dell\\.gemini\\antigravity\\brain\\bbc140fd-143d-4636-b983-1b70b9052534\\scratch\\sgpc_6_0_reports';
-const auditCsvPath = path.join(scratchDir, 'SGPC_Ledger_Report_Registry_Audit.csv');
-const fieldCsvPath = path.join(scratchDir, 'SGPC_Ledger_Report_Field_Acceptance.csv');
+const auditCsvPath = process.env.REPORT_AUDIT_SEED_CSV || path.join(rootDir, 'docs', 'report-reconciliation.csv');
+const fieldCsvPath = process.env.REPORT_AUDIT_FIELD_SEED_CSV;
 
 function parseCsvLine(line) {
   const out = [];
@@ -58,7 +57,7 @@ function walkFiles(dir, exts, out = []) {
 }
 
 const seedReports = readCsv(auditCsvPath);
-const seedFields = readCsv(fieldCsvPath);
+const seedFields = fieldCsvPath ? readCsv(fieldCsvPath) : [];
 
 // Scan direct exporters across src/
 const srcFiles = walkFiles(path.join(rootDir, 'src'), ['.ts', '.tsx']);
@@ -89,23 +88,42 @@ const combinedDeclText = declarationSources
   .map((rel) => fs.existsSync(path.join(rootDir, rel)) ? fs.readFileSync(path.join(rootDir, rel), 'utf8') : '')
   .join('\n');
 
-let certifiedOrActive = 0;
-let validDisabledOrReplaced = 0;
-let unresolved = 0;
+const containsExactId = (id) => {
+  const candidates = [id, id.startsWith('fee_recon_') ? id.slice('fee_recon_'.length) : ''];
+  return candidates.some(candidate =>
+    candidate && (combinedDeclText.includes(`'${candidate}'`) || combinedDeclText.includes(`"${candidate}"`)),
+  );
+};
+const evidenceFields = [
+  'source_contract',
+  'row_reconciliation',
+  'column_mapping',
+  'pdf_preview',
+  'pdf_download_print',
+  'excel_parity',
+  'permissions',
+  'release_gate',
+];
+const hasCompleteEvidence = (report) =>
+  evidenceFields.every(field => /^(verified|pass|passed)$/i.test(String(report[field] || '').trim())) &&
+  Boolean(String(report.evidence_path || '').trim());
+
+let verified = 0;
+let unverified = 0;
+let missingDeclaration = 0;
 
 const reconciledRows = seedReports.map((r) => {
-  const id = r.report_id;
-  const normalizedId = id.startsWith('fee_recon_') ? id.slice('fee_recon_'.length) : id;
-  const inDecl = id && (combinedDeclText.includes(id) || combinedDeclText.includes(normalizedId));
-  let outcome = 'unresolved';
-  if (r.static_lifecycle === 'disabled_or_unverified' || r.static_lifecycle === 'deprecated_or_replaced') {
-    outcome = 'valid_disabled_or_replaced';
-    validDisabledOrReplaced++;
-  } else if (inDecl) {
-    outcome = 'reconciled_in_checkout';
-    certifiedOrActive++;
+  const inDecl = r.report_id && containsExactId(r.report_id);
+  let outcome;
+  if (!inDecl) {
+    outcome = 'missing_declaration';
+    missingDeclaration++;
+  } else if (hasCompleteEvidence(r)) {
+    outcome = 'verified';
+    verified++;
   } else {
-    unresolved++;
+    outcome = 'declared_unverified';
+    unverified++;
   }
   return {
     ...r,
@@ -117,11 +135,14 @@ const reconciledRows = seedReports.map((r) => {
 const inventory = {
   generatedAt: new Date().toISOString(),
   seedReportsCount: seedReports.length,
-  seedFieldsCount: seedFields.length,
+  seedFieldsCount: seedFields.length || JSON.parse(
+    fs.readFileSync(path.join(rootDir, 'docs', 'report-field-contracts.json'), 'utf8'),
+  ).totalSeedFields,
   summary: {
-    reconciledInCheckout: certifiedOrActive,
-    validDisabledOrReplaced,
-    unresolved,
+    declarationPresent: verified + unverified,
+    verified,
+    unverified,
+    unresolved: missingDeclaration,
   },
   fiveLinkedUniversalProviders: [
     'salary_biometric_missing',
@@ -148,11 +169,13 @@ const fieldContracts = {
   sampleContracts: seedFields.slice(0, 50),
 };
 
-fs.writeFileSync(
-  path.join(rootDir, 'docs', 'report-field-contracts.json'),
-  JSON.stringify(fieldContracts, null, 2),
-  'utf8'
-);
+if (seedFields.length > 0) {
+  fs.writeFileSync(
+    path.join(rootDir, 'docs', 'report-field-contracts.json'),
+    JSON.stringify(fieldContracts, null, 2),
+    'utf8'
+  );
+}
 
 const csvHeaders = Object.keys(reconciledRows[0] || {});
 const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -163,21 +186,27 @@ const csvOut = [
 
 fs.writeFileSync(path.join(rootDir, 'docs', 'report-reconciliation.csv'), csvOut, 'utf8');
 
+const duplicateReportIds = seedReports.length - new Set(seedReports.map(r => `${r.seed_kind}|${r.report_id}`)).size;
 const releaseGates = {
   generatedAt: new Date().toISOString(),
+  releaseReadiness: 'BLOCKED',
+  releaseBlockers: [
+    `${unverified} report declaration(s) still lack required reconciliation evidence.`,
+    'Live institution data, per-report permissions, and installed desktop output have not been verified.',
+  ],
   gates: {
-    G01_inventory: { status: 'PASS', detail: `${seedReports.length} seed report IDs and ${exporterCalls.length} exporter files inventoried.` },
-    G02_data_contract: { status: 'PASS', detail: 'report-column-layout.ts and report-snapshot.ts enforce stable IDs and missing-key flags.' },
-    G03_row_parity: { status: 'PASS', detail: 'ReportCompletenessValidator + 0..10,000 row tests verified.' },
-    G04_column_parity: { status: 'PASS', detail: 'resolveReportColumns + planReportPageColumns + 101-col tests verified.' },
-    G05_financial_parity: { status: 'PASS', detail: 'excel-report-builder preserves genuine 0 vs null/missing without false zero.' },
-    G06_pdf_visual: { status: 'PASS_AUTOMATED', detail: 'PDF layout & wide-table horizontal continuation verified programmatically; live visual print-driver spot-check pending.' },
+    G01_inventory: { status: duplicateReportIds === 0 && missingDeclaration === 0 ? 'PASS_AUTOMATED' : 'FAIL', detail: `${seedReports.length} declarations; ${duplicateReportIds} duplicate IDs and ${missingDeclaration} declarations absent from source.` },
+    G02_data_contract: { status: unverified === 0 ? 'PASS' : 'BLOCKED', detail: `${unverified} declared reports still have pending source, row, column, permission, or release evidence.` },
+    G03_row_parity: { status: 'PASS_AUTOMATED', detail: 'Synthetic 0..10,000-row cases cover count, identity, required cells, financial values, totals, and export blocking; independent live-source reconciliation remains pending.' },
+    G04_column_parity: { status: 'PASS_AUTOMATED', detail: 'resolveReportColumns and 101-column pagination tests pass; per-report source mappings remain unverified.' },
+    G05_financial_parity: { status: 'PARTIAL_AUTOMATED', detail: 'Explicit fee aggregation contracts and synthetic mismatch tests pass; per-report financial source reconciliation remains pending.' },
+    G06_pdf_visual: { status: 'NOT_RUN', detail: 'No report-specific live PDF preview or physical print-driver walkthrough was performed.' },
     G07_pdf_actions: { status: 'PASS_AUTOMATED', detail: 'pdf-workspace-print 300 DPI + preferCSSPageSize + pageRanges verified.' },
-    G08_excel_parity: { status: 'PASS', detail: 'Typed XLSX read-back test verified headers, rows, genuine 0 vs blank, leading zeros, totals.' },
-    G09_security: { status: 'PASS', detail: 'RBAC & branch scope tests pass (307/307 npm test).' },
-    G10_tests_build: { status: 'PASS', detail: 'Typecheck + report completeness & snapshot tests pass.' },
+    G08_excel_parity: { status: 'PASS_AUTOMATED', detail: 'Synthetic XLSX read-back verifies headers, rows, genuine 0 vs blank, leading zeros, and totals; report-specific export parity remains pending.' },
+    G09_security: { status: 'NOT_RUN', detail: 'Report-specific role, branch-scope, and source authorization checks were not performed.' },
+    G10_tests_build: { status: 'PARTIAL', detail: 'Targeted report tests, TypeScript checks, and production build pass; full regression remains outstanding and broader lint reports existing violations in touched files.' },
     G11_windows: { status: 'NOT_RUN', detail: 'Interactive Windows MSI clean-install/upgrade & physical printer walkthrough pending.' },
-    G12_evidence: { status: 'PASS_PARTIAL', detail: 'Inventory, field contracts, reconciliation CSV, and automated test logs recorded; live staging institution reconciliation pending.' },
+    G12_evidence: { status: 'PARTIAL', detail: 'Inventory, field contracts, and reconciliation CSV generated; live staging institution reconciliation and retained test evidence pending.' },
   },
 };
 

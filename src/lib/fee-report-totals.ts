@@ -1,13 +1,6 @@
-/**
- * SGPC Ledger — Fee report column totals
- * ─────────────────────────────────────────────────────────────────────────────
- * Single source of truth for the TOTAL row at the bottom of every fee report
- * (on screen, in PDF and in Excel). Totals are derived from the rows actually
- * being displayed or exported, and only money columns are summed so counts,
- * percentages, dates and identifiers are never added together.
- */
+import type { ReportColumn } from '@/lib/reporting/report-types';
 
-/** Strips currency symbols, thousands separators and stray units. */
+/** Converts display values for filtering and presentation; calculation paths validate separately. */
 export function toFeeNumber(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (value === null || value === undefined) return 0;
@@ -22,46 +15,20 @@ export function toFeeNumber(value: unknown): number {
 }
 
 /**
- * True when a column holds money that should be added into the report total.
- * Rates, counts, identifiers, dates and labels are deliberately excluded.
+ * Legacy label helpers remain for display/filter affordances only. Financial
+ * aggregation must use each report column's explicit type and aggregation.
  */
 export function isFeeMoneyColumn(header: string): boolean {
   const h = String(header || '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!h) return false;
-
-  // Percentages and rates are ratios, not money.
-  if (/recovery|percent|rate\b|%/.test(h)) return false;
-  if (/ਰਿਕਵਰੀ|ਪ੍ਰਤੀਸ਼ਤ|ਦਰ|%/.test(h)) return false;
-
-  // Counts, serial numbers and record tallies.
-  if (/(^|\b)(s\.? ?no\.?|sr\.? ?no\.?|serial|count|strength|enrolled|receipts?( no)?|no\. of|numbers?)(\b|$)/.test(h)) {
-    return false;
-  }
-
-  // Gurmukhi counts (ਗਿਣਤੀ = count, ਸੰਖਿਆ = number, ਵਿਦਿਆਰਥੀ = students)
-  // and serial columns are tallies, never money.
-  if (/ਗਿਣਤੀ|ਸੰਖਿਆ|ਲੜੀ|ਕ੍ਰਮ|ਵਿਦਿਆਰਥੀ\s*$/.test(h)) {
-    return false;
-  }
-
-  // Labels, identifiers, dates and categorical values.
-  if (/date|month|year|class|section|name|status|mode|type|route|stop|category|head|particular|purpose|remark|contact|phone|address|ref|id\b|transaction|structure|audit|discount\s*\/|concession\s*\//.test(h)) {
-    return false;
-  }
-
-  // Gurmukhi labels, identifiers and dates (ਮਿਤੀ ਦਰਜ/ਤਾਰੀਖ = date, ਜਮਾਤ = class,
-  // ਨਾਮ = name, ਵਿਦਿਆਰਥੀ ਸਖਸ਼ = students, ਸਥਿਤੀ = status, ਸਿਰਲੇਖ = heading).
-  if (/ਮਿਤੀ|ਤਾਰੀਖ|ਮਹੀਨਾ|ਸਾਲ|ਜਮਾਤ|ਕਲਾਸ|ਸੈਕਸ਼ਨ|ਨਾਮ|ਸਥਿਤੀ|ਸਟੇਟਸ|ਕਿਸਮ|ਰੂਟ|ਸ਼੍ਰੇਣੀ|ਵੇਰਵਾ|ਟਿੱਪਣੀ|ਸੰਪਰਕ|ਫ਼ੋਨ|ਪਤਾ|ਸੰਦਰਭ|ਹਵਾਲਾ|ਸਿਰਲੇਖ|ਬਣਤਰ|ਲੇਖਾ-ਜੋਖਾ|ਆਡਿਟ/.test(h)) {
-    return false;
-  }
-
+  if (/recovery|percent|rate\b|%|ਰਿਕਵਰੀ|ਪ੍ਰਤੀਸ਼ਤ|ਦਰ/.test(h)) return false;
+  if (/(^|\b)(s\.? ?no\.?|sr\.? ?no\.?|serial|count|strength|enrolled|receipts?( no)?|no\. of|numbers?)(\b|$)/.test(h)) return false;
+  if (/ਗਿਣਤੀ|ਸੰਖਿਆ|ਲੜੀ|ਕ੍ਰਮ|ਵਿਦਿਆਰਥੀ\s*$/.test(h)) return false;
+  if (/date|month|year|class|section|name|status|mode|type|route|stop|category|head|particular|purpose|remark|contact|phone|address|ref|id\b|transaction|structure|audit|discount\s*\/|concession\s*\//.test(h)) return false;
+  if (/ਮਿਤੀ|ਤਾਰੀਖ|ਮਹੀਨਾ|ਸਾਲ|ਜਮਾਤ|ਕਲਾਸ|ਸੈਕਸ਼ਨ|ਨਾਮ|ਸਥਿਤੀ|ਸਟੇਟਸ|ਕਿਸਮ|ਰੂਟ|ਸ਼੍ਰੇਣੀ|ਵੇਰਵਾ|ਟਿੱਪਣੀ|ਸੰਪਰਕ|ਫ਼ੋਨ|ਪਤਾ|ਸੰਦਰਭ|ਹਵਾਲਾ|ਸਿਰਲੇਖ|ਬਣਤਰ|ਲੇਖਾ-ਜੋਖਾ|ਆਡਿਟ/.test(h)) return false;
   return /amount|fee|demand|expected|collect|paid|balance|due|outstanding|concession|discount|fine|charges|total|inr|₹|rupee|annual|monthly charge|estimate|arrears|ਫੀਸ|ਫ਼ੀਸ|ਬਕਾਇਆ|ਵਸੂਲ|ਕੁੱਲ|ਕੁੱਲ ਜੋੜ|ਜੋੜ|ਰਕਮ|ਮੁਆਫ|ਛੂਟ|ਜੁਰਮਾਨਾ|ਅਦਾਇਗੀ|ਕੈਰੀਓਵਰ|ਸ਼ੇਸ਼|ਤਨਖਾਹ|ਤਨਖ਼ਾਹ|ਖਰਚ/.test(h);
 }
 
-/**
- * True when a column holds an additive integer tally (e.g. Enrolled Strength)
- * that should be summed in the TOTAL row without currency formatting.
- */
 export function isFeeCountColumn(header: string): boolean {
   const h = String(header || '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!h || isFeeMoneyColumn(h)) return false;
@@ -69,11 +36,6 @@ export function isFeeCountColumn(header: string): boolean {
   return /ਗਿਣਤੀ|ਸੰਖਿਆ|^ਵਿਦਿਆਰਥੀ$|^ਕੁੱਲ ਵਿਦਿਆਰਥੀ$|^ਵਿਦਿਆਰਥੀਆਂ ਦੀ ਗਿਣਤੀ$/.test(h);
 }
 
-/**
- * Re-indexes positional report rows so every cell stays under its own column
- * after a saved template hides, renames or reorders columns. Keyed rows are
- * returned untouched because they already carry their column id.
- */
 export function remapReportRowsToColumns<T extends { id: string }>(
   sourceColumns: T[],
   targetColumns: T[],
@@ -90,102 +52,111 @@ export function remapReportRowsToColumns<T extends { id: string }>(
 }
 
 export interface FeeColumnTotals {
-  /** Per-column totals aligned with the headers; 0 for non-money columns. */
   columnTotals: number[];
-  /** Which columns are summable money columns. */
   additive: boolean[];
-  /** Sum of every money column total. */
-  grandTotal: number;
-  /** Indexes of money columns. */
   moneyColumnIndexes: number[];
+  countColumnIndexes: number[];
+  invalidValueCount: number;
+}
+
+function parseFeeNumber(value: unknown, type?: string): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value !== 'string') return undefined;
+  let cleaned = value.trim();
+  if (!cleaned || cleaned === '-' || cleaned === '—') return undefined;
+  cleaned = cleaned.replace(/^(?:₹|INR|Rs\.?)\s*/i, '').replace(/,/g, '').trim();
+  if (type === 'percentage') cleaned = cleaned.replace(/%$/, '').trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(cleaned)) return undefined;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 export function computeFeeColumnTotals(
-  headers: string[],
-  rows: Array<Array<string | number>>,
+  columns: readonly ReportColumn[],
+  rows: readonly unknown[][],
 ): FeeColumnTotals {
-  const safeHeaders = Array.isArray(headers) ? headers : [];
-  const additive = safeHeaders.map((header) => isFeeMoneyColumn(header));
-  const columnTotals = safeHeaders.map(() => 0);
+  const safeColumns = Array.isArray(columns) ? columns : [];
+  const columnTotals = safeColumns.map(() => 0);
+  const additive = safeColumns.map(column =>
+    (column.aggregation === 'sum' || column.aggregation === 'count') &&
+    (column.type === 'currency' || column.type === 'number'),
+  );
+  const moneyColumnIndexes: number[] = [];
+  const countColumnIndexes: number[] = [];
+  let invalidValueCount = 0;
 
-  (rows || []).forEach((row) => {
-    if (!Array.isArray(row)) return;
-    additive.forEach((isMoney, index) => {
-      if (!isMoney) return;
-      columnTotals[index] += toFeeNumber(row[index]);
-    });
+  safeColumns.forEach((column, index) => {
+    if (column.aggregation === 'sum' && column.type === 'currency') moneyColumnIndexes.push(index);
+    if (column.aggregation === 'count' && column.type === 'number') countColumnIndexes.push(index);
   });
 
-  const moneyColumnIndexes = additive.reduce<number[]>((acc, isMoney, index) => {
-    if (isMoney) acc.push(index);
-    return acc;
-  }, []);
+  for (const row of rows || []) {
+    if (!Array.isArray(row)) {
+      invalidValueCount += additive.filter(Boolean).length;
+      continue;
+    }
+    additive.forEach((shouldAdd, index) => {
+      if (!shouldAdd) return;
+      const value = parseFeeNumber(row[index], safeColumns[index].type);
+      if (value === undefined ||
+          (safeColumns[index].aggregation === 'count' && (!Number.isSafeInteger(value) || value < 0))) {
+        invalidValueCount += 1;
+        return;
+      }
+      columnTotals[index] += value;
+    });
+  }
 
-  return {
-    columnTotals,
-    additive,
-    grandTotal: columnTotals.reduce((sum, value) => sum + value, 0),
-    moneyColumnIndexes,
-  };
+  return { columnTotals, additive, moneyColumnIndexes, countColumnIndexes, invalidValueCount };
 }
 
-/**
- * Keyed totals row for the shared PDF/Excel builders. Keying by column id keeps
- * the totals aligned when a school template hides or reorders columns.
- */
 export function buildFeeTotalsById(
-  columns: Array<{ id: string; header: string }>,
-  rows: Array<Array<string | number>>,
+  columns: readonly ReportColumn[],
+  rows: readonly unknown[][],
   label = 'TOTAL',
 ): Record<string, number | string> | undefined {
-  const headers = columns.map((column) => column.header);
-  const totals = computeFeeColumnTotals(headers, rows);
-  const countFlags = headers.map((header) => isFeeCountColumn(header));
-  const hasCounts = countFlags.some(Boolean);
-  if (!totals.moneyColumnIndexes.length && !hasCounts) return undefined;
+  const totals = computeFeeColumnTotals(columns, rows);
+  if (totals.invalidValueCount > 0) return undefined;
+  if (!totals.moneyColumnIndexes.length && !totals.countColumnIndexes.length) return undefined;
 
   const result: Record<string, number | string> = {};
+  const labelColumn = columns.find((_, index) => !totals.additive[index]);
+  if (labelColumn) result[labelColumn.id] = label;
   columns.forEach((column, index) => {
-    if (index === 0) result[column.id] = label;
-    if (totals.additive[index]) {
-      result[column.id] = totals.columnTotals[index];
-    } else if (countFlags[index]) {
-      result[column.id] = (rows || []).reduce((sum, row) => sum + toFeeNumber(Array.isArray(row) ? row[index] : 0), 0);
-    }
+    if (totals.additive[index]) result[column.id] = totals.columnTotals[index];
   });
 
-  // Populate weighted Recovery Rate % in the TOTAL row when both demand & collected exist
-  const recoveryIdx = headers.findIndex((h) => /recovery\s*rate|recovery\s*%/i.test(h));
-  if (recoveryIdx >= 0) {
-    const derived = deriveFeeReportStats(headers, totals);
-    if (derived.totalDemand && derived.totalDemand > 0 && derived.totalCollected !== undefined) {
-      const pct = Math.round((derived.totalCollected / derived.totalDemand) * 100);
-      result[columns[recoveryIdx].id] = `${pct}%`;
-    }
+  const demandIndex = columns.findIndex(column => column.financialRole === 'demand');
+  const collectedIndex = columns.findIndex(column => column.financialRole === 'collected');
+  if (demandIndex >= 0 && collectedIndex >= 0 && totals.columnTotals[demandIndex] > 0) {
+    columns.forEach((column) => {
+      if (column.financialRole === 'recoveryRate') {
+        result[column.id] = `${Math.round((totals.columnTotals[collectedIndex] / totals.columnTotals[demandIndex]) * 100)}%`;
+      }
+    });
   }
   return result;
 }
 
-/**
- * Maps the report's money columns onto the headline demand / collected /
- * outstanding figures so filtered summaries stay consistent with the total row.
- */
 export function deriveFeeReportStats(
-  headers: string[],
+  columns: readonly ReportColumn[],
   totals: FeeColumnTotals,
 ): { totalDemand?: number; totalCollected?: number; totalOutstanding?: number } {
-  const findTotal = (pattern: RegExp, exclude?: RegExp): number | undefined => {
-    const index = headers.findIndex((header, position) => {
-      if (!totals.additive[position]) return false;
-      if (exclude && exclude.test(header)) return false;
-      return pattern.test(header);
-    });
+  if (totals.invalidValueCount > 0) return {};
+  const totalForRole = (role: ReportColumn['financialRole']): number | undefined => {
+    const index = columns.findIndex(column => column.financialRole === role);
     return index >= 0 ? totals.columnTotals[index] : undefined;
   };
+  const totalDemand = totalForRole('demand');
+  const totalCollected = totalForRole('collected');
+  const explicitOutstanding = totalForRole('outstanding');
 
   return {
-    totalDemand: findTotal(/demand|expected|collectible|billed/i),
-    totalCollected: findTotal(/collect|realized|paid|receipts recorded/i, /balance|due|outstanding/i),
-    totalOutstanding: findTotal(/balance|outstanding|dues/i),
+    totalDemand,
+    totalCollected,
+    totalOutstanding: explicitOutstanding ??
+      (totalDemand !== undefined && totalCollected !== undefined
+        ? Math.max(0, totalDemand - totalCollected)
+        : undefined),
   };
 }

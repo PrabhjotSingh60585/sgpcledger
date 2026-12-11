@@ -55,7 +55,7 @@ import {
   exportReportToPdf,
 } from '@/lib/fee-reports-dataset';
 import Image from 'next/image';
-import { computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
+import { computeFeeColumnTotals, deriveFeeReportStats, toFeeNumber } from '@/lib/fee-report-totals';
 import { buildFigureBreakdown } from '@/lib/reporting/figure-breakdown';
 import { FigureBreakdownDialog } from '@/components/reporting/figure-breakdown-dialog';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
@@ -310,13 +310,13 @@ export function ReportsHub({
 
   // Totals derived strictly from filtered rows
   const filteredTotals = React.useMemo(
-    () => computeFeeColumnTotals(baseReportData.headers, sortedRows),
-    [baseReportData.headers, sortedRows]
+    () => computeFeeColumnTotals(baseReportData.columnContracts, sortedRows),
+    [baseReportData.columnContracts, sortedRows]
   );
 
   const strengthColIdx = React.useMemo(
-    () => baseReportData.headers.findIndex((h) => isFeeCountColumn(h)),
-    [baseReportData.headers]
+    () => baseReportData.columnContracts.findIndex(column => column.aggregation === 'count'),
+    [baseReportData.columnContracts]
   );
 
   const effectiveStats = React.useMemo(() => {
@@ -330,10 +330,9 @@ export function ReportsHub({
         : baseReportData.stats;
     }
 
-    const derived = deriveFeeReportStats(baseReportData.headers, filteredTotals);
-    const largestMoneyColumn = filteredTotals.columnTotals.reduce((max, value) => Math.max(max, value), 0);
-    const totalDemand = derived.totalDemand ?? largestMoneyColumn;
-    const totalCollected = derived.totalCollected ?? largestMoneyColumn;
+    const derived = deriveFeeReportStats(baseReportData.columnContracts, filteredTotals);
+    const totalDemand = derived.totalDemand ?? 0;
+    const totalCollected = derived.totalCollected ?? 0;
     const totalOutstanding = derived.totalOutstanding ?? 0;
     const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
 
@@ -353,7 +352,7 @@ export function ReportsHub({
       totalOutstanding,
       recoveryRate,
     };
-  }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, filteredTotals, sortedRows, strengthColIdx]);
+  }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, baseReportData.columnContracts, filteredTotals, sortedRows, strengthColIdx]);
 
   // Live QR Code reflecting current filtered state
   React.useEffect(() => {
@@ -1635,11 +1634,17 @@ export function ReportsHub({
 
         {/* Audited Data Table */}
         <CardContent className="p-0 overflow-x-auto max-h-[680px] overflow-y-auto print:max-h-none print:overflow-visible">
+          {filteredTotals.invalidValueCount > 0 && (
+            <div role="alert" className="m-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              {filteredTotals.invalidValueCount} invalid additive value(s) found. Financial totals and KPI summaries are withheld; exported reports will be marked incomplete.
+            </div>
+          )}
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-2xs">
               <TableRow className="border-none">
                 {baseReportData.headers.map((head, idx) => {
-                  const isNumericHeader = isFeeMoneyColumn(head) || /%|rate|count|strength|enrolled/i.test(head);
+                  const column = baseReportData.columnContracts[idx];
+                  const isNumericHeader = column?.type === 'currency' || column?.type === 'number' || column?.type === 'percentage';
                   const isSorted = sortColumnIndex === idx;
                   return (
                     <TableHead
@@ -1681,8 +1686,9 @@ export function ReportsHub({
                     {row.map((cell, cIdx) => {
                       const cellStr = String(cell ?? '').trim();
                       const header = String(baseReportData.headers[cIdx] || '');
-                      const isMoneyColumn = isFeeMoneyColumn(header);
-                      const isNumericColumn = isMoneyColumn || /count|strength|enrolled|roll\s*no|^s\.?no\.?$|^sr\.?no\.?$|^#$/i.test(header);
+                      const column = baseReportData.columnContracts[cIdx];
+                      const isMoneyColumn = column?.type === 'currency';
+                      const isNumericColumn = isMoneyColumn || column?.type === 'number' || column?.type === 'percentage';
                       const isRecoveryCell = cIdx === recoveryIndex;
                       const admission = admissionIndex >= 0 ? String(row[admissionIndex] ?? '').trim() : '';
                       const name = nameIndex >= 0 ? String(row[nameIndex] ?? '').trim() : '';
@@ -1794,15 +1800,14 @@ export function ReportsHub({
             </TableBody>
 
             {/* Summary Footer */}
-            {sortedRows.length > 0 && (
+            {sortedRows.length > 0 && filteredTotals.invalidValueCount === 0 && (
               <TableFooter className="bg-slate-900 text-white font-black text-xs">
                 <TableRow className="border-none hover:bg-slate-900">
                   {baseReportData.headers.map((header, index) => {
-                    const isCountCol = isFeeCountColumn(header);
-                    const isRecoveryCol = /recovery\s*rate|recovery\s*%/i.test(header);
-                    const countSum = isCountCol
-                      ? sortedRows.reduce((sum, r) => sum + toFeeNumber(r[index]), 0)
-                      : 0;
+                    const column = baseReportData.columnContracts[index];
+                    const isCountCol = column?.aggregation === 'count';
+                    const isRecoveryCol = column?.financialRole === 'recoveryRate';
+                    const countSum = isCountCol ? filteredTotals.columnTotals[index] : 0;
                     return (
                       <TableCell
                         key={index}

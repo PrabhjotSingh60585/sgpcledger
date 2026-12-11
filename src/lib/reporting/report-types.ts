@@ -4,6 +4,17 @@ export type ReportAlignment = 'left' | 'center' | 'right' | 'justified';
 
 export type ReportDataType = 'text' | 'currency' | 'number' | 'date' | 'percentage';
 
+export type ReportAggregation =
+  | 'sum'
+  | 'count'
+  | 'distinctCount'
+  | 'weightedAverage'
+  | 'openingBalance'
+  | 'closingBalance'
+  | 'none';
+
+export type ReportFinancialRole = 'demand' | 'collected' | 'outstanding' | 'recoveryRate';
+
 export interface ReportColumn {
   id: string;
   header: string;
@@ -11,6 +22,12 @@ export interface ReportColumn {
   align?: ReportAlignment;
   type?: ReportDataType;
   colSpan?: number;
+  sourceField?: string;
+  aggregation?: ReportAggregation;
+  financialRole?: ReportFinancialRole;
+  required?: boolean;
+  exportable?: boolean;
+  identity?: boolean;
 }
 
 export interface ReportKpi {

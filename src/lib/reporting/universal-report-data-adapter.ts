@@ -33,6 +33,7 @@ export interface GeneratedReportData {
   title: string;
   subtitle?: string;
   columns: ReportColumn[];
+  identityFields?: string[];
   rows: Record<string, any>[];
   totals?: Record<string, number | string>;
   summaryStats?: Record<string, any>;
@@ -62,6 +63,12 @@ export function generateUniversalReportData(
       type: colType,
       align: f.defaultAlign || 'left',
       width: f.defaultWidth || 15,
+      sourceField: f.sourceField || f.id,
+      aggregation: f.aggregation || (f.isSummarizable ? 'sum' : 'none'),
+      financialRole: f.financialRole,
+      required: f.required ?? true,
+      exportable: f.exportable ?? true,
+      identity: f.identity ?? false,
     };
   });
 
@@ -964,20 +971,29 @@ export function generateUniversalReportData(
           type: typeof rows[0][key] === 'number' ? 'currency' : 'text',
           align: typeof rows[0][key] === 'number' ? 'right' : 'left',
           width: 16,
+          sourceField: key,
+          aggregation: 'none',
+          required: true,
         }));
 
-  // Calculate totals row for currency and number columns
+  // Only columns explicitly declared additive belong in the totals row.
   const totals: Record<string, number | string> = {};
-  if (rows.length > 0 && resolvedColumns.length > 0) {
-    totals[resolvedColumns[0].id] = 'GRAND TOTAL';
-    resolvedColumns.forEach((col) => {
-      if (col.type === 'currency' || col.type === 'number') {
-        const sum = rows.reduce((acc, row) => {
-          const val = Number(row[col.id]);
-          return isNaN(val) ? acc : acc + val;
-        }, 0);
-        totals[col.id] = sum;
-      }
+  const additiveColumns = resolvedColumns.filter(
+    column => column.aggregation === 'sum' && (column.type === 'currency' || column.type === 'number'),
+  );
+  if (rows.length > 0 && additiveColumns.length > 0) {
+    const labelColumn = resolvedColumns.find(column => column.aggregation !== 'sum');
+    if (labelColumn) totals[labelColumn.id] = 'GRAND TOTAL';
+    additiveColumns.forEach((column) => {
+      totals[column.id] = rows.reduce((sum, row) => {
+        const value = row[column.sourceField || column.id];
+        if (typeof value === 'number' && Number.isFinite(value)) return sum + value;
+        if (typeof value === 'string' && value.trim()) {
+          const parsed = Number(value);
+          if (Number.isFinite(parsed)) return sum + parsed;
+        }
+        return sum;
+      }, 0);
     });
   }
 
@@ -986,6 +1002,9 @@ export function generateUniversalReportData(
     title,
     subtitle,
     columns: resolvedColumns,
+    identityFields: reportDef?.identityFields || resolvedColumns
+      .filter(column => column.identity)
+      .map(column => column.sourceField || column.id),
     rows,
     totals: Object.keys(totals).length > 1 ? totals : undefined,
     hasAuthenticData: rows.length > 0,
