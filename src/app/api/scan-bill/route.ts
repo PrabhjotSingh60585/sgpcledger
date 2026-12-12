@@ -260,7 +260,7 @@ export async function POST(req: Request) {
     }
 
     const ocrText = rawOcrText.slice(0, MAX_OCR_CHARS);
-    const result=await requestAdvisoryChatCompletion({module:'ocr',actor:p.uid,systemPrompt:PROMPTS[documentType],userPayload:ocrText});
+    const result=await requestAdvisoryChatCompletion({module:'ocr',actor:p.uid,institution:p.branchId || (p.isBranch ? p.uid : undefined),systemPrompt:PROMPTS[documentType],userPayload:ocrText});
     if (!result.text) return NextResponse.json({error:result.fallbackReason},{status:503});
     const parsed=parseModelJson(result.text);
     const normalize={bill:normalizeBill,receipt:normalizeReceipt,payment:normalizePayment,letter:normalizeLetter};

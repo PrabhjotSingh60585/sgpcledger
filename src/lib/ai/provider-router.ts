@@ -4,7 +4,7 @@
  * Never logs or exposes API keys, and never silently hops to unapproved keyless services.
  */
 
-export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'deterministic';
+export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'ollama' | 'huggingface' | 'deepseek' | 'custom' | 'deterministic';
 
 export interface AiProviderDiagnostic {
   provider: Exclude<AiProviderId, 'deterministic'>;
@@ -53,6 +53,15 @@ export function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: 
   }
 }
 
+export function customBaseUrl() {
+  try {
+    const url = new URL(process.env.SGPC_AI_CUSTOM_BASE_URL || '');
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
+      return url.href.replace(/\/+$/, '');
+    }
+  } catch { /* Unconfigured deployment. */ }
+}
+
 export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
   const nimKey = Boolean(process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY);
   const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
@@ -96,6 +105,18 @@ export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
     { provider: 'gemini', label: 'Google Gemini', configured: Boolean(process.env.GEMINI_API_KEY),
       model: process.env.GEMINI_MODEL || 'gemini-2.5-flash', endpointHost: 'generativelanguage.googleapis.com',
       supportsVision: true, supportsAdvisoryChat: true },
+    { provider: 'ollama', label: 'Ollama Local', configured: process.env.SGPC_OLLAMA_ENABLED === 'true',
+      model: process.env.OLLAMA_MODEL || 'qwen3:8b', endpointHost: '127.0.0.1:11434',
+      supportsVision: false, supportsAdvisoryChat: true },
+    { provider: 'huggingface', label: 'Hugging Face', configured: Boolean(process.env.HF_TOKEN),
+      model: process.env.HF_MODEL || 'Qwen/Qwen2.5-72B-Instruct', endpointHost: 'router.huggingface.co',
+      supportsVision: false, supportsAdvisoryChat: true },
+    { provider: 'deepseek', label: 'DeepSeek', configured: Boolean(process.env.DEEPSEEK_API_KEY),
+      model: process.env.DEEPSEEK_MODEL || 'deepseek-flash', endpointHost: 'api.deepseek.com',
+      supportsVision: false, supportsAdvisoryChat: true },
+    { provider: 'custom', label: 'Custom API', configured: Boolean(customBaseUrl() && process.env.SGPC_AI_CUSTOM_KEY),
+      model: process.env.SGPC_AI_CUSTOM_MODEL || 'deployment-model', endpointHost: new URL(customBaseUrl() || 'https://unconfigured').host,
+      supportsVision: false, supportsAdvisoryChat: true },
   ];
 }
 
@@ -107,6 +128,9 @@ export interface CompletionInput {
   module: AiModule;
   actor: string;
   imageUrl?: string;
+  localOnly?: boolean;
+  institution?: string;
+  playground?: boolean;
   /** Ask the provider for a JSON object body. Used by OCR field mapping. */
   jsonResponse?: boolean;
   /** Use 0 for extraction tasks that must not paraphrase. */
@@ -119,24 +143,44 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
   let reason = 'No approved provider is configured for this request.';
   try {
     const { loadPolicy, credentials, reserve, logAttempt } = await import('./server-policy');
-    const policy = await loadPolicy();
+    const policy = await loadPolicy(input.institution);
+    if (policy.paused) throw new Error('AI paused');
     if (input.module !== 'diagnostics' && policy.disabled.includes(input.module)) throw new Error('Module disabled');
     const order = input.testProvider ? [input.testProvider] : [policy.primary, policy.backup];
+    const restricted = input.localOnly || policy.localOnly ||
+      (input.module !== 'diagnostics' && /\b(payroll|payslip|salary|student (?:id|name|records?)|admission (?:no|number)|aadhaar)\b/i.test(input.userPayload));
     for (const id of new Set(order)) {
-      if (!id) continue;
+      if (!id || (restricted && id !== 'ollama')) continue;
       if (input.module !== 'diagnostics' && policy.privacy[id] && !policy.privacy[id]!.includes(input.module)) continue;
       const target = credentials(id, policy, Boolean(input.imageUrl));
       if (!target) continue;
-      await reserve(policy);
+      const maxTokens = input.testProvider && !input.playground ? 16 : 2000;
+      const reservation = await reserve(policy, input, id, maxTokens);
       const started = Date.now();
       let result: AiCompletionResult = { ok: false, provider: id, model: target.model, status: 'unavailable', latencyMs: 0 };
       try {
-        const content = input.imageUrl ? [{ type: 'text', text: input.userPayload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : input.userPayload;
+        if (id === 'ollama') {
+          // Inspect the installed weights before disclosing any prompt. Ollama
+          // can also expose remote models (including locally renamed aliases).
+          const info = await fetch('http://127.0.0.1:11434/api/show', {
+            method:'POST', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(5000),
+            headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:target.model}),
+          });
+          const model = info.ok ? await info.json() : null;
+          if (!model?.model_info?.['general.architecture'] || model.remote_model || model.remote_host) {
+            throw new Error('Local weights required');
+          }
+        }
+        const payload = id === 'ollama' ? input.userPayload : input.userPayload
+          .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[email removed]')
+          .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g,'[PAN removed]')
+          .replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g,'[identifier removed]');
+        const content = input.imageUrl ? [{ type: 'text', text: payload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : payload;
         const response = await fetch(target.url + '/chat/completions', {
           method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000),
-          headers: { Authorization: 'Bearer ' + target.key, 'Content-Type': 'application/json' },
+          headers: { ...(target.key ? {Authorization: 'Bearer ' + target.key} : {}), 'Content-Type': 'application/json' },
           // Undefined options are dropped by JSON.stringify, so plain chat is unchanged.
-          body: JSON.stringify({ model: target.model, max_tokens: input.testProvider ? 16 : 2000,
+          body: JSON.stringify({ model: target.model, max_tokens: maxTokens,
             temperature: input.temperature,
             response_format: input.jsonResponse ? { type: 'json_object' } : undefined,
             messages: [{role: 'system', content: input.systemPrompt}, {role: 'user', content}] }),
@@ -149,11 +193,11 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
         } else reason = target.label + ' returned HTTP ' + response.status;
       } catch { reason = target.label + ' could not be reached.'; }
       result.latencyMs = Date.now() - started;
-      await logAttempt(input, result, policy);
+      await logAttempt(input, result, reservation);
       if (result.ok) return result;
     }
   } catch (error) {
-    reason = error instanceof Error && ['Usage limit reached', 'Module disabled'].includes(error.message)
+    reason = error instanceof Error && ['Usage limit reached', 'Module disabled', 'AI paused', 'Spending limit reached', 'Configure provider pricing for spending limits'].includes(error.message)
       ? error.message : 'AI settings or usage tracking unavailable.';
   }
   return { ok: false, provider: 'deterministic', model: 'rule-based', status: 'unavailable', latencyMs: Date.now()-start, fallbackReason: reason };

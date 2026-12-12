@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const dataUri = 'data:' + image.type + ';base64,' + bytes.toString('base64');
   let extraction: any;
   try {
-    const result=await requestAdvisoryChatCompletion({actor:principal.uid,module:'ocr',imageUrl:dataUri,
+    const result=await requestAdvisoryChatCompletion({actor:principal.uid,institution:handover.branchId,module:'ocr',imageUrl:dataUri,
       systemPrompt:'Transcribe the supplied principal letter for human review. Return JSON with principalApprovalDetected (boolean, true only when explicit written approval and signature are visible), extractedText, principalName, amount (number or null), documentDate and notes. Never authenticate a signature.',
       userPayload:'Read the visible letter. Leave illegible fields empty.'});
     if (!result.text) return fail(result.fallbackReason || 'OCR unavailable.',503);

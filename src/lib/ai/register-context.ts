@@ -13,6 +13,8 @@ const registers:Register[]=[
   {topic:/student|academic progress/i,collection:'students',label:'Student records',capability:'canViewStudentData'},
   {topic:/audit|reconcil|account/i,collection:'accounting_audit_observations',label:'Accounting audit observations',capability:'canManageBankReconciliation'},
 ];
+export const registeredFunctions = registers.map(r=>({id:'count.'+r.collection,label:'Count '+r.label.toLowerCase()}));
+
 export async function readRegisterCounts(request:Request,branch:string,topics:string,caps:PortalCapabilities) {
   const project=process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   if(!project || !branch || ['consolidated','global','central','all-branches','unassigned-branch'].includes(branch) || /[/\\]/.test(branch)) return [];

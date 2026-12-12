@@ -191,7 +191,7 @@ export async function POST(request: Request) {
           .slice(0, 8)
           .map((p) => `[Page ${p.pageNumber}]\n${String(p.text || '').slice(0, 2200)}`)
           .join('\n\n');
-        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'You are an institutional examination paper setter. Extract or formulate accurate textbook-aligned questions in JSON: { "questions": [{ "question": string, "type": "MCQ"|"Short answer"|"Long answer"|"Very short answer"|"Numerical", "difficulty": "Easy"|"Medium"|"Hard", "marks": number, "answer": string, "chapter": string, "sourcePage": number }] }.',userPayload:(`Class: ${className}, Subject: ${subject}, Chapter: ${chapter}.\nExtract up to 12 high-quality questions with accurate answers and page numbers from:\n${sample}`).slice(0,24000)});
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,institution:principal.branchId || (principal.isBranch ? principal.uid : undefined),systemPrompt:'You are an institutional examination paper setter. Extract or formulate accurate textbook-aligned questions in JSON: { "questions": [{ "question": string, "type": "MCQ"|"Short answer"|"Long answer"|"Very short answer"|"Numerical", "difficulty": "Easy"|"Medium"|"Hard", "marks": number, "answer": string, "chapter": string, "sourcePage": number }] }.',userPayload:(`Class: ${className}, Subject: ${subject}, Chapter: ${chapter}.\nExtract up to 12 high-quality questions with accurate answers and page numbers from:\n${sample}`).slice(0,24000)});
         const parsed = JSON.parse(completion.text || '{}');
         if (z.array(z.object({question:z.string().min(1),type:z.string(),difficulty:z.enum(['Easy','Medium','Hard']),marks:z.number().nonnegative(),answer:z.string(),chapter:z.string(),sourcePage:z.number().refine(n=>pages.slice(0,8).some(p=>p.pageNumber===n))})).min(1).max(12).safeParse(parsed.questions).success) {
           return NextResponse.json({ success: true, questions: parsed.questions, provider: completion.provider });
@@ -227,7 +227,7 @@ export async function POST(request: Request) {
         const context = matched
           .map((m) => `[Textbook Page ${m.pageNumber}]\n${m.text.slice(0, 1800)}`)
           .join('\n\n');
-        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'Compare the examination question and answer against the prescribed textbook pages. Detect grammatical, spelling, conceptual, or factual errors. Respond in JSON: { "issues": [{ "kind": "Grammar"|"Spelling"|"Conceptual"|"Formatting", "detail": string }], "suggestedQuestion": string, "suggestedAnswer": string, "matchedPageNumber": number|null, "matchedExcerpt": string }.',userPayload:(`Subject: ${subject}\nQuestion: ${question}\nAnswer: ${answer}\n\nTextbook Reference:\n${context}`).slice(0,24000)});
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,institution:principal.branchId || (principal.isBranch ? principal.uid : undefined),systemPrompt:'Compare the examination question and answer against the prescribed textbook pages. Detect grammatical, spelling, conceptual, or factual errors. Respond in JSON: { "issues": [{ "kind": "Grammar"|"Spelling"|"Conceptual"|"Formatting", "detail": string }], "suggestedQuestion": string, "suggestedAnswer": string, "matchedPageNumber": number|null, "matchedExcerpt": string }.',userPayload:(`Subject: ${subject}\nQuestion: ${question}\nAnswer: ${answer}\n\nTextbook Reference:\n${context}`).slice(0,24000)});
         const parsed = JSON.parse(completion.text || '{}');
         if (z.object({suggestedQuestion:z.string().min(1),suggestedAnswer:z.string(),matchedPageNumber:z.number().nullable(),matchedExcerpt:z.string(),issues:z.array(z.object({kind:z.enum(['Grammar','Spelling','Conceptual','Formatting']),detail:z.string()}))}).strict().safeParse(parsed).success) {
           return NextResponse.json({ success: true, ...parsed, provider: completion.provider });
@@ -253,7 +253,7 @@ export async function POST(request: Request) {
 
     {
       try {
-        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,systemPrompt:'Generate verified model answers and stepwise marking schemes in JSON: { "entries": [{ "index": number, "modelAnswer": string, "stepwiseScheme": string[] }] }.',userPayload:(`Subject: ${subject}\nQuestions:\n${questions
+        const completion = await requestAdvisoryChatCompletion({module:'examinations',actor:principal.uid,institution:principal.branchId || (principal.isBranch ? principal.uid : undefined),systemPrompt:'Generate verified model answers and stepwise marking schemes in JSON: { "entries": [{ "index": number, "modelAnswer": string, "stepwiseScheme": string[] }] }.',userPayload:(`Subject: ${subject}\nQuestions:\n${questions
                 .map((q, i) => `${i + 1}. (${q.marks} marks) ${q.question}${q.answer ? ` [Draft key: ${q.answer}]` : ''}`)
                 .join('\n')}`).slice(0,24000)});
         const parsed = JSON.parse(completion.text || '{}');

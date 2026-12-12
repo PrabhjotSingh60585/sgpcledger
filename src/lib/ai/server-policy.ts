@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { encryptToken, decryptToken, type EncryptedPayload } from '@/lib/gmail/gmail-crypto';
-import { getAiProviderDiagnostics, validateNimBaseUrl, type Provider, type AiCompletionResult, type CompletionInput } from './provider-router';
+import { customBaseUrl, getAiProviderDiagnostics, validateNimBaseUrl, type Provider, type AiCompletionResult, type CompletionInput } from './provider-router';
 
-export const provider = z.enum(['nvidia_nim','openai','groq','mistral','gemini']);
+export const provider = z.enum(['nvidia_nim','openai','groq','mistral','gemini','ollama','deepseek','huggingface','custom']);
 export const settings = z.object({
+  paused: z.boolean().default(false),
+  dailyUsd: z.number().finite().min(0).nullable().default(null),
+  monthlyUsd: z.number().finite().min(0).nullable().default(null),
   primary: provider, backup: provider.nullable(), nimEndpoint: z.string().url().max(500),
   daily: z.number().int().min(0).max(1000000), monthly: z.number().int().min(0).max(10000000),
   disabled: z.array(z.enum(['copilot','examinations','ocr','documents'])).max(4),
@@ -18,16 +21,18 @@ function db() {
   if (!db) throw new Error('Database unavailable');
   return db;
 }
-const envKeys = { nvidia_nim:'NVIDIA_API_KEY',openai:'OPENAI_API_KEY',groq:'GROQ_API_KEY',mistral:'MISTRAL_API_KEY',gemini:'GEMINI_API_KEY' };
-export async function loadPolicy(): Promise<Policy> {
+const envKeys = { nvidia_nim:'NVIDIA_API_KEY',openai:'OPENAI_API_KEY',groq:'GROQ_API_KEY',mistral:'MISTRAL_API_KEY',gemini:'GEMINI_API_KEY',deepseek:'DEEPSEEK_API_KEY',huggingface:'HF_TOKEN',custom:'SGPC_AI_CUSTOM_KEY',ollama:'' };
+export async function loadPolicy(institution?:string): Promise<Policy & {localOnly?:boolean}> {
   const snapshot = await db().collection('ai_private').doc('policy').get();
   const raw = snapshot.data() || {};
   const diagnostics = getAiProviderDiagnostics();
   const primary = process.env.SGPC_AI_PROVIDER;
   const fallback = diagnostics.find(p=>p.configured)?.provider || 'nvidia_nim';
-  return { ...settings.parse({ primary: primary && primary !== 'auto' ? primary : fallback, backup:null,
+  const scoped = institution ? await (await import('./institution')).loadInstitutionPolicy(institution) : undefined;
+  const global = settings.parse({ primary: primary && primary !== 'auto' ? primary : fallback, backup:null,
     nimEndpoint: process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1',
-    daily:500, monthly:10000, disabled:[], rates:{}, models:Object.fromEntries(diagnostics.map(p=>[p.provider,p.model])), ...raw }),
+    daily:500, monthly:10000, disabled:[], rates:{}, ...raw, models:{...Object.fromEntries(diagnostics.map(p=>[p.provider,p.model])), ...raw.models} });
+  return {...global, paused: global.paused || Boolean(scoped?.paused),localOnly:scoped?.localOnly,
     secrets:raw.secrets || {}, keyEndpoint:raw.keyEndpoint };
 }
 export function credentials(id: Provider, policy:Policy, vision:boolean) {
@@ -35,27 +40,41 @@ export function credentials(id: Provider, policy:Policy, vision:boolean) {
   const diagnostic = getAiProviderDiagnostics().find(p=>p.provider===id)!;
   if (vision && !diagnostic.supportsVision) return null;
   if (id==='nvidia_nim' && !validateNimBaseUrl(policy.nimEndpoint).valid) return null;
-  const stored = policy.secrets[id];
+  const additional = {ollama:'http://127.0.0.1:11434/v1',deepseek:'https://api.deepseek.com',huggingface:'https://router.huggingface.co/v1',custom:customBaseUrl()};
+  const url = {...endpoints,...additional}[id];
+  if (!url) return null;
+  if (id === 'ollama') {
+    const model = policy.models.ollama || diagnostic.model;
+    if (!diagnostic.configured || /cloud/i.test(model)) return null;
+    return {label:diagnostic.label, model, url, key:undefined};
+  }
+  const stored = id === 'custom' ? undefined : policy.secrets[id];
   const envEndpoint = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL).baseUrl;
   if (id==='nvidia_nim' && (stored ? policy.keyEndpoint : envEndpoint) !== policy.nimEndpoint) return null;
   const key = stored ? decryptToken(stored) : process.env[envKeys[id]] || (id==='nvidia_nim' ? process.env.NIM_API_KEY : undefined);
   if (!key) return null;
-  return { label:diagnostic.label, key, model: vision && id==='groq' ? process.env.GROQ_VISION_MODEL! : policy.models[id] || diagnostic.model, url:endpoints[id] };
+  return { label:diagnostic.label, key, model: vision && id==='groq' ? process.env.GROQ_VISION_MODEL! : policy.models[id] || diagnostic.model, url };
 }
 export async function availableModels(id:Provider) {
-  const target=credentials(id,await loadPolicy(),false);
+  const policy = await loadPolicy();
+  if (policy.paused) throw new Error('AI paused');
+  const target=credentials(id,policy,false);
   if(!target) throw new Error('Configure a credential first.');
-  const res=await fetch(target.url+'/models',{headers:{Authorization:'Bearer '+target.key},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const res=await fetch(target.url+'/models',{headers:target.key ? {Authorization:'Bearer '+target.key} : {},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!res.ok) throw new Error('Model discovery unavailable.');
   const data=await res.json();
   return (Array.isArray(data.data)?data.data:[]).map((m:{id?:string})=>m.id).filter((id:unknown)=>typeof id==='string' && id.length<=160).slice(0,500);
 }
 export async function savePolicy(policy:z.infer<typeof settings>, actor:string, key?:{provider:Provider,value:string}) {
+  if (key && ['ollama','custom'].includes(key.provider)) throw new Error('Deployment-managed provider');
   const endpoint = validateNimBaseUrl(policy.nimEndpoint);
   if (!endpoint.valid) throw new Error('Use an approved HTTPS NIM endpoint.');
   const batch = db().batch();
   const update = { ...policy, nimEndpoint:endpoint.baseUrl, ...(key ? { secrets:{[key.provider]:encryptToken(key.value)}, ...(key.provider==='nvidia_nim'?{keyEndpoint:endpoint.baseUrl}:{}) } : {}) };
-  batch.set(db().doc('ai_private/policy'),update,{merge:true});
+  batch.set(db().doc('ai_private/policy'),update,{mergeFields:[
+    ...Object.keys(policy), ...(key ? ['secrets.'+key.provider] : []),
+    ...(key?.provider==='nvidia_nim' ? ['keyEndpoint'] : []),
+  ]});
   batch.create(activity().doc(), {actor,module:'settings',status:'saved',at:new Date().toISOString()});
   await batch.commit();
 }
@@ -83,20 +102,42 @@ export async function providerHealth(): Promise<Partial<Record<Provider,Provider
   } catch { /* No live result is shown. */ }
   return health;
 }
-export async function reserve(policy: Policy) {
+export async function reserve(policy: Policy, input: CompletionInput, id: Provider, maxTokens: number) {
   const date = new Date().toISOString();
   const usage = db().doc('ai_private/policy').collection('usage');
   const refs = [usage.doc(date.slice(0,10)),usage.doc(date.slice(0,7))];
+  const capped = policy.dailyUsd !== null || policy.monthlyUsd !== null;
+  const rate = id === 'ollama' ? 0 : policy.rates[id];
+  if (capped && rate == null) throw new Error('Configure provider pricing for spending limits');
+  // Image tokenization depends on vendor and resolution.
+  if (capped && input.imageUrl) throw new Error('Spending limit reached');
+  const bytes = Buffer.byteLength(input.systemPrompt) + Buffer.byteLength(input.userPayload);
+  const held = (bytes + maxTokens + 256) * (rate ?? 0) / 1e6;
   await db().runTransaction(async tx=>{
     const docs = await tx.getAll(...refs);
     const counts = docs.map(d=>Number(d.get('attempts') || 0));
     if (counts[0]>=policy.daily || counts[1]>=policy.monthly) throw new Error('Usage limit reached');
-    refs.forEach((ref,i)=>tx.set(ref,{attempts:counts[i]+1}));
+    refs.forEach((ref,i)=>{
+      const spend = Number(docs[i].get('usd') || 0) + held;
+      const cap = i === 0 ? policy.dailyUsd : policy.monthlyUsd;
+      if (cap != null && spend > cap) throw new Error('Spending limit reached');
+      tx.set(ref,{attempts:counts[i]+1,usd:spend});
+    });
   });
+  return {refs, held, rate};
 }
-export async function logAttempt(input:CompletionInput, result:AiCompletionResult, policy:Policy) {
-  const rate = policy.rates[result.provider as Provider];
-  await activity().add({at:new Date().toISOString(),actor:input.actor,module:input.module,provider:result.provider,
-    model:result.model,status:result.status,latencyMs:result.latencyMs,tokens:result.tokens ?? null,
-    estimatedUsd:rate!=null && result.tokens!=null ? rate*result.tokens/1000000 : null});
+export async function logAttempt(input:CompletionInput, result:AiCompletionResult, reservation:Awaited<ReturnType<typeof reserve>>) {
+  const {refs, held, rate} = reservation;
+  const tokens = Number.isSafeInteger(result.tokens) && result.tokens! >= 0 ? result.tokens! : null;
+  const cost = rate != null && tokens != null ? rate * tokens / 1e6 : null;
+  const record = activity().doc();
+  await db().runTransaction(async tx => {
+    if (cost !== null) {
+      const docs = await tx.getAll(...refs);
+      docs.forEach((doc,i) => tx.update(refs[i], {usd: Math.max(0, Number(doc.get('usd') || 0) - held + cost)}));
+    }
+    tx.create(record, {at:new Date().toISOString(),actor:input.actor,module:input.playground ? 'playground' : input.module,
+      institution:input.institution ?? null,provider:result.provider,model:result.model,status:result.status,
+      latencyMs:result.latencyMs,tokens,estimatedUsd:cost});
+  });
 }

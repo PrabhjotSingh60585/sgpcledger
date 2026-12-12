@@ -177,6 +177,7 @@ export async function POST(request: NextRequest) {
     const completion = await requestAdvisoryChatCompletion({
       module: 'ocr',
       actor: context.uid,
+      institution: context.profile.branchId || context.profile.branchCode || (context.isBranch ? context.uid : undefined),
       systemPrompt: `You are a strict OCR engine for institutional vendor bill forms. Read ONLY what is clearly printed on the image. Do not infer, complete, repair, or guess any field.
 Return JSON only. Use null for anything you cannot read with confidence.
 Rules:

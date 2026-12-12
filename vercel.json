@@ -5,6 +5,10 @@
   "outputDirectory": ".next",
   "crons": [
     {
+      "path": "/api/settings/ai/scheduled",
+      "schedule": "15 1 * * *"
+    },
+    {
       "path": "/api/payroll/scheduled",
       "schedule": "30 0 * * *"
     }

@@ -50,7 +50,7 @@ export async function POST(req:Request) {
       revision=JSON.stringify(rect);
     }
     if(p.action==='suggest'){
-      const result=await requestAdvisoryChatCompletion({actor:caller.uid,module:'documents',systemPrompt:doc?'Proofread the selected text. Return only the revised text without line breaks.':'Suggest a corrected local spreadsheet formula. Return just the formula starting with =.',userPayload:JSON.stringify({current:before,instruction:p.instruction})});
+      const result=await requestAdvisoryChatCompletion({actor:caller.uid,institution:p.branchId,module:'documents',systemPrompt:doc?'Proofread the selected text. Return only the revised text without line breaks.':'Suggest a corrected local spreadsheet formula. Return just the formula starting with =.',userPayload:JSON.stringify({current:before,instruction:p.instruction})});
       if(!result.text)return fail(result.fallbackReason||'Provider unavailable.',503);
       return NextResponse.json({original:before,revision,value:result.text});
     }

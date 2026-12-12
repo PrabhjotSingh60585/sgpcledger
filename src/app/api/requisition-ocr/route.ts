@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     const imageUrl = `data:${mimeType};base64,${base64Image}`;
     if (!['image/jpeg','image/png','image/webp'].includes(mimeType) || base64Image.length>Math.ceil(MAX_IMAGE_BYTES/3)*4) return NextResponse.json({error:'Select a JPEG, PNG or WebP image up to 5 MB.'},{status:400});
-    const result=await requestAdvisoryChatCompletion({module:'ocr',actor:p.uid,systemPrompt:REQUISITION_OCR_PROMPT,userPayload:'Extract the legible fields.',imageUrl});
+    const result=await requestAdvisoryChatCompletion({module:'ocr',actor:p.uid,institution:p.branchId || (p.isBranch ? p.uid : undefined),systemPrompt:REQUISITION_OCR_PROMPT,userPayload:'Extract the legible fields.',imageUrl});
     if(!result.text) return NextResponse.json({error:result.fallbackReason},{status:503});
     const data=JSON.parse(result.text.replace(/\x60\x60\x60(?:json)?/gi,'').trim());
     if(!Array.isArray(data.items) || typeof data.signatures?.principalSigned!=='boolean') throw new Error();

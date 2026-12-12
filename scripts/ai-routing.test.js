@@ -7,10 +7,11 @@ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.Comm
 function gateway(overrides={}) {
   const calls=[],events=[];
   const policy={primary:'nvidia_nim',backup:'groq',disabled:[],privacy:{},...overrides.policy};
-  const deps={loadPolicy:async()=>policy,credentials:id=>({key:'test',label:id,model:id,url:'https://'+id}),
+  const deps={loadPolicy:async()=>policy,credentials:id=>({key:id==='ollama'?undefined:'test',label:id,model:id,url:'https://'+id}),
     reserve:overrides.reserve || (async()=>{}),logAttempt:async(_input,result)=>events.push(result.status)};
   const fakeFetch=async(url,options)=>{
     calls.push({url,options});
+    if(url.endsWith('/api/show'))return Response.json(overrides.modelInfo || {model_info:{'general.architecture':'qwen'}});
     if(url.includes('nvidia_nim'))return new Response('',{status:503});
     return Response.json({choices:[{message:{content:'Advice'}}],usage:{total_tokens:10}});
   };
@@ -28,6 +29,32 @@ test('provider privacy, module and quota restrictions prevent external processin
 });
 test('health probe tests only the selected provider',async()=>{
   const g=gateway();assert.equal((await g.complete({module:'diagnostics',testProvider:'nvidia_nim'})).ok,false);assert.equal(g.calls.length,1);
+});
+test('institution local-only and salary data skip cloud even when it is primary',async()=>{
+  for(const [policy,input] of [[{localOnly:true},{}],[{},{userPayload:'salary records'}]]) {
+    const g=gateway({policy:{primary:'deepseek',backup:'ollama',...policy}});
+    const result=await g.complete(input);
+    assert.equal(result.provider,'ollama');
+    assert.equal(g.calls.length,2);
+    assert.ok(g.calls[0].url.endsWith('/api/show'));
+    assert.equal(g.calls[1].options.headers.Authorization,undefined);
+  }
+});
+test('remote Ollama aliases and paused diagnostics never receive a payload',async()=>{
+  const g=gateway({policy:{primary:'ollama',backup:'deepseek'},modelInfo:{remote_model:'remote'}});
+  assert.equal((await g.complete({localOnly:true})).ok,false);
+  assert.equal(g.calls.length,1);
+  assert.deepEqual(JSON.parse(g.calls[0].options.body),{model:'ollama'});
+  const paused=gateway({policy:{paused:true}});
+  assert.equal((await paused.complete({module:'diagnostics',testProvider:'groq'})).ok,false);
+  assert.equal(paused.calls.length,0);
+});
+test('cloud completions receive redacted text and fixed playground tasks get the normal output allowance',async()=>{
+  const g=gateway();
+  await g.complete({module:'diagnostics',testProvider:'huggingface',playground:true,userPayload:'Write to person@example.org'});
+  const body=JSON.parse(g.calls[0].options.body);
+  assert.equal(body.max_tokens,2000);
+  assert.equal(body.messages[1].content,'Write to [email removed]');
 });
 test('bill form OCR asks for JSON output at zero temperature and sends the image',async()=>{
   const g=gateway();
@@ -60,4 +87,90 @@ test('desktop diagnostics report the last recorded live probe, not only configur
 });
 test('custom NIM endpoint must be approved and use HTTPS without URL credentials',()=>{
   const g=gateway();for(const url of ['https://unapproved.invalid/v1','http://integrate.api.nvidia.com','https://user@integrate.api.nvidia.com/v1'])assert.equal(g.validate(url).valid,false);
+});
+
+function accountingFixture() {
+  const rows=new Map();
+  const usage={doc:key=>key};
+  const db={doc:()=>({collection:()=>usage}),runTransaction:async work=>{
+    const staged=new Map();
+    await work({
+      getAll:async(...refs)=>refs.map(ref=>({get:key=>rows.get(ref)?.[key]})),
+      set:(ref,data)=>staged.set(ref,data),update:(ref,data)=>staged.set(ref,{...rows.get(ref),...data}),
+      create:()=>{},
+    });
+    for(const [key,data] of staged)rows.set(key,data);
+  }};
+  const policyCode=ts.transpileModule(fs.readFileSync('src/lib/ai/server-policy.ts','utf8'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const mod={exports:{}};
+  new Function('module','exports','require',policyCode)(mod,mod.exports,id=>
+    id==='zod'?require(id):id.includes('firebase-admin')?{getAdminDb:()=>db}:{});
+  return {rows,...mod.exports};
+}
+test('both UTC budgets reserve before dispatch and settle using reported usage',async()=>{
+  const a=accountingFixture();
+  const policy={daily:5,monthly:10,dailyUsd:1,monthlyUsd:0.025,rates:{deepseek:100}};
+  const input={module:'documents',actor:'sample',systemPrompt:'test',userPayload:'test'};
+  await assert.rejects(a.reserve(policy,input,'deepseek',16),/Spending limit/);
+  assert.equal(a.rows.size,0);
+  policy.monthlyUsd=1;
+  const hold=await a.reserve(policy,input,'deepseek',16);
+  await a.logAttempt(input,{provider:'deepseek',model:'sample',tokens:10,status:'healthy',latencyMs:3},hold);
+  assert.equal(a.rows.size,2);
+  for(const row of a.rows.values())assert.deepEqual(row,{attempts:1,usd:0.001});
+  await assert.rejects(a.reserve({...policy,rates:{}},input,'deepseek',16),/pricing/);
+});
+test('pre-upgrade settings retain the previous request quota and unrestricted budget defaults',()=>{
+  const a=accountingFixture();
+  const policy=a.settings.parse({primary:'nvidia_nim',backup:null,nimEndpoint:'https://integrate.api.nvidia.com/v1',
+    daily:25,monthly:500,disabled:[],models:{},rates:{}});
+  assert.equal(policy.daily,25);
+  assert.equal(policy.paused,false);
+  assert.equal(policy.dailyUsd,null);
+  assert.equal(policy.monthlyUsd,null);
+});
+
+function loadTs(path,deps={}) {
+  const mod={exports:{}};
+  const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  new Function('module','exports','require',js)(mod,mod.exports,id=>deps[id] || require(id));
+  return mod.exports;
+}
+test('knowledge retrieval uses the authenticated institution and portal constraints',async()=>{
+  const records=[
+    {branch:'a',roles:['staff'],title:'Library access',text:'Staff may enter the library.',terms:['library']},
+    {branch:'b',roles:['staff'],title:'Branch B',text:'Private library.',terms:['library']},
+    {branch:'a',roles:['principal'],title:'Confidential',text:'Principal library.',terms:['library']},
+  ];
+  const db={doc:path=>{
+    assert.equal(path,'ai_private/policy');
+    return {collection:()=>({doc:branch=>({collection:()=>({where:(field,op,role)=>{
+      assert.equal(field,'roles');assert.equal(op,'array-contains');
+      const visible=records.filter(d=>d.branch===branch && d.roles.includes(role));
+      return {limit:()=>({get:async()=>({docs:visible.map(d=>({id:d.title,data:()=>d}))})})};
+    }})})})};
+  }};
+  const kb=loadTs('src/lib/ai/institution.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db}});
+  const result=await kb.retrieveKnowledge('a','staff','library policy');
+  assert.deepEqual(result.map(r=>r.title),['Library access']);
+  assert.deepEqual(await kb.retrieveKnowledge('a/b','staff','library'),[]);
+});
+test('class fee command uses the existing fee position engine and excludes other institutions',async()=>{
+  const engine=loadTs('src/lib/fee-calculation.ts');
+  const student={id:'s1',branchId:'a',classId:'c',status:'Active',academicYear:'2026-27',studentType:'Old'};
+  const cls={id:'c',branchId:'a',name:'Class 5',fees:[{amount:4500,headName:'Fee'}]};
+  const rows={class_fees:[cls],students:[student,{...student,id:'s2',branchId:'b'}],student_receipts:[],fee_structures:[],fee_discounts:[]};
+  const db={collection:name=>({where:(field,op,branch)=>{
+    assert.equal(field,'branchId');assert.equal(op,'==');
+    const docs=rows[name].filter(r=>r.branchId===branch).map(row=>({id:row.id,data:()=>row}));
+    return {limit:()=>({get:async()=>({size:docs.length,docs})})};
+  }})};
+  const fee=loadTs('src/lib/ai/fee-outstanding.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/fee-calculation':engine});
+  const expected=engine.resolveStudentFeePosition({student,classFees:[cls],monthsElapsed:12}).outstanding;
+  assert.equal(expected,4500);
+  const summary=await fee.getFeeOutstanding('a',2026,'5');
+  assert.match(summary,/4,500\.00/);
+  assert.match(summary,/1 active student in class 5/);
+  assert.match(await fee.getFeeOutstanding('a',2026,'6'),/No matching class/);
 });

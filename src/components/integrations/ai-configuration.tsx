@@ -1,64 +1,218 @@
 'use client';
+
 import { useCallback, useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { Network } from 'lucide-react';
+import { AiInstitutionSettings } from './ai-institution-settings';
 import { useUser } from '@/firebase/auth/use-user';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-const labels = {nvidia_nim:'NVIDIA NIM',openai:'OpenAI',groq:'GroqCloud',mistral:'Mistral AI',gemini:'Google Gemini'};
-type Provider=keyof typeof labels;
-const ids=Object.keys(labels) as Provider[];
-type Settings={privacy:Partial<Record<Provider,string[]>>;primary:Provider;backup:Provider|null;models:Record<Provider,string>;rates:Partial<Record<Provider,number>>;daily:number;monthly:number;nimEndpoint:string;disabled:string[]};
-type Entry={at:string;module:string;provider?:string;status:string;tokens?:number;estimatedUsd?:number};
-type Health={status:string;at:string;latencyMs:number|null};
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+const labels = {
+  nvidia_nim: 'NVIDIA NIM', ollama: 'Ollama Local', huggingface: 'Hugging Face',
+  deepseek: 'DeepSeek', custom: 'Custom OpenAI-compatible', openai: 'OpenAI',
+  groq: 'GroqCloud', mistral: 'Mistral AI', gemini: 'Google Gemini',
+};
+const modules = ['copilot', 'ocr', 'examinations', 'documents'];
+const samples = { summary: 'Summarize a notice', translation: 'Translate a sample', classification: 'Classify a document' };
+type Provider = keyof typeof labels;
+type Sample = keyof typeof samples;
+type ProviderMap<T> = Partial<Record<Provider, T>>;
+type Settings = {
+  primary: Provider; backup: Provider | null; models: ProviderMap<string>; rates: ProviderMap<number>;
+  daily: number; monthly: number; dailyUsd: number | null; monthlyUsd: number | null;
+  paused: boolean; nimEndpoint: string; disabled: string[]; privacy: ProviderMap<string[]>;
+};
+type Entry = { at: string; module: string; provider?: Provider; status: string; tokens?: number; estimatedUsd?: number };
+type Snapshot = {
+  hardware?: {architecture:string;cpuThreads:number;memoryGiB:number};
+  settings: Settings; configured: ProviderMap<boolean>;
+  health: ProviderMap<{ status: string; at: string; latencyMs: number | null }>;
+  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string;
+};
+const ids = Object.keys(labels) as Provider[];
+const selectStyle = 'mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const rowStyle = 'grid gap-3 sm:grid-cols-2';
+const groupStyle = 'space-y-4 border-t pt-4';
+const legendStyle = 'text-sm font-semibold';
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed.';
+
 export function AiConfiguration() {
-  const {user}=useUser();
-  const [config,setConfig]=useState<Settings>(),[selected,select]=useState<Provider>('nvidia_nim'),[key,setKey]=useState('');
-  const [modelIds,setModelIds]=useState<string[]>([]);
-  const [enabled,setEnabled]=useState<Record<string,boolean>>({}),[logs,setLogs]=useState<Entry[]>([]);
-  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
-  const [health,setHealth]=useState<Partial<Record<Provider,Health>>>({});
-  const call=useCallback(async(body?:unknown)=>{
-    const token=await user?.getIdToken();
-    const res=await fetch('/api/settings/ai',{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.error || data.message || 'Configuration unavailable.');
+  const { user } = useUser();
+  return user ? <ConnectCentre key={user.uid} user={user} /> : null;
+}
+
+function ConnectCentre({ user }: { user: User }) {
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [draft, setDraft] = useState<Settings>();
+  const [selected, setSelected] = useState<Provider>('nvidia_nim');
+  const [key, setKey] = useState('');
+  const [models, setModels] = useState<string[]>([]);
+  const [sample, setSample] = useState<Sample>('summary');
+  const [answer, setAnswer] = useState('');
+  const [search, setSearch] = useState('');
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const call = useCallback(async (body?: unknown) => {
+    const token = await user.getIdToken();
+    const response = await fetch('/api/settings/ai', {
+      method: body ? 'POST' : 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || data.message || 'AI configuration unavailable.');
     return data;
-  },[user]);
-  const refresh=useCallback(async()=>{const data=await call();setConfig(data.settings);setEnabled(data.configured);setLogs(data.activity);setHealth(data.health||{});},[call]);
-  useEffect(()=>{if(user) void refresh().catch(e=>setNotice(e.message));},[user,refresh]);
-  function patch(p:Partial<Settings>){setConfig(c=>c && {...c,...p});}
-  async function run(test:boolean) {
-    setBusy(true);
-    try { const result=await call(test?{action:'test',provider:selected}:{action:'save',settings:config,...(key?{key:{provider:selected,value:key}}:{})});
-      setNotice(result.message); if(!test)setKey(''); await refresh().catch(()=>{});
-    } catch(e){setNotice(e instanceof Error?e.message:'Request failed.');} finally{setBusy(false);}
+  }, [user]);
+  const reload = useCallback(async (replaceDraft: boolean) => {
+    const data: Snapshot = await call();
+    setSnapshot(data);
+    if (replaceDraft) setDraft(data.settings);
+  }, [call]);
+  useEffect(() => { void reload(true).catch(e => setError(errorMessage(e))); }, [reload]);
+
+  function patch(changes: Partial<Settings>) {
+    setDraft(value => value && { ...value, ...changes });
   }
-  const options=ids.map(id=><option key={id} value={id}>{labels[id]}</option>);
-  return <section id="ai-configuration" className="space-y-4 rounded-xl border bg-card p-6">
-    <h2 className="text-lg font-semibold">Integrations · AI Configuration</h2>
-    {config && <fieldset disabled={busy} className="grid gap-4 text-sm sm:grid-cols-2">
-      <label>Primary provider<select className="block w-full border p-2" value={config.primary} onChange={e=>patch({primary:e.target.value as Provider})}>{options}</select></label>
-      <label>Approved backup<select className="block w-full border p-2" value={config.backup||''} onChange={e=>patch({backup:(e.target.value||null) as Provider|null})}><option value="">Rules only</option>{options}</select></label>
-      <label>Configure provider<select className="block w-full border p-2" value={selected} onChange={e=>{select(e.target.value as Provider);setModelIds([]);setKey('');setNotice('');}}>{options}</select></label>
-      <label>Model ID<Input list="ai-models" value={config.models[selected]||''} onChange={e=>patch({models:{...config.models,[selected]:e.target.value}})}/></label>
-      <datalist id="ai-models">{modelIds.map(m=><option key={m} value={m}/>)}</datalist>
-      <Button variant="outline" onClick={async()=>{setBusy(true);try{const d=await call({action:'models',provider:selected});setModelIds(d.models);setNotice(d.models.length+' available models. Select a Model ID.');}catch(e){setNotice(e instanceof Error?e.message:'Discovery failed.');}finally{setBusy(false);}}}>Load available models</Button>
-      <label>API key {enabled[selected]?'(configured)':'(missing)'}<Input type="password" autoComplete="new-password" placeholder="Enter a replacement key" value={key} onChange={e=>setKey(e.target.value)}/></label>
-      {selected==='nvidia_nim' && <label>NIM endpoint<Input value={config.nimEndpoint} onChange={e=>patch({nimEndpoint:e.target.value})}/></label>}
-      <label>Estimated USD per million tokens<Input type="number" step="any" min="0" value={config.rates[selected]??''} onChange={e=>patch({rates:{...config.rates,[selected]:e.target.value===''?undefined:Number(e.target.value)}})}/></label>
-      {(['daily','monthly'] as const).map(k=><label key={k} className="capitalize">{k} request limit (UTC)<Input type="number" min="0" value={config[k]} onChange={e=>patch({[k]:Number(e.target.value)})}/></label>)}
-      <div className="sm:col-span-2">Allow external processing for <div className="flex flex-wrap gap-4">{['copilot','ocr','examinations','documents'].map(m=><label key={m}><input type="checkbox" checked={!config.disabled.includes(m)} onChange={e=>patch({disabled:e.target.checked?config.disabled.filter(x=>x!==m):[...config.disabled,m]})}/> {m}</label>)}</div></div>
-      <div className="sm:col-span-2">Data allowed for {labels[selected]}<div className="flex flex-wrap gap-4">{['copilot','ocr','examinations','documents'].map(m=>{
-        const allowed=config.privacy[selected]??['copilot','ocr','examinations','documents'];
-        return <label key={m}><input type="checkbox" checked={allowed.includes(m)} onChange={e=>patch({privacy:{...config.privacy,[selected]:e.target.checked?[...allowed,m]:allowed.filter(x=>x!==m)}})}/> {m}</label>;
-      })}</div></div>
-      <div className="sm:col-span-2 space-y-1 rounded-lg border p-3 text-xs">
-        <p className="font-semibold">Credential and live connection state</p>
-        {ids.map(id=><p key={id}>{labels[id]}: {enabled[id]?'credential saved':'no credential'} · {health[id]?`live test ${health[id]!.status} at ${health[id]!.at}${health[id]!.latencyMs==null?'':` · ${health[id]!.latencyMs} ms`}`:'live test not run'}</p>)}
-        <p className="text-muted-foreground">A saved credential is not proof of a working connection. Run the test to record a live result.</p>
-      </div>
-      <Button onClick={()=>run(false)}>Save configuration</Button><Button variant="outline" onClick={()=>run(true)}>Test saved connection</Button>
-    </fieldset>}
-    <p role="status">{notice}</p>
-    {logs.length>0 && <details><summary>Recent AI activity</summary><ul className="space-y-1 text-xs">{logs.map((l,i)=><li key={i}>{l.at} · {l.module} · {l.provider} · {l.status} · {l.tokens??'—'} tokens · {l.estimatedUsd==null?'cost unavailable':'$'+l.estimatedUsd.toFixed(6)}</li>)}</ul></details>}
+  function chooseProvider(id: Provider) {
+    setSelected(id);
+    setKey('');
+    setModels([]);
+    setAnswer('');
+    setNotice('');
+    setError('');
+  }
+  async function run(action: 'save' | 'test' | 'models' | 'playground' | 'reload') {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    if (action === 'playground') setAnswer('');
+    try {
+      if (action === 'reload') { await reload(true); return; }
+      const result = await call(action === 'save'
+        ? { action, settings: draft, ...(key ? { key: { provider: selected, value: key } } : {}) }
+        : { action, provider: selected, ...(action === 'playground' ? { sample } : {}) });
+      if (action === 'models') {
+        setModels(result.models);
+        setNotice(result.models.length + ' available models for ' + labels[selected] + '.');
+      } else if (action === 'save') {
+        setKey('');
+        setNotice(result.message);
+        await reload(true);
+      } else if (action === 'test') {
+        setNotice(result.message);
+        await reload(false);
+      } else {
+        setAnswer(result.text);
+        await reload(false);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+      if (action === 'test' || action === 'playground') await reload(false).catch(() => {});
+    } finally { setBusy(false); }
+  }
+
+  const options = ids.map(id => <option key={id} value={id}>{labels[id]}</option>);
+  const registry = (snapshot?.functions || []).filter(f => (f.id + ' ' + f.label).toLowerCase().includes(search.trim().toLowerCase()));
+  const allowed = draft?.privacy[selected] ?? modules;
+  const dirty = !!key || JSON.stringify(draft) !== JSON.stringify(snapshot?.settings);
+  const providerSelect = <label>Provider<select className={selectStyle} value={selected} onChange={e => chooseProvider(e.target.value as Provider)}>{options}</select></label>;
+
+  return <section id="ai-configuration" aria-labelledby="connect-centre-title" className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
+    <header className="flex items-center gap-3 border-b p-5">
+      <Network aria-hidden="true" className="h-6 w-6 shrink-0 text-emerald-700 dark:text-emerald-400" />
+      <div><p className="text-xs font-medium text-muted-foreground">SGPC Ledger Intelligence Engine</p>
+        <h2 id="connect-centre-title" className="text-xl font-semibold tracking-tight">AI Connect Centre</h2></div>
+    </header>
+    <div className="space-y-4 p-4 sm:p-5">
+      {!draft && !error && <p role="status" className="text-sm text-muted-foreground">Loading provider settings…</p>}
+      {draft && snapshot && <fieldset disabled={busy} className="min-w-0 text-sm">
+        <legend className="sr-only">AI Connect Centre settings and diagnostics</legend>
+        <Tabs defaultValue="providers">
+          <TabsList aria-label="Connect Centre sections" className="flex w-full flex-wrap justify-start">
+            {['Providers', 'Policies', 'Institution', 'Playground', 'Registry', 'Activity'].map(name =>
+              <TabsTrigger key={name} value={name.toLowerCase()}>{name}</TabsTrigger>)}
+          </TabsList>
+          <TabsContent value="providers" className="space-y-5 pt-3">
+            <h3 className={legendStyle}>Provider configuration</h3>
+            <div className={rowStyle}>
+              {providerSelect}
+              <label>Model ID<Input className="mt-1 font-mono" list="ai-models" value={draft.models[selected] ?? ''} onChange={e => patch({ models: { ...draft.models, [selected]: e.target.value } })} /></label>
+              <datalist id="ai-models">{models.map(model => <option key={model} value={model} />)}</datalist>
+            </div>
+            {selected === 'ollama' ? <p className="rounded-md bg-muted p-3 text-muted-foreground">Connects to Ollama on the ERP server. Install compatible model weights such as Llama, Qwen or Gemma and disable cloud inference in the Ollama daemon.</p>
+              : selected === 'custom' ? <p className="break-all rounded-md bg-muted p-3 text-muted-foreground">Deployment endpoint · {snapshot.customEndpoint || 'Unconfigured'}. The server manages this credential.</p>
+              : <label className="block">API key <span className="text-xs text-muted-foreground">({snapshot.configured[selected] ? 'configured' : 'missing'})</span>
+                <Input className="mt-1" type="password" autoComplete="new-password" placeholder="Enter a replacement key" value={key} onChange={e => setKey(e.target.value)} /></label>}
+            {selected === 'ollama' && snapshot.hardware && <p className="text-xs text-muted-foreground">ERP host · {snapshot.hardware.architecture} · {snapshot.hardware.cpuThreads} CPU threads · {snapshot.hardware.memoryGiB} GiB RAM</p>}
+            {selected === 'nvidia_nim' && <label className="block">NIM endpoint<Input className="mt-1" value={draft.nimEndpoint} onChange={e => patch({ nimEndpoint: e.target.value })} /></label>}
+            <label className="block">Estimated USD per million tokens<Input className="mt-1" type="number" min="0" step="any" value={draft.rates[selected] ?? ''} onChange={e => patch({ rates: { ...draft.rates, [selected]: e.target.value === '' ? undefined : Number(e.target.value) } })} /></label>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => run('models')}>Load available models</Button>
+              <Button type="button" variant="outline" onClick={() => run('test')}>Test saved connection</Button>
+            </div>
+            <div className={groupStyle}><h3 className={legendStyle}>Model routing</h3>
+              <div className={rowStyle}>
+                <label>Primary provider<select className={selectStyle} value={draft.primary} onChange={e => patch({ primary: e.target.value as Provider })}>{options}</select></label>
+                <label>Approved backup<select className={selectStyle} value={draft.backup || ''} onChange={e => patch({ backup: (e.target.value || null) as Provider | null })}><option value="">Rules only</option>{options}</select></label>
+              </div>
+            </div>
+          </TabsContent>
+          <TabsContent value="policies" className="space-y-5 pt-3">
+            <div className="rounded-md border p-3"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={!!draft.paused} onChange={e => patch({ paused: e.target.checked })} />Pause AI gateway</label>
+              <p className="mt-1 text-xs text-muted-foreground">Save to apply this switch across gateway providers.</p></div>
+            <h3 className={legendStyle}>Usage limits · UTC</h3>
+            <div className={rowStyle}>{(['daily', 'monthly'] as const).map(period =>
+              <label key={period}><span className="capitalize">{period}</span> request limit<Input type="number" min="0" value={draft[period]} onChange={e => patch({ [period]: Number(e.target.value) })} /></label>)}
+              {(['dailyUsd', 'monthlyUsd'] as const).map(period =>
+                <label key={period}>{period === 'dailyUsd' ? 'Daily' : 'Monthly'} spend limit (USD)<Input type="number" step="any" min="0" placeholder="No cap" value={draft[period] ?? ''} onChange={e => patch({ [period]: e.target.value === '' ? null : Number(e.target.value) })} /></label>)}
+            </div>
+            <fieldset className={groupStyle}><legend className={legendStyle}>Modules allowed to use AI</legend>
+              <div className="flex flex-wrap gap-4">{modules.map(m => <label key={m} className="capitalize"><input type="checkbox" checked={!draft.disabled.includes(m)} onChange={e => patch({ disabled: e.target.checked ? draft.disabled.filter(x => x !== m) : [...draft.disabled, m] })} /> {m}</label>)}</div>
+            </fieldset>
+            <fieldset className={groupStyle}><legend className={legendStyle}>Provider data permissions</legend>
+              {providerSelect}
+              <div className="flex flex-wrap gap-4">{modules.map(m => <label key={m} className="capitalize"><input type="checkbox" checked={allowed.includes(m)} onChange={e => patch({ privacy: { ...draft.privacy, [selected]: e.target.checked ? [...allowed, m] : allowed.filter(x => x !== m) } })} /> {m}</label>)}</div>
+            </fieldset>
+          </TabsContent>
+          <TabsContent value="institution" className="pt-3"><AiInstitutionSettings call={call} /></TabsContent>
+          <TabsContent value="playground" className="space-y-4 pt-3"><h3 className={legendStyle}>Model playground</h3>
+            <p className="text-muted-foreground">Run a sample using the saved provider configuration.</p>
+            <div className={rowStyle}>{providerSelect}
+              <label>Sample task<select className={selectStyle} value={sample} onChange={e => { setSample(e.target.value as Sample); setAnswer(''); }}>
+                {Object.entries(samples).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+            </div>
+            <Button type="button" variant="outline" onClick={() => run('playground')}>Run sample</Button>
+            {answer && <div role="status" className="whitespace-pre-wrap break-words rounded-lg border-l-2 border-emerald-600 bg-muted p-4">{answer}</div>}
+          </TabsContent>
+          <TabsContent value="registry" className="space-y-3 pt-3"><h3 className={legendStyle}>Function registry</h3>
+            <Input type="search" aria-label="Search registered ERP functions" placeholder="Search functions" value={search} onChange={e => setSearch(e.target.value)} />
+            {registry.length ? <ul className="divide-y">{registry.map(f => <li key={f.id} className="py-2"><p>{f.label}</p><code className="break-all text-xs text-muted-foreground">{f.id}</code></li>)}</ul>
+              : <p className="text-muted-foreground">{search ? 'No matching functions.' : 'No functions registered.'}</p>}
+          </TabsContent>
+          <TabsContent value="activity" className="space-y-4 pt-3">
+            <h3 className={legendStyle}>Connection health</h3>
+            <ul className="divide-y">{ids.map(id => {
+              const probe = snapshot.health[id];
+              return <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                <span className="font-medium">{labels[id]}</span><span className="text-xs text-muted-foreground">{snapshot.configured[id] ? 'Configured' : 'Unconfigured'} · {probe ? probe.status + ' · ' + new Date(probe.at).toLocaleString() + (probe.latencyMs != null ? ' · ' + probe.latencyMs + ' ms' : '') : 'Untested'}</span>
+              </li>;
+            })}</ul>
+            <h3 className={legendStyle}>Recent AI activity</h3>
+            {snapshot.activity.length ? <ol className="divide-y">{snapshot.activity.map((row, i) => <li key={row.at + i} className="space-y-1 py-2">
+              <p>{row.module} · {row.status}{row.provider && ' · ' + (labels[row.provider] || row.provider)}</p>
+              <p className="text-xs text-muted-foreground">{new Date(row.at).toLocaleString()}{row.tokens != null && ' · ' + row.tokens + ' tokens'}{row.estimatedUsd != null && ' · $' + row.estimatedUsd.toFixed(6)}</p>
+            </li>)}</ol> : <p className="text-muted-foreground">No activity recorded.</p>}
+          </TabsContent>
+        </Tabs>
+        {dirty && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <p className="text-xs text-muted-foreground">Unsaved configuration</p><Button type="button" onClick={() => run('save')}>Save configuration</Button>
+        </div>}
+      </fieldset>}
+      {(busy || notice) && <p role="status" className="text-sm text-muted-foreground">{busy ? 'Working…' : notice}</p>}
+      {error && <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><p>{error}</p>{!draft && <Button type="button" variant="outline" disabled={busy} onClick={() => run('reload')}>Retry</Button>}</div>}
+    </div>
   </section>;
 }
