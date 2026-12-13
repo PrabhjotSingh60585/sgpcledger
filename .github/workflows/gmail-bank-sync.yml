@@ -20,7 +20,7 @@ jobs:
       - name: Run scheduled Gmail bank sync
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          BANK_SYNC_URL: https://sgpcledger.org/api/gmail/bank-sync/scheduled
+          BANK_SYNC_URL: https://www.sgpcledger.org/api/gmail/bank-sync/scheduled
         run: |
           set -euo pipefail
           if [ -z "$CRON_SECRET" ]; then
