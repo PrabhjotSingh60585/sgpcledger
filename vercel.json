@@ -11,10 +11,6 @@
     {
       "path": "/api/payroll/scheduled",
       "schedule": "30 0 * * *"
-    },
-    {
-      "path": "/api/gmail/bank-sync/scheduled",
-      "schedule": "*/30 * * * *"
     }
   ]
 }

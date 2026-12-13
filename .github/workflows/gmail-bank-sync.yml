@@ -1,0 +1,58 @@
+name: Gmail Bank Sync
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gmail-bank-sync
+  cancel-in-progress: false
+
+jobs:
+  bank-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run scheduled Gmail bank sync
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BANK_SYNC_URL: https://sgpcledger.org/api/gmail/bank-sync/scheduled
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::GitHub Actions secret CRON_SECRET is not configured."
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          status=$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            --retry 2 --retry-delay 5 --max-time 90 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "$BANK_SYNC_URL")
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Bank sync endpoint returned HTTP $status."
+            exit 1
+          fi
+
+          node - "$response_file" <<'NODE'
+          const fs = require('node:fs');
+          const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          console.log(`Sync summary: enabled=${data.enabled}, success=${data.success}, connections=${data.connections}, processed=${data.processed}, failed=${data.failed}, imported=${data.imported}, duplicates=${data.duplicates}`);
+          for (const result of data.results || []) {
+            console.log(`Connection ${result.connectionId}: success=${result.success}, imported=${result.newAlertsCount || 0}, duplicates=${result.duplicateCount || 0}, errors=${result.errorsCount || 0}`);
+          }
+          if (data.enabled !== true || data.success !== true || Number(data.failed) !== 0) {
+            console.error('::error::Bank sync reported a disabled or failed run.');
+            process.exit(1);
+          }
+          for (const result of data.results || []) {
+            if (result.success !== true || Number(result.errorsCount) > 0) {
+              console.error(`::error::Connection ${result.connectionId} failed with ${result.errorsCount || 0} sync errors.`);
+              process.exitCode = 1;
+            }
+          }
+          NODE
