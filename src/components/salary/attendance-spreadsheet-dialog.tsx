@@ -3853,7 +3853,7 @@ export function AttendanceSpreadsheetDialog({
                                 </Badge>
                               </div>
                               <span className="text-[10px] text-slate-500 font-medium">
-                                Status: <strong className="uppercase">{currentStatus}</strong> • In: {punchInfo?.inTime || (currentStatus === 'P' || currentStatus === 'HD' ? '09:00' : '--:--')} • Out: {punchInfo?.outTime || (currentStatus === 'P' ? '17:00' : currentStatus === 'HD' ? '13:00' : '--:--')}
+                                Status: <strong className="uppercase">{currentStatus}</strong> • In: {punchInfo?.inTime || '--:--'} • Out: {punchInfo?.outTime || '--:--'}
                               </span>
                             </div>
                           </div>

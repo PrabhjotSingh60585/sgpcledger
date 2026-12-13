@@ -555,6 +555,122 @@ service cloud.firestore {
       allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
     }
 
+    // Automation workflow graphs (event → condition → allowlisted action).
+    // A saved graph never moves money; it only calls allowlisted services.
+    match /workflow_graphs/{graphId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
+    }
+
+    // No-code form and register definitions (schema only, never money movement).
+    // Draft and published versions are written by the builder; records are separate.
+    match /form_definitions/{definitionId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if (isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', '')));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+    }
+
+    // Form and register records are append-only. A record names its submitter and
+    // the schema version it was checked against. No client update or delete.
+    match /form_records/{recordId} {
+      allow read, list: if isActiveUser() && !isSuperAdmin() && (
+        isAdmin() ||
+        isExecutive() ||
+        isHeadOffice() ||
+        canAccessBranch(resource.data.get('branchId', '')) ||
+        resource.data.get('submittedBy', '') == request.auth.uid
+      );
+      allow create: if isActiveUser() && !isSuperAdmin() &&
+        request.resource.data.submittedBy == request.auth.uid &&
+        canAccessBranch(request.resource.data.branchId) &&
+        request.resource.data.formId is string &&
+        request.resource.data.formVersion is number &&
+        request.resource.data.values is map;
+      allow update, delete: if false;
+    }
+
+    // Institution-wide NextGen capability switches. Read is open to active users
+    // so each builder can check its own flag. Only Admin or Super Admin can write.
+    match /capability_settings/{docId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin() || isSuperAdmin();
+    }
+
+    // Project control for construction records in infrastructure_records:
+    // baseline, milestones, variations, certifications and the ledger actual.
+    match /project_controls/{projectId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create, update: if (isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''))) &&
+        request.resource.data.get('projectRecordId', '') == projectId;
+      allow delete: if isAdmin();
+    }
+
+    // Vendor and service contracts. A record holds a content version hash and
+    // milestones; it never posts money and never replaces purchase approval.
+    match /contracts/{contractId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin();
+    }
+
+    // Versioned policy library. An article carries a content version hash and
+    // an audience list; it never posts money and never replaces approval.
+    match /knowledge_articles/{articleId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin();
+    }
+
+    // Procurement market RFQs and their quotations. The market never places an
+    // order; an awarded quote still goes through the purchase approval chain.
+    match /market_rfqs/{rfqId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+    }
+
+    // Simulation lab scenarios. A saved scenario is a projection, never a voucher.
+    // It keeps the baseline and levers that produced it so the run can be repeated.
+    match /simulation_scenarios/{scenarioId} {
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+    }
+
     match /workflow_submissions/{submissionId} {
       allow read, list: if isActiveUser() && !isSuperAdmin() && (
         isAdmin() ||
@@ -712,8 +828,19 @@ service cloud.firestore {
     function validInfrastructureRecord(data) {
       return data.keys().hasOnly([
         'branchId', 'category', 'title', 'location', 'condition', 'status', 'capacity',
-        'dueDate', 'notes', 'createdAt', 'updatedAt', 'createdBy'
+        'dueDate', 'notes', 'metadata', 'createdAt', 'updatedAt', 'createdBy'
       ]) &&
+      (!('metadata' in data) || (
+        data.metadata is map &&
+        data.metadata.keys().hasOnly([
+          'priority', 'assignedTo', 'assignedToName', 'assignedAt', 'slaHours', 'slaDueAt',
+          'reportedBy', 'closedAt', 'closedBy', 'closedByName', 'closureNotes', 'closureEvidence'
+        ]) &&
+        (!('closureNotes' in data.metadata) || (
+          data.metadata.closureNotes is string && data.metadata.closureNotes.size() <= 2000)) &&
+        (!('closureEvidence' in data.metadata) || (
+          data.metadata.closureEvidence is string && data.metadata.closureEvidence.size() <= 300))
+      )) &&
       data.get('branchId', '') is string && data.get('branchId', '').size() > 0 &&
       data.get('category', '') in [
         'Land & Property', 'Buildings', 'Classrooms', 'Laboratories', 'Library', 'Sports Facilities',

@@ -89,6 +89,7 @@ import {
   ArrowDown,
   Check,
   X,
+  Mic,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -950,6 +951,20 @@ export function AppSidebar() {
           featureId: 'institutional_operations',
         },
         {
+          href: '/dashboard/contracts',
+          label: isPunjabi ? 'ਇਕਰਾਰਨਾਮੇ' : 'Contract Register',
+          icon: ScrollText,
+          color: 'bg-gradient-to-br from-teal-400 via-emerald-600 to-green-800',
+          roles: ['admin', 'branch'],
+        },
+        {
+          href: '/dashboard/knowledge',
+          label: isPunjabi ? 'ਗਿਆਨ ਕੇਂਦਰ' : 'Knowledge Centre',
+          icon: BookOpen,
+          color: 'bg-gradient-to-br from-indigo-400 via-blue-600 to-slate-800',
+          roles: ['admin', 'branch'],
+        },
+        {
           href: '/dashboard/communication',
           label: isPunjabi ? 'ਸੰਚਾਰ' : 'Communication',
           icon: Send,
@@ -1074,6 +1089,13 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre (ਰਿਪੋਰਟ ਕੇਂਦਰ)', icon: BarChart3, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਰਿਪੋਰਟ ਟੈਂਪਲੇਟਸ' : 'Reports Templates', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
+        { href: '/dashboard/reports/benchmark', label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਤੁਲਨਾ' : 'Institutional Benchmarking', icon: BarChart3, color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800' },
+      ],
+    },
+    {
+      label: isPunjabi ? 'ਖਰੀਦ ਮੰਡੀ' : 'PROCUREMENT MARKET',
+      items: [
+        { href: '/dashboard/market', label: isPunjabi ? 'ਮੰਗ ਤੇ ਕੋਟੇਸ਼ਨ' : 'Demand & Quotations', icon: ShoppingCart, color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800' },
       ],
     },
     {
@@ -1081,6 +1103,7 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/user-manual', label: isPunjabi ? 'ਸੰਚਾਲਨ ਯੂਜ਼ਰ ਮੈਨੂਅਲ' : 'User Operations Manual', icon: BookOpen, color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800' },
         { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
+        { href: '/dashboard/voice', label: isPunjabi ? 'ਆਵਾਜ਼ ਕਮਾਂਡ' : 'Voice Commands', icon: Mic, color: 'bg-gradient-to-br from-indigo-400 via-blue-600 to-cyan-700' },
       ],
     },
   ].filter(group => group.items.length > 0);

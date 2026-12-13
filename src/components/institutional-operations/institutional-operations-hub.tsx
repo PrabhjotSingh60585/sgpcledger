@@ -10,9 +10,10 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { HeartPulse, Wrench, ClipboardCheck, RefreshCw, Plus, Loader2, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { ComplianceComparison } from '@/components/compliance/compliance-comparison';
 
 type RegisterType = 'welfare' | 'facilities' | 'compliance';
-type RegisterRecord = { id:string; branchId:string; title:string; description:string; status:string; priority?:string; dueDate?:string; location?:string; framework?:string; studentReference?:string };
+type RegisterRecord = { id:string; branchId:string; title:string; description:string; status:string; priority?:string; dueDate?:string; location?:string; framework?:string; studentReference?:string; owner?:string; evidenceUrl?:string };
 const registers = [{id:'welfare',label:'Student Welfare',icon:HeartPulse,desc:'Restricted health, counselling and safeguarding cases.'},{id:'facilities',label:'Facilities & Maintenance',icon:Wrench,desc:'Campus work orders, repairs and maintenance.'},{id:'compliance',label:'Compliance Register',icon:ClipboardCheck,desc:'Requirements, owners, due dates and evidence.'}] as const;
 const pretty = (s:string) => s.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 
@@ -37,6 +38,7 @@ export function InstitutionalOperationsHub() {
   <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><div className="flex items-center gap-2 text-sm text-muted-foreground"><ShieldAlert className="h-4 w-4"/>Institutional Governance</div><h1 className="mt-1 text-2xl font-bold">Institutional Operations</h1><p className="mt-1 text-sm text-muted-foreground">Branch-scoped welfare, facilities and compliance registers with audited status changes.</p></div><div className="flex flex-wrap gap-2">{central&&<div className="w-48"><Label>Branch ID (blank = all)</Label><Input value={branchId} onChange={e=>setBranchId(e.target.value)} placeholder="Branch ID"/></div>}<Button variant="outline" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button><Button onClick={()=>setForm(v=>!v)}><Plus className="mr-2 h-4 w-4"/>New entry</Button></div></div>
   <Tabs value={type} onValueChange={v=>{setType(v as RegisterType);setForm(false);}}><TabsList className="grid h-auto w-full grid-cols-1 sm:grid-cols-3">{registers.map(x=><TabsTrigger key={x.id} value={x.id} className="gap-2 py-3"><x.icon className="h-4 w-4"/>{x.label}</TabsTrigger>)}</TabsList></Tabs>
   <Card><CardHeader><CardTitle className="text-base">{selected.label}</CardTitle><CardDescription>{selected.desc}</CardDescription></CardHeader></Card>
+  {type==='compliance'&&<ComplianceComparison records={records} loading={loading} central={central}/>}
   {form&&<Card><CardHeader><CardTitle className="text-lg">New {selected.label} entry</CardTitle><CardDescription>Enter verified information only. Sensitive student details should be minimized.</CardDescription></CardHeader><CardContent><form onSubmit={create} className="grid grid-cols-1 gap-4 md:grid-cols-2">
    <div className="space-y-1 md:col-span-2"><Label>Title *</Label><Input value={title} onChange={e=>setTitle(e.target.value)} minLength={3} maxLength={160} required/></div>
    <div className="space-y-1"><Label>Category / requirement</Label><Input value={category} onChange={e=>setCategory(e.target.value)}/></div>

@@ -61,6 +61,7 @@ import {
   ChevronUp,
   LayoutList,
   BarChart3,
+  FlaskConical,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
@@ -102,6 +103,7 @@ import { BudgetWorkflowStepper } from '@/components/budgets/budget-workflow-step
 import { BudgetOverviewDashboard } from '@/components/budgets/budget-overview-dashboard';
 import { BudgetUtilisationDrawer } from '@/components/budgets/budget-utilisation-drawer';
 import { BudgetRevisionsPanel } from '@/components/budgets/budget-revisions-panel';
+import { SimulationLab } from '@/components/budgets/simulation-lab';
 import {
   computeBudgetControlSummary,
   getBudgetRevisionRequests,
@@ -1073,7 +1075,7 @@ export function BudgetsClient() {
 
       {/* 7 CONSOLIDATED BUDGET MANAGEMENT 3.0 TABS */}
       <Tabs value={normalizedActiveTab} onValueChange={setActiveTab} className="w-full space-y-5">
-        <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 shadow-sm">
+        <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 shadow-sm">
           <TabsTrigger value="overview" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
             <BarChart3 className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{isPunjabi ? 'ਮੁੱਖ ਝਲਕ' : 'Overview'}</span>
@@ -1101,6 +1103,10 @@ export function BudgetsClient() {
           <TabsTrigger value="audit" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-slate-800 data-[state=active]:to-slate-950 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{isPunjabi ? 'ਆਡਿਟ ਤੇ ਕੰਟਰੋਲ' : 'Audit & Controls'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="simulation" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-cyan-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਸਿਮੂਲੇਸ਼ਨ ਲੈਬ' : 'Simulation Lab'}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1381,6 +1387,10 @@ export function BudgetsClient() {
             budget={activeBudget}
             branchId={currentBranchId || undefined}
           />
+        </TabsContent>
+
+        <TabsContent value="simulation" className="m-0">
+          <SimulationLab budget={activeBudget} />
         </TabsContent>
 
       </Tabs>

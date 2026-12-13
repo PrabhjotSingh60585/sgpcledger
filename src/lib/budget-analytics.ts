@@ -633,6 +633,21 @@ export function applyApprovedRevisionToBudget(budget: BudgetDocument, req: Budge
   };
 }
 
+/**
+ * Annual salary expense in an approved budget, classified with the same rules
+ * as the utilisation summary, so the simulation lab does not guess its own.
+ */
+export function sumSalaryExpenseBudget(budget: BudgetDocument | null | undefined): number {
+  if (!budget || !Array.isArray(budget.heads)) return 0;
+  return budget.heads
+    .filter((head) => head.category === 'expense' && classifyExpenseHead(head) === 'salaries')
+    .reduce((sum, head) => {
+      const quarters =
+        (Number(head.q1) || 0) + (Number(head.q2) || 0) + (Number(head.q3) || 0) + (Number(head.q4) || 0);
+      return sum + (Number(head.approvedAmount) || quarters || 0);
+    }, 0);
+}
+
 export function recordBudgetCellHistory(entry: BudgetCellHistoryEntry): void {
   if (typeof window === 'undefined') return;
   try {

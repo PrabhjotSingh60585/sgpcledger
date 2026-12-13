@@ -578,8 +578,9 @@ export default function IndividualAttendanceTab() {
           employeeId: d.employeeId,
           biometricId: d.biometricId || d.employeeId,
           date: d.logDate,
-          inTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '09:00',
-          outTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '17:00',
+          // Never invent a punch time: a log row without a time keeps it empty.
+          inTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '',
+          outTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '',
           status: 'P',
           remarks: 'Pulled from attendance management system'
         });

@@ -493,8 +493,10 @@ function BiometricUploadCard({
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const stObj = summary.dailyStatus[d];
       const st = stObj?.status || 'A';
-      const inTime = stObj?.inTime || (st === 'P' || st === 'HD' ? '09:00' : '00:00');
-      const outTime = stObj?.outTime || (st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00');
+      // Only real punches are stored. A day without a punch keeps empty times so
+      // the matrix never claims a presence the biometric device did not record.
+      const inTime = stObj?.inTime || '';
+      const outTime = stObj?.outTime || '';
 
       records.push({
         employeeId: summary.employee.id,
@@ -505,7 +507,7 @@ function BiometricUploadCard({
         status: st,
         isHalfDay: st === 'HD',
         isOnDuty: st === 'OD',
-        remarks: stObj?.remarks || `Audit sync (${st})`,
+        remarks: stObj?.remarks || '',
       });
     }
     return records;

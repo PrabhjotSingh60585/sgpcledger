@@ -42,10 +42,16 @@ import {
   Calendar,
   Receipt,
   KeyRound,
+  AlertTriangle,
 } from 'lucide-react';
 import Image from 'next/image';
 import type { PurchaseOrder } from '@/lib/types';
 import { formatSecurityKey, validateSecurityKeyMatch } from '@/lib/purchase-security-key';
+import {
+  buildDocumentFingerprint,
+  evaluateDocumentGate,
+  type FieldConfidence,
+} from '@/lib/nextgen/document-gate';
 
 export interface OcrBillFormExtract {
   vendorName: string | null;
@@ -67,6 +73,8 @@ export interface OcrBillFormExtract {
   suggestedBudgetHead: string | null;
   rawNumbers: string[];
   systemNote: string | null;
+  fieldConfidence?: Record<string, FieldConfidence>;
+  documentFingerprint?: string;
 }
 
 const TDS_SECTIONS = [
@@ -166,7 +174,7 @@ function confidenceBadgeVariant(c: 'high' | 'medium' | 'low'): 'default' | 'seco
 }
 
 export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
-  const { parties, updatePurchaseOrder, currentUser, currentUserProfile, fiscalBudgets = [], addParty } = useData();
+  const { parties, purchaseOrders = [], updatePurchaseOrder, currentUser, currentUserProfile, fiscalBudgets = [], addParty } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [extract, setExtract] = React.useState<ExtractState>({ status: 'idle', result: null, previewUrl: null, error: null });
@@ -409,6 +417,14 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       toast({ variant: 'destructive', title: 'Security Key Verification Failed', description: keyValidation.error });
       return;
     }
+    if (gate?.status === 'blocked') {
+      toast({
+        variant: 'destructive',
+        title: 'Bill needs attention',
+        description: gate.issues.find((issue) => issue.severity === 'block')?.message || 'Fix the blocked fields first.',
+      });
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -455,6 +471,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
         netPayableAmount: netPayable,
         taxExemptionReason: data.taxExemptionReason,
         verifiedSecurityKey: keyValidation.cleanedKey,
+        documentFingerprint: gate?.fingerprint || extract.result?.documentFingerprint || '',
         enteredAt: new Date().toISOString(),
         enteredBy: currentUser?.uid || '',
         enteredByName: currentUserProfile?.name || currentUser?.email || 'Branch Accountant',
@@ -497,23 +514,50 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
     }
   }
 
-  const confidence: OcrFieldConfidence = {
-    vendorName: 'medium',
-    gstin: 'medium',
-    billNumber: 'medium',
-    billDate: 'medium',
-    taxableValue: extract.result?.taxableValue != null ? 'high' : 'low',
-    gstPercent: extract.result?.gstPercent != null ? 'medium' : 'low',
-    cgstAmount: 'medium',
-    sgstAmount: 'medium',
-    igstAmount: 'medium',
-    cessAmount: 'low',
-    totalAmount: extract.result?.totalAmount != null ? 'high' : 'low',
-    tdsSection: 'low',
-    tdsRate: 'low',
-    tdsAmount: 'low',
-    suggestedBudgetHead: 'low',
-  };
+  const confidence: OcrFieldConfidence = React.useMemo(() => {
+    const served = extract.result?.fieldConfidence;
+    const pick = (field: keyof OcrFieldConfidence, fallback: FieldConfidence): FieldConfidence =>
+      served?.[field] || fallback;
+    return {
+      vendorName: pick('vendorName', 'medium'),
+      gstin: pick('gstin', 'medium'),
+      billNumber: pick('billNumber', 'medium'),
+      billDate: pick('billDate', 'medium'),
+      taxableValue: pick('taxableValue', extract.result?.taxableValue != null ? 'high' : 'low'),
+      gstPercent: pick('gstPercent', extract.result?.gstPercent != null ? 'medium' : 'low'),
+      cgstAmount: pick('cgstAmount', 'medium'),
+      sgstAmount: pick('sgstAmount', 'medium'),
+      igstAmount: pick('igstAmount', 'medium'),
+      cessAmount: pick('cessAmount', 'low'),
+      totalAmount: pick('totalAmount', extract.result?.totalAmount != null ? 'high' : 'low'),
+      tdsSection: pick('tdsSection', 'low'),
+      tdsRate: pick('tdsRate', 'low'),
+      tdsAmount: pick('tdsAmount', 'low'),
+      suggestedBudgetHead: pick('suggestedBudgetHead', 'low'),
+    };
+  }, [extract.result]);
+
+  const existingBillFingerprints = React.useMemo(
+    () =>
+      (purchaseOrders || [])
+        .filter((other) => other.id !== po.id && other.purchaseDetails?.billNumber)
+        .map((other) =>
+          buildDocumentFingerprint({
+            billNumber: other.purchaseDetails?.billNumber,
+            billDate: other.purchaseDetails?.purchaseDate,
+            totalAmount: other.purchaseDetails?.totalBillAmount ?? null,
+          })
+        ),
+    [purchaseOrders, po.id]
+  );
+
+  const gate = React.useMemo(() => {
+    if (!extract.result) return null;
+    return evaluateDocumentGate(
+      { ...extract.result, confidence: { ...confidence } },
+      { existingFingerprints: existingBillFingerprints }
+    );
+  }, [extract.result, confidence, existingBillFingerprints]);
 
   const expectedKey = formatSecurityKey(po.physicalVerificationKey);
 
@@ -688,6 +732,28 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                 </FormItem>
               )} />
             </div>
+
+            {/* Review gate: duplicate, missing or unsure fields */}
+            {gate && gate.status !== 'ready' && (
+              <div
+                className={`rounded-2xl border p-3 text-[11px] ${
+                  gate.status === 'blocked'
+                    ? 'border-rose-200 bg-rose-50 text-rose-900'
+                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                }`}
+              >
+                <div className="mb-1 flex items-center gap-1.5 font-bold">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {gate.status === 'blocked' ? 'This bill cannot be saved yet' : 'Check these before saving'}
+                </div>
+                <ul className="space-y-0.5">
+                  {gate.issues.map((issue) => (
+                    <li key={`${issue.code}-${issue.field || ''}`}>• {issue.message}</li>
+                  ))}
+                </ul>
+                <div className="mt-1 font-mono text-[10px] opacity-70">scan {gate.fingerprint}</div>
+              </div>
+            )}
 
             {/* Auto-read confidence strip */}
             {extract.status === 'done' && extract.result && (
@@ -964,7 +1030,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || gate?.status === 'blocked'}
                 className="bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow-md gap-1.5"
               >
                 <CheckCircle className="h-4 w-4" />

@@ -18,6 +18,8 @@ import { logAuditEvent } from '@/lib/audit-log';
 import { AlertTriangle, Box, Building2, ClipboardCheck, Download, HardHat, Layers, Plus, RefreshCw, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { Campus3dMapView } from '@/components/infrastructure/campus-3d-map-view';
 import { Workstreams49Panel } from '@/components/infrastructure/workstreams-49-panel';
+import { MaintenanceDesk } from '@/components/infrastructure/maintenance-desk';
+import { ProjectControlPanel } from '@/components/infrastructure/project-control-panel';
 import { INFRASTRUCTURE_49_WORKSTREAMS, type InfrastructureWorkstreamDef } from '@/lib/infrastructure-workstreams';
 import {
   createInfrastructureRecord,
@@ -212,6 +214,21 @@ export function InfrastructureClient() {
             />
           ) : (
           <>
+          {activeCategory === 'Maintenance' && (
+            <MaintenanceDesk
+              records={records}
+              canEdit={canEdit}
+              onChanged={reload}
+              onReportIssue={() => openNew('Maintenance')}
+            />
+          )}
+          {activeCategory === 'Construction' && (
+            <ProjectControlPanel
+              records={records.filter((record) => record.category === 'Construction')}
+              canEdit={canEdit}
+              onChanged={reload}
+            />
+          )}
           {activeCategory === 'Overview' && <Card><CardHeader><CardTitle className="text-base">Institution infrastructure condition</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between text-sm"><span>Good or satisfactory records</span><strong>{loading || loadFailed || conditionScore === null ? '—' : `${conditionScore}%`}</strong></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${conditionScore || 0}%` }} /></div><p className="mt-2 text-xs text-muted-foreground">{loadFailed ? 'Condition data could not be loaded.' : records.length ? `Based on ${records.length} recorded items. This is an internal planning indicator, not a statutory rating.` : 'No condition rating until infrastructure records are available. This is an internal planning indicator, not a statutory rating.'}</p></CardContent></Card>}
           <Card>
             <CardHeader><div><CardTitle className="text-base">{activeCategory === 'Overview' ? 'Infrastructure register' : activeCategory}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{centralRead ? 'Central review across accessible institutions' : 'Records for the selected institution'}</p></div></CardHeader>

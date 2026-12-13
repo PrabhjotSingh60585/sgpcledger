@@ -243,4 +243,43 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.ok(gridSrc.includes('!useWindowedVirtual && enableVirtualSlice'), 'Q06: Load more rows button must be omitted when windowed virtualization is active');
 }
 
+// ---------------------------------------------------------------------------
+// 14. AI Connect Centre (Function Registry, API Route, Dashboard UI)
+// ---------------------------------------------------------------------------
+{
+  const registryPath = path.resolve(process.cwd(), 'src/lib/ai/function-registry.ts');
+  assert.ok(fs.existsSync(registryPath), '14.1: src/lib/ai/function-registry.ts must exist');
+  const registrySrc = fs.readFileSync(registryPath, 'utf8');
+  assert.ok(registrySrc.includes('AI_FUNCTION_REGISTRY'), '14.2: function-registry must export AI_FUNCTION_REGISTRY');
+  assert.ok(registrySrc.includes('routeTaskToEngine'), '14.3: function-registry must export routeTaskToEngine');
+  const requiredFns = [
+    'getFeeOutstanding',
+    'analysePayroll',
+    'reconcileAttendance',
+    'generateReport',
+    'compareQuotations',
+    'analyseBudgetVariance',
+    'suggestLedgerMapping',
+    'generateQuestionPaper',
+    'suggestSubstitution',
+    'prepareAuditSummary',
+  ];
+  for (const fnName of requiredFns) {
+    assert.ok(registrySrc.includes(fnName), `14.4: AI_FUNCTION_REGISTRY must include ${fnName}`);
+  }
+  assert.ok(registrySrc.includes("sensitivity === 'sensitive_local'") && registrySrc.includes("'ollama'"), '14.5: routeTaskToEngine must route sensitive tasks to local ollama/deterministic');
+
+  const apiPath = path.resolve(process.cwd(), 'src/app/api/ai-connect/route.ts');
+  assert.ok(fs.existsSync(apiPath), '14.6: src/app/api/ai-connect/route.ts must exist');
+  const apiSrc = fs.readFileSync(apiPath, 'utf8');
+  assert.ok(apiSrc.includes('getAiProviderDiagnostics'), '14.7: ai-connect API must use getAiProviderDiagnostics');
+  assert.ok(apiSrc.includes('test_provider') && apiSrc.includes('route_command'), '14.8: ai-connect API must support test_provider and route_command');
+
+  const uiPath = path.resolve(process.cwd(), 'src/app/dashboard/ai-connect/page.tsx');
+  assert.ok(fs.existsSync(uiPath), '14.9: src/app/dashboard/ai-connect/page.tsx must exist');
+  const uiSrc = fs.readFileSync(uiPath, 'utf8');
+  assert.ok(uiSrc.includes('AI Connect Centre'), '14.10: AI Connect Centre page must render title');
+  assert.ok(uiSrc.includes('ERP Function Registry') && uiSrc.includes('Security'), '14.11: AI Connect Centre page must include registry and security tabs');
+}
+
 console.log('ALL DESKTOP 6.0 STABILIZATION TESTS PASSED.');

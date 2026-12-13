@@ -55,6 +55,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { Badge } from '@/components/ui/badge';
+import { NextGenCapabilitiesCard } from '@/components/settings/nextgen-capabilities-card';
 import {
   getSmtpStatusAction,
   saveServerSmtpConfigAction,
@@ -767,7 +768,7 @@ function CacheOptimizationCard() {
 
 export default function SettingsPage() {
   const { user, loading } = useUser();
-  const { updateUserProfile, updateBranchPolicy, branches = [], currentUserProfile, isSuperAdmin } = useData();
+  const { updateUserProfile, updateBranchPolicy, branches = [], currentUserProfile, currentUserRole, isSuperAdmin } = useData();
   const { toast } = useToast();
   const [isPasswordLoading, setIsPasswordLoading] = React.useState(false);
   const [isProfileLoading, setIsProfileLoading] = React.useState(false);
@@ -942,6 +943,21 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      {(currentUserRole === 'admin' || isSuperAdmin) && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-1 rounded-full bg-cyan-500" />
+            <div>
+              <h2 className="text-lg font-black tracking-tight">Institutional Feature Switches</h2>
+              <p className="text-xs text-muted-foreground">
+                Turn the NextGen builders on or off for the institution. All switches start off.
+              </p>
+            </div>
+          </div>
+          <NextGenCapabilitiesCard />
+        </section>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center gap-3">

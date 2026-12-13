@@ -77,6 +77,8 @@ import {
   extractRealTallyVouchersForAssetAsync,
   getAuthenticAssetBenchmark,
 } from '@/lib/fixed-assets-sync';
+import { AssetQrDesk } from '@/components/inventory/asset-qr-desk';
+import { buildAssetToken } from '@/lib/nextgen/asset-registry';
 import {
   AssetRepairChallan,
   REPAIR_CHALLAN_EVENT,
@@ -525,7 +527,8 @@ export function FixedAssetsTab() {
           serialNumber: serialNumber.trim() || undefined,
           description: description.trim() || undefined,
           status,
-          qrCodeData: `SGPC_ASSET:${assetTag}|${name}|${location}`,
+          // The printed label carries an opaque token, never the asset details.
+          qrCodeData: buildAssetToken(`${currentBranchId || ''}|${assetTag}`),
         });
         toast({ title: 'Fixed Asset Registered', description: `New asset ${assetTag} successfully added.` });
       }
@@ -1054,6 +1057,7 @@ export function FixedAssetsTab() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
+      <AssetQrDesk />
       {/* Top Header & Quick Action Row */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

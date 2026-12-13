@@ -41,6 +41,8 @@ import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
 import { WorkflowDefinition, ApprovalRequest } from '@/lib/types';
+import { AutomationBuilder } from '@/components/workflows/automation-builder';
+import { FormRegisterBuilder } from '@/components/workflows/form-register-builder';
 
 export function WorkflowsClient() {
   const {
@@ -797,7 +799,21 @@ export function WorkflowsClient() {
           <TabsTrigger value="history" className="gap-2">
             <History className="w-4 h-4" /> Audit Roster
           </TabsTrigger>
+          <TabsTrigger value="automation" className="gap-2">
+            <Workflow className="w-4 h-4" /> Automation Builder
+          </TabsTrigger>
+          <TabsTrigger value="forms" className="gap-2">
+            <FileText className="w-4 h-4" /> Forms &amp; Registers
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="automation" className="space-y-4">
+          <AutomationBuilder />
+        </TabsContent>
+
+        <TabsContent value="forms" className="space-y-4">
+          <FormRegisterBuilder />
+        </TabsContent>
 
         {/* Tab 1: Pending Sanctions Inbox */}
         <TabsContent value="inbox" className="space-y-4">

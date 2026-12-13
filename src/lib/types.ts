@@ -1369,6 +1369,18 @@ export interface AssetMaintenanceRecord {
   receiptUrl?: string;
 }
 
+export interface AssetCustodyEvent {
+  id: string;
+  type: 'Issued' | 'Returned' | 'Transferred' | 'Verified' | 'Disposal Proposed';
+  at: string;
+  custodianName: string;
+  location: string;
+  note: string;
+  amount?: number;
+  actorUid: string;
+  actorName: string;
+}
+
 export interface FixedAsset {
   id: string;
   assetTag: string; // e.g. "SGPC-AST-2026-001"
@@ -1392,6 +1404,7 @@ export interface FixedAsset {
   isLocked?: boolean;
   serialNumber?: string;
   qrCodeData?: string;
+  custodyEvents?: AssetCustodyEvent[];
   maintenanceRecords?: AssetMaintenanceRecord[];
   disposalDate?: string;
   disposalAmount?: number;

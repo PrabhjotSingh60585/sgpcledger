@@ -3,6 +3,7 @@ import { requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasPermission } from '@/lib/permission-presets';
+import { buildDocumentFingerprint, type FieldConfidence } from '@/lib/nextgen/document-gate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -271,6 +272,31 @@ Do not add fields beyond this schema. Do not output markdown or text outside the
 
     const note = noteField.value;
 
+    // The gate uses the confidence this route already computed and one stable
+    // fingerprint, so a repeated scan can be refused before save.
+    const fieldConfidence: Record<string, FieldConfidence> = {
+      vendorName: vendorField.confidence,
+      gstin: gstinField.confidence,
+      billNumber: billNoField.confidence,
+      billDate: dateField.confidence,
+      taxableValue: taxableField.confidence,
+      gstPercent: gstPercentField.confidence,
+      cgstAmount: cgstField.confidence,
+      sgstAmount: sgstField.confidence,
+      igstAmount: igstField.confidence,
+      cessAmount: cessField.confidence,
+      totalAmount: totalField.confidence,
+      tdsSection: tdsSectionField.confidence,
+      tdsRate: tdsRateField.confidence,
+      tdsAmount: tdsAmountField.confidence,
+      suggestedBudgetHead: suggestionField.confidence,
+    };
+    const documentFingerprint = buildDocumentFingerprint({
+      billNumber: billNoField.value as string | null,
+      billDate: dateField.value as string | null,
+      totalAmount: totalField.value as number | null,
+    });
+
     return NextResponse.json({
       vendorName: vendorField.value,
       gstin: gstinField.value,
@@ -291,6 +317,8 @@ Do not add fields beyond this schema. Do not output markdown or text outside the
       suggestedBudgetHead: suggestionField.value,
       rawNumbers,
       systemNote: note,
+      fieldConfidence,
+      documentFingerprint,
     });
   } catch (error) {
     console.error('[bill-ocr-extract] Extraction failed:', error);
