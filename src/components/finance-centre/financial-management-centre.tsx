@@ -114,6 +114,7 @@ import {
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
 import { AccountingIntegrationV3Shell } from '@/components/accounting/accounting-integration-v3-shell';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
+import { FinancialControlCentreCard } from '@/components/finance-centre/financial-control-centre-card';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { AccountingAutomationControlCentre, type AccountingAutomationTab } from '@/components/accounting/accounting-automation-control-centre';
@@ -2231,6 +2232,7 @@ export function FinancialManagementCentre() {
               ← Back to 15 Workspaces
             </Button>
           </div>
+          <FinancialControlCentreCard />
           <CentralExceptionControlDesk />
         </div>
       )}
