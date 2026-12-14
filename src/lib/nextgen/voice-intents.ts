@@ -267,9 +267,9 @@ export const VOICE_CONTEXT_ACTIONS: { id: 'export' | 'read-aloud'; keyword: Reco
   {
     id: 'export',
     keyword: {
-      en: ['in pdf', 'as pdf', 'pdf', 'export', 'print', 'excel'],
-      hi: ['पीडीएफ', 'निर्यात', 'प्रिंट'],
-      pa: ['ਪੀਡੀਐਫ', 'ਨਿਰਯਾਤ', 'ਪ੍ਰਿੰਟ'],
+      en: ['in pdf', 'as pdf', 'pdf', 'export', 'print', 'excel', 'xlsx', 'spreadsheet'],
+      hi: ['पीडीएफ', 'निर्यात', 'प्रिंट', 'एक्सेल'],
+      pa: ['ਪੀਡੀਐਫ', 'ਨਿਰਯਾਤ', 'ਪ੍ਰਿੰਟ', 'ਐਕਸਲ'],
     },
   },
   {
@@ -328,6 +328,8 @@ export interface VoiceParseResult {
   requiresConfirmation: true;
   /** True when the action touches money, a draft or the whole interface. */
   sensitive: boolean;
+  /** File type for an export command. Undefined for every other action. */
+  exportFormat?: 'pdf' | 'excel';
   message: string;
   suggestions: string[];
   /** Reply to speak aloud. Empty when the command is unclear or blocked. */
@@ -534,8 +536,14 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
         suggestions: [],
       };
     }
-    const label = contextAction.id === 'export' ? 'Print or export the open screen' : 'Read the open document aloud';
-    const spokenReply = contextAction.id === 'export' ? 'Ready to export. Press confirm to print.' : 'Ready to read aloud. Press confirm to start.';
+    const wantsExcel = /excel|xlsx|spreadsheet|एक्सेल|ਐਕਸਲ/.test(said);
+    const exportFormat: 'pdf' | 'excel' = wantsExcel ? 'excel' : 'pdf';
+    const label = contextAction.id === 'export'
+      ? `Export the open screen as ${exportFormat === 'excel' ? 'Excel' : 'PDF'}`
+      : 'Read the open document aloud';
+    const spokenReply = contextAction.id === 'export'
+      ? `Ready to export as ${exportFormat === 'excel' ? 'Excel' : 'PDF'}. Press confirm.`
+      : 'Ready to read aloud. Press confirm to start.';
     return {
       ...base,
       status: 'ready',
@@ -543,9 +551,11 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
       intentId: contextAction.id,
       label,
       route: pathname,
-      href: contextAction.id === 'export' ? `${pathname}?export=pdf` : pathname,
+      href: contextAction.id === 'export' ? `${pathname}?export=${exportFormat}` : pathname,
+      exportFormat: contextAction.id === 'export' ? exportFormat : undefined,
       matchedKeyword: keyword,
-      sensitive: contextAction.id === 'export',
+      // Export only reads the screen and saves a file; it changes nothing.
+      sensitive: false,
       message: spokenReply,
       spokenReply,
       suggestions: [],

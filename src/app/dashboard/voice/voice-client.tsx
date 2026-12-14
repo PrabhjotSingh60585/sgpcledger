@@ -2,6 +2,9 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useFirestore } from '@/firebase';
+import { useData } from '@/context/data-context';
+import { logVoiceCommand } from '@/lib/nextgen/voice-audit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +18,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { CapabilityOffCard } from '@/components/nextgen/capability-off-card';
-import { AlertTriangle, ArrowRight, Mic, ShieldCheck, Square } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Clock, Mic, ShieldCheck, Square } from 'lucide-react';
 import {
   VOICE_INTENTS,
   VOICE_LANGUAGES,
@@ -56,14 +59,56 @@ function getSpeechConstructor(): SpeechRecognitionConstructor | null {
   return scoped.SpeechRecognition || scoped.webkitSpeechRecognition || null;
 }
 
+const RECENT_KEY = 'sgpc_voice_recent_v1';
+const RECENT_LIMIT = 8;
+
+interface RecentCommand {
+  text: string;
+  language: VoiceLanguage;
+  label: string;
+  at: string;
+}
+
+function readRecent(): RecentCommand[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((row) => row && typeof row.text === 'string')
+      .slice(0, RECENT_LIMIT)
+      .map((row) => ({
+        text: String(row.text),
+        language: row.language === 'hi' || row.language === 'pa' ? row.language : 'en',
+        label: String(row.label || ''),
+        at: String(row.at || ''),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writeRecent(rows: RecentCommand[]): void {
+  try {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(rows.slice(0, RECENT_LIMIT)));
+  } catch {
+    /* Storage may be blocked. */
+  }
+}
+
 export function VoiceClient() {
   const { toast } = useToast();
   const { flags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
+  const { currentUser, currentUserProfile } = useData();
+  const db = useFirestore();
 
   const [language, setLanguage] = React.useState<VoiceLanguage>('en');
   const [transcript, setTranscript] = React.useState('');
   const [listening, setListening] = React.useState(false);
   const [result, setResult] = React.useState<VoiceParseResult | null>(null);
+  const [recent, setRecent] = React.useState<RecentCommand[]>([]);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
 
   const speechSupported = React.useMemo(() => Boolean(getSpeechConstructor()), []);
@@ -76,6 +121,8 @@ export function VoiceClient() {
     }
     setListening(false);
   }, []);
+
+  React.useEffect(() => setRecent(readRecent()), []);
 
   React.useEffect(() => () => stopListening(), [stopListening]);
 
@@ -123,12 +170,39 @@ export function VoiceClient() {
     }
   };
 
+  const remember = (entry: VoiceParseResult) => {
+    const next = [
+      { text: entry.transcript, language: entry.language, label: entry.label || '', at: new Date().toISOString() },
+      ...readRecent().filter((row) => !(row.text === entry.transcript && row.language === entry.language)),
+    ].slice(0, RECENT_LIMIT);
+    setRecent(next);
+    writeRecent(next);
+  };
+
   const readCommand = () => {
     const parsed = parseVoiceCommand(transcript, language);
     setResult(parsed);
+    remember(parsed);
   };
 
-  if (capabilityLoading || flags.voice !== true) {
+  const openResult = (parsed: VoiceParseResult) => {
+    void logVoiceCommand(db, {
+      uid: currentUserProfile?.uid || currentUser?.uid || '',
+      email: currentUserProfile?.email || currentUser?.email || '',
+      role: String(currentUserProfile?.role || ''),
+      branchId: currentUserProfile?.branchId || null,
+      transcript: parsed.transcript,
+      language: parsed.language,
+      intentId: parsed.intentId,
+      action: parsed.action,
+      href: parsed.href,
+      status: parsed.status,
+      sensitive: parsed.sensitive,
+      source: 'console',
+    });
+  };
+
+  if (capabilityLoading || flags.voice === false) {
     return (
       <CapabilityOffCard
         title="Voice Commands"
@@ -150,9 +224,15 @@ export function VoiceClient() {
           </p>
         </div>
         <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-900">
-          Read only · voice off by default
+          Read only · an admin can turn voice off
         </Badge>
       </div>
+
+      {!speechSupported && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-[11px] text-sky-900">
+          This browser cannot listen to speech. Chrome and Edge can. Type the command below, or use the buttons.
+        </div>
+      )}
 
       <Card className="border border-slate-200 shadow-sm">
         <CardHeader className="pb-3">
@@ -194,9 +274,7 @@ export function VoiceClient() {
               {listening ? <Square className="mr-1.5 h-3.5 w-3.5" /> : <Mic className="mr-1.5 h-3.5 w-3.5" />}
               {listening ? 'Stop' : 'Speak'}
             </Button>
-            {!speechSupported && (
-              <span className="text-[11px] text-muted-foreground">Microphone capture is not available here. Type instead.</span>
-            )}
+
           </div>
 
           <textarea
@@ -260,7 +338,7 @@ export function VoiceClient() {
                 <p className="text-[11px] text-muted-foreground">
                   Heard: &ldquo;{result.transcript}&rdquo; · matched &ldquo;{result.matchedKeyword}&rdquo;
                 </p>
-                <Button asChild size="sm">
+                <Button asChild size="sm" onClick={() => openResult(result)}>
                   <Link href={result.href || result.route || '/dashboard'}>
                     <ArrowRight className="mr-1.5 h-3.5 w-3.5" /> Open screen
                   </Link>
@@ -302,9 +380,47 @@ export function VoiceClient() {
         </Card>
       )}
 
+      <Card className="border border-slate-200 shadow-sm">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-1.5 text-sm font-bold">
+            <Clock className="h-3.5 w-3.5 text-slate-500" /> Recent commands
+          </CardTitle>
+          <CardDescription className="text-xs">
+            The last {RECENT_LIMIT} commands read on this device. Click one to test it again.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recent.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">No commands yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {recent.map((row) => (
+                <li key={`${row.text}-${row.at}`} className="flex items-center justify-between gap-2 py-1.5">
+                  <button
+                    type="button"
+                    className="truncate text-left text-[11px] font-medium text-slate-700 hover:text-indigo-700"
+                    onClick={() => {
+                      setLanguage(row.language);
+                      setTranscript(row.text);
+                      setResult(parseVoiceCommand(row.text, row.language));
+                    }}
+                  >
+                    {row.text}
+                  </button>
+                  <span className="shrink-0 text-[10px] text-slate-400">
+                    {row.label || row.language.toUpperCase()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="rounded-2xl border bg-slate-50 p-3 text-[11px] text-slate-600">
-        <span className="font-bold">Safety:</span> voice returns a screen from a fixed list. It has no write action and
-        no language model. Missing speech is never guessed.
+        <span className="font-bold">Safety:</span> voice returns a screen from a fixed list. It has no write action. When
+        the local list cannot match a phrase, the server may ask the configured AI provider to choose one screen from
+        that list. Missing speech is never guessed.
       </div>
     </div>
   );

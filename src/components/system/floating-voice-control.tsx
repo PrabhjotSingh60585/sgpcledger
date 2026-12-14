@@ -29,8 +29,19 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
-import { exportScreenToPdf } from '@/lib/nextgen/voice-export';
+import { exportScreen } from '@/lib/nextgen/voice-export';
+import { readAloudText, splitForSpeech } from '@/lib/nextgen/voice-speech';
+import { logVoiceCommand } from '@/lib/nextgen/voice-audit';
+import {
+  readVoicePrefs,
+  takePendingVoiceCommand,
+  writeVoicePrefs,
+  VOICE_COMMAND_EVENT,
+  type VoicePrefs,
+} from '@/lib/nextgen/voice-prefs';
 import {
   VOICE_LANGUAGES,
   parseVoiceCommand,
@@ -75,34 +86,6 @@ function getSpeechConstructor(): SpeechRecognitionConstructor | null {
   return scoped.SpeechRecognition || scoped.webkitSpeechRecognition || null;
 }
 
-const WAKE_WORD = /\b(?:hey|hay)\s+ledger\b/i;
-const PREFS_KEY = 'sgpc_voice_prefs_v2';
-
-interface VoicePrefs {
-  language: VoiceLanguage;
-  wakeWord: boolean;
-  speakReplies: boolean;
-  minimized: boolean;
-}
-
-function readPrefs(): VoicePrefs {
-  const fallback: VoicePrefs = { language: 'en', wakeWord: false, speakReplies: true, minimized: false };
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<VoicePrefs>;
-    return {
-      language: parsed.language === 'hi' || parsed.language === 'pa' ? parsed.language : 'en',
-      wakeWord: parsed.wakeWord === true,
-      speakReplies: parsed.speakReplies !== false,
-      minimized: parsed.minimized === true,
-    };
-  } catch {
-    return fallback;
-  }
-}
-
 export function FloatingVoiceControl({
   isOpen,
   onClose,
@@ -117,12 +100,12 @@ export function FloatingVoiceControl({
   const { toast } = useToast();
   const { setLanguage } = useLanguage();
   const { flags } = useNextgenCapabilities();
+  const { currentUser, currentUserProfile } = useData();
+  const db = useFirestore();
   const cardRef = React.useRef<HTMLDivElement>(null);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
-  const wakeRef = React.useRef<SpeechRecognitionLike | null>(null);
-  const wakeRestartRef = React.useRef(true);
 
-  const [prefs, setPrefs] = React.useState<VoicePrefs>({ language: 'en', wakeWord: false, speakReplies: true, minimized: false });
+  const [prefs, setPrefs] = React.useState<VoicePrefs>(() => readVoicePrefs());
   const [listening, setListening] = React.useState(false);
   const [pushToTalk, setPushToTalk] = React.useState(false);
   const [transcript, setTranscript] = React.useState('');
@@ -131,17 +114,18 @@ export function FloatingVoiceControl({
   const [micError, setMicError] = React.useState<string | null>(null);
   const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 });
   const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
+  const [speaking, setSpeaking] = React.useState(false);
+  const [pendingConfirm, setPendingConfirm] = React.useState(false);
+  const [isMobile, setIsMobile] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
+  const [aiRouted, setAiRouted] = React.useState(false);
 
-  const { language, wakeWord, speakReplies, minimized } = prefs;
+  const { language, wakeWord, speakReplies, minimized, compact } = prefs;
 
   const updatePrefs = React.useCallback((change: Partial<VoicePrefs>) => {
     setPrefs((previous) => {
       const next = { ...previous, ...change };
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-      } catch {
-        /* Storage may be blocked; the session still works. */
-      }
+      writeVoicePrefs(next);
       return next;
     });
   }, []);
@@ -151,8 +135,16 @@ export function FloatingVoiceControl({
     [language]
   );
 
+  const speechSupported = React.useMemo(() => Boolean(getSpeechConstructor()), []);
+
   React.useEffect(() => {
-    setPrefs(readPrefs());
+    setPrefs(readVoicePrefs());
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
   }, []);
 
   React.useLayoutEffect(() => {
@@ -169,22 +161,39 @@ export function FloatingVoiceControl({
       setStyle({ top: `${top}px`, left: `${left}px`, opacity: 1 });
     }, 0);
     return () => clearTimeout(timer);
-  }, [isOpen, position.x, position.y, dragOffset.x, dragOffset.y, minimized]);
+  }, [isOpen, position.x, position.y, dragOffset.x, dragOffset.y, minimized, expanded, isMobile, compact]);
+
+  const stopSpeaking = React.useCallback(() => {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* Nothing to stop. */
+    }
+    setSpeaking(false);
+  }, []);
 
   const speak = React.useCallback(
     (text: string) => {
       if (!speakReplies || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      if (!text.trim()) return;
+      const chunks = splitForSpeech(text);
+      if (chunks.length === 0) return;
       try {
         window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = activeSpeechCode;
-        utterance.rate = 1;
-        const match = window.speechSynthesis
-          .getVoices()
-          .find((voice) => voice.lang?.toLowerCase().startsWith(activeSpeechCode.slice(0, 2).toLowerCase()));
-        if (match) utterance.voice = match;
-        window.speechSynthesis.speak(utterance);
+        chunks.forEach((chunk, index) => {
+          const utterance = new SpeechSynthesisUtterance(chunk);
+          utterance.lang = activeSpeechCode;
+          utterance.rate = 1;
+          const match = window.speechSynthesis
+            .getVoices()
+            .find((voice) => voice.lang?.toLowerCase().startsWith(activeSpeechCode.slice(0, 2).toLowerCase()));
+          if (match) utterance.voice = match;
+          if (index === 0) utterance.onstart = () => setSpeaking(true);
+          if (index === chunks.length - 1) {
+            utterance.onend = () => setSpeaking(false);
+            utterance.onerror = () => setSpeaking(false);
+          }
+          window.speechSynthesis.speak(utterance);
+        });
       } catch {
         /* Speech output is optional. */
       }
@@ -202,9 +211,40 @@ export function FloatingVoiceControl({
     };
   }, []);
 
+  /**
+   * Only a phrase the local list cannot match is sent to the AI Connect
+   * router. The server may answer with one allowlisted screen, never a route.
+   */
+  const routeWithAi = React.useCallback(
+    async (text: string, local: VoiceParseResult) => {
+      if (local.status !== 'unclear') return;
+      try {
+        const token = await currentUser?.getIdToken?.();
+        if (!token) return;
+        const response = await fetch('/api/ai/voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ transcript: text, language, pathname }),
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as { routedBy?: string; result?: VoiceParseResult };
+        if (data?.routedBy === 'ai' && data.result?.status === 'ready') {
+          setParsed(data.result);
+          setAiRouted(true);
+          speak(data.result.spokenReply || data.result.message);
+        }
+      } catch {
+        /* The local answer stands. */
+      }
+    },
+    [currentUser, language, pathname, speak]
+  );
+
   const evaluate = React.useCallback(
     (text: string) => {
       setTranscript(text);
+      setPendingConfirm(false);
+      setAiRouted(false);
       const trimmed = text.trim();
       if (!trimmed) {
         setParsed(null);
@@ -213,8 +253,9 @@ export function FloatingVoiceControl({
       const result = parseVoiceCommand(trimmed, language, { pathname, moduleLabel: null });
       setParsed(result);
       if (result.status === 'ready' && result.spokenReply) speak(result.spokenReply);
+      void routeWithAi(trimmed, result);
     },
-    [language, pathname, speak]
+    [language, pathname, routeWithAi, speak]
   );
 
   const stopListening = React.useCallback((finalText?: string) => {
@@ -290,69 +331,63 @@ export function FloatingVoiceControl({
     [activeSpeechCode, evaluate, stopListening]
   );
 
-  // Wake word "Hey Ledger": continuous background recognition while enabled.
+  // A wake-word command arrives from the background listener, which runs even
+  // when this panel is closed.
   React.useEffect(() => {
-    if (!isOpen || !wakeWord || flags.voice === false) return;
-    const SpeechCtor = getSpeechConstructor();
-    if (!SpeechCtor) return;
-    wakeRestartRef.current = true;
-
-    const listen = () => {
-      if (!wakeRestartRef.current) return;
-      try {
-        const recognition = new SpeechCtor();
-        recognition.lang = activeSpeechCode;
-        recognition.interimResults = true;
-        recognition.continuous = true;
-        recognition.maxAlternatives = 1;
-        recognition.onresult = (event) => {
-          let heard = '';
-          for (let index = 0; index < event.results.length; index += 1) {
-            heard += event.results[index]?.[0]?.transcript || '';
-          }
-          if (!WAKE_WORD.test(heard)) return;
-          const command = heard.replace(WAKE_WORD, '').replace(/^[,.\s]+/, '').trim();
-          if (command) evaluate(command);
-          else speak(language === 'pa' ? 'ਹਾਂ, ਦੱਸੋ।' : language === 'hi' ? 'हाँ, बोलिए।' : 'Yes, go ahead.');
-        };
-        recognition.onerror = () => {
-          /* The browser stops the engine; onend restarts it. */
-        };
-        recognition.onend = () => {
-          if (wakeRestartRef.current) setTimeout(listen, 600);
-        };
-        wakeRef.current = recognition;
-        recognition.start();
-      } catch {
-        wakeRestartRef.current = false;
-      }
+    if (!isOpen) return;
+    const pending = takePendingVoiceCommand();
+    if (pending) {
+      setExpanded(true);
+      evaluate(pending);
+    }
+    const onCommand = (event: Event) => {
+      const detail = (event as CustomEvent<{ transcript?: string }>).detail;
+      const text = String(detail?.transcript || '').trim();
+      if (!text) return;
+      setExpanded(true);
+      evaluate(text);
     };
-
-    listen();
-    return () => {
-      wakeRestartRef.current = false;
-      try {
-        wakeRef.current?.stop();
-      } catch {
-        /* Already stopped. */
-      }
-      wakeRef.current = null;
-    };
-  }, [isOpen, wakeWord, activeSpeechCode, evaluate, language, speak, flags.voice]);
+    window.addEventListener(VOICE_COMMAND_EVENT, onCommand);
+    return () => window.removeEventListener(VOICE_COMMAND_EVENT, onCommand);
+  }, [isOpen, evaluate]);
 
   React.useEffect(() => {
     if (!isOpen) {
       stopListening();
-      try {
-        wakeRef.current?.stop();
-      } catch {
-        /* Already stopped. */
-      }
+      stopSpeaking();
     }
-  }, [isOpen, stopListening]);
+  }, [isOpen, stopListening, stopSpeaking]);
+
+  const audit = React.useCallback(
+    (result: VoiceParseResult) => {
+      void logVoiceCommand(db, {
+        uid: currentUserProfile?.uid || currentUser?.uid || '',
+        email: currentUserProfile?.email || currentUser?.email || '',
+        role: String(currentUserProfile?.role || ''),
+        branchId: currentUserProfile?.branchId || null,
+        transcript: result.transcript,
+        language: result.language,
+        intentId: result.intentId,
+        action: result.action,
+        href: result.href,
+        status: result.status,
+        sensitive: result.sensitive,
+        source: 'floating',
+      });
+    },
+    [db, currentUser, currentUserProfile]
+  );
 
   const runCommand = React.useCallback(() => {
     if (!parsed || parsed.status !== 'ready') return;
+
+    // A sensitive command asks a second time before it does anything.
+    if (parsed.sensitive && !pendingConfirm) {
+      setPendingConfirm(true);
+      return;
+    }
+    setPendingConfirm(false);
+    audit(parsed);
 
     if (parsed.action === 'language') {
       const next = parsed.params.appLanguage;
@@ -364,20 +399,23 @@ export function FloatingVoiceControl({
 
     if (parsed.action === 'export') {
       const main = document.querySelector('main');
+      const format = parsed.exportFormat === 'excel' ? 'excel' : 'pdf';
       void (async () => {
         try {
-          const result = await exportScreenToPdf(main, {
+          const result = await exportScreen(main, format, {
             pathname: typeof window === 'undefined' ? undefined : window.location.pathname,
           });
           toast({
-            title: 'PDF exported',
-            description: `${result.filename} — ${result.rowCount} rows on ${result.pages} page${result.pages === 1 ? '' : 's'}.`,
+            title: `${format === 'excel' ? 'Excel' : 'PDF'} exported`,
+            description: `${result.filename} — ${result.rowCount} rows in ${result.tableCount} table${result.tableCount === 1 ? '' : 's'}${
+              format === 'pdf' ? ` on ${result.pages} page${result.pages === 1 ? '' : 's'}` : ''
+            }.`,
           });
         } catch (error) {
           toast({
             variant: 'destructive',
-            title: 'PDF export failed',
-            description: error instanceof Error ? error.message : 'The PDF could not be generated.',
+            title: 'Export failed',
+            description: error instanceof Error ? error.message : 'The file could not be generated.',
           });
         }
       })();
@@ -387,7 +425,7 @@ export function FloatingVoiceControl({
 
     if (parsed.action === 'read-aloud') {
       const main = document.querySelector('main');
-      const text = (main?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 4000);
+      const text = readAloudText(main?.innerText);
       speak(text || 'There is no readable text on this screen.');
       return;
     }
@@ -400,7 +438,7 @@ export function FloatingVoiceControl({
     }
     onClose();
     router.push(target);
-  }, [onClose, parsed, router, setLanguage, speak, toast]);
+  }, [audit, onClose, parsed, pendingConfirm, router, setLanguage, speak, toast]);
 
   const onHeaderPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const startX = event.clientX;
@@ -420,6 +458,45 @@ export function FloatingVoiceControl({
   if (!isOpen) return null;
 
   const voiceAllowed = flags.voice !== false;
+  const lastReply = parsed?.spokenReply || parsed?.message || interim || transcript;
+
+  // Phone layout: a short bar that opens the full panel.
+  if (isMobile && compact && !expanded) {
+    return (
+      <div style={style} className="fixed z-50">
+        <div className="flex items-center gap-1 rounded-full border border-white/20 bg-indigo-950 py-1 pl-1 pr-2 text-white shadow-2xl">
+          <Button
+            type="button"
+            size="icon"
+            onClick={() => startListening('toggle')}
+            className={`h-10 w-10 rounded-full ${listening ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-700 hover:bg-indigo-600'}`}
+            aria-label={listening ? 'Stop listening' : 'Speak a command'}
+          >
+            {listening ? <Square className="h-4 w-4" /> : <Mic className={`h-4 w-4 ${listening ? 'animate-pulse' : ''}`} />}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="max-w-[150px] text-left"
+            aria-label="Open SGPC Voice Assistant"
+          >
+            <span className="block text-[9px] font-black uppercase tracking-widest text-amber-300">SGPC Voice</span>
+            <span className="block truncate text-[11px] text-slate-200">{lastReply || 'Tap to speak'}</span>
+          </button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={() => setExpanded(true)}
+            className="h-8 w-8 rounded-full text-white hover:bg-white/10"
+            aria-label="Expand voice assistant"
+          >
+            <ChevronUp className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (minimized) {
     return (
@@ -465,9 +542,9 @@ export function FloatingVoiceControl({
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => updatePrefs({ minimized: true })}
+            onClick={() => (isMobile ? setExpanded(false) : updatePrefs({ minimized: true }))}
             className="h-7 w-7 rounded-full text-white hover:bg-white/10"
-            title="Minimize"
+            title={isMobile ? 'Collapse to the short bar' : 'Minimize'}
           >
             <ChevronDown className="h-4 w-4" />
           </Button>
@@ -484,6 +561,12 @@ export function FloatingVoiceControl({
           </div>
         ) : (
           <>
+            {!speechSupported && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-[11px] text-sky-900">
+                This browser cannot listen to speech. Chrome and Edge can. Type the command below instead.
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
               <Select
                 value={language}
@@ -553,11 +636,23 @@ export function FloatingVoiceControl({
               value={transcript}
               onChange={(event) => {
                 setTranscript(event.target.value);
+                setPendingConfirm(false);
                 setParsed(parseVoiceCommand(event.target.value, language, { pathname }));
               }}
               placeholder={`Try: "${voiceExample(language, 'fees')}"`}
               className="h-9 text-xs"
             />
+
+            {speaking && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-900">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Volume2 className="h-3.5 w-3.5" /> Reading aloud
+                </span>
+                <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={stopSpeaking}>
+                  Stop
+                </Button>
+              </div>
+            )}
 
             {parsed && parsed.status === 'ready' && (
               <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
@@ -567,7 +662,7 @@ export function FloatingVoiceControl({
                     {parsed.label}
                   </span>
                   <Badge variant="outline" className="bg-white text-[10px]">
-                    {parsed.sensitive ? 'Confirm required' : 'Read only'}
+                    {parsed.sensitive ? 'Confirm required' : aiRouted ? 'AI matched' : 'Read only'}
                   </Badge>
                 </div>
                 <p className="text-[11px] text-emerald-800">{parsed.message}</p>
@@ -578,10 +673,45 @@ export function FloatingVoiceControl({
                     ))}
                   </ol>
                 )}
-                <Button size="sm" onClick={runCommand} className="h-8 w-full gap-1.5 text-xs">
-                  <span>{parsed.action === 'read-aloud' ? 'Read aloud' : parsed.action === 'language' ? 'Switch language' : 'Confirm'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
+
+                {pendingConfirm && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                    <div className="font-bold">This command needs a second check.</div>
+                    <div className="mt-0.5">
+                      It opens {parsed.label}
+                      {parsed.href && parsed.href !== parsed.route ? ` with ${parsed.href.split('?')[1] || 'filters'}` : ''}. It
+                      does not pay, approve or post anything.
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <Button size="sm" className="h-7 text-[11px]" onClick={runCommand}>
+                        Continue
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        onClick={() => setPendingConfirm(false)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {!pendingConfirm && (
+                  <Button size="sm" onClick={runCommand} className="h-8 w-full gap-1.5 text-xs">
+                    <span>
+                      {parsed.action === 'read-aloud'
+                        ? 'Read aloud'
+                        : parsed.action === 'language'
+                          ? 'Switch language'
+                          : parsed.action === 'export'
+                            ? `Export ${parsed.exportFormat === 'excel' ? 'Excel' : 'PDF'}`
+                            : 'Confirm'}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             )}
 

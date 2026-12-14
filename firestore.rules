@@ -544,6 +544,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Voice command audit trail. A person records only their own command, and
+    // nobody may change or delete a row. Administrators and super admins read it.
+    match /voice_command_audit/{logId} {
+      allow create: if isActiveUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.transcript is string &&
+        request.resource.data.status in ['ready', 'blocked', 'unclear'];
+      allow get, list: if isSuperAdmin() || isAdmin();
+      allow update, delete: if false;
+    }
+
     match /workflow_definitions/{workflowId} {
       allow read, list: if (
         isActiveUser() && !isSuperAdmin() &&

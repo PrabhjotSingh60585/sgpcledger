@@ -22,6 +22,8 @@ import { Calculator, Compass, Loader2, Mic, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 import { AppFloatingHelper } from '@/components/system/app-floating-helper';
 import { FloatingVoiceControl } from '@/components/system/floating-voice-control';
+import { VoiceWakeListener } from '@/components/system/voice-wake-listener';
+import { VOICE_OPEN_EVENT } from '@/lib/nextgen/voice-prefs';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
@@ -330,6 +332,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     setActiveFloatingTool(prev => (prev === 'helper' ? 'none' : 'helper'));
   }
 
+  // The background wake word asks for the assistant; open it.
+  useEffect(() => {
+    const openVoice = () => setActiveFloatingTool('voice');
+    window.addEventListener(VOICE_OPEN_EVENT, openVoice);
+    return () => window.removeEventListener(VOICE_OPEN_EVENT, openVoice);
+  }, []);
+
   // Phones place the voice button beside the quick-action button, above the bottom dock.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -506,6 +515,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 </Button>
               )}
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
+              <VoiceWakeListener />
               <FloatingVoiceControl isOpen={isVoiceOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <div 
