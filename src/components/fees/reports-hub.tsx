@@ -197,7 +197,7 @@ export function ReportsHub({
     const defaults = {
       paperSize: 'A4' as const,
       orientation: 'auto' as const,
-      fontSize: 8,
+      fontSize: 9,
       marginLeft: 40,
       marginRight: 40,
       showHeader: true,
@@ -315,7 +315,7 @@ export function ReportsHub({
   );
 
   const strengthColIdx = React.useMemo(
-    () => baseReportData.columnContracts.findIndex(column => column.aggregation === 'count'),
+    () => baseReportData.columnContracts.findIndex(column => column.aggregation === 'count' && !/receipt count/i.test(column.header)),
     [baseReportData.columnContracts]
   );
 
@@ -324,17 +324,11 @@ export function ReportsHub({
       ? sortedRows.reduce((sum, r) => sum + toFeeNumber(r[strengthColIdx]), 0)
       : null;
 
-    if (activeFiltersCount === 0) {
-      return rowStrengthSum !== null
-        ? { ...baseReportData.stats, totalStudents: rowStrengthSum }
-        : baseReportData.stats;
-    }
-
     const derived = deriveFeeReportStats(baseReportData.columnContracts, filteredTotals);
     const totalDemand = derived.totalDemand ?? 0;
     const totalCollected = derived.totalCollected ?? 0;
     const totalOutstanding = derived.totalOutstanding ?? 0;
-    const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
+    const recoveryRate = totalDemand > 0 ? Math.round((totalCollected / totalDemand) * 100) : 0;
 
     let totalStudents = rowStrengthSum !== null ? rowStrengthSum : sortedRows.length;
     if (rowStrengthSum === null) {
@@ -354,13 +348,16 @@ export function ReportsHub({
     };
   }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, baseReportData.columnContracts, filteredTotals, sortedRows, strengthColIdx]);
 
-  // Live QR Code reflecting current filtered state
+  const hasFeeMetric = (role: 'demand' | 'collected' | 'outstanding') => sortedRows.length > 0 && filteredTotals.invalidValueCount === 0 && baseReportData.columnContracts.some(column => column.financialRole === role);
+  const hasRecovery = hasFeeMetric('demand') && hasFeeMetric('collected') && effectiveStats.totalDemand > 0;
+
+  // Unsigned report reference only
   React.useEffect(() => {
-    const verifyPayload = `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(baseReportData.title)}&demand=${effectiveStats.totalDemand}&collected=${effectiveStats.totalCollected}&date=${baseReportData.generatedDate}`;
+    const verifyPayload = `SGPC Ledger report reference | ${baseReportData.title} | ${selectedSession} | ${baseReportData.generatedDate}`;
     generateQrDataUrl(verifyPayload, 200).then((url) => {
       setQrCodeDataUrl(url);
     });
-  }, [branchName, baseReportData.title, baseReportData.generatedDate, effectiveStats.totalDemand, effectiveStats.totalCollected]);
+  }, [baseReportData.title, selectedSession, baseReportData.generatedDate]);
 
   // Dynamic Dropdown Option Lists extracted cleanly from live context + active rows
   const availableClasses = React.useMemo(() => {
@@ -554,7 +551,8 @@ export function ReportsHub({
     });
   };
 
-  const handleDownloadPdf = async () => {
+  const handlePdfOutput = async (mode: 'download' | 'preview') => {
+    try {
     const activeData: FeeReportData = {
       ...baseReportData,
       rows: sortedRows,
@@ -567,9 +565,14 @@ export function ReportsHub({
       selectedSession,
       undefined,
       currentBranchId || currentUserProfile?.branchId || 'global',
-      pdfSettings
+      pdfSettings,
+      mode
     );
+    } catch (error) {
+      toast({ title: 'PDF export failed', description: error instanceof Error ? error.message : 'Please retry after checking the report data.', variant: 'destructive' });
+    }
   };
+  const handleDownloadPdf = () => handlePdfOutput('download');
 
   const handleQuickPdfDownload = async (reportId: FeeReportCategory) => {
     setDownloadingPdfReportId(reportId);
@@ -594,7 +597,7 @@ export function ReportsHub({
         pdfSettings
       );
     } catch (error) {
-      console.error('Fee report PDF download failed:', error);
+      toast({ title: 'PDF export failed', description: error instanceof Error ? error.message : 'Please retry after checking the report data.', variant: 'destructive' });
     } finally {
       setDownloadingPdfReportId(null);
     }
@@ -632,7 +635,7 @@ export function ReportsHub({
   };
 
   const handlePrint = () => {
-    window.print();
+    void handlePdfOutput('preview');
   };
 
   const recoveryIndex = baseReportData.headers.findIndex((h) => /recovery\s*rate|percentage/i.test(h));
@@ -722,7 +725,7 @@ export function ReportsHub({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Verification QR Widget */}
+          {/* Report reference QR Widget */}
           <Dialog open={isQrModalOpen} onOpenChange={setIsQrModalOpen}>
             <DialogTrigger asChild>
               <button
@@ -732,7 +735,7 @@ export function ReportsHub({
                 {qrCodeDataUrl ? (
                   <Image
                     src={qrCodeDataUrl}
-                    alt="Verification QR"
+                    alt="Report reference QR"
                     width={46}
                     height={46}
                     className="rounded-md"
@@ -744,7 +747,7 @@ export function ReportsHub({
                   </div>
                 )}
                 <div className="text-left">
-                  <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">Audit QR Seal</span>
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">Report Reference QR</span>
                   <span className="text-[11px] font-black text-slate-900 group-hover:text-amber-600 flex items-center gap-1">
                     <QrCode className="h-3 w-3" /> Preview
                   </span>
@@ -754,28 +757,28 @@ export function ReportsHub({
             <DialogContent className="rounded-3xl border-slate-800 bg-slate-950 text-white max-w-md p-6">
               <DialogHeader>
                 <DialogTitle className="text-xl font-black text-amber-400 flex items-center gap-2">
-                  <QrCode className="h-5 w-5" /> Official Fee Audit Verification Seal
+                  <QrCode className="h-5 w-5" /> Unsigned Report Reference
                 </DialogTitle>
                 <DialogDescription className="text-slate-400 text-xs">
-                  Encodes branch name, active report, filtered demand, realized collection, and generation date.
+                  Identifies the report and session only; this is not an audit certificate or authenticated verification.
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col items-center justify-center p-6 bg-white rounded-3xl my-4 text-slate-900">
                 {qrCodeDataUrl && (
-                  <Image src={qrCodeDataUrl} alt="Verification QR" width={220} height={220} unoptimized />
+                  <Image src={qrCodeDataUrl} alt="Report reference QR" width={220} height={220} unoptimized />
                 )}
                 <div className="mt-3 text-center">
                   <p className="text-xs font-black uppercase text-slate-900">{branchName}</p>
                   <p className="text-[10px] font-bold text-slate-500">{baseReportData.title}</p>
                   <p className="text-[10px] font-bold text-emerald-600 mt-1">
-                    Realized: {currencyFormatter.format(effectiveStats.totalCollected)} | Recovery: {effectiveStats.recoveryRate}%
+                    Realized: {hasFeeMetric('collected') ? currencyFormatter.format(effectiveStats.totalCollected) : '—'} | Recovery: {hasRecovery ? `${effectiveStats.recoveryRate}%` : '—'}
                   </p>
                 </div>
               </div>
               <div className="space-y-2 text-xs text-slate-300 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Audit Certificate:</span>
-                  <span className="font-mono text-amber-400 text-[11px]">SGPC-AUDIT-ISO-216</span>
+                  <span className="text-slate-500">Reference type:</span>
+                  <span className="font-mono text-amber-400 text-[11px]">UNSIGNED</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Filtered Scope:</span>
@@ -886,9 +889,9 @@ export function ReportsHub({
               variant="outline"
               onClick={handlePrint}
               className="h-10 px-3 rounded-xl font-bold text-xs border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 gap-1.5"
-              title="Print audited report table with signatory block"
+              title="Preview the exact full PDF before printing"
             >
-              <Printer className="h-4 w-4" /> Print
+              <Printer className="h-4 w-4" /> PDF Preview
             </Button>
 
             <Button
@@ -1031,7 +1034,7 @@ export function ReportsHub({
             <Target className="h-4 w-4 text-amber-600" />
           </div>
           <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white font-mono tabular-nums">
-            {currencyFormatter.format(effectiveStats.totalDemand)}
+            {hasFeeMetric('demand') ? currencyFormatter.format(effectiveStats.totalDemand) : '—'}
           </div>
           <p className="text-[10px] font-semibold text-slate-500 mt-1">Gross Assessment</p>
         </Card>
@@ -1042,7 +1045,7 @@ export function ReportsHub({
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black tracking-tight text-emerald-600 font-mono tabular-nums">
-            {currencyFormatter.format(effectiveStats.totalCollected)}
+            {hasFeeMetric('collected') ? currencyFormatter.format(effectiveStats.totalCollected) : '—'}
           </div>
           <p className="text-[10px] font-semibold text-emerald-700 mt-1">Realized into Treasury</p>
         </Card>
@@ -1053,7 +1056,7 @@ export function ReportsHub({
             <AlertCircle className="h-4 w-4 text-rose-600" />
           </div>
           <div className="text-2xl font-black tracking-tight text-rose-600 font-mono tabular-nums">
-            {currencyFormatter.format(effectiveStats.totalOutstanding)}
+            {hasFeeMetric('outstanding') ? currencyFormatter.format(effectiveStats.totalOutstanding) : '—'}
           </div>
           <p className="text-[10px] font-semibold text-rose-700 mt-1">Pending Recovery</p>
         </Card>
@@ -1064,7 +1067,7 @@ export function ReportsHub({
             <BarChart3 className="h-4 w-4 text-violet-600" />
           </div>
           <div className="text-2xl font-black tracking-tight text-violet-700 dark:text-violet-400 font-mono tabular-nums">
-            {effectiveStats.recoveryRate}%
+            {hasRecovery ? `${effectiveStats.recoveryRate}%` : '—'}
           </div>
           <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 mt-2 overflow-hidden">
             <div
@@ -1122,12 +1125,12 @@ export function ReportsHub({
                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
                 <div>
                   <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Realized</span>
-                  <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">{currencyFormatter.format(effectiveStats.totalCollected)}</span>
+                  <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">{hasFeeMetric('collected') ? currencyFormatter.format(effectiveStats.totalCollected) : '—'}</span>
                 </div>
                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
                 <div>
                   <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Pending</span>
-                  <span className="font-mono font-black text-rose-600 dark:text-rose-400">{currencyFormatter.format(effectiveStats.totalOutstanding)}</span>
+                  <span className="font-mono font-black text-rose-600 dark:text-rose-400">{hasFeeMetric('outstanding') ? currencyFormatter.format(effectiveStats.totalOutstanding) : '—'}</span>
                 </div>
               </div>
               <Button
@@ -1634,6 +1637,12 @@ export function ReportsHub({
 
         {/* Audited Data Table */}
         <CardContent className="p-0 overflow-x-auto max-h-[680px] overflow-y-auto print:max-h-none print:overflow-visible">
+          {!!baseReportData.warnings?.length && (
+            <div role="alert" className="m-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              <p className="font-semibold">Data reconciliation required</p>
+              <ul className="mt-1 list-disc pl-4">{baseReportData.warnings.map((warning, idx) => <li key={idx}>{warning}</li>)}</ul>
+            </div>
+          )}
           {filteredTotals.invalidValueCount > 0 && (
             <div role="alert" className="m-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
               {filteredTotals.invalidValueCount} invalid additive value(s) found. Financial totals and KPI summaries are withheld; exported reports will be marked incomplete.
@@ -1821,7 +1830,7 @@ export function ReportsHub({
                           : isCountCol
                           ? countSum.toLocaleString('en-IN')
                           : isRecoveryCol
-                          ? `${effectiveStats.recoveryRate}%`
+                          ? (hasRecovery ? `${effectiveStats.recoveryRate}%` : '—')
                           : filteredTotals.additive[index] && filteredTotals.columnTotals[index] !== 0
                           ? (
                             <button
@@ -1937,7 +1946,7 @@ export function ReportsHub({
               Fee Report Registers
             </h3>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Select any register to inspect with its dedicated filters, or export directly to Excel / QR-verified PDF.
+              Select any register to inspect with its dedicated filters, or export directly to Excel / PDF.
             </p>
           </div>
           <Badge variant="outline" className="w-fit border-slate-300 text-xs font-bold">
@@ -2011,7 +2020,7 @@ export function ReportsHub({
                       disabled={isDownloading}
                       className="h-9 min-w-0 px-2 gap-1 bg-amber-500 text-[11px] font-black text-slate-950 hover:bg-amber-400"
                       onClick={() => handleQuickPdfDownload(def.id)}
-                      title="Download QR-Enabled Official PDF"
+                      title="Download PDF"
                     >
                       {isDownloading ? (
                         <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />

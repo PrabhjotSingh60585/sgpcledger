@@ -66,14 +66,14 @@ export function buildFeeReportColumnContracts(
       money(2); money(3); money(4, 'collected');
       break;
     case 'cheque-list':
-      text(0); text(2, true); money(8, 'collected');
+      text(0); text(2, true); money(8); money(10, 'collected');
       break;
     case 'discount-register':
       text(0); text(1, true);
-      money(7, 'demand'); money(8); money(9, 'outstanding');
+      money(7, 'demand'); money(8); money(9);
       break;
     case 'fee-activity':
-      text(0); text(1, true); money(6, 'collected');
+      text(0); text(1, true); money(6);
       break;
     case 'transport-audit':
       text(0); text(1, true);
@@ -88,9 +88,8 @@ export function buildFeeReportColumnContracts(
       break;
     case 'monthly-pending':
       text(0, true); count(1);
-      for (let index = 2; index < headers.length; index += 1) {
-        money(index, index === headers.length - 1 ? 'outstanding' : undefined);
-      }
+      for (let index = 2; index < headers.length - 1; index += 1) specs.set(index, { type: 'currency', aggregation: 'none' });
+      money(headers.length - 1, 'outstanding');
       break;
     case 'daily-collection':
       text(0); text(1, true);
@@ -100,9 +99,11 @@ export function buildFeeReportColumnContracts(
       break;
     case 'fee-collection-audit':
       text(0); text(3, true);
-      for (let index = 8; index <= 12 && index < headers.length; index += 1) money(index);
+      for (let index = 8; index <= 11 && index < headers.length; index += 1) money(index);
+      specs.set(12, { type: 'currency', aggregation: 'none' });
       text(13);
       if (headers.length > 14) money(14, 'collected');
+      if (headers.length > 15) money(15);
       break;
   }
 

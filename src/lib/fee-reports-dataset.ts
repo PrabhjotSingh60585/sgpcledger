@@ -3,7 +3,7 @@ import type { Student, StudentReceipt, ClassFee, FeeStructure, FeeDiscount } fro
 import { downloadExcelReport } from '@/lib/reporting/excel-report-builder';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting/report-types';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
-import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
+import { calculateStudentFeeSummary, isRealizedFeeReceipt, getFeeReceiptAmount, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
 import { buildFeeTotalsById, computeFeeColumnTotals, remapReportRowsToColumns, toFeeNumber } from '@/lib/fee-report-totals';
 import { buildFeeReportColumnContracts, buildUploadedFeeColumnContracts } from '@/lib/fee-report-column-contracts';
 import { formatInstitutionDate, getReportFinancialYearRange, parseReportRecordDate } from '@/lib/reporting/report-record-period';
@@ -189,7 +189,7 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     title: 'Itemized Fee Receipt Ledger',
     shortTitle: 'Receipt Ledger',
     sourceFile: 'Live Fee Hub · All Receipts',
-    description: 'Comprehensive receipt-by-receipt register with transaction status, payment mode, student details and itemized heads.',
+    description: 'Realized receipt-by-receipt register with transaction status, payment mode, student details and itemized heads.',
     badge: 'Receipt Register',
     accentColor: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
   },
@@ -228,8 +228,8 @@ export function generateLiveDatabaseReport(
   session: string = '2026-2027',
   feeDiscounts: FeeDiscount[] = []
 ): FeeReportData {
-  const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId)!;
-  const branchAddress = 'Live data from Fee Hub';
+  const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId) || FEE_REPORT_DEFINITIONS.find(m => m.id === 'student-register')!;
+  const branchAddress = '';
   const rawSession = String(session || '').trim();
   const allSessions = rawSession.toUpperCase() === 'ALL';
   const selectedPeriod = getReportFinancialYearRange(rawSession);
@@ -265,31 +265,53 @@ export function generateLiveDatabaseReport(
 
   let studentsWithoutPeriod = 0;
   const isStudentInSession = (student: Student) => {
-    if (allSessions) return true;
+    if (allSessions) return !usesRoster;
     if (!selectedPeriod) return false;
     const academicPeriod = getReportFinancialYearRange(student.academicYear || '');
     if (academicPeriod) return academicPeriod.from === selectedPeriod.from;
     if (!student.academicYear && currentPeriod) {
       const admissionDate = parseReportRecordDate(student.admissionDate);
-      if (admissionDate && admissionDate >= selectedPeriod.from && admissionDate <= selectedPeriod.to) return true;
+      if (admissionDate && admissionDate <= today && !['inactive', 'left', 'tc', 'withdrawn', 'archived', 'deleted'].includes(String(student.status || 'Active').trim().toLowerCase())) {
+        studentsWithoutPeriod++;
+        return true;
+      }
     }
     studentsWithoutPeriod++;
     return false;
   };
 
-  const studentList = (students || []).filter(isStudentInSession);
+  const knownStudents = new Set<string>();
+  const studentList = (students || []).filter(student => {
+    if (!isStudentInSession(student)) return false;
+    if (!student.id || knownStudents.has(student.id)) {
+      warnings.push('A missing or duplicate student identity was excluded; verify the roster.');
+      return false;
+    }
+    knownStudents.add(student.id);
+    return true;
+  });
   const isActiveStudent = (student: Student) => {
     const st = String(student.status || 'Active').trim().toLowerCase();
     return st !== 'inactive' && st !== 'left' && st !== 'tc' && st !== 'withdrawn' && st !== 'archived' && st !== 'deleted';
   };
   const activeStudentList = studentList.filter(isActiveStudent);
-  const receiptList = (receipts || []).filter((receipt) => {
-    if (!isCountableReceipt(receipt)) return false;
-    const status = String(receipt.status || '').trim().toLowerCase();
-    return !['pending', 'reversed', 'refunded'].includes(status) &&
-      receipt.onlinePaymentStatus !== 'pending_verification' &&
-      isReceiptInSession(receipt);
+  const seenReceiptIds = new Set<string>();
+  let duplicateReceipts = 0;
+  const scopedReceipts = (receipts || []).filter((receipt) => {
+    if (!isReceiptInSession(receipt)) return false;
+    if (receipt.id && seenReceiptIds.has(receipt.id)) {
+      duplicateReceipts++;
+      return false;
+    }
+    if (receipt.id) seenReceiptIds.add(receipt.id);
+    return true;
   });
+  const receiptList = scopedReceipts.filter(isRealizedFeeReceipt);
+  if (duplicateReceipts) warnings.push(`${duplicateReceipts} duplicate receipt record ID(s) were excluded; verify source records.`);
+  if (receiptList.some(receipt => receipt.amountPaid != null && typeof receipt.amount === 'number' &&
+      Math.abs(receipt.amountPaid - receipt.amount) > 0.005)) {
+    warnings.push('Some receipt amount and amount-paid fields disagree. Recorded amount-paid values are used; reconcile before certification.');
+  }
   const receiptsByStudent = new Map<string, StudentReceipt[]>();
   for (const receipt of receiptList) {
     const studentReceipts = receiptsByStudent.get(receipt.studentId) || [];
@@ -340,18 +362,6 @@ export function generateLiveDatabaseReport(
   };
   const getStudentClass = (student: Student) => classList.find(cf => cf.id === student.classId)?.name || 'N/A';
   const getClassLabel = (student: Student) => `${getStudentClass(student)} ${student.section || ''}`.trim() || '—';
-  // Students captured before the fee-structure/discount registers existed keep
-  // their class-fee amounts and discount fields; every report must read the same
-  // gross and concession for them.
-  const legacyGross = (student: Student) =>
-    (classList.find(cf => cf.id === student.classId)?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
-  const legacyDiscount = (student: Student) => {
-    const gross = legacyGross(student);
-    const value = Number(student.discountValue) || 0;
-    if (student.discountType === 'Percentage' && value > 0) return Math.round(gross * (value / 100));
-    if (student.discountType === 'Fixed' && value > 0) return Math.min(gross, value);
-    return 0;
-  };
   const positions = new Map<string, ReturnType<typeof resolveStudentFeePosition>>();
   const positionOf = (student: Student) => {
     const cached = positions.get(student.id);
@@ -370,56 +380,50 @@ export function generateLiveDatabaseReport(
   };
   const getStudentDemand = (student: Student) => positionOf(student).demand;
   const getStudentPaid = (student: Student) => positionOf(student).paid;
+  const receiptBreakdown = (receipt: StudentReceipt) => {
+    const split = { tuition: 0, annual: 0, transport: 0, fine: 0, other: 0 };
+    for (const item of receipt.items || []) {
+      const name = String(item.headName || '').toLowerCase();
+      const amount = Number(item.paidAmount);
+      if (!Number.isFinite(amount)) continue;
+      if (name.includes('tuition')) split.tuition += amount;
+      else if (name.includes('annual')) split.annual += amount;
+      else if (/transport|bus|van/.test(name)) split.transport += amount;
+      else if (/fine|late/.test(name)) split.fine += amount;
+      else split.other += amount;
+    }
+    const difference = getFeeReceiptAmount(receipt) - Object.values(split).reduce((sum, amount) => sum + amount, 0);
+    split.other += difference;
+    return { ...split, difference };
+  };
   const studentReceiptsFor = (studentId: string) => [...(receiptsByStudent.get(studentId) || [])]
-    .sort((a, b) => new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime());
+    .sort((a, b) => String(parseReportRecordDate(b.receiptDate || b.transactionDate || b.receivedOn) || '').localeCompare(String(parseReportRecordDate(a.receiptDate || a.transactionDate || a.receivedOn) || '')));
 
   switch (reportId) {
     case 'classwise-summary': {
       headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
-      const normalizeSection = (val?: string) => String(val || '').trim().toLowerCase();
-      if (classList.length > 0) {
-        rows = classList.map(cf => {
-          const cfSection = normalizeSection(cf.section);
-          const classStudents = studentList.filter(
-            student => student.classId === cf.id && (!cfSection || normalizeSection(student.section) === cfSection)
-          );
-          const activeClassStudents = classStudents.filter(isActiveStudent);
-          const count = activeClassStudents.length;
-          const expected = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
-          const collected = classStudents.reduce((sum, student) => sum + getStudentPaid(student), 0);
-          const balance = Math.max(0, expected - collected);
-          totalClassStrength += count;
-          totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
-          return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
-        });
-        // Include active/fee-bearing students whose class/section is not represented in Class Management.
-        const unmatchedStudents = studentList.filter(student =>
-          !classList.some(cf => {
-            const cfSection = normalizeSection(cf.section);
-            return cf.id === student.classId && (!cfSection || normalizeSection(student.section) === cfSection);
-          })
-        );
-        unmatchedStudents.forEach(student => {
-          const demand = getStudentDemand(student);
-          const paid = getStudentPaid(student);
-          const balance = Math.max(0, demand - paid);
-          const isActive = isActiveStudent(student) ? 1 : 0;
-          if (!isActive && demand === 0 && paid === 0) return;
-          totalClassStrength += isActive;
-          totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-          rows.push([getStudentClass(student), student.section || '—', isActive, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—']);
-        });
-      } else {
-        // A live student must still appear even if class setup is incomplete.
-        rows = activeStudentList.map(student => {
-          const demand = getStudentDemand(student);
-          const paid = getStudentPaid(student);
-          const balance = Math.max(0, demand - paid);
-          totalClassStrength += 1;
-          totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-          return [getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—'];
-        });
+      const groups = new Map<string, { name: string; section: string; students: Student[] }>();
+      const normalize = (value?: string) => String(value || '').trim().toLowerCase();
+      for (const course of classList) {
+        const key = JSON.stringify([course.id, normalize(course.section)]);
+        if (!groups.has(key)) groups.set(key, { name: course.name, section: course.section || '—', students: [] });
       }
+      for (const student of studentList) {
+        const specific = classList.find(course => course.id === student.classId && normalize(course.section) && normalize(course.section) === normalize(student.section));
+        const generic = classList.find(course => course.id === student.classId && !normalize(course.section));
+        const course = specific || generic;
+        const key = JSON.stringify([student.classId, normalize(course?.section || (course ? '' : student.section))]);
+        if (!groups.has(key)) groups.set(key, { name: getStudentClass(student), section: student.section || '—', students: [] });
+        groups.get(key)!.students.push(student);
+      }
+      rows = Array.from(groups.values()).map(group => {
+        const count = group.students.filter(isActiveStudent).length;
+        const demand = group.students.reduce((sum, student) => sum + getStudentDemand(student), 0);
+        const paid = group.students.reduce((sum, student) => sum + getStudentPaid(student), 0);
+        const balance = group.students.reduce((sum, student) => sum + positionOf(student).outstanding, 0);
+        totalClassStrength += count; totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
+        return [group.name, group.section, count, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—'];
+      });
       break;
     }
     case 'sgpc-session-2024-25':
@@ -427,15 +431,15 @@ export function generateLiveDatabaseReport(
       const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
       const feeHeadNames: string[] = [];
       const feeHeadKeys = new Set<string>();
-      sortedStudents.forEach((student) => getSummary(student).heads.forEach((head) => {
-        const name = String(head.headName || '').trim();
+      const includeHead = (headName: string) => {
+        const name = String(headName || '').trim();
         const key = name.toLocaleLowerCase();
-        if (name && !feeHeadKeys.has(key)) {
-          feeHeadKeys.add(key);
-          feeHeadNames.push(name);
-        }
-      }));
-      const structureBreakdownHeaders = feeHeadNames.flatMap((name) => [`${name} Due`, `${name} Received`, `${name} Balance`]);
+        if (name && !feeHeadKeys.has(key)) { feeHeadKeys.add(key); feeHeadNames.push(name); }
+      };
+      sortedStudents.forEach(student => getSummary(student).heads.forEach(head => includeHead(head.headName)));
+      receiptList.forEach(receipt => (receipt.items || []).forEach(item => includeHead(item.headName)));
+      warnings.push('Head breakdown uses gross scheduled charges and recorded allocations; net student demand includes concessions, fines and legacy fee schedules.');
+      const structureBreakdownHeaders = feeHeadNames.flatMap((name) => [`${name} Gross Due`, `${name} Received`, `${name} Gross Balance`]);
       headers = [
         'S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Fee Structure',
         'Fee Demand', 'Paid Amount', 'Outstanding Balance', 'Latest Receipt Date', 'Receipt No.', 'Payment Mode',
@@ -447,7 +451,19 @@ export function generateLiveDatabaseReport(
         const paid = getStudentPaid(student);
         const summary = getSummary(student);
         const structure = resolveStudentFeeStructure(student, structureList);
-        const headsByName = new Map(summary.heads.map((head) => [String(head.headName || '').trim().toLocaleLowerCase(), head]));
+        const headsByName = new Map<string, { dueAmount: number; paidAmount: number }>();
+        for (const head of summary.heads) {
+          const key = String(head.headName || '').trim().toLocaleLowerCase();
+          const value = headsByName.get(key) || { dueAmount: 0, paidAmount: 0 };
+          value.dueAmount += head.dueAmount;
+          headsByName.set(key, value);
+        }
+        for (const receipt of studentReceipts) for (const item of receipt.items || []) {
+          const key = String(item.headName || '').trim().toLocaleLowerCase();
+          const value = headsByName.get(key) || { dueAmount: 0, paidAmount: 0 };
+          value.paidAmount += Number(item.paidAmount) || 0;
+          headsByName.set(key, value);
+        }
         const latestReceipt = studentReceipts[0];
         const balance = Math.max(0, demand - paid);
         totalDemand += demand;
@@ -457,24 +473,24 @@ export function generateLiveDatabaseReport(
           index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—',
           getClassLabel(student), student.feeStructureName || structure?.name || (summary.hasFeeStructure ? 'Assigned structure' : 'Not assigned'),
           demand, paid, balance,
-          latestReceipt?.transactionDate ? new Date(latestReceipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          parseReportRecordDate(latestReceipt?.receiptDate || latestReceipt?.transactionDate || latestReceipt?.receivedOn) || '—',
           latestReceipt?.receiptNo || '—', latestReceipt?.mode || '—',
           ...feeHeadNames.flatMap((name) => {
             const head = headsByName.get(name.toLocaleLowerCase());
-            return [head?.dueAmount || 0, head?.paidAmount || 0, head?.balanceAmount || 0];
+            return [head?.dueAmount || 0, head?.paidAmount || 0, Math.max(0, (head?.dueAmount || 0) - (head?.paidAmount || 0))];
           }),
         ];
       });
       // Keep receipt-only records visible too if a receipt exists for a student no longer in the roster.
       const knownStudentIds = new Set(studentList.map(student => student.id));
       receiptList.filter(receipt => !knownStudentIds.has(receipt.studentId)).forEach(receipt => {
-        const paid = Number(receipt.amount) || 0;
+        const paid = getFeeReceiptAmount(receipt);
         totalCollected += paid;
         rows.push([
           rows.length + 1, '—', 'Record unavailable', '—', '—', 'Unavailable', 0, paid, 0,
-          receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          parseReportRecordDate(receipt.receiptDate || receipt.transactionDate || receipt.receivedOn) || '—',
           receipt.receiptNo || '—', receipt.mode || '—',
-          ...feeHeadNames.flatMap(() => [0, 0, 0]),
+          ...feeHeadNames.flatMap(name => [0, (receipt.items || []).filter(item => String(item.headName || '').trim().toLocaleLowerCase() === name.toLocaleLowerCase()).reduce((sum, item) => sum + (Number(item.paidAmount) || 0), 0), 0]),
         ]);
       });
       break;
@@ -485,8 +501,9 @@ export function generateLiveDatabaseReport(
         const demand = getStudentDemand(student);
         const paid = getStudentPaid(student);
         const balance = Math.max(0, demand - paid);
-        const status = demand <= 0 ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
-        const eligibility = balance <= 0 ? 'ELIGIBLE (CLEARED)' : 'UNPAID - SUBMIT NOTICE / DELVE';
+        const hasSchedule = Boolean(resolveStudentFeeStructure(student, structureList)?.heads?.length || classList.find(cf => cf.id === student.classId)?.fees?.length);
+        const status = !hasSchedule ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        const eligibility = !hasSchedule ? 'REVIEW FEE SETUP' : balance <= 0 ? 'ELIGIBLE (CLEARED)' : 'UNPAID - SUBMIT NOTICE / DELVE';
         totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
         return [
           index + 1,
@@ -506,32 +523,45 @@ export function generateLiveDatabaseReport(
     }
     case 'headwise-collection': {
       headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
-      const headMap = new Map<string, { demand: number; collected: number }>();
-      studentList.forEach(student => {
-        const summary = getSummary(student);
-        summary.heads.forEach(head => {
-          const label = head.headName || 'Unnamed fee head';
-          const entry = headMap.get(label) || { demand: 0, collected: 0 };
-          entry.demand += head.dueAmount;
-          entry.collected += head.paidAmount;
-          headMap.set(label, entry);
-        });
-      });
-      // Receipt items that explicitly name a fee head the structure does not
-      // define are still real collections; surface them instead of dropping them.
-      receiptList.forEach(receipt => (receipt.items || []).forEach(item => {
-        const label = String(item.headName || '').trim();
-        if (!label) return;
-        const entry = headMap.get(label) || { demand: 0, collected: 0 };
-        entry.collected += Number(item.paidAmount) || 0;
-        headMap.set(label, entry);
-      }));
-      rows = Array.from(headMap.entries()).map(([label, value]) => {
-        const balance = Math.max(0, value.demand - value.collected);
-        totalDemand += value.demand;
-        totalCollected += value.collected;
-        totalOutstanding += balance;
-        return [label, value.demand, value.collected, balance, value.demand > 0 ? `${Math.round(value.collected / value.demand * 100)}%` : '—'];
+      const headMap = new Map<string, { label: string; demand: number; collected: number }>();
+      const addHead = (name: string, demand: number, collected: number) => {
+        const label = name.trim() || 'Unallocated fee head';
+        const key = label.toLowerCase();
+        const entry = headMap.get(key) || { label, demand: 0, collected: 0 };
+        entry.demand += demand; entry.collected += collected; headMap.set(key, entry);
+      };
+      for (const student of studentList) {
+        const position = positionOf(student);
+        const heads = position.summary.heads;
+        heads.forEach(head => addHead(head.headName, head.dueAmount, 0));
+        const grossFromHeads = heads.reduce((sum, head) => sum + head.dueAmount, 0);
+        if (Math.abs(position.grossDues - grossFromHeads) > 0.005) {
+          addHead('Legacy fee schedule (unallocated)', position.grossDues - grossFromHeads, 0);
+        }
+        const adjustment = position.demand - position.grossDues;
+        if (Math.abs(adjustment) > 0.005) addHead('Net concessions / fines adjustment', adjustment, 0);
+      }
+      let mismatchedSplits = 0;
+      for (const receipt of receiptList) {
+        let allocated = 0;
+        for (const item of receipt.items || []) {
+          const amount = Number(item.paidAmount);
+          if (!Number.isFinite(amount)) { mismatchedSplits++; continue; }
+          addHead(item.headName || 'Unallocated fee head', 0, amount);
+          allocated += amount;
+        }
+        const difference = getFeeReceiptAmount(receipt) - allocated;
+        if (Math.abs(difference) > 0.005) {
+          addHead('Receipt allocation reconciliation difference', 0, difference);
+          mismatchedSplits++;
+        }
+      }
+      if (mismatchedSplits) warnings.push(`${mismatchedSplits} receipt allocation mismatch(es); differences are disclosed separately, not assigned to tuition.`);
+      warnings.push('Head-wise balances are derived from recorded allocations; unallocated concessions and fines are disclosed separately. Use the student register for student-level arrears.');
+      rows = Array.from(headMap.values()).map(value => {
+        const balance = value.demand - value.collected;
+        totalDemand += value.demand; totalCollected += value.collected; totalOutstanding += balance;
+        return [value.label, value.demand, value.collected, balance, value.demand > 0 ? `${Math.round(value.collected / value.demand * 100)}%` : '—'];
       });
       break;
     }
@@ -545,8 +575,8 @@ export function generateLiveDatabaseReport(
         new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime()
       );
       rows = sortedReceipts.map(receipt => {
-        const student = studentList.find(item => item.id === receipt.studentId);
-        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const student = (students || []).find(item => item.id === receipt.studentId);
+        const amount = getFeeReceiptAmount(receipt);
         totalCollected += amount;
         const headSummary = (receipt.items || [])
           .map(item => String(item.headName || '').trim() ? `${item.headName}: ₹${Number(item.paidAmount) || 0}` : '')
@@ -570,7 +600,7 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'monthly-collection': {
-      headers = ['Month', 'Receipt Count', 'Cash (₹)', 'Online / Bank (₹)', 'Total Collection (₹)'];
+      headers = ['Month', 'Receipt Count', 'Cash (₹)', 'Non-Cash / Unclassified (₹)', 'Total Collection (₹)'];
       const fiscalOrder = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
       const buckets = new Map<string, { receipts: number; cash: number; total: number }>();
       fiscalOrder.forEach(month => buckets.set(month, { receipts: 0, cash: 0, total: 0 }));
@@ -580,7 +610,7 @@ export function generateLiveDatabaseReport(
         if (!date) return;
         const month = date.toLocaleString('en-IN', { month: 'long' });
         const bucket = buckets.get(month) || { receipts: 0, cash: 0, total: 0 };
-        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const amount = getFeeReceiptAmount(receipt);
         const modeVal = String(receipt.mode || receipt.paymentMode || '');
         bucket.receipts += 1;
         bucket.total += amount;
@@ -590,7 +620,7 @@ export function generateLiveDatabaseReport(
       const activeMonths = fiscalOrder.filter(month => (buckets.get(month)?.receipts || 0) > 0);
       rows = (activeMonths.length ? activeMonths : fiscalOrder).map(month => {
         const bucket = buckets.get(month) || { receipts: 0, cash: 0, total: 0 };
-        const online = Math.max(0, bucket.total - bucket.cash);
+        const online = bucket.total - bucket.cash;
         totalCollected += bucket.total;
         totalDemand += bucket.total;
         return [month, bucket.receipts, bucket.cash, online, bucket.total];
@@ -598,13 +628,14 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'cheque-list': {
-      headers = ['S.No', 'Date', 'Receipt No.', 'Student Name', 'Admission No.', 'Class & Section', 'Payment Mode', 'Cheque / Ref No.', 'Amount (₹)'];
-      const chequeReceipts = receiptList.filter(receipt => /cheque|dd|draft/i.test(String(receipt.mode || receipt.paymentMode || '')));
+      headers = ['S.No', 'Date', 'Receipt No.', 'Student Name', 'Admission No.', 'Class & Section', 'Payment Mode', 'Cheque / Ref No.', 'Recorded Amount (₹)', 'Clearance Status', 'Realized Amount (₹)'];
+      const chequeReceipts = scopedReceipts.filter(receipt => /cheque|\bdd\b|draft/i.test(String(receipt.mode || receipt.paymentMode || '')));
       rows = chequeReceipts.map((receipt, index) => {
-        const student = studentList.find(s => s.id === receipt.studentId);
-        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const student = (students || []).find(s => s.id === receipt.studentId);
+        const amount = getFeeReceiptAmount(receipt);
         const dateObj = parseSafeDate((receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn);
-        totalCollected += amount;
+        const realized = isRealizedFeeReceipt(receipt) ? amount : 0;
+        totalCollected += realized;
         return [
           index + 1,
           dateObj ? dateObj.toLocaleDateString('en-IN') : '—',
@@ -614,10 +645,9 @@ export function generateLiveDatabaseReport(
           student ? getClassLabel(student) : '—',
           receipt.mode || receipt.paymentMode || 'Cheque',
           (receipt as any).chequeNo || (receipt as any).referenceNo || receipt.transactionId || '—',
-          amount
+          amount, receipt.chequeStatus || receipt.status || 'Unknown', realized
         ];
       });
-      totalDemand = totalCollected;
       break;
     }
     case 'discount-register': {
@@ -628,8 +658,7 @@ export function generateLiveDatabaseReport(
       const discounted = studentList
         .map(student => {
           const summary = getSummary(student);
-          const gross = summary.grossDues > 0 ? summary.grossDues : legacyGross(student);
-          const concession = summary.approvedDiscount > 0 ? summary.approvedDiscount : legacyDiscount(student);
+          const { grossDues: gross, concession } = positionOf(student);
           return { student, summary, gross, concession };
         })
         .filter(({ concession }) => concession > 0);
@@ -656,8 +685,7 @@ export function generateLiveDatabaseReport(
     }
     case 'fee-activity': {
       headers = ['S.No', 'Event / Receipt ID', 'Date', 'Admission No.', 'Student Name', 'Payment Mode', 'Amount (₹)', 'Recorded By', 'Event Status'];
-      const sessionEvents = (receipts || [])
-        .filter((r) => isReceiptInSession(r))
+      const sessionEvents = [...scopedReceipts]
         .sort((a, b) => String(b.receiptDate || b.transactionDate || b.receivedOn || '').localeCompare(String(a.receiptDate || a.transactionDate || a.receivedOn || '')));
       if (sessionEvents.length === 0) {
         warnings.push('No fee audit or receipt events recorded for the selected period; unverified roster rows are not fabricated.');
@@ -666,18 +694,18 @@ export function generateLiveDatabaseReport(
         const studentById = new Map((students || []).map((s) => [s.id, s]));
         rows = sessionEvents.map((r, idx) => {
           const st = studentById.get(r.studentId);
-          const amt = Number(r.amount) || 0;
-          totalCollected += amt;
+          const amt = getFeeReceiptAmount(r);
+          if (isRealizedFeeReceipt(r)) totalCollected += amt;
           return [
             idx + 1,
             r.receiptNumber || r.id || '—',
             parseReportRecordDate(r.receiptDate || r.transactionDate || r.receivedOn) || '—',
             st?.admissionNo || (r as any).admissionNo || '—',
             st?.name || (r as any).studentName || r.studentId || '—',
-            r.paymentMode || 'Cash',
+            r.mode || r.paymentMode || 'Unknown',
             amt,
-            (r as any).collectedBy || (r as any).createdBy || (r as any).updatedBy || 'System',
-            r.status || 'posted',
+            (r as any).collectedBy || (r as any).createdBy || (r as any).updatedBy || 'Unknown',
+            r.status || 'Recorded',
           ];
         });
       }
@@ -772,8 +800,8 @@ export function generateLiveDatabaseReport(
           continue;
         }
         if (!allSessions && (!selectedPeriod || reversalDate < selectedPeriod.from || reversalDate > selectedPeriod.to)) continue;
-        const student = studentList.find(s => s.id === receipt.studentId);
-        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const student = (students || []).find(s => s.id === receipt.studentId);
+        const amount = getFeeReceiptAmount(receipt);
         totalCollected += amount;
         totalDemand += amount;
         rows.push([
@@ -809,38 +837,20 @@ export function generateLiveDatabaseReport(
         'March (₹)',
         'Total Pending (₹)'
       ];
-      classList.forEach((cf) => {
-        const classStudents = studentList.filter(s => s.classId === cf.id);
-        const strength = classStudents.length;
-        if (strength === 0) return;
-
-        let classTotalPending = 0;
-        const monthlyPending = new Array(12).fill(0);
-
-        classStudents.forEach(student => {
-          const summary = getSummary(student);
-          const demand = summary.grossDues > 0 ? (summary.grossDues - summary.approvedDiscount + summary.effectiveFine) : getStudentDemand(student);
-          const paid = summary.paidAmount > 0 ? summary.paidAmount : getStudentPaid(student);
-          const balance = Math.max(0, demand - paid);
-          classTotalPending += balance;
-
-          if (balance > 0) {
-            const monthlyShare = Math.round(balance / 12);
-            for (let m = 0; m < 12; m++) {
-              monthlyPending[m] += monthlyShare;
-            }
-          }
-        });
-
-        totalDemand += classTotalPending;
-        totalOutstanding += classTotalPending;
-
-        rows.push([
-          cf.name,
-          strength,
-          ...monthlyPending,
-          classTotalPending
-        ]);
+      const groups = new Map<string, { name: string; strength: number; pending: number }>();
+      for (const student of studentList) {
+        const key = JSON.stringify([student.classId, student.section || '']);
+        const group = groups.get(key) || { name: getClassLabel(student), strength: 0, pending: 0 };
+        group.strength += isActiveStudent(student) ? 1 : 0;
+        group.pending += positionOf(student).outstanding;
+        groups.set(key, group);
+      }
+      // StudentReceipt has a free-text period, not a certified per-month
+      // allocation ledger. Dividing session arrears by 12 fabricates dues.
+      warnings.push('Month-specific arrears are unavailable without verified month-level charge and payment allocations. The total pending column is the reconciled session balance.');
+      rows = Array.from(groups.values()).map(group => {
+        totalOutstanding += group.pending;
+        return [group.name, group.strength, ...Array<string>(12).fill(''), group.pending];
       });
       break;
     }
@@ -856,7 +866,9 @@ export function generateLiveDatabaseReport(
         'Cash (₹)',
         'UPI / Online (₹)',
         'Cheque (₹)',
-        'NEFT / Bank (₹)'
+        'NEFT / Bank (₹)',
+        'Other / Unallocated Heads (₹)',
+        'Other / Unknown Mode (₹)'
       ];
       const dateMap = new Map<string, {
         date: string;
@@ -870,6 +882,8 @@ export function generateLiveDatabaseReport(
         upi: number;
         cheque: number;
         neft: number;
+        otherHead: number;
+        otherMode: number;
       }>();
 
       receiptList.forEach(r => {
@@ -889,24 +903,20 @@ export function generateLiveDatabaseReport(
           cash: 0,
           upi: 0,
           cheque: 0,
-          neft: 0
+          neft: 0, otherHead: 0, otherMode: 0
         };
 
-        const amt = Number(r.amount) || Number(r.amountPaid) || 0;
+        const amt = getFeeReceiptAmount(r);
         entry.total += amt;
 
-        if (Array.isArray(r.items) && r.items.length > 0) {
-          r.items.forEach(item => {
-            const hName = String(item.headName || '').toLowerCase();
-            const hAmt = Number(item.paidAmount) || 0;
-            if (hName.includes('tuition')) entry.tuition += hAmt;
-            else if (hName.includes('annual')) entry.annual += hAmt;
-            else if (hName.includes('transport') || hName.includes('bus') || hName.includes('van')) entry.transport += hAmt;
-            else if (hName.includes('fine') || hName.includes('late')) entry.fine += hAmt;
-            else entry.tuition += hAmt;
-          });
-        } else {
-          entry.tuition += amt;
+        const split = receiptBreakdown(r);
+        entry.tuition += split.tuition;
+        entry.annual += split.annual;
+        entry.transport += split.transport;
+        entry.fine += split.fine;
+        entry.otherHead += split.other;
+        if (Math.abs(split.difference) > 0.005 && !warnings.includes('Receipt head allocations are incomplete; reconciliation differences are disclosed in Other / Unallocated Heads.')) {
+          warnings.push('Receipt head allocations are incomplete; reconciliation differences are disclosed in Other / Unallocated Heads.');
         }
 
         const mode = String(r.mode || r.paymentMode || '').toLowerCase();
@@ -914,7 +924,7 @@ export function generateLiveDatabaseReport(
         else if (mode.includes('upi') || mode.includes('online')) entry.upi += amt;
         else if (mode.includes('cheque')) entry.cheque += amt;
         else if (mode.includes('neft') || mode.includes('bank') || mode.includes('transfer')) entry.neft += amt;
-        else entry.cash += amt;
+        else entry.otherMode += amt;
 
         dateMap.set(dateKey, entry);
       });
@@ -934,12 +944,15 @@ export function generateLiveDatabaseReport(
           item.cash,
           item.upi,
           item.cheque,
-          item.neft
+          item.neft,
+          item.otherHead,
+          item.otherMode
         ];
       });
       break;
     }
     case 'fee-collection-audit': {
+      warnings.push('Receipt-level concessions are not recorded in a dedicated allocation field; see Discount Register for approved concessions.');
       headers = [
         'Sr.No',
         'Date',
@@ -955,35 +968,21 @@ export function generateLiveDatabaseReport(
         'Late Fine (₹)',
         'Discount (₹)',
         'Mode',
-        'Total (₹)'
+        'Total (₹)',
+        'Other / Unallocated Heads (₹)'
       ];
       const sortedReceipts = [...receiptList].sort((a, b) =>
         new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime()
       );
       rows = sortedReceipts.map((receipt, index) => {
-        const student = studentList.find(s => s.id === receipt.studentId);
-        const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
+        const student = (students || []).find(s => s.id === receipt.studentId);
+        const amount = getFeeReceiptAmount(receipt);
         totalCollected += amount;
         totalDemand += amount;
 
-        let tuition = 0;
-        let annual = 0;
-        let transport = 0;
-        let fine = 0;
-        let discount = 0;
-
-        if (Array.isArray(receipt.items) && receipt.items.length > 0) {
-          receipt.items.forEach(item => {
-            const hName = String(item.headName || '').toLowerCase();
-            const hAmt = Number(item.paidAmount) || 0;
-            if (hName.includes('tuition')) tuition += hAmt;
-            else if (hName.includes('annual')) annual += hAmt;
-            else if (hName.includes('transport') || hName.includes('bus') || hName.includes('van')) transport += hAmt;
-            else if (hName.includes('fine') || hName.includes('late')) fine += hAmt;
-            else tuition += hAmt;
-          });
-        } else {
-          tuition = amount;
+        const { tuition, annual, transport, fine, other, difference } = receiptBreakdown(receipt);
+        if (Math.abs(difference) > 0.005 && !warnings.includes('Receipt head allocations are incomplete; reconciliation differences are disclosed in Other / Unallocated Heads.')) {
+          warnings.push('Receipt head allocations are incomplete; reconciliation differences are disclosed in Other / Unallocated Heads.');
         }
 
         const dateObj = parseSafeDate((receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn);
@@ -1000,9 +999,10 @@ export function generateLiveDatabaseReport(
           tuition,
           transport,
           fine,
-          discount,
-          receipt.mode || receipt.paymentMode || 'Cash',
-          amount
+          '',
+          receipt.mode || receipt.paymentMode || 'Unknown',
+          amount,
+          other
         ];
       });
       break;
@@ -1015,10 +1015,12 @@ export function generateLiveDatabaseReport(
     }
   }
   if (undatedReceiptIds.size) warnings.push(`${undatedReceiptIds.size} receipt(s) were excluded because their dates are missing or invalid.`);
-  if (studentsWithoutPeriod && usesRoster) warnings.push(`${studentsWithoutPeriod} student record(s) lack a verified session and were excluded.`);
+  if (studentsWithoutPeriod && usesRoster) warnings.push(`${studentsWithoutPeriod} student record(s) lack a verified session; current active records with a valid admission date are included provisionally, other records are excluded.`);
   if (reportId === 'classwise-summary' && !studentList.length && classList.some((course) => course.numberOfStudents > 0)) {
     warnings.push('Class registration counts exist, but no verified student roster is available for this session.');
   }
+  if (usesRoster && !selectedPeriod) rows = [];
+  if (!rows.length) warnings.push('No matching source records for this report and period.');
   const recoveryRate = totalDemand > 0 ? Math.round(totalCollected / totalDemand * 100) : 0;
   return {
     reportId, title: meta.title, branchName, branchAddress, session,
@@ -1106,7 +1108,7 @@ export function buildFeeReportPayload(
   reportData: FeeReportData,
   branchName: string,
   session: string,
-  qrCodeUrl?: string
+  _qrCodeUrl?: string
 ): UniversalReportPayload {
   const columns: ReportColumn[] = reportData.columnContracts.map((contract, idx) => {
     const header = reportData.headers[idx] || contract.header;
@@ -1132,49 +1134,66 @@ export function buildFeeReportPayload(
     };
   });
 
-  const strengthColIdx = reportData.columnContracts.findIndex(column => column.aggregation === 'count');
+  const strengthColIdx = reportData.columnContracts.findIndex(column => column.aggregation === 'count' && !/receipt count/i.test(column.header));
   const computedEnrolled = strengthColIdx >= 0
     ? reportData.rows.reduce((sum, row) => sum + toFeeNumber(row[strengthColIdx]), 0)
     : reportData.stats.totalStudents;
 
-  const kpis: ReportKpi[] = [
-    { label: 'Total Enrolled', value: computedEnrolled, color: 'blue' },
-    { label: 'Total Demand', value: reportData.stats.totalDemand, color: 'blue', rawNumber: reportData.stats.totalDemand },
-    { label: 'Realized Fees', value: reportData.stats.totalCollected, color: 'emerald', rawNumber: reportData.stats.totalCollected },
-    { label: 'Outstanding Dues', value: reportData.stats.totalOutstanding, color: 'rose', rawNumber: reportData.stats.totalOutstanding },
-    { label: 'Recovery Rate', value: `${reportData.stats.recoveryRate}%`, color: 'amber' },
-  ];
-
-  const qrPayload = qrCodeUrl || `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(reportData.title)}&demand=${reportData.stats.totalDemand}&collected=${reportData.stats.totalCollected}&date=${reportData.generatedDate}`;
-
-  // Totals are keyed by column id so a school template can hide, relabel or
-  // reorder columns without shifting amounts into the wrong column.
+  // All summary metrics come from the exact exported rows and explicit schema.
+  // Never report gross or collected totals as outstanding for a register where
+  // those measures are not present in the source.
   const calculatedTotals = computeFeeColumnTotals(reportData.columnContracts, reportData.rows);
-  const totalsRow = calculatedTotals.invalidValueCount === 0
+  const warnings = [...(reportData.warnings || [])];
+  if (!reportData.rows.length) warnings.push('No matching source records for the current filters.');
+  if (calculatedTotals.invalidValueCount > 0) warnings.push(`${calculatedTotals.invalidValueCount} invalid additive value(s) found; totals were withheld.`);
+  const incomplete = warnings.length > 0 || reportData.sourceType === 'uploaded';
+  const totalsRow = reportData.rows.length && reportData.sourceType !== 'uploaded' && calculatedTotals.invalidValueCount === 0
     ? buildFeeTotalsById(reportData.columnContracts, reportData.rows)
     : undefined;
-  const warnings = [...(reportData.warnings || [])];
-  if (calculatedTotals.invalidValueCount > 0) {
-    warnings.push(`${calculatedTotals.invalidValueCount} invalid additive value(s) found; totals were withheld.`);
+  const kpis: ReportKpi[] = [
+    { label: 'Report rows', value: reportData.rows.length, color: 'blue' },
+  ];
+  if (strengthColIdx >= 0 && calculatedTotals.invalidValueCount === 0) kpis.push({ label: 'Enrolled strength', value: computedEnrolled, color: 'blue' });
+  if (totalsRow) {
+    const addMetric = (label: string, index: number, color: ReportKpi['color']) => {
+      if (index < 0) return;
+      const value = calculatedTotals.columnTotals[index];
+      kpis.push({ label, value, color, rawNumber: value });
+    };
+    const demand = columns.findIndex(col => col.financialRole === 'demand');
+    const paid = columns.findIndex(col => col.financialRole === 'collected');
+    const outstanding = columns.findIndex(col => col.financialRole === 'outstanding');
+    addMetric('Fee demand', demand, 'blue');
+    addMetric('Realized fees', paid, 'emerald');
+    addMetric('Outstanding dues', outstanding, 'rose');
+    if (reportData.reportId === 'discount-register') addMetric('Approved concessions', 8, 'amber');
+    if (reportData.reportId === 'reverse-fee') addMetric('Reversed receipts', 6, 'amber');
+    if (reportData.reportId === 'fee-activity') addMetric('Recorded activity amounts', 6, 'slate');
+    if (demand >= 0 && paid >= 0 && calculatedTotals.columnTotals[demand] > 0) {
+      kpis.push({ label: 'Recovery rate', value: `${Math.round(calculatedTotals.columnTotals[paid] / calculatedTotals.columnTotals[demand] * 100)}%`, color: 'amber' });
+    }
   }
-  const incomplete = warnings.length > 0 || reportData.sourceType === 'uploaded';
-  const reportNotes = [reportData.filterSummary, ...warnings].filter(Boolean);
+  const reportNotes = [reportData.filterSummary, ...new Set(warnings)].filter(Boolean);
+  // A client-generated URL is not an authoritative verification record.
+  const qrPayload = undefined;
 
   return {
     metadata: {
       title: reportData.title,
       subtitle: reportNotes.length
-        ? `${incomplete ? 'Incomplete Fee Report' : 'Official Academic & Financial Audit Report'} | ${reportNotes.join(' | ')}`
-        : `Official Academic & Financial Audit Report | Source: ${reportData.sourceType.toUpperCase()} DATA`,
+        ? `${incomplete ? 'Review required' : 'Institutional Fee Report'} | ${reportNotes.join(' | ')}`
+        : `Institutional Fee Report | Source: ${reportData.sourceType.toUpperCase()} DATA`,
       status: incomplete ? 'Incomplete report' : undefined,
       watermarkText: incomplete ? 'INCOMPLETE REPORT' : undefined,
       category: 'Fee Collection & Audit',
+      reportTemplateId: FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory],
+      pdfCustomization: { paperSize: columns.length > 12 ? 'A3' : 'A4', tableHeaderBgColor: '#17365d', tableHeaderTextColor: '#ffffff', zebraStriping: true, repeatHeaders: true, showGrandTotals: true, textWrap: true, fontSize: 9 },
       branchName: branchName,
       branchAddress: reportData.branchAddress,
       sessionOrPeriod: session,
       generatedDate: reportData.generatedDate,
-      includeQrCode: !incomplete,
-      qrPayload: incomplete ? undefined : qrPayload,
+      includeQrCode: Boolean(qrPayload),
+      qrPayload,
       kpis,
       signatories: incomplete ? [] : [
         { title: 'Bursar / Cashier', designation: 'Fee Counter' },
@@ -1184,7 +1203,7 @@ export function buildFeeReportPayload(
     },
     tableData: {
       columns,
-      rows: reportData.rows,
+      rows: reportData.rows.map(row => Object.fromEntries(columns.map((column, index) => [column.id, row[index] ?? '']))),
       totalsRow,
     },
     filename: `${reportData.title}_${session}`,
@@ -1226,6 +1245,7 @@ export async function exportReportToPdf(
         const pdf = template.pdf;
         payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
         payload.metadata.pdfCustomization = {
+          ...payload.metadata.pdfCustomization,
           paperSize: pdf.paperSize,
           marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
           marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
@@ -1287,7 +1307,7 @@ export async function exportReportToPdf(
     }
   }
   if (overrides) {
-    payload.orientation = overrides.orientation || payload.orientation;
+    if (overrides.orientation && overrides.orientation !== 'auto') payload.orientation = overrides.orientation;
     payload.metadata.pdfCustomization = { ...payload.metadata.pdfCustomization, ...overrides };
   }
   if (mode === 'preview') {

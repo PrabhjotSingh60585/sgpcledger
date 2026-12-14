@@ -135,6 +135,13 @@ export function isCountableReceipt(receipt: StudentReceipt): boolean {
   return !['cancelled', 'rejected'].includes(status) && !['cancelled', 'rejected'].includes(onlineStatus);
 }
 
+/** A verified receipt's recorded paid amount is authoritative; a head split is not a second receipt. */
+export function getFeeReceiptAmount(receipt: Pick<StudentReceipt, 'amount' | 'amountPaid'>): number {
+  const raw = receipt.amountPaid ?? receipt.amount;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return raw;
+}
+
 /** Financial realization is distinct from retaining a record in audit registers. */
 export function isRealizedFeeReceipt(receipt: StudentReceipt): boolean {
   if (!receipt) return false;
@@ -143,8 +150,8 @@ export function isRealizedFeeReceipt(receipt: StudentReceipt): boolean {
   const onlineStatusStr = String(receipt.onlinePaymentStatus || '').trim().toLowerCase();
   if (onlineStatusStr && onlineStatusStr !== 'verified') return false;
   if (['online_upi', 'parent_portal'].includes(String(receipt.source || '').toLowerCase()) && onlineStatusStr !== 'verified') return false;
-  if (String(receipt.mode || '').toLowerCase() === 'cheque' && String(receipt.chequeStatus || '').toLowerCase() !== 'cleared') return false;
-  if (!Number.isFinite(receipt.amount) || receipt.amount <= 0) return false;
+  if (/cheque|\bdd\b|draft/i.test(String(receipt.mode || receipt.paymentMode || '')) && String(receipt.chequeStatus || '').trim().toLowerCase() !== 'cleared') return false;
+  if (getFeeReceiptAmount(receipt) <= 0) return false;
   return true;
 }
 
@@ -394,9 +401,7 @@ export function calculateStudentFeeSummary({
   const effectiveFine = fineWaived ? 0 : Math.max(0, rawFine);
 
   // 11. Calculate Total Paid
-  const sumHeadPaid = heads.reduce((sum, h) => sum + h.paidAmount, 0);
-  const totalReceiptsPaid = activeReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  const paidAmount = Math.max(sumHeadPaid, totalReceiptsPaid);
+  const paidAmount = activeReceipts.reduce((sum, receipt) => sum + getFeeReceiptAmount(receipt), 0);
 
   // 12. Net Outstanding calculation:
   // Net Outstanding = Gross Dues - Approved Discount + Effective Fine - Paid Amount

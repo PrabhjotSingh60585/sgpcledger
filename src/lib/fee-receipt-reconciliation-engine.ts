@@ -16,13 +16,13 @@ import type {
   BankDetail,
   Branch,
 } from '@/lib/types';
-import { isCountableReceipt } from '@/lib/fee-calculation';
+import { isCountableReceipt, isRealizedFeeReceipt, getFeeReceiptAmount } from '@/lib/fee-calculation';
 import { normalizeReceiptDateKey } from '@/lib/fee-counter-receipt-summary';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
-import { isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
+import { isFeeCountColumn, isFeeMoneyColumn, toFeeNumber, buildFeeTotalsById, computeFeeColumnTotals } from '@/lib/fee-report-totals';
 
 export type EnhancedFeeReportId =
   | 'monthly-fee-receipt-register'
@@ -459,49 +459,44 @@ export function normalizeFeeReceipts(
     const dateSourceMissing = !dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey);
 
     const statusLower = String(r.status || 'Paid').trim().toLowerCase();
-    const onlineLower = String(r.onlinePaymentStatus || '').trim().toLowerCase();
     const isCancelledOrReversed =
       !isCountableReceipt(r) ||
       statusLower.includes('cancel') ||
       statusLower.includes('reverse') ||
       statusLower.includes('refund');
-    const isPendingVerification = !isCancelledOrReversed && onlineLower === 'pending_verification';
+    const isPendingVerification = !isCancelledOrReversed && !isRealizedFeeReceipt(r) && getFeeReceiptAmount(r) > 0;
 
     const modeRaw = String(r.mode || r.paymentMode || '').trim();
     const explicitCash = Number((r as any).cashAmount);
     const explicitOnline = Number((r as any).onlineAmount);
-    const totalAmt = Math.max(0, Number(r.amountPaid ?? r.amount ?? 0) || 0);
+    const totalAmt = Math.max(0, getFeeReceiptAmount(r));
     const refundAmt = Math.max(0, Number((r as any).refundAmount || 0) || 0);
 
     let cashAmount = 0;
     let onlineAmount = 0;
     let isSplit = false;
 
-    if (Number.isFinite(explicitCash) && explicitCash >= 0 && Number.isFinite(explicitOnline) && explicitOnline >= 0 && (explicitCash > 0 || explicitOnline > 0)) {
+    if (Number.isFinite(explicitCash) && explicitCash >= 0 && Number.isFinite(explicitOnline) && explicitOnline >= 0 && (explicitCash > 0 || explicitOnline > 0) && Math.abs(explicitCash + explicitOnline - totalAmt) < 0.01) {
       cashAmount = explicitCash;
       onlineAmount = explicitOnline;
       isSplit = cashAmount > 0 && onlineAmount > 0;
     } else if (/split/i.test(modeRaw)) {
       isSplit = true;
-      cashAmount = Number((r as any).splitCashAmount || totalAmt / 2) || 0;
-      onlineAmount = Math.max(0, totalAmt - cashAmount);
+      const recordedCash = (r as any).splitCashAmount;
+      if (typeof recordedCash === 'number' && Number.isFinite(recordedCash) && recordedCash >= 0 && recordedCash <= totalAmt) {
+        cashAmount = recordedCash;
+        onlineAmount = totalAmt - cashAmount;
+      }
     } else if (isCashLikeMode(modeRaw) && !isOnlineLikeMode(modeRaw)) {
       cashAmount = totalAmt;
     } else if (isOnlineLikeMode(modeRaw)) {
       onlineAmount = totalAmt;
-    } else if (totalAmt > 0) {
-      // Unlabeled counter receipts default to Cash only when online ref/utr is absent
-      if (r.utrNumber || r.transactionId || r.source === 'online_upi' || r.source === 'parent_portal') {
-        onlineAmount = totalAmt;
-      } else {
-        cashAmount = totalAmt;
-      }
     }
 
     const headSplits: Record<string, { cash: number; online: number; total: number }> = {};
     const items = Array.isArray(r.items) ? r.items : [];
     const itemsSum = items.reduce((s, it) => s + Math.max(0, Number(it.paidAmount ?? (it as any).amount ?? 0) || 0), 0);
-    const effectiveTotal = Math.max(totalAmt, cashAmount + onlineAmount);
+    const effectiveTotal = totalAmt;
     const cashRatio = effectiveTotal > 0 ? cashAmount / effectiveTotal : 0;
 
     if (items.length > 0 && itemsSum > 0) {
@@ -515,14 +510,14 @@ export function normalizeFeeReceipts(
           : cashAmount > 0 && onlineAmount === 0
             ? amt
             : 0;
-        const headOnline = Math.max(0, Math.round((amt - headCash) * 100) / 100);
+        const headOnline = onlineAmount > 0 ? Math.round(amt * (onlineAmount / effectiveTotal) * 100) / 100 : 0;
         existing.cash += headCash;
         existing.online += headOnline;
         existing.total += amt;
         headSplits[headName] = existing;
       });
     } else if (effectiveTotal > 0) {
-      const fallbackHead = canonicalFeeHeadName((r as any).feeType || 'Tuition Fee');
+      const fallbackHead = canonicalFeeHeadName((r as any).feeType || 'Other / Unallocated Heads');
       headSplits[fallbackHead] = {
         cash: cashAmount,
         online: onlineAmount,
@@ -560,7 +555,7 @@ export function normalizeFeeReceipts(
       className,
       section,
       classLabel,
-      modeLabel: isSplit ? 'Split (Cash + Online)' : modeRaw || (cashAmount > 0 ? 'Cash' : 'Online'),
+      modeLabel: isSplit ? 'Split (Cash + Online)' : modeRaw || 'Unspecified',
       isCash: cashAmount > 0,
       isOnline: onlineAmount > 0,
       isSplit,
@@ -1757,26 +1752,25 @@ export function exportEnhancedFeeReportToExcel(report: BuiltReconciliationReport
       header,
       align: isCurrency || isCount ? 'right' : lower.includes('date') || lower.includes('status') ? 'center' : 'left',
       type: isCurrency ? 'currency' : isCount ? 'number' : 'text',
+      aggregation: isCurrency && !/opening|closing|balance|cumulative|running/i.test(header) ? 'sum' : isCount && /^(?:receipt count|receipts|student count|students)$/i.test(header) ? 'count' : 'none',
     };
   });
 
-  const totalsRow: Record<string, number | string> = {};
-  columns.forEach((col, idx) => {
-    if (idx === 0) totalsRow[col.id] = 'GRAND TOTAL';
-    else if (col.type === 'currency' || col.type === 'number') {
-      totalsRow[col.id] = report.rows.reduce((sum, r) => sum + toFeeNumber(r[idx]), 0);
-    }
-  });
+  const completeness = computeFeeColumnTotals(columns, report.rows);
+  const incomplete = !report.rows.length || completeness.invalidValueCount > 0;
+  const totalsRow = incomplete ? undefined : buildFeeTotalsById(columns, report.rows);
 
   const payload: UniversalReportPayload = {
     metadata: {
       title: report.title,
-      subtitle: report.subtitle,
+      subtitle: incomplete ? `${report.subtitle} | Review required: no records or incomplete numeric values; totals withheld.` : report.subtitle,
+      status: incomplete ? 'Incomplete report' : undefined,
+      watermarkText: incomplete ? 'INCOMPLETE REPORT' : undefined,
       category: 'Fee Collection & Audit',
       branchName: report.branchName,
       sessionOrPeriod: report.session,
       generatedDate: report.generatedDate,
-      includeQrCode: true,
+      includeQrCode: false,
       kpis: report.kpis.map((k) => ({
         label: k.label,
         value: k.value,
@@ -1789,7 +1783,7 @@ export function exportEnhancedFeeReportToExcel(report: BuiltReconciliationReport
         { title: 'Principal / Director', designation: 'Head of Institution' },
       ],
     },
-    tableData: { columns, rows: report.rows, totalsRow },
+    tableData: { columns, rows: report.rows.map(row => Object.fromEntries(columns.map((col, idx) => [col.id, row[idx] ?? '']))), totalsRow },
     filename: `${report.title}_${report.session}`,
     orientation: 'landscape',
   };
@@ -1805,15 +1799,12 @@ export async function exportEnhancedFeeReportToPdf(report: BuiltReconciliationRe
       header,
       align: isCurrency || isCount ? 'right' : 'left',
       type: isCurrency ? 'currency' : isCount ? 'number' : 'text',
+      aggregation: isCurrency && !/opening|closing|balance|cumulative|running/i.test(header) ? 'sum' : isCount && /^(?:receipt count|receipts|student count|students)$/i.test(header) ? 'count' : 'none',
     };
   });
-  const totalsRow: Record<string, number | string> = {};
-  columns.forEach((col, idx) => {
-    if (idx === 0) totalsRow[col.id] = 'GRAND TOTAL';
-    else if (col.type === 'currency' || col.type === 'number') {
-      totalsRow[col.id] = report.rows.reduce((sum, r) => sum + toFeeNumber(r[idx]), 0);
-    }
-  });
+  const completeness = computeFeeColumnTotals(columns, report.rows);
+  const incomplete = !report.rows.length || completeness.invalidValueCount > 0;
+  const totalsRow = incomplete ? undefined : buildFeeTotalsById(columns, report.rows);
 
   const kpis: ReportKpi[] = report.kpis.map((k) => ({
     label: k.label,
@@ -1825,15 +1816,16 @@ export async function exportEnhancedFeeReportToPdf(report: BuiltReconciliationRe
   const payload: UniversalReportPayload = {
     metadata: {
       title: report.title,
-      subtitle: report.subtitle,
+      subtitle: incomplete ? `${report.subtitle} | Review required: no records or incomplete numeric values; totals withheld.` : report.subtitle,
+      status: incomplete ? 'Incomplete report' : undefined,
+      watermarkText: incomplete ? 'INCOMPLETE REPORT' : undefined,
       category: 'Fee Collection & Audit',
       branchName: report.branchName,
       sessionOrPeriod: report.session,
       generatedDate: report.generatedDate,
-      includeQrCode: true,
-      qrPayload: `https://sgpc-ledger.web.app/verify?type=FEE_RECON&branch=${encodeURIComponent(report.branchName)}&report=${encodeURIComponent(report.title)}&total=${report.summaryBanner.totalCollected}&cash=${report.summaryBanner.cashCollected}&online=${report.summaryBanner.onlineCollected}&date=${report.generatedDate}`,
-      kpis,
-      signatories: [
+      includeQrCode: false,
+      kpis: incomplete ? [] : kpis,
+      signatories: incomplete ? [] : [
         { title: 'Bursar / Cashier', designation: 'Fee Counter' },
         { title: 'Superintendent / Accountant', designation: 'Audit Section' },
         { title: 'Principal / Director', designation: 'Head of Institution' },
@@ -1850,7 +1842,7 @@ export async function exportEnhancedFeeReportToPdf(report: BuiltReconciliationRe
     const template = await getReportTemplate(templateId, branchId || 'global');
     if (template?.pdf) {
       payload.metadata.pdfCustomization = { ...template.pdf };
-      if (template.pdf.watermarkText) payload.metadata.watermarkText = template.pdf.watermarkText;
+      if (!incomplete && template.pdf.watermarkText) payload.metadata.watermarkText = template.pdf.watermarkText;
     }
   } catch {
     // Use default institutional PDF template cleanly

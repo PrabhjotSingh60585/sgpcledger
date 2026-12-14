@@ -13,7 +13,6 @@ import { REPORT_THEME } from './report-styles';
 import {
   formatReportCurrency,
   formatReportDate,
-  parseNumericValue,
   sanitizeReportFilename,
 } from './report-formatters';
 
@@ -25,7 +24,10 @@ import {
 function sanitizePdfText(value: unknown, allowGurmukhi: boolean): string {
   const str = String(value ?? '')
     .replace(/₹/g, 'Rs. ')
-    .replace(/[`'’]/g, '')
+    .replace(/[’‘]/g, "'")
+    .replace(/[–—]/g, '-')
+    .replace(/[“”]/g, '"')
+    .replace(/…/g, '...')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '');
 
@@ -144,7 +146,10 @@ async function renderPdfReport(
   });
 
   const selectedFont = custom?.fontFamily;
-  const hasGurmukhi = (!selectedFont || selectedFont === 'gurmukhi') && await ensureGurmukhiPdfFonts(doc);
+  const feeLayout = metadata.category === 'Fee Collection & Audit';
+  const containsPunjabi = /[\u0A00-\u0A7F]/.test(JSON.stringify([metadata.title, metadata.branchName, tableData.columns, tableData.rows]));
+  const hasGurmukhi = (!selectedFont || selectedFont === 'gurmukhi' || (feeLayout && containsPunjabi)) && await ensureGurmukhiPdfFonts(doc);
+  if (feeLayout && containsPunjabi && !hasGurmukhi) throw new Error('Punjabi report font could not be loaded; export stopped to avoid missing names and labels.');
   const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : selectedFont === 'gurmukhi' ? 'helvetica' : selectedFont || 'helvetica';
   const safePdfText = (value: unknown, allowGurmukhi = hasGurmukhi) => sanitizePdfText(value, allowGurmukhi);
 
@@ -244,6 +249,12 @@ async function renderPdfReport(
     if (periodText) {
       doc.text(doc.splitTextToSize(safePdfText(`For ${periodText}`), printableWidth).slice(0, 1), pageWidth / 2, currentY, { align: 'center' });
       currentY += 10;
+    }
+
+    if (metadata.subtitle) {
+      doc.setFont(baseFont, 'normal'); doc.setFontSize(8);
+      const noteLines = doc.splitTextToSize(safePdfText(metadata.subtitle), printableWidth);
+      doc.text(noteLines, marginLeft, currentY); currentY += noteLines.length * 10 + 6;
     }
 
     // Top-right compact QR Code & Document Reference
@@ -361,7 +372,10 @@ async function renderPdfReport(
         const kpiDisplay = kpi.rawNumber !== undefined && typeof kpi.rawNumber === 'number'
           ? formatReportCurrency(kpi.rawNumber, true)
           : String(kpi.value).replace(/₹/g, 'Rs.');
-        doc.text(doc.splitTextToSize(safePdfText(kpiDisplay), Math.max(10, cardWidth - 12)).slice(0, 1), cardX + 6, currentY + 28);
+        const display = safePdfText(kpiDisplay);
+        let valueFont = 10.5;
+        while (doc.getTextWidth(display) > cardWidth - 12 && valueFont > 6) { valueFont -= 0.5; doc.setFontSize(valueFont); }
+        doc.text(doc.splitTextToSize(display, Math.max(10, cardWidth - 12)), cardX + 6, currentY + 26);
       });
 
       currentY += cardHeight + 16;
@@ -399,15 +413,19 @@ async function renderPdfReport(
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
 
   const widthScale = custom?.scaleMode === 'custom' ? scale : 1;
+  const minFeeWidth = (col: ReportColumn) => col.type === 'currency' ? 85 : col.type === 'number' || col.type === 'percentage' ? 53 : col.identity ? 85 : 70;
+  const feeContinuation = feeLayout && tableData.columns.reduce((sum, col) => sum + minFeeWidth(col), 0) > printableWidth;
+  const identityIndex = Math.max(0, tableData.columns.findIndex(col => col.identity));
   tableData.columns.forEach((col, idx) => {
     const align = col.align || (col.type === 'currency' || col.type === 'number' || col.type === 'percentage' ? 'right' : 'left');
     const isCurrency = col.type === 'currency';
-    const computedCellWidth = Math.min(printableWidth, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight);
+    const proportionalWidth = (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight;
+    const computedCellWidth = Math.min(printableWidth, feeContinuation ? Math.max(minFeeWidth(col), proportionalWidth) : proportionalWidth);
     const colStyle: any = {
       halign: align === 'justified' ? 'justify' : align,
       cellWidth: computedCellWidth,
       minCellWidth: isCurrency ? 68 : 22,
-      overflow: custom?.textWrap === false ? 'ellipsize' : 'linebreak',
+      overflow: !feeLayout && custom?.textWrap === false ? 'ellipsize' : 'linebreak',
     };
     if (tableData.columns.length >= 8) {
       colStyle.minCellWidth = Math.min(computedCellWidth, colStyle.minCellWidth);
@@ -415,56 +433,36 @@ async function renderPdfReport(
     columnStyles[idx] = colStyle;
   });
 
-  // Transform rows to match columns
-  const bodyRows: any[][] = tableData.rows.map((row) => {
-    if (Array.isArray(row)) {
-      return row.map((cell, cIdx) => {
-        const colDef = tableData.columns[cIdx];
-        if (colDef?.type === 'currency') {
-          if (cell === null || cell === undefined || String(cell).trim() === '' || String(cell).trim() === '-') {
-            return '-';
-          }
-          return formatReportCurrency(parseNumericValue(cell), true);
-        }
-        if (colDef?.type === 'date') {
-          return formatReportDate(cell);
-        }
-        return safePdfText(cell !== null && cell !== undefined ? String(cell) : '-');
-      });
+  // Both arrays and object rows use the exact column contract. Missing and
+  // malformed numeric values stay visibly absent; a recorded zero stays zero.
+  const formatCell = (value: unknown, col: ReportColumn, blank = '-'): string => {
+    if (value === null || value === undefined || (typeof value === 'string' && (!value.trim() || /^[-—–]$/.test(value.trim())))) return blank;
+    if (col.type === 'currency' || col.type === 'number' || col.type === 'percentage') {
+      const cleaned = typeof value === 'number' ? String(value) : String(value).trim().replace(/^(?:₹|INR|Rs\.?)\s*/i, '').replace(/,/g, '').replace(/%$/, '').replace(/^\((.+)\)$/, '-$1');
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(cleaned) || !Number.isFinite(Number(cleaned))) {
+        // Keep explicit textual totals labels for generic report exporters.
+        return safePdfText(value) || blank;
+      }
+      const number = Number(cleaned);
+      if (col.type === 'currency') return formatReportCurrency(number, true);
+      return col.type === 'percentage' ? `${number}%` : String(number);
     }
-
-    return tableData.columns.map((col) => {
-      const val = row[col.id];
-      if (col.type === 'currency') {
-        const num = parseNumericValue(val);
-        return formatReportCurrency(num, true);
-      }
-      if (col.type === 'date') {
-        return formatReportDate(val);
-      }
-      return safePdfText(val !== null && val !== undefined ? String(val) : '-');
-    });
-  });
+    if (col.type === 'date') return formatReportDate(value);
+    return safePdfText(value) || blank;
+  };
+  const bodyRows: any[][] = tableData.rows.map(row => tableData.columns.map((col, idx) => formatCell(Array.isArray(row) ? row[idx] : row[col.id], col)));
+  if (bodyRows.length === 0 && tableData.columns.length) {
+    bodyRows.push([{ content: 'No matching source records', colSpan: tableData.columns.length, styles: { halign: 'center', textColor: [100, 116, 139], fontStyle: 'italic' } }]);
+  }
 
   // Add Totals row if provided
   if (tableData.totalsRow) {
-    const isArrayTotals = Array.isArray(tableData.totalsRow);
-    const totalsObj = isArrayTotals ? null : (tableData.totalsRow as Record<string, any>);
-    const totalRowCells = isArrayTotals
-      ? (tableData.totalsRow as any[]).map((cell, cIdx) => {
-          const colDef = tableData.columns[cIdx];
-          if (colDef?.type === 'currency' && cell !== null && cell !== undefined && String(cell).trim() !== '') {
-            return formatReportCurrency(parseNumericValue(cell), true);
-          }
-          return safePdfText(cell !== null && cell !== undefined ? String(cell) : '');
-        })
-      : tableData.columns.map((col, idx) => {
-          if (idx === 0 && (!totalsObj || !totalsObj[col.id])) return 'GRAND TOTAL';
-          const val = totalsObj?.[col.id];
-          if (val === undefined || val === null || val === '') return '';
-          if (col.type === 'currency') return formatReportCurrency(parseNumericValue(val), true);
-          return safePdfText(val);
-        });
+    const totalRowCells = tableData.columns.map((col, idx) => {
+      const totals = tableData.totalsRow!;
+      const value = Array.isArray(totals) ? totals[idx] : totals[col.id];
+      if (idx === 0 && (value === undefined || value === null || value === '')) return 'GRAND TOTAL';
+      return formatCell(value, col, '');
+    });
 
     bodyRows.push(
       totalRowCells.map((content) => ({
@@ -480,8 +478,8 @@ async function renderPdfReport(
 
   // Calculate font sizes according to column density
   const colCount = tableData.columns.length;
-  const defaultTableFontSize = colCount >= 8 && orientation === 'portrait' ? 7 : (colCount > 12 ? 6 : 8);
-  const tableFontSize = Math.max(4, (custom?.fontSize || defaultTableFontSize) * scale);
+  const defaultTableFontSize = feeLayout ? 9 : colCount >= 8 && orientation === 'portrait' ? 7 : (colCount > 12 ? 6 : 8);
+  const tableFontSize = Math.max(feeLayout ? 8 : 4, (custom?.fontSize || defaultTableFontSize) * scale);
   const cellPadding = (colCount >= 8 && orientation === 'portrait' ? 2.5 : 3.5) * scale;
   let contentClips = false;
   const tableOptions = {
@@ -520,7 +518,8 @@ async function renderPdfReport(
       : (custom?.zebraStriping === false ? {} : { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) }),
     margin: { top: marginTop, left: marginLeft, right: marginRight, bottom: marginBottom },
     showHead: custom?.repeatHeaders === false ? 'firstPage' : 'everyPage',
-    horizontalPageBreak: widthScale > 1,
+    horizontalPageBreak: widthScale > 1 || feeContinuation,
+    ...(feeContinuation ? { horizontalPageBreakRepeat: identityIndex } : {}),
     rowPageBreak: 'avoid',
     didDrawCell: (data: any) => {
       const { x, y, width, height } = data.cell;
@@ -571,7 +570,7 @@ async function renderPdfReport(
     });
   }
   if (contentClips) options.warnings?.push('Some cells extend outside the print area or are shortened. Adjust column widths, wrapping, or scaling.');
-  if (widthScale > 1) options.warnings?.push('The chosen scale may continue wide tables on additional pages.');
+  if (widthScale > 1 || feeContinuation) options.warnings?.push('Wide tables continue across pages with a repeated identity column.');
 
   // 6. Signatories Block on Final Page
   const signatories = metadata.signatories || REPORT_THEME.defaultSignatories;
