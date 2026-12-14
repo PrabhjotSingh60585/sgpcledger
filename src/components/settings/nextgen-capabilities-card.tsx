@@ -169,6 +169,15 @@ export function NextGenCapabilitiesCard() {
                 size="sm"
                 variant="outline"
                 disabled={saving}
+                onClick={() => setDraft(Object.fromEntries(CAPABILITIES.map((capability) => [capability.id, true])))}
+              >
+                Select all 15
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving}
                 onClick={() => setDraft(allOff())}
               >
                 Turn all off

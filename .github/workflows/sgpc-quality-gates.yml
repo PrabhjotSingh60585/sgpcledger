@@ -35,3 +35,5 @@ jobs:
         run: npm run test:rbac
       - name: Accounting integration regression tests
         run: npm run test:accounting
+      - name: NextGen and AI Connect regression tests
+        run: node --test scripts/nextgen-foundation.test.js scripts/ai-routing.test.js scripts/ai-connect-route.test.js

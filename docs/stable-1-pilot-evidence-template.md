@@ -40,6 +40,27 @@
 - [ ] Continuous audit finding links to the source transaction and resolves with reason.
 - [ ] PDF and Excel totals match preview totals.
 
+## Mandatory NextGen and AI Connect acceptance (16 capabilities)
+
+All items must be verified in the Stable release; a checked item requires source revision, executor, test results and institutional approval.
+
+- [ ] Visual Workflow Builder: validated graphs, dry runs, run ledger, retries/version rollback and permitted actions; financial approval and disbursement remain human-controlled.
+- [ ] No-Code App Builder: published schema versions, record permissions, master references, validation and exports.
+- [ ] Institutional Simulation Lab: verified baseline data, scenario comparison and export; never posts vouchers.
+- [ ] AI Document Scanner: confidence, duplicate checks, review and required-field/total validation; sensitive documents protected.
+- [ ] Multilingual Voice Commands: Punjabi/Hindi/English routing, confirmation and denial of forbidden actions.
+- [ ] Procurement Marketplace: validated RFQs, comparable complete quotes and standard purchase approval.
+- [ ] Digital Maintenance Desk: ticket assignment, evidence, requester acknowledgement and escalation.
+- [ ] QR Asset Management: opaque identifiers, custody, transfer, verification and controlled disposal.
+- [ ] Regulatory Compliance Centre: evidence scope, deadlines, renewal, escalation and acknowledgement.
+- [ ] Digital Contract Management: permission-scoped documents, versions, milestones and notices.
+- [ ] Infrastructure Project Management: baselines, variations, milestones, certifications and verified Tally actuals.
+- [ ] Institutional Benchmarking: normalized KPI cohorts, privacy suppression, snapshots and trends.
+- [ ] Digital Knowledge Centre: audience access, versioning, document upload and cited retrieval.
+- [ ] Internal Communication Hub: audience snapshots, acknowledgement and delivery receipts.
+- [ ] Alumni & Career Network: consent, opt-out, permitted access and moderation.
+- [ ] AI Connect Centre: authenticated navigation, selected-provider health tests, institution policy, approved fallback, local-only sensitive data, function permissions, quotas, redaction, disabled-provider fallback and no autonomous financial action; record live provider evidence without secrets.
+
 ## Desktop/runtime scenarios
 
 - [ ] Clean Windows MSI installation.

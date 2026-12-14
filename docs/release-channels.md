@@ -5,7 +5,7 @@ Established 14 December 2026 from main commit 9b9df49b26c97cf90fa2cba95e0c571547
 ## Branch responsibilities
 
 - `beta`: development integration, experimental modules and opt-in testing using an isolated test environment and synthetic/anonymized fixtures.
-- `stable`: release candidate for validated institutional workflows. No experimental capability is enabled in stable before explicit acceptance.
+- `stable`: release candidate for validated institutional workflows. All 15 current NextGen capabilities and AI Connect Centre are included in the Stable release scope by decision of the product owner on 14 December 2026. Each must satisfy its acceptance requirements; this is not permission to publish a failed release or bypass institutional activation controls.
 - `main`: existing default/production wiring remains unchanged until a separately authorized migration, with an approved stable artifact.
 - New work enters beta through reviewed PRs. Promote individual validated changes (dependency-complete PR or reviewed cherry-pick), not an unreviewed bulk beta merge. Fix urgent stable defects through a reviewed hotfix, then forward-port to beta.
 - Neither branch name establishes production readiness. No branch-specific runtime filtering, database isolation, domain change or MSI release is performed by this document.
@@ -27,9 +27,9 @@ Established 14 December 2026 from main commit 9b9df49b26c97cf90fa2cba95e0c571547
 
 All stable candidates are conditional: no blanket claim that a listed workflow has passed live acceptance. The README, regression audit and release-readiness note contain historical evidence but do not establish current production certification. Mandatory financial human approvals must never be bypassed.
 
-## NextGen beta-only register
+## Mandatory Stable NextGen and AI scope
 
-The existing `docs/nextgen-15-feature-register.md` records partial implementations. Keep WF (workflow builder), NC (no-code registers), SIM (simulation), OCR (advanced scanner), VOICE, MARKET, MAINT, ASSET, COMP, CONTRACT, PROJECT, BENCH, KNOW, COMM (new features), and ALUM disabled on stable until per-capability evidence is approved. Preserve pre-existing verified workflows. Reuse the existing capability registry and enforce restrictions in server APIs/jobs as well as UI. A flag off in the UI alone is insufficient.
+All 15 registered NextGen capabilities (WF, NC, SIM, OCR, VOICE, MARKET, MAINT, ASSET, COMP, CONTRACT, PROJECT, BENCH, KNOW, COMM, ALUM) and the existing AI Connect Centre are required for the Stable release. The existing `docs/nextgen-15-feature-register.md` records partial implementations: resolve their remaining gaps, retain all source functionality, complete the 16 acceptance items in `docs/stable-1-pilot-evidence-template.md`, and do not declare them verified based solely on source presence. Existing administrator feature switches, explicit activation, dependency checks, role/branch scope, approvals and data protections remain in force. Beta is for future experimental changes to these same features, not an exclusion of the entire feature from Stable. The table above describes unverified extensions until their acceptance is met, not a ban on these 16 features.
 
 ## Promotion criteria
 
@@ -43,7 +43,7 @@ The existing `docs/nextgen-15-feature-register.md` records partial implementatio
 
 - Configure protected branch rules, required checks and reviewer approval; no direct stable pushes.
 - Use separate Firebase projects, credentials, storage, scheduled jobs and provider sandbox accounts; do not reuse live banking/biometric/financial integrations in beta.
-- Adopt server-controlled release-channel capability allowlists and keep stable beta flags blocked even when an admin flag is set.
+- Adopt server-controlled release-channel capability allowlists and block future beta-only expansions while permitting the accepted Stable capabilities subject to existing institutional activation and permissions.
 - Separate domains/build environments, version metadata, MSI product/upgrade identities where independent installs are required, OTA manifests, release records and rollback histories. Stable clients must never receive beta installers. Keep the present production branch and URL until explicitly cut over.
 - `src/app/api/app-version/route.ts` reports a different version than `version.json`; unify version metadata during channel implementation. Desktop release records currently use a single current record; partition by channel before enabling beta publishing.
 - Stable 1.0 label remains gated. Current upstream public version line is 6.0.1. Do not issue a lower installer semantic version as an automatic update to existing 6.x clients.

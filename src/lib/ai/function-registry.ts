@@ -152,6 +152,7 @@ export function routeTaskToEngine(
   task: ErpAiFunctionDef,
   opts: { internetAvailable: boolean; configuredProviders: AiProviderId[] }
 ): AiProviderId {
+  if (task.preferredEngine === 'deterministic') return 'deterministic';
   const has = (p: AiProviderId) => opts.configuredProviders.includes(p);
   if (!opts.internetAvailable || task.sensitivity === 'sensitive_local') {
     if (has('ollama')) return 'ollama';

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useUser } from '@/firebase/provider';
 import { Bot, CheckCircle2, Cpu, Lock, ShieldCheck, XCircle, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
 export default function AiConnectCentrePage() {
+  const { user, isUserLoading } = useUser();
   const [providers, setProviders] = React.useState<AiProviderDiagnostic[]>([]);
   const [functions, setFunctions] = React.useState<ErpAiFunctionDef[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -18,28 +20,44 @@ export default function AiConnectCentrePage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch('/api/ai-connect')
-      .then((r) => (r.ok ? r.json() : null))
+    setLoading(true);
+    setProviders([]);
+    setFunctions([]);
+    if (isUserLoading) return;
+    if (!user) {
+      setLoading(false);
+      setTestResult('Sign in to open AI Connect Centre.');
+      return;
+    }
+    user.getIdToken()
+      .then((token) => fetch('/api/ai-connect', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }))
+      .then(async (r) => {
+        if (!r.ok) throw new Error('AI Connect Centre access is unavailable.');
+        return r.json();
+      })
       .then((data) => {
         if (!cancelled && data?.ok) {
           setProviders(data.providers || []);
           setFunctions(data.functions || []);
         }
       })
+      .catch(() => { if (!cancelled) setTestResult('Unable to load AI Connect Centre. Check your permissions or sign in again.'); })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user, isUserLoading]);
 
   const handleTestProvider = async (provider: string) => {
     setTestResult(`Testing ${provider}...`);
     try {
+      if (!user) throw new Error('Sign in required');
+      const token = await user.getIdToken();
       const res = await fetch('/api/ai-connect', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ action: 'test_provider', provider }),
       });
       const data = await res.json();
