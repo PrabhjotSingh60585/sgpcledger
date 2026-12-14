@@ -2,9 +2,9 @@ name: Security Checks & Release Gate
 
 on:
   push:
-    branches: [main, sgpcledger]
+    branches: [main, sgpcledger, beta, stable]
   pull_request:
-    branches: [main]
+    branches: [main, beta, stable]
   workflow_dispatch:
 
 jobs:
@@ -132,7 +132,7 @@ jobs:
     name: Staged Release & Smoke Tests
     needs: production-build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable' || github.base_ref == 'beta' || github.base_ref == 'stable'
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4

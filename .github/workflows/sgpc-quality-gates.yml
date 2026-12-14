@@ -2,9 +2,9 @@ name: SGPC Ledger Quality Gates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, beta, stable]
   push:
-    branches: [main]
+    branches: [main, beta, stable]
   workflow_dispatch:
 
 permissions:
