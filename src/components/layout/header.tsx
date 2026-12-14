@@ -278,8 +278,9 @@ export function Header() {
                 <Button
                     variant="outline"
                     onClick={toggleLanguage}
+                    data-no-translate="true"
                     className="h-10 px-3 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all font-black text-xs gap-1.5 shadow-sm text-slate-800 dark:text-slate-100"
-                    title={isPunjabi ? 'Switch interface to English' : 'ਪੰਜਾਬੀ ਭਾਸ਼ਾ ਚੁਣੋ (Switch to Gurmukhi Punjabi)'}
+                    title={isPunjabi ? 'ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਬਦਲੋ' : 'Switch to Punjabi'}
                 >
                     <Languages className="h-4 w-4 text-primary" />
                     <span className="hidden sm:inline font-bold tracking-tight">
@@ -629,11 +630,11 @@ export function Header() {
                             <DropdownMenuPortal>
                                 <DropdownMenuSubContent className="shadow-2xl border rounded-2xl p-2 min-w-[170px]">
                                     <DropdownMenuItem onClick={() => setLanguage('en')} className="font-bold text-[10px] h-10 rounded-xl px-4 flex items-center justify-between">
-                                        <span>English (Institutional)</span>
+                                        <span data-no-translate="true">English</span>
                                         {language === 'en' && <span className="text-primary font-black">✓</span>}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => setLanguage('pa')} className="font-bold text-[11px] h-10 rounded-xl px-4 flex items-center justify-between">
-                                        <span>ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)</span>
+                                        <span data-no-translate="true">ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)</span>
                                         {language === 'pa' && <span className="text-primary font-black">✓</span>}
                                     </DropdownMenuItem>
                                 </DropdownMenuSubContent>

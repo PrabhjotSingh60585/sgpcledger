@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { PunjabiDomTranslator } from '@/lib/i18n/punjabi-dom-translator';
 import { translateTextToPunjabi } from '@/lib/i18n/punjabi-dictionary';
 
@@ -141,58 +141,47 @@ const LanguageContext = createContext<LanguageContextType>({
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<AppLanguage>('en');
+  const [selection, setLanguageState] = useState<{ language: AppLanguage }>({ language: 'en' });
+  const language = selection.language;
   const translatorRef = useRef<PunjabiDomTranslator | null>(null);
 
-  // Load preferred language on mount from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sgpc_language') as AppLanguage | null;
-      if (saved === 'en' || saved === 'pa') {
-        setLanguageState(saved);
-        document.documentElement.lang = saved;
-        document.documentElement.classList.toggle('lang-pa', saved === 'pa');
-      }
-    } catch (_) {}
-  }, []);
-
-  // Activate or restore global DOM Punjabi translation whenever language changes
-  useEffect(() => {
-    if (!translatorRef.current) {
-      translatorRef.current = new PunjabiDomTranslator();
-    }
-    document.documentElement.lang = language;
-    document.documentElement.classList.toggle('lang-pa', language === 'pa');
-    if (language === 'pa') {
-      translatorRef.current.enable();
-    } else {
-      translatorRef.current.disable();
-    }
-    return () => {
-      translatorRef.current?.disable();
-    };
-  }, [language]);
-
+  // Keep the requested language separate from React's pending render. Restore
+  // our legacy DOM writes BEFORE React commits the next language, never after.
+  const requestedLanguage = useRef<AppLanguage>('en');
   const setLanguage = useCallback((lang: AppLanguage) => {
-    setLanguageState(lang);
-    try {
-      localStorage.setItem('sgpc_language', lang);
-      document.documentElement.lang = lang;
-      document.documentElement.classList.toggle('lang-pa', lang === 'pa');
-    } catch (_) {}
+    if (requestedLanguage.current === lang) return;
+    translatorRef.current?.disable();
+    requestedLanguage.current = lang;
+    setLanguageState({ language: lang });
+    try { localStorage.setItem('sgpc_language', lang); } catch (_) {}
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    setLanguageState((prev) => {
-      const next: AppLanguage = prev === 'en' ? 'pa' : 'en';
-      try {
-        localStorage.setItem('sgpc_language', next);
-        document.documentElement.lang = next;
-        document.documentElement.classList.toggle('lang-pa', next === 'pa');
-      } catch (_) {}
-      return next;
-    });
-  }, []);
+    setLanguage(requestedLanguage.current === 'en' ? 'pa' : 'en');
+  }, [setLanguage]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sgpc_language');
+      if (saved === 'en' || saved === 'pa') setLanguage(saved);
+    } catch (_) {}
+    const syncLanguage = (event: StorageEvent) => {
+      if (event.key === 'sgpc_language' && (event.newValue === 'en' || event.newValue === 'pa')) {
+        setLanguage(event.newValue);
+      }
+    };
+    window.addEventListener('storage', syncLanguage);
+    return () => window.removeEventListener('storage', syncLanguage);
+  }, [setLanguage]);
+
+  useLayoutEffect(() => {
+    if (!translatorRef.current) translatorRef.current = new PunjabiDomTranslator();
+    document.documentElement.lang = language;
+    document.documentElement.classList.toggle('lang-pa', language === 'pa');
+    if (language === 'pa' && requestedLanguage.current === 'pa') translatorRef.current.enable();
+    else translatorRef.current.disable();
+    return () => translatorRef.current?.disable();
+  }, [selection, language]);
 
   const t = useCallback(
     (key: string, fallback?: string): string => {

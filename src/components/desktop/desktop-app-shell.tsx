@@ -1535,7 +1535,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               data-desktop-language-toggle
               onClick={toggleLanguage}
-              title={isPunjabi ? 'Switch to English' : 'ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ'}
+              data-no-translate="true"
+              title={isPunjabi ? 'ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ ਬਦਲੋ' : 'Switch to Punjabi'}
               className="hover:underline flex items-center gap-1 rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-bold"
             >
               <span data-no-translate="true">{isPunjabi ? 'ਪੰਜਾਬੀ | EN' : 'EN | ਪੰਜਾਬੀ'}</span>

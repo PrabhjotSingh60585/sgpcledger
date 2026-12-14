@@ -21,6 +21,7 @@ import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog'
 import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { getStoredJournalVouchers } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
+import { useLanguage } from '@/context/language-context';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 import { maskAccountNumber } from '@/lib/security/masking';
 
@@ -67,6 +68,7 @@ export function SgpcGatewayDialog({
   onTogglePinCode,
 }: SgpcGatewayDialogProps) {
   const router = useRouter();
+  const { isPunjabi, t } = useLanguage();
   const {
     currentUserRole,
     currentUserProfile,
@@ -535,17 +537,8 @@ export function SgpcGatewayDialog({
                         {entry.kind === 'register' && <BookOpen className="h-3 w-3 opacity-70 shrink-0" />}
                         {entry.kind === 'report' && <FileBarChart2 className="h-3 w-3 opacity-70 shrink-0" />}
                         {entry.kind === 'record' && <Hash className="h-3 w-3 opacity-70 shrink-0" />}
-                        <span className="truncate">{entry.label}</span>
+                        <span className="truncate">{isPunjabi ? entry.punjabiLabel || t(entry.label) : entry.label}</span>
                       </div>
-                      {entry.punjabiLabel && (
-                        <div
-                          className={`text-[11px] truncate ${
-                            idx === selectedIndex ? 'text-slate-200' : 'text-slate-500'
-                          }`}
-                        >
-                          {entry.punjabiLabel}
-                        </div>
-                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

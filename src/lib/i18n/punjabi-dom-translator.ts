@@ -3,194 +3,147 @@
 import { translateTextToPunjabi } from './punjabi-dictionary';
 
 const SKIP_TAGS = new Set([
-  'SCRIPT',
-  'STYLE',
-  'NOSCRIPT',
-  'CODE',
-  'PRE',
-  'KBD',
-  'SVG',
-  'CANVAS',
-  'VIDEO',
-  'AUDIO',
-  'TEXTAREA',
-  'INPUT',
+  'SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'KBD', 'SVG', 'CANVAS',
+  'VIDEO', 'AUDIO', 'TEXTAREA', 'INPUT',
 ]);
-
-interface SavedAttrs {
-  placeholder?: string;
-  title?: string;
-  ariaLabel?: string;
-}
+const TRANSLATABLE_ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'aria-description', 'alt'] as const;
+type TranslatableAttribute = typeof TRANSLATABLE_ATTRIBUTES[number];
+type Translation = { original: string; translated: string };
 
 /**
- * Global DOM-level Punjabi translator.
- * Automatically translates visible UI text, placeholders, tooltips, and aria-labels
- * when Punjabi ('pa') is active, and restores original English verbatim on switch-back.
+ * Legacy UI fallback. React-localized labels are already in their requested language.
+ * Track only our own writes, never overwrite a later React or user update on restore.
  */
 export class PunjabiDomTranslator {
-  private originalText = new WeakMap<Text, string>();
-  private trackedTextNodes = new Set<Text>();
-  private originalAttrs = new WeakMap<Element, SavedAttrs>();
-  private trackedAttrElements = new Set<Element>();
+  private text = new Map<Text, Translation>();
+  private attrs = new Map<Element, Map<TranslatableAttribute, Translation>>();
   private observer: MutationObserver | null = null;
-  private rafId: number | null = null;
-  private isApplying = false;
   private active = false;
 
-  private shouldSkipElement(el: Element | null): boolean {
-    let cur: Element | null = el;
-    while (cur) {
-      if (SKIP_TAGS.has(cur.tagName)) return true;
-      if (
-        cur.hasAttribute('data-no-translate') ||
-        cur.getAttribute('contenteditable') === 'true'
-      ) {
-        return true;
-      }
-      cur = cur.parentElement;
+  private shouldSkipElement(el: Element | null, attribute = false): boolean {
+    for (let cur = el; cur; cur = cur.parentElement) {
+      if (cur.hasAttribute('data-no-translate') || cur.getAttribute('translate') === 'no' ||
+          (cur.hasAttribute('contenteditable') && cur.getAttribute('contenteditable') !== 'false')) return true;
+      // Never change the implicit submitted value of a native option.
+      if (cur.tagName === 'OPTION' && !cur.hasAttribute('value')) return true;
+      if (SKIP_TAGS.has(cur.tagName.toUpperCase()) && !(attribute && cur === el && ['INPUT', 'TEXTAREA'].includes(cur.tagName))) return true;
     }
     return false;
   }
 
+  private translateText(node: Text) {
+    const current = node.nodeValue ?? '';
+    const previous = this.text.get(node);
+    if (this.shouldSkipElement(node.parentElement)) {
+      if (previous && current === previous.translated) node.nodeValue = previous.original;
+      this.text.delete(node);
+      return;
+    }
+    // If React changed the node since our last write, that new text is authoritative.
+    if (previous && current === previous.translated) return;
+    const translated = translateTextToPunjabi(current);
+    if (translated === current) {
+      this.text.delete(node);
+      return;
+    }
+    this.text.set(node, { original: current, translated });
+    node.nodeValue = translated;
+  }
+
   private translateAttributes(el: Element) {
-    if (el.hasAttribute('data-no-translate')) return;
-    const saved = this.originalAttrs.get(el) || {};
-    let changed = false;
-
-    const placeholder = el.getAttribute('placeholder');
-    if (placeholder !== null) {
-      const base = saved.placeholder ?? placeholder;
-      if (saved.placeholder === undefined) saved.placeholder = placeholder;
-      const next = translateTextToPunjabi(base);
-      if (next !== placeholder) {
-        el.setAttribute('placeholder', next);
-        changed = true;
+    const saved = this.attrs.get(el) ?? new Map<TranslatableAttribute, Translation>();
+    const skip = this.shouldSkipElement(el, true);
+    for (const attribute of TRANSLATABLE_ATTRIBUTES) {
+      const current = el.getAttribute(attribute);
+      const previous = saved.get(attribute);
+      if (skip || current === null) {
+        if (skip && previous && current === previous.translated) el.setAttribute(attribute, previous.original);
+        saved.delete(attribute);
+        continue;
       }
-    }
-
-    const title = el.getAttribute('title');
-    if (title !== null) {
-      const base = saved.title ?? title;
-      if (saved.title === undefined) saved.title = title;
-      const next = translateTextToPunjabi(base);
-      if (next !== title) {
-        el.setAttribute('title', next);
-        changed = true;
+      if (previous && current === previous.translated) continue;
+      const translated = translateTextToPunjabi(current);
+      if (translated === current) {
+        saved.delete(attribute);
+        continue;
       }
+      saved.set(attribute, { original: current, translated });
+      el.setAttribute(attribute, translated);
     }
-
-    const ariaLabel = el.getAttribute('aria-label');
-    if (ariaLabel !== null) {
-      const base = saved.ariaLabel ?? ariaLabel;
-      if (saved.ariaLabel === undefined) saved.ariaLabel = ariaLabel;
-      const next = translateTextToPunjabi(base);
-      if (next !== ariaLabel) {
-        el.setAttribute('aria-label', next);
-        changed = true;
-      }
-    }
-
-    if (changed || Object.keys(saved).length > 0) {
-      this.originalAttrs.set(el, saved);
-      this.trackedAttrElements.add(el);
-    }
+    if (saved.size) this.attrs.set(el, saved);
+    else this.attrs.delete(el);
   }
 
   private translateSubtree(root: Node) {
-    if (!this.active || typeof document === 'undefined') return;
-    this.isApplying = true;
-    try {
-      if (root instanceof Element) {
-        this.translateAttributes(root);
-        const attrEls = root.querySelectorAll('[placeholder], [title], [aria-label]');
-        attrEls.forEach((el) => {
-          if (!this.shouldSkipElement(el.parentElement) && !el.hasAttribute('data-no-translate')) {
-            this.translateAttributes(el);
-          }
-        });
-      }
+    if (!this.active) return;
+    if (root.nodeType === Node.TEXT_NODE) {
+      this.translateText(root as Text);
+      return;
+    }
+    if (root instanceof Element) {
+      this.translateAttributes(root);
+      root.querySelectorAll('[placeholder], [title], [aria-label], [aria-description], [alt]')
+        .forEach(el => this.translateAttributes(el));
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) this.translateText(node as Text);
+  }
 
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let node = walker.nextNode() as Text | null;
-      while (node) {
-        const parent = node.parentElement;
-        if (parent && !this.shouldSkipElement(parent)) {
-          const current = node.nodeValue ?? '';
-          if (current.trim()) {
-            const base = this.originalText.get(node) ?? current;
-            if (!this.originalText.has(node)) {
-              this.originalText.set(node, current);
-              this.trackedTextNodes.add(node);
-            }
-            const translated = translateTextToPunjabi(base);
-            if (translated !== current) {
-              node.nodeValue = translated;
-            }
-          }
-        }
-        node = walker.nextNode() as Text | null;
-      }
-    } finally {
-      this.isApplying = false;
+  private restoreText(node: Text, saved: Translation) {
+    if (node.nodeValue === saved.translated) node.nodeValue = saved.original;
+  }
+
+  private restoreAttrs(el: Element, saved: Map<TranslatableAttribute, Translation>) {
+    for (const [attribute, value] of saved) {
+      if (el.getAttribute(attribute) === value.translated) el.setAttribute(attribute, value.original);
+    }
+  }
+
+  private releaseDetached() {
+    for (const [node, saved] of this.text) {
+      if (!node.isConnected) { this.restoreText(node, saved); this.text.delete(node); }
+    }
+    for (const [el, saved] of this.attrs) {
+      if (!el.isConnected) { this.restoreAttrs(el, saved); this.attrs.delete(el); }
     }
   }
 
   public enable() {
-    if (typeof document === 'undefined' || !document.body) return;
+    if (typeof document === 'undefined' || !document.body || this.active) return;
     this.active = true;
     this.translateSubtree(document.body);
-
-    if (!this.observer) {
-      this.observer = new MutationObserver(() => {
-        if (!this.active || this.isApplying) return;
-        if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-        this.rafId = requestAnimationFrame(() => {
-          this.rafId = null;
-          if (this.active && document.body) {
-            this.translateSubtree(document.body);
-          }
-        });
-      });
-      this.observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
-    }
+    this.observer = new MutationObserver(records => {
+      if (!this.active) return;
+      for (const record of records) {
+        if (record.type === 'characterData') this.translateText(record.target as Text);
+        else if (record.type === 'attributes' && record.target instanceof Element) {
+          if (record.attributeName === 'data-no-translate' || record.attributeName === 'translate' ||
+              record.attributeName === 'contenteditable' || record.attributeName === 'value') {
+            this.translateSubtree(record.target);
+          } else this.translateAttributes(record.target);
+        } else {
+          record.addedNodes.forEach(node => this.translateSubtree(node));
+        }
+      }
+      this.releaseDetached();
+      // MutationObserver delivers our own synchronous writes too. Drain them
+      // rather than repeatedly scanning the entire document on every animation frame.
+      this.observer?.takeRecords();
+    });
+    this.observer.observe(document.body, {
+      childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: [...TRANSLATABLE_ATTRIBUTES, 'data-no-translate', 'translate', 'contenteditable', 'value'],
+    });
   }
 
   public disable() {
     this.active = false;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
-    if (this.observer) {
-      this.observer.disconnect();
-      this.observer = null;
-    }
-
-    this.isApplying = true;
-    try {
-      this.trackedTextNodes.forEach((node) => {
-        const orig = this.originalText.get(node);
-        if (orig !== undefined && node.isConnected) {
-          node.nodeValue = orig;
-        }
-      });
-      this.trackedTextNodes.clear();
-
-      this.trackedAttrElements.forEach((el) => {
-        const saved = this.originalAttrs.get(el);
-        if (!saved || !el.isConnected) return;
-        if (saved.placeholder !== undefined) el.setAttribute('placeholder', saved.placeholder);
-        if (saved.title !== undefined) el.setAttribute('title', saved.title);
-        if (saved.ariaLabel !== undefined) el.setAttribute('aria-label', saved.ariaLabel);
-      });
-      this.trackedAttrElements.clear();
-    } finally {
-      this.isApplying = false;
-    }
+    this.observer?.disconnect();
+    this.observer = null;
+    for (const [node, saved] of this.text) this.restoreText(node, saved);
+    for (const [el, saved] of this.attrs) this.restoreAttrs(el, saved);
+    this.text.clear();
+    this.attrs.clear();
   }
 }

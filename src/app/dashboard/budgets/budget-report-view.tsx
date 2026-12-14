@@ -107,7 +107,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const { isPunjabi, toGurmukhiDigits } = useLanguage();
 
   // Language & digit preference
-  const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'bilingual');
+  const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'en');
   const [useGurmukhiDigits, setUseGurmukhiDigits] = React.useState(false);
 
   // Authoritative Preview controls — Data Sheet is first option by default
@@ -290,9 +290,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   // Sync mode if app language changes
   React.useEffect(() => {
-    if (isPunjabi && langMode === 'en') {
-      setLangMode('pa');
-    }
+    setLangMode(isPunjabi ? 'pa' : 'en');
+    if (!isPunjabi) setUseGurmukhiDigits(false);
   }, [isPunjabi]);
 
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
@@ -1290,7 +1289,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       )}
 
       {/* Official Report Document Body (Data Sheet Inspector + Fallback Window Print) */}
-      <Card className={cn(
+      <Card data-no-translate="true" className={cn(
         'border border-slate-300 dark:border-slate-700 shadow-md bg-white text-slate-900 print:border-none print:shadow-none print:m-0',
         previewMode === 'pdf' && 'hidden print:block'
       )}>

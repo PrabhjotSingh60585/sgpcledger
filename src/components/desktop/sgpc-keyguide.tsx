@@ -128,12 +128,6 @@ export function SgpcKeyGuideOverlay({
               >
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{isPunjabi && mod.punjabiLabel ? mod.punjabiLabel : mod.label}</div>
-                  {!isPunjabi && mod.punjabiLabel && (
-                    <div className="truncate text-[10px] text-slate-300">{mod.punjabiLabel}</div>
-                  )}
-                  {isPunjabi && (
-                    <div className="truncate text-[10px] text-slate-300">{mod.label}</div>
-                  )}
                 </div>
                 {mod.keyGuideKey && (
                   <kbd className="px-1.5 py-0.5 rounded bg-[#D4A843] text-[#0A1D37] font-mono font-black text-[11px] shrink-0">

@@ -40,3 +40,6 @@ jobs:
 
       - name: Fee report calculation and export regression tests
         run: node --test scripts/fee-report-root.test.js scripts/report-completeness.test.js
+
+      - name: English and Punjabi language switch regression tests
+        run: node --test scripts/punjabi-support.test.js scripts/language-roundtrip.test.js
