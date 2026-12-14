@@ -22,7 +22,7 @@ export async function authorizeGmailBranch(request: NextRequest, branchId: strin
   const profile = userDoc.data() || {};
   const role = String(profile.role || decoded.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const elevated = ['admin', 'superadmin', 'super_admin', 'head_office', 'secretary', 'secretary_education', 'assistant_director', 'executive'].includes(role);
-  const assignedBranch = String(profile.branchId || decoded.branchId || '');
+  const assignedBranch = String(profile.branchId || decoded.branchId || (['branch', 'branch_manager', 'principal'].includes(role) ? decoded.uid : ''));
   if (!elevated && assignedBranch !== branchId) throw new Error('You do not have permission to access this institution’s Gmail records.');
   return { uid: decoded.uid, email: decoded.email || '', role, branchId: assignedBranch };
 }

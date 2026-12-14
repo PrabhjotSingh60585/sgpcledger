@@ -34,11 +34,13 @@ import {
     Activity,
     Layers,
     ChevronDown,
-    ChevronUp
+    ChevronUp,
+    Lock,
+    Unlock
 } from 'lucide-react';
 import { format, parseISO, eachDayOfInterval, isSunday, isValid } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { v4 as uuidv4 } from 'uuid';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, AttendanceLog } from '@/lib/types';
@@ -62,6 +64,9 @@ interface AttendanceRow {
     od: number;
     hd: number;
     salaryId?: string;
+    salaryStatus?: string;
+    isLocked?: boolean;
+    attendanceLocked?: boolean;
     hasChanges?: boolean;
 }
 
@@ -452,6 +457,13 @@ export default function IndividualAttendanceTab() {
   }, [sortedGroups, groupFilter]);
 
   const isEditingRef = React.useRef(false);
+  const [localLockedIds, setLocalLockedIds] = React.useState<Set<string>>(new Set());
+  const [manuallyUnlockedIds, setManuallyUnlockedIds] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    setLocalLockedIds(new Set());
+    setManuallyUnlockedIds(new Set());
+  }, [month, year]);
 
   React.useEffect(() => {
     if (!isEditingRef.current || selectedIds.size === 0) {
@@ -470,6 +482,9 @@ export default function IndividualAttendanceTab() {
               od: Number(s?.od || 0), 
               hd: Number(s?.hd || 0),
               salaryId: s?.id,
+              salaryStatus: s?.status,
+              isLocked: Boolean(s?.isLocked),
+              attendanceLocked: Boolean(s?.attendanceLocked),
               hasChanges: false
             };
           });
@@ -489,7 +504,13 @@ export default function IndividualAttendanceTab() {
     return list;
   }, [attendanceData, groupFilter, searchQuery]);
 
+  const isRowLocked = (row: AttendanceRow) =>
+    !manuallyUnlockedIds.has(row.employeeId) &&
+    (localLockedIds.has(row.employeeId) || Boolean(row.isLocked) || Boolean(row.attendanceLocked));
+
   const handleInputChange = (employeeId: string, field: keyof AttendanceRow, value: string) => {
+      const targetRow = attendanceData.find(r => r.employeeId === employeeId);
+      if (targetRow && isRowLocked(targetRow)) return;
       isEditingRef.current = true;
       const numValue = parseFloat(value);
       if (isNaN(numValue)) return;
@@ -526,12 +547,16 @@ export default function IndividualAttendanceTab() {
     const branchId = currentUserProfile.branchId || user.uid;
     let processedCount = 0;
 
+    const lockedNow: string[] = [];
+
     try {
       for (const rowData of attendanceData.filter(r => employeeIds.includes(r.employeeId))) {
         const employee = (employees || []).find(e => e.id === rowData.employeeId);
         if (!employee || employee.branchId !== branchId) continue;
         const existing = (salaries || []).find(s => s.employeeId === employee.id && s.branchId === branchId && s.month === month && s.year === year);
-        if (existing && (existing.status !== 'draft' || existing.isLocked)) continue;
+        const lockedByState = !manuallyUnlockedIds.has(employee.id) && (localLockedIds.has(employee.id) || Boolean(existing?.isLocked) || Boolean(existing?.attendanceLocked));
+        if (existing && existing.status !== 'draft') continue;
+        if (lockedByState) continue;
         await saveBiometricAttendance(
           employee.id,
           month,
@@ -542,11 +567,30 @@ export default function IndividualAttendanceTab() {
           rowData.breakDays,
           branchId
         );
+        const sid = existing?.id || `attendance-${encodeURIComponent(branchId)}-${encodeURIComponent(employee.id)}-${year}-${month}`;
+        await updateDoc(doc(db, 'salaries', sid), {
+          od: Number(rowData.od || 0),
+          hd: Number(rowData.hd || 0),
+          attendanceLocked: true,
+        }).catch(() => {});
+        lockedNow.push(employee.id);
         processedCount++;
       }
-        toast({ title: 'Attendance Queued', description: `Queued ${processedCount} attendance drafts for background salary calculation.` });
-        isEditingRef.current = false;
-        setSelectedIds(new Set()); 
+      if (lockedNow.length > 0) {
+        setManuallyUnlockedIds(prev => {
+          const next = new Set(prev);
+          lockedNow.forEach(id => next.delete(id));
+          return next;
+        });
+        setLocalLockedIds(prev => {
+          const next = new Set(prev);
+          lockedNow.forEach(id => next.add(id));
+          return next;
+        });
+      }
+      toast({ title: 'Attendance Saved & Locked', description: `Saved and locked ${processedCount} employee attendance record(s) (CL/ML/HD/OD/LWP).` });
+      isEditingRef.current = false;
+      setSelectedIds(new Set());
     } catch (e) { 
         toast({ variant: 'destructive', title: 'Error', description: 'Failed to record entries.' }); 
     } finally { 
@@ -892,16 +936,21 @@ export default function IndividualAttendanceTab() {
                   <div>
                     <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
                       <Clock className="h-5 w-5 text-emerald-600" />
-                      <span>Daily Biometric Punch Logs & Hours Breakdown</span>
+                      <span>Daily Biometric Punch Logs &amp; Hours Breakdown</span>
                     </CardTitle>
                     <CardDescription className="text-xs font-semibold text-slate-500">
-                      Showing every day from {reportStartDate} to {reportEndDate} with calculated punch intervals.
+                      Showing every day from {reportStartDate} to {reportEndDate} with read-only biometric punch timings.
                     </CardDescription>
                   </div>
 
-                  <Badge variant="outline" className="font-mono text-xs font-black text-slate-700 bg-slate-50 px-3 py-1">
-                    {reportMetrics.totalPunches} Total Machine Punches
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="text-[10px] font-black uppercase border-slate-300 bg-slate-100 text-slate-700 gap-1">
+                      <Lock className="h-3 w-3" /> Timing · Read-Only
+                    </Badge>
+                    <Badge variant="outline" className="font-mono text-xs font-black text-slate-700 bg-slate-50 px-3 py-1">
+                      {reportMetrics.totalPunches} Total Machine Punches
+                    </Badge>
+                  </div>
                 </CardHeader>
 
                 <CardContent className="p-0">
@@ -1217,21 +1266,26 @@ export default function IndividualAttendanceTab() {
                             const lwpValue = Number(row.lwp || 0);
                             const brkValue = Number(row.breakDays || 0);
                             const payable = Math.max(0, total - lwpValue - brkValue);
+                            const locked = isRowLocked(row);
+                            const canUnlock = locked && (!row.salaryStatus || (row.salaryStatus === 'draft' && !row.isLocked));
                             const hasSalary = !!row.salaryId;
                             
                             return (
                                 <TableRow key={row.employeeId} className={cn("border-muted/50 hover:bg-muted/5 transition-colors", selectedIds.has(row.employeeId) && "bg-primary/5")}>
-                                    <TableCell className="pl-8"><Checkbox checked={selectedIds.has(row.employeeId)} onCheckedChange={() => handleToggleSelect(row.employeeId)}/></TableCell>
+                                    <TableCell className="pl-8"><Checkbox checked={selectedIds.has(row.employeeId)} disabled={locked} onCheckedChange={() => handleToggleSelect(row.employeeId)}/></TableCell>
                                     <TableCell>
-                                        <div className="font-black uppercase text-sm text-slate-700 tracking-tight">{row.name}</div>
+                                        <div className="font-black uppercase text-sm text-slate-700 tracking-tight flex items-center gap-1.5">
+                                          <span>{row.name}</span>
+                                          {locked && <Lock className="h-3 w-3 text-emerald-700" />}
+                                        </div>
                                         <div className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">{getGroupName(row.groupId)}</div>
                                     </TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.cl} onChange={e => handleInputChange(row.employeeId, 'cl', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner" /></TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.ml} onChange={e => handleInputChange(row.employeeId, 'ml', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner" /></TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.lwp} onChange={e => handleInputChange(row.employeeId, 'lwp', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-red-50 border-none font-black text-red-600 shadow-inner" /></TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.breakDays} onChange={e => handleInputChange(row.employeeId, 'breakDays', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner" /></TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.od} onChange={e => handleInputChange(row.employeeId, 'od', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-amber-50 border-none font-black text-amber-700 shadow-inner" /></TableCell>
-                                    <TableCell><Input type="number" step="0.5" value={row.hd} onChange={e => handleInputChange(row.employeeId, 'hd', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-sky-50 border-none font-black text-sky-700 shadow-inner" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.cl} onChange={e => handleInputChange(row.employeeId, 'cl', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner disabled:opacity-60" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.ml} onChange={e => handleInputChange(row.employeeId, 'ml', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner disabled:opacity-60" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.lwp} onChange={e => handleInputChange(row.employeeId, 'lwp', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-red-50 border-none font-black text-red-600 shadow-inner disabled:opacity-60" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.breakDays} onChange={e => handleInputChange(row.employeeId, 'breakDays', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner disabled:opacity-60" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.od} onChange={e => handleInputChange(row.employeeId, 'od', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-amber-50 border-none font-black text-amber-700 shadow-inner disabled:opacity-60" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" disabled={isSaving || locked} value={row.hd} onChange={e => handleInputChange(row.employeeId, 'hd', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-sky-50 border-none font-black text-sky-700 shadow-inner disabled:opacity-60" /></TableCell>
                                     <TableCell className="text-center">
                                         <Badge variant="outline" className="h-9 w-20 flex items-center justify-center rounded-xl font-black text-lg bg-primary/5 border-primary/20 text-primary shadow-inner">
                                             {payable}
@@ -1239,8 +1293,39 @@ export default function IndividualAttendanceTab() {
                                     </TableCell>
                                     <TableCell className="text-right pr-4">
                                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                            {hasSalary ? <Badge className="bg-green-600 text-white font-black text-[9px] uppercase h-6 px-2">Saved</Badge> : <Badge variant="outline" className="text-[9px] font-black uppercase opacity-70 border-dashed h-6 px-2">Not saved</Badge>}
-                                            <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={() => handleSaveSelected('draft', [row.employeeId])} className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50"><Save className="h-3 w-3" /> Save</Button>
+                                            {locked ? (
+                                              <Badge className="bg-emerald-700 text-white font-black text-[9px] uppercase h-6 px-2 gap-1">
+                                                <Lock className="h-2.5 w-2.5" /> Locked
+                                              </Badge>
+                                            ) : hasSalary ? (
+                                              <Badge className="bg-green-600 text-white font-black text-[9px] uppercase h-6 px-2">Saved</Badge>
+                                            ) : (
+                                              <Badge variant="outline" className="text-[9px] font-black uppercase opacity-70 border-dashed h-6 px-2">Not saved</Badge>
+                                            )}
+                                            <Button type="button" size="sm" variant="outline" disabled={isSaving || locked} onClick={() => handleSaveSelected('draft', [row.employeeId])} className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                                              {locked ? <Lock className="h-3 w-3" /> : <Save className="h-3 w-3" />}
+                                              {locked ? 'Locked' : 'Save'}
+                                            </Button>
+                                            {canUnlock && (
+                                              <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={isSaving}
+                                                onClick={() => {
+                                                  setManuallyUnlockedIds(prev => new Set(prev).add(row.employeeId));
+                                                  setLocalLockedIds(prev => {
+                                                    const next = new Set(prev);
+                                                    next.delete(row.employeeId);
+                                                    return next;
+                                                  });
+                                                  toast({ title: 'Attendance Unlocked', description: `Edit CL/ML/HD/OD/LWP for ${row.name} and click Save to lock again.` });
+                                                }}
+                                                className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 border-amber-300 text-amber-800 hover:bg-amber-50"
+                                              >
+                                                <Unlock className="h-3 w-3" /> Unlock
+                                              </Button>
+                                            )}
                                             <Button type="button" size="sm" disabled={isSaving} onClick={() => router.push('/dashboard/salary?tab=process&attendanceEmployeeId=' + encodeURIComponent(row.employeeId) + '&month=' + month + '&year=' + year + '&totalDays=' + totalDaysInMonth + '&cl=' + row.cl + '&ml=' + row.ml + '&lwp=' + row.lwp + '&breakDays=' + row.breakDays + '&od=' + row.od + '&hd=' + row.hd)} className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 bg-indigo-600 hover:bg-indigo-700 text-white"><Calculator className="h-3 w-3" /> Send to Calculator</Button>
                                         </div>
                                     </TableCell>

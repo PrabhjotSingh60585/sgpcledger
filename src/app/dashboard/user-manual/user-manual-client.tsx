@@ -552,7 +552,22 @@ export function UserManualClient() {
             {isPunjabi ? 'ਮਾਡਿਊਲ ਸੂਚੀ (ਚੋਣ ਕਰੋ)' : 'Operational Chapters (Select to View)'}
           </div>
           <div className="space-y-1.5 max-h-[850px] overflow-y-auto pr-1">
-            {filteredChapters.map((ch) => {
+            {filteredChapters.length === 0 ? (
+              <div className="p-4 rounded-xl border border-dashed text-center space-y-2 bg-card">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {isPunjabi ? 'ਕੋਈ ਮੇਲ ਖਾਂਦਾ ਅਧਿਆਇ ਨਹੀਂ ਮਿਲਿਆ।' : 'No manual chapters match your search or category filter.'}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { setSearchQuery(''); setSelectedCategory('all'); }}
+                  className="h-7 text-xs"
+                >
+                  {isPunjabi ? 'ਫਿਲਟਰ ਰੀਸੈਟ ਕਰੋ' : 'Reset Filters'}
+                </Button>
+              </div>
+            ) : filteredChapters.map((ch) => {
               const isActive = ch.id === activeChapter.id;
               return (
                 <button

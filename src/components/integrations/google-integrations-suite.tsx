@@ -55,16 +55,20 @@ export function GoogleIntegrationsSuite() {
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
 
   React.useEffect(() => {
+    if (!currentUser) return;
     let cancelled = false;
     const checkServices = async () => {
       try {
-        const token = currentUser ? await currentUser.getIdToken() : '';
-        const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+        const token = await currentUser.getIdToken();
+        const headers = { Authorization: `Bearer ${token}` };
         const [gmailResponse, driveResponse] = await Promise.all([
           googleIntegrationFetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' }),
-          googleIntegrationFetch('/api/google-drive/token', { headers, cache: 'no-store' }),
+          googleIntegrationFetch(`/api/google-drive/token?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' }),
         ]);
-        const [data, driveData] = await Promise.all([gmailResponse.json(), driveResponse.json()]);
+        const [data, driveData] = await Promise.all([
+          gmailResponse.json().catch(() => ({})),
+          driveResponse.json().catch(() => ({})),
+        ]);
         const activeGmailAccount = (data?.accounts || []).find((account: any) => account.status === 'Connected');
         const hasGmail = Boolean(gmailResponse.ok && data?.success && activeGmailAccount);
         const gmailAcc = hasGmail ? activeGmailAccount.email : (gmailResponse.ok ? 'Not connected' : (data?.error || 'Could not check Gmail connection'));

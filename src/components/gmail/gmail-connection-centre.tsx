@@ -57,6 +57,10 @@ export function GmailConnectionCentre() {
   }, [currentUser]);
 
   const fetchAccounts = React.useCallback(async () => {
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
     try {
       setIsLoading(true);
       const headers = await getAuthHeaders();
@@ -71,7 +75,7 @@ export function GmailConnectionCentre() {
     } finally {
       setIsLoading(false);
     }
-  }, [branchId, getAuthHeaders]);
+  }, [branchId, currentUser, getAuthHeaders]);
 
   React.useEffect(() => {
     fetchAccounts();

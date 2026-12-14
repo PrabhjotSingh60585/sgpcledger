@@ -11,10 +11,10 @@ import { auditFunctions } from '@/lib/ai/audit-commands';
 import { branch, institutionPolicy, institutionSettings, knowledgeDocument, updateInstitution } from '@/lib/ai/institution';
 async function developer(req:Request) {
   const p = await getRequestPrincipal(req);
-  return p && (p.isSuperAdmin || p.role==='developer') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
+  return p && (p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
 }
 export async function GET(req:Request) {
-  if (!await developer(req)) return NextResponse.json({error:'Developer access required.'},{status:403});
+  if (!await developer(req)) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
   try {
     const policy=await loadPolicy();
     return NextResponse.json({settings:settings.parse(policy), functions:[...registeredFunctions,...reportFunctions,...auditFunctions],
@@ -34,7 +34,7 @@ const action=z.discriminatedUnion('action',[
 ]);
 export async function POST(req:Request) {
   const p=await developer(req);
-  if (!p) return NextResponse.json({error:'Developer access required.'},{status:403});
+  if (!p) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
   const body=action.safeParse(await req.json().catch(()=>null));
   if (!body.success) return NextResponse.json({error:'Review provider settings and limits.'},{status:400});
   const data=body.data;

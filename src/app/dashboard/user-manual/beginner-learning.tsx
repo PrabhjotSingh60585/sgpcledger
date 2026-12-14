@@ -76,14 +76,17 @@ export function BeginnerLearning({ chapters, isPunjabi }: { chapters: BeginnerLe
     } catch { /* damaged local progress: start fresh */ }
     setLoaded(true);
   }, []);
-  const lesson = lessons[index];
+  const safeIndex = Math.min(index, Math.max(0, lessons.length - 1));
+  const lesson = lessons[safeIndex];
+  if (!lesson) return null;
   const steps = lesson.steps.length ? lesson.steps : [{ title: 'Explore this module', desc: lesson.summary }];
+  const currentStep = steps[Math.min(step, steps.length - 1)] || steps[0];
   const done = completed.includes(lesson.id);
   const finish = () => {
     const next = Array.from(new Set([...completed, lesson.id]));
     setCompleted(next);
     try { localStorage.setItem('sgpc-manual-learning-completed-v1', JSON.stringify(next)); } catch { /* browser storage may be disabled */ }
-    if (index < lessons.length - 1) { setIndex(index + 1); setStep(0); }
+    if (safeIndex < lessons.length - 1) { setIndex(safeIndex + 1); setStep(0); }
   };
   return (
     <Card className="border-indigo-200 dark:border-indigo-900">
@@ -104,9 +107,9 @@ export function BeginnerLearning({ chapters, isPunjabi }: { chapters: BeginnerLe
         <div className="rounded-xl border p-4 space-y-3">
           <p className="font-bold">{lesson.title} {done ? '✓' : ''}</p>
           <p className="text-sm text-muted-foreground">{lesson.summary}</p>
-          <p className="text-xs font-semibold">Step {step + 1} of {steps.length}</p>
-          <h3 className="font-semibold">{steps[step].title}</h3>
-          <p className="text-sm">{steps[step].desc}</p>
+          <p className="text-xs font-semibold">Step {Math.min(step + 1, steps.length)} of {steps.length}</p>
+          <h3 className="font-semibold">{currentStep.title}</h3>
+          <p className="text-sm">{currentStep.desc}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}>Previous step</Button>
             {step < steps.length - 1 ? <Button onClick={() => setStep(step + 1)}>Next step</Button> : <Button onClick={finish}>{done ? 'Next lesson' : 'Mark lesson complete'}</Button>}

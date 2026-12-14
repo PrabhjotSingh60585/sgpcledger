@@ -252,7 +252,7 @@ function BiometricUploadCard({
     }
     const locked = new Set<string>(localLockedIdsRef.current);
     (salaries || []).forEach((s) => {
-      if (s.month === month && s.year === year && s.isLocked && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
+      if (s.month === month && s.year === year && (s.isLocked || s.attendanceLocked) && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
         locked.add(s.employeeId);
       }
     });
@@ -355,16 +355,16 @@ function BiometricUploadCard({
   // Attendance Inline Correction Handlers for Audit
   const handleToggleAuditDayStatus = (empId: string, day: number) => {
     if (!parseResult) return;
-    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'LWP'> = {
+    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'CL' | 'ML' | 'WO' | 'H' | 'A' | 'LWP'> = {
       P: 'HD',
       HD: 'OD',
-      OD: 'WO',
+      OD: 'CL',
+      CL: 'ML',
+      ML: 'WO',
       WO: 'H',
       H: 'A',
       A: 'LWP',
       LWP: 'P',
-      CL: 'P',
-      ML: 'P',
     };
 
     const updatedSummaries = parseResult.summaries.map(s => {
@@ -387,6 +387,8 @@ function BiometricUploadCard({
       let pCount = 0;
       let hdCount = 0;
       let odCount = 0;
+      let clCount = 0;
+      let mlCount = 0;
       let sunCount = 0;
       let holCount = 0;
       let absCount = 0;
@@ -397,6 +399,8 @@ function BiometricUploadCard({
         if (st === 'P') pCount++;
         else if (st === 'HD') hdCount++;
         else if (st === 'OD') odCount++;
+        else if (st === 'CL') clCount++;
+        else if (st === 'ML') mlCount++;
         else if (st === 'WO') sunCount++;
         else if (st === 'H') holCount++;
         else if (st === 'LWP') lwpCount++;
@@ -404,7 +408,7 @@ function BiometricUploadCard({
       }
 
       const netLwp = lwpCount + absCount;
-      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
+      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + clCount + mlCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
       const baseAmt = Number(s.employee.amount) || 0;
       const prorated = s.employee.calculationSource === 'Daily Wage' 
         ? Math.round(baseAmt * payable) 
@@ -415,6 +419,8 @@ function BiometricUploadCard({
         presentDays: pCount,
         halfDays: hdCount,
         onDutyDays: odCount,
+        casualLeaves: clCount,
+        medicalLeaves: mlCount,
         sundaysOff: sunCount,
         holidaysOff: holCount,
         unexcusedAbsents: absCount,
@@ -449,13 +455,13 @@ function BiometricUploadCard({
       }
     });
 
-    // Persist this employee's recalculated payable days and draft salary immediately.
-    const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
-    const existingPayroll = (salaries || []).find((salary) => salary.employeeId === empId && salary.month === month && salary.year === year);
-    const protectedStatuses = ['approved', 'paid', 'finalized'];
-    if (changedSummary && !existingPayroll?.isLocked && !protectedStatuses.includes(String(existingPayroll?.status || '').toLowerCase())) {
-      void handleUpdateSingleStaff(changedSummary);
-    }
+    // Clear saved state until the user explicitly clicks Save / Update to commit and lock.
+    setSavedEmpIds((prev) => {
+      if (!prev.has(empId)) return prev;
+      const next = new Set(prev);
+      next.delete(empId);
+      return next;
+    });
   };
 
   const handleUpdateAuditBreakDays = (empId: string, val: number) => {
@@ -463,7 +469,7 @@ function BiometricUploadCard({
     const breakD = Math.max(0, val);
     const updatedSummaries = parseResult.summaries.map(s => {
       if (s.employee.id !== empId) return s;
-      const payable = Math.max(0, s.presentDays + (s.halfDays * 0.5) + s.onDutyDays + s.sundaysOff + s.holidaysOff - breakD - s.lwp);
+      const payable = Math.max(0, s.presentDays + (s.halfDays * 0.5) + s.onDutyDays + (s.casualLeaves || 0) + (s.medicalLeaves || 0) + s.sundaysOff + s.holidaysOff - breakD - s.lwp);
       const baseAmt = Number(s.employee.amount) || 0;
       const prorated = s.employee.calculationSource === 'Daily Wage'
         ? Math.round(baseAmt * payable)
@@ -477,13 +483,12 @@ function BiometricUploadCard({
     });
     setParseResult({ ...parseResult, summaries: updatedSummaries });
 
-    // Break-day edits also recalculate and persist payable days and salary immediately.
-    const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
-    const existingPayroll = (salaries || []).find((salary) => salary.employeeId === empId && salary.month === month && salary.year === year);
-    const protectedStatuses = ['approved', 'paid', 'finalized'];
-    if (changedSummary && !existingPayroll?.isLocked && !protectedStatuses.includes(String(existingPayroll?.status || '').toLowerCase())) {
-      void handleUpdateSingleStaff(changedSummary);
-    }
+    setSavedEmpIds((prev) => {
+      if (!prev.has(empId)) return prev;
+      const next = new Set(prev);
+      next.delete(empId);
+      return next;
+    });
   };
 
   // Reconstruct biometric punch records from audit day matrix
@@ -2412,7 +2417,8 @@ function BiometricUploadCard({
                           const isExpanded = expandAllDays || expandedEmployeeId === emp.id;
                           const isSaved = savedEmpIds.has(emp.id);
                           const existingSalaryRow = salaries.find((s) => s.employeeId === emp.id && s.month === month && s.year === year);
-                          const isRowLocked = lockedEmpIds.has(emp.id) || Boolean(existingSalaryRow?.isLocked);
+                          const isRowLocked = !manuallyUnlockedIdsRef.current.has(emp.id) && (lockedEmpIds.has(emp.id) || Boolean(existingSalaryRow?.isLocked) || Boolean(existingSalaryRow?.attendanceLocked));
+                          const canUnlockRow = isRowLocked && (!existingSalaryRow || (existingSalaryRow.status === 'draft' && !existingSalaryRow.isLocked));
                           const contractEndLabel = getEmployeeServiceEndDate(emp);
 
                           return (
@@ -2488,10 +2494,25 @@ function BiometricUploadCard({
                                     {isRowLocked ? 'Locked' : isSaved ? 'Saved' : 'Update'}
                                   </Button>
 
-                                  {isRowLocked && (
-                                    <span className="inline-flex h-7 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[10px] font-black uppercase text-emerald-800">
-                                      <Lock className="mr-1 h-3 w-3" /> Locked
-                                    </span>
+                                  {canUnlockRow && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[10px] font-black uppercase rounded-lg gap-1 border-amber-300 text-amber-800 hover:bg-amber-50"
+                                      onClick={() => {
+                                        manuallyUnlockedIdsRef.current.add(emp.id);
+                                        localLockedIdsRef.current.delete(emp.id);
+                                        setLockedEmpIds((prev) => {
+                                          const next = new Set(prev);
+                                          next.delete(emp.id);
+                                          return next;
+                                        });
+                                        toast({ title: 'Attendance Unlocked', description: `Edit CL/ML/HD/OD/LWP for ${emp.name} and click Save to re-lock.` });
+                                      }}
+                                    >
+                                      <Unlock className="h-3 w-3" /> Unlock
+                                    </Button>
                                   )}
 
                                   <Button
@@ -2552,7 +2573,7 @@ function BiometricUploadCard({
                                               "p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center select-none group",
                                               isRowLocked ? "opacity-70 cursor-not-allowed" : "cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all"
                                             )}
-                                            title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
+                                            title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> CL -> ML -> WO -> H -> A -> LWP)`}
                                           >
                                             <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
                                             <div className="my-0.5">{getStatusBadge(st?.status || 'A')}</div>

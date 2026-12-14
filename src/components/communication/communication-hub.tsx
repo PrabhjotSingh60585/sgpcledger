@@ -128,6 +128,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
   const { toast } = useToast();
   const { isPunjabi } = useLanguage();
   const {
+    currentUser,
     currentUserProfile,
     currentUserRole,
     currentBranchId,
@@ -180,9 +181,18 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
   const [isFetchingWorkflow, setIsFetchingWorkflow] = React.useState(false);
 
   const fetchWorkflowSummary = React.useCallback(async () => {
+    if (!currentUser) {
+      setWorkflowRequests([]);
+      return;
+    }
     setIsFetchingWorkflow(true);
     try {
-      const res = await fetch('/api/communication/workflow?mode=executive_approvals');
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/communication/workflow?mode=executive_approvals', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
       const json = await res.json();
       if (json.success && Array.isArray(json.requests)) {
         setWorkflowRequests(json.requests);
@@ -192,7 +202,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
     } finally {
       setIsFetchingWorkflow(false);
     }
-  }, []);
+  }, [currentUser]);
 
   React.useEffect(() => {
     fetchWorkflowSummary();
@@ -258,17 +268,19 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
       const party = (r.sender || r.source || '').toLowerCase();
       const subject = (r.subject || '').toLowerCase();
       const dept = r.department || r.assignedDepartment || 'General';
+      const channel = r.channel || 'Official DAK';
       const status = r.status || 'Pending';
       const date = r.date || r.letterDate || '';
 
       if (q && !refNo.includes(q) && !party.includes(q) && !subject.includes(q)) return false;
+      if (regChannel !== 'All' && channel !== regChannel) return false;
       if (regDept !== 'All' && dept !== regDept) return false;
       if (regStatus !== 'All' && status !== regStatus) return false;
       if (regFrom && date && date < regFrom) return false;
       if (regTo && date && date > regTo) return false;
       return true;
     });
-  }, [receiptLetters, regSearch, regDept, regStatus, regFrom, regTo]);
+  }, [receiptLetters, regSearch, regChannel, regDept, regStatus, regFrom, regTo]);
 
   // Combined Outward rows
   const filteredOutwardRegister = React.useMemo(() => {
@@ -278,17 +290,19 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
       const party = (d.recipient || '').toLowerCase();
       const subject = (d.subject || '').toLowerCase();
       const dept = d.dutyDepartment || d.hoDepartment || d.department || 'General';
+      const channel = d.channel || 'Official DAK';
       const status = d.status || d.dutyStatus || 'Dispatched';
       const date = d.date || d.dispatchDate || '';
 
       if (q && !refNo.includes(q) && !party.includes(q) && !subject.includes(q)) return false;
+      if (regChannel !== 'All' && channel !== regChannel) return false;
       if (regDept !== 'All' && dept !== regDept) return false;
       if (regStatus !== 'All' && status !== regStatus) return false;
       if (regFrom && date && date < regFrom) return false;
       if (regTo && date && date > regTo) return false;
       return true;
     });
-  }, [dispatchLetters, regSearch, regDept, regStatus, regFrom, regTo]);
+  }, [dispatchLetters, regSearch, regChannel, regDept, regStatus, regFrom, regTo]);
 
   // Filtered duties
   const filteredDuties = React.useMemo(() => {

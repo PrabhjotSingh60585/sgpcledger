@@ -67,11 +67,13 @@ export function GoogleDriveHub() {
         setResolvedEmail(currentUserProfile.gmailEmail || 'Connected Google Account');
         return;
       }
+      if (!currentUser) return;
       // Otherwise fetch from the centralized /api/google-drive/token endpoint
       try {
         setTokenResolving(true);
-        const token = currentUser ? await currentUser.getIdToken() : '';
-        const res = await googleIntegrationFetch('/api/google-drive/token', {
+        const token = await currentUser.getIdToken();
+        const resolvedBranch = currentBranchId || currentUserProfile?.branchId || 'central';
+        const res = await googleIntegrationFetch(`/api/google-drive/token?branchId=${encodeURIComponent(resolvedBranch)}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         const data = await res.json();
@@ -87,7 +89,7 @@ export function GoogleDriveHub() {
     }
     loadToken();
     return () => { isCancelled = true; };
-  }, [currentUserProfile?.gmailAccessToken, currentUserProfile?.gmailEmail, currentUser]);
+  }, [currentUserProfile?.gmailAccessToken, currentUserProfile?.gmailEmail, currentUserProfile?.branchId, currentBranchId, currentUser]);
 
   const accessToken = resolvedToken;
   const connectedEmail = resolvedEmail;

@@ -1,7 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAiProviderDiagnostics, requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
+import { getAiProviderDiagnostics, requestAdvisoryChatCompletion, type Provider } from '@/lib/ai/provider-router';
 import { AI_FUNCTION_REGISTRY, routeTaskToEngine } from '@/lib/ai/function-registry';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { credentials, loadPolicy } from '@/lib/ai/server-policy';
+
+const VALID_PROVIDERS = new Set<Provider>([
+  'nvidia_nim',
+  'openai',
+  'groq',
+  'mistral',
+  'gemini',
+  'ollama',
+  'huggingface',
+  'deepseek',
+  'custom',
+]);
+
+async function resolveConfiguredProviders() {
+  const base = getAiProviderDiagnostics();
+  try {
+    const policy = await loadPolicy();
+    return base.map((item) => {
+      const savedCreds = credentials(item.provider as Provider, policy, false);
+      const savedModel = policy.models?.[item.provider as Provider];
+      return {
+        ...item,
+        configured: Boolean(item.configured || savedCreds),
+        model: savedModel || item.model,
+      };
+    });
+  } catch {
+    return base;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const principal = await getRequestPrincipal(req);
@@ -10,7 +41,7 @@ export async function GET(req: NextRequest) {
   }
 
   const portal = String(principal.role || 'branch').toLowerCase();
-  const providers = getAiProviderDiagnostics();
+  const providers = await resolveConfiguredProviders();
   const functions = AI_FUNCTION_REGISTRY.filter(
     (fn) => portal === 'developer' || fn.allowedPortals.includes(portal)
   );
@@ -40,10 +71,12 @@ export async function POST(req: NextRequest) {
   const action = String(body?.action || '');
 
   if (action === 'test_provider') {
+    const requestedProvider = String(body?.provider || '') as Provider;
     const result = await requestAdvisoryChatCompletion({
       module: 'diagnostics',
       actor: principal.uid || 'user',
-      localOnly: body?.provider === 'ollama',
+      localOnly: requestedProvider === 'ollama',
+      testProvider: VALID_PROVIDERS.has(requestedProvider) ? requestedProvider : undefined,
       systemPrompt: 'Respond with OK for synthetic AI Connect Centre connectivity verification.',
       userPayload: 'Synthetic health check: reply OK.',
     });
@@ -59,7 +92,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'route_command') {
     const query = String(body?.query || '').toLowerCase();
-    const providers = getAiProviderDiagnostics()
+    const providers = (await resolveConfiguredProviders())
       .filter((p) => p.configured)
       .map((p) => p.provider);
     const matched =

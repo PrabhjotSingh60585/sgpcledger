@@ -66,6 +66,7 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
 
   // Load branch connections
   React.useEffect(() => {
+    if (!currentUser) return;
     async function loadAccounts() {
       try {
         const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers: await getAuthHeaders() });
@@ -79,7 +80,7 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
       }
     }
     loadAccounts();
-  }, [branchId, getAuthHeaders]);
+  }, [branchId, currentUser, getAuthHeaders]);
 
   // Load messages whenever connection or folder or search changes
   const fetchMessages = React.useCallback(async () => {

@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock, Unlock } from 'lucide-react';
 import { firestore } from '@/firebase';
 
 import { useToast } from '@/hooks/use-toast';
@@ -358,7 +358,7 @@ function validatePayrollAttendance(records: BiometricRecord[], periodLabel?: str
 
 type TimeCorrection = { inTime?: string; outTime?: string };
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false, canUnlock = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, canUnlock?: boolean, onUnlock?: (eid: string) => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -391,7 +391,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
         if (isLocked) {
-            toast({ title: 'Attendance Matrix Read-Only', description: 'Biometric attendance editing is disabled in Salary Desk.', variant: 'destructive' });
+            toast({ title: 'Attendance Locked', description: 'Attendance is locked after saving. Unlock the draft record to edit CL, ML, HD, OD, or LWP.', variant: 'destructive' });
             return;
         }
         const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP', 'CL', 'ML'];
@@ -652,30 +652,13 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                             {val}
                                                         </button>
                                                     ) : (row.label === 'Arrived Time' || row.label === 'Dept. Time') ? (
-                                                        <div className="flex flex-col items-center gap-0.5">
-                                                            {!isLocked ? (
-                                                                <Input
-                                                                    value={(row.label === 'Arrived Time' ? dayInfo.inTimeInput : dayInfo.outTimeInput) || ''}
-                                                                    onChange={event => handleTimeEdit(dayInfo.dateStr, row.label === 'Arrived Time' ? 'inTime' : 'outTime', event.target.value)}
-                                                                    onBlur={event => commitTimeEdit(dayInfo.dateStr, row.label === 'Arrived Time' ? 'inTime' : 'outTime', event.target.value)}
-                                                                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                                                    inputMode="numeric"
-                                                                    placeholder="--:--"
-                                                                    aria-label={`${row.label} day ${dayInfo.day}`}
-                                                                    title={`Day ${dayInfo.day}: type the punch time as HH:MM, then press Enter or click away.`}
-                                                                    className={cn(
-                                                                        "h-7 w-[58px] rounded-md border bg-white px-1 text-center font-mono text-xs font-bold text-slate-900",
-                                                                        dayInfo.hasTimeEdit ? "border-amber-500 ring-2 ring-amber-300" : "border-slate-300",
-                                                                        row.label === 'Arrived Time' && isLateComer && "border-red-400 text-red-700",
-                                                                        isHalfDay && "border-amber-400"
-                                                                    )}
-                                                                />
-                                                            ) : (
-                                                                <span className={cn("font-mono font-black text-xs", val === '00:00' ? 'text-slate-400' : row.label === 'Arrived Time' ? 'text-emerald-700' : 'text-slate-800')}>
-                                                                    {val === '00:00' ? '---' : val}
-                                                                </span>
-                                                            )}
-                                                            {dayInfo.hasTimeEdit && <span className="text-[9px] font-black uppercase text-amber-700">edited</span>}
+                                                        <div
+                                                            className="flex flex-col items-center gap-0.5 select-none"
+                                                            title="Biometric punch timing is strictly read-only"
+                                                        >
+                                                            <span className={cn("font-mono font-black text-xs", val === '00:00' ? 'text-slate-400' : row.label === 'Arrived Time' ? 'text-emerald-700' : 'text-slate-800')}>
+                                                                {val === '00:00' ? '---' : val}
+                                                            </span>
                                                         </div>
                                                     ) : row.label === 'Working Hrs.' ? (
                                                         isHalfDay ? (
@@ -724,6 +707,16 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             {isLocked ? <Lock className="mr-2 h-4 w-4" /> : <Calculator className="mr-2 h-4 w-4" />}
                             {isLocked ? 'Sent & Locked' : 'Save & Send to Salary'}
                         </Button>
+                        {isLocked && canUnlock && onUnlock && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => onUnlock(employee.id)}
+                                className="h-10 rounded-xl border-amber-300 px-3 text-sm font-bold text-amber-800 hover:bg-amber-50"
+                            >
+                                <Unlock className="mr-1.5 h-4 w-4" /> Unlock
+                            </Button>
+                        )}
                         <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, ml, l, breakDays)} />
                     </div>
                 </>}
@@ -848,7 +841,7 @@ export default function DetailedAttendanceReport({
         }
         const locked = new Set<string>(localLockedIdsRef.current);
         (salaries || []).forEach(s => {
-            if (s.month === activeMonth && s.year === year && s.isLocked && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
+            if (s.month === activeMonth && s.year === year && (s.isLocked || s.attendanceLocked) && s.employeeId && !manuallyUnlockedIdsRef.current.has(s.employeeId)) {
                 locked.add(s.employeeId);
             }
         });
@@ -1542,7 +1535,11 @@ export default function DetailedAttendanceReport({
             </Card>
             <div className="space-y-10">
                 {employeesInReport.length > 0 ? (
-                    employeesInReport.map((emp, idx) => (
+                    employeesInReport.map((emp, idx) => {
+                        const existingSalary = (salaries || []).find(s => s.employeeId === emp.id && s.month === activeMonth && s.year === year);
+                        const empLocked = lockedEmpIds.has(emp.id);
+                        const canUnlockDraft = empLocked && (!existingSalary || (existingSalary.status === 'draft' && !existingSalary.isLocked));
+                        return (
                         <div key={emp.id} id={`attendance-emp-card-${idx}`} className="scroll-mt-24">
                             <EmployeePerformanceCard
                                 key={`${emp.id}-${year}-${activeMonth}`}
@@ -1563,10 +1560,22 @@ export default function DetailedAttendanceReport({
                                 statusOverrides={statusOverrides[emp.id] || {}}
                                 onStatusOverrideChange={(day, status) => handleStatusOverrideChange(emp.id, day, status)}
                                 reverseLogOrder={reverseLogOrder}
-                                isLocked={true}
+                                isLocked={empLocked}
+                                canUnlock={canUnlockDraft}
+                                onUnlock={(eid) => {
+                                    manuallyUnlockedIdsRef.current.add(eid);
+                                    localLockedIdsRef.current.delete(eid);
+                                    setLockedEmpIds(prev => {
+                                        const next = new Set(prev);
+                                        next.delete(eid);
+                                        return next;
+                                    });
+                                    toast({ title: 'Attendance Unlocked', description: 'You can now update CL, ML, HD, OD, or LWP and click Save to re-lock.' });
+                                }}
                             />
                         </div>
-                    ))
+                        );
+                    })
                 ) : (
                     <div className="p-32 text-center text-muted-foreground border-4 border-dashed rounded-[4rem] bg-muted/5">
                         <FileSearch className="h-20 w-20 mx-auto opacity-10 mb-6" />

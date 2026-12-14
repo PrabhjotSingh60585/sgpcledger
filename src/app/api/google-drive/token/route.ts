@@ -14,7 +14,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
     const userId = authContext.uid;
-    const branchId = authContext.profile?.branchId || authContext.profile?.branchCode || '';
+    const isPrivilegedCentral = authContext.isAdmin || authContext.isSuperAdmin || authContext.isExecutive || authContext.isAuditor || authContext.isHeadOffice;
+    const requestedBranch = request.nextUrl.searchParams.get('branchId')?.trim();
+    const branchId = (isPrivilegedCentral && requestedBranch)
+      ? requestedBranch
+      : authContext.profile?.branchId || authContext.profile?.branchCode || (isPrivilegedCentral ? 'central' : authContext.isBranch ? authContext.uid : '');
     if (!branchId) {
       return NextResponse.json({ success: false, error: 'Institutional branch scope is required.' }, { status: 400 });
     }

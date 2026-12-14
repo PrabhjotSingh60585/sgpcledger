@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 import { GoogleIntegrationsSuite } from '@/components/integrations/google-integrations-suite';
 
 export const metadata: Metadata = {
@@ -11,7 +12,9 @@ export const dynamic = 'force-dynamic';
 export default function GoogleIntegrationsPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6 pb-12">
-      <GoogleIntegrationsSuite />
+      <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading Google Integration Suite...</div>}>
+        <GoogleIntegrationsSuite />
+      </Suspense>
     </div>
   );
 }

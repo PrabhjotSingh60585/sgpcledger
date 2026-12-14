@@ -301,4 +301,36 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.ok(sidebarSrc.includes("'/dashboard/ai-connect'"), '15.5: sidebar must link to /dashboard/ai-connect');
 }
 
+// ---------------------------------------------------------------------------
+// 16. AI Connect Settings, Communication/Manual/Google Fixes, Attendance Save Lock
+// ---------------------------------------------------------------------------
+{
+  const aiPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/ai-connect/page.tsx'), 'utf8');
+  assert.ok(aiPageSrc.includes('<AiConfiguration />'), '16.1: AI Connect Centre must mount AiConfiguration settings UI');
+  assert.ok(aiPageSrc.includes('Authorization: `Bearer ${token}`'), '16.2: AI Connect Centre must send Bearer auth token');
+
+  const commPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/communication/page.tsx'), 'utf8');
+  assert.ok(commPageSrc.includes('Suspense'), '16.3: communication page must wrap CommunicationHub in Suspense');
+  const commHubSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/communication/communication-hub.tsx'), 'utf8');
+  assert.ok(commHubSrc.includes('Authorization: `Bearer ${token}`'), '16.4: communication hub workflow fetch must include Bearer auth token');
+
+  const manualPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/user-manual/page.tsx'), 'utf8');
+  assert.ok(manualPageSrc.includes('Suspense'), '16.5: user-manual page must wrap UserManualClient in Suspense');
+
+  const googlePageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/google-integrations/page.tsx'), 'utf8');
+  assert.ok(googlePageSrc.includes('Suspense'), '16.6: google-integrations page must wrap GoogleIntegrationsSuite in Suspense');
+
+  const detailedAttSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/salary/detailed-attendance-report.tsx'), 'utf8');
+  assert.ok(!detailedAttSrc.includes('handleTimeEdit('), '16.7: detailed-attendance-report must keep biometric punch timing read-only (no editable time inputs)');
+  assert.ok(detailedAttSrc.includes('s.attendanceLocked'), '16.8: detailed-attendance-report must persist lock from salary attendanceLocked flag');
+
+  const attTabSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
+  assert.ok(attTabSrc.includes("OD: 'CL'") && attTabSrc.includes("CL: 'ML'"), '16.9: attendance-tab must cycle CL and ML along with HD, OD, and LWP');
+  assert.ok(attTabSrc.includes('existingSalaryRow?.attendanceLocked'), '16.10: attendance-tab must honor persisted attendanceLocked state');
+
+  const indAttSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/salary/individual-attendance-tab.tsx'), 'utf8');
+  assert.ok(indAttSrc.includes('Timing · Read-Only'), '16.11: individual-attendance-tab must mark punch timings read-only');
+  assert.ok(indAttSrc.includes('isRowLocked(row)') && indAttSrc.includes('attendanceLocked: true'), '16.12: individual-attendance-tab must lock CL/ML/HD/OD/LWP after Save');
+}
+
 console.log('ALL DESKTOP 6.0 STABILIZATION TESTS PASSED.');

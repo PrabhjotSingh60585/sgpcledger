@@ -69,6 +69,10 @@ export function BankEmailReconciliationDesk() {
   }, [currentUser]);
 
   const fetchTransactions = React.useCallback(async () => {
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
     try {
       setIsLoading(true);
       const params = new URLSearchParams({ branchId, startDate, endDate });
@@ -85,7 +89,7 @@ export function BankEmailReconciliationDesk() {
     } finally {
       setIsLoading(false);
     }
-  }, [branchId, startDate, endDate, getAuthHeaders]);
+  }, [branchId, startDate, endDate, currentUser, getAuthHeaders]);
 
   React.useEffect(() => {
     fetchTransactions();

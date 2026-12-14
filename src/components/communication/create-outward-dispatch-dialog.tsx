@@ -398,14 +398,15 @@ export function CreateOutwardDispatchDialog({
       if (dispatchMethod === 'Email' && sendViaGmail && recipientEmail) {
         try {
           const branchId = currentUserProfile?.branchId || 'main_branch';
-          const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+          const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+          const accRes = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers: authHeaders });
           const accData = await accRes.json();
           const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
 
           if (activeConn?.id) {
             await fetch('/api/gmail/send', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', ...authHeaders },
               body: JSON.stringify({
                 connectionId: activeConn.id,
                 payload: {

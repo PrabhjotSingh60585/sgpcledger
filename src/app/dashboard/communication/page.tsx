@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 import { CommunicationHub } from '@/components/communication/communication-hub';
 
 export const metadata: Metadata = {
@@ -11,7 +12,9 @@ export const dynamic = 'force-dynamic';
 export default function CommunicationPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <CommunicationHub />
+      <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading Communication Hub...</div>}>
+        <CommunicationHub />
+      </Suspense>
     </div>
   );
 }
