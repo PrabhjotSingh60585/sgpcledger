@@ -40,6 +40,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SalaryPdfFormattingDialog } from '@/components/salary/salary-pdf-formatting-dialog';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { generateSecurePdf } from '@/lib/secure-export';
 import {
   DEFAULT_SALARY_PDF_LAYOUT,

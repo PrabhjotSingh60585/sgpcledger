@@ -2,8 +2,8 @@
  * SGPC Ledger — NextGen capability registry
  *
  * One place that names every proposed NextGen capability, its phase and the
- * permission it needs. Every capability is OFF by default. A capability turns
- * on only when the institution stores an explicit `true` for it.
+ * permission it needs. In Stable 1.0, production-ready capabilities default to
+ * ON (`true`), while explicit `false` entries act as emergency kill switches.
  *
  * This module is framework-free so node:test can exercise it directly.
  */
@@ -190,17 +190,20 @@ export function listCapabilitiesByPhase(phase?: CapabilityPhase): CapabilityDefi
 
 /**
  * Stored flags are `{ [capabilityId]: boolean }`. Unknown keys are ignored and
- * every missing flag is false. A capability whose dependency is off stays off.
+ * missing flags default to `true` in Stable 1.0. Explicit `false` disables a
+ * capability (and any capability that depends on it).
  */
 export function resolveCapabilityFlags(stored: Record<string, unknown> | null | undefined): Record<string, boolean> {
   const flags: Record<string, boolean> = {};
   CAPABILITIES.forEach((capability) => {
-    flags[capability.id] = false;
+    flags[capability.id] = true;
   });
 
   const source = stored && typeof stored === 'object' ? stored : {};
   for (const capability of CAPABILITIES) {
-    flags[capability.id] = source[capability.id] === true;
+    if (typeof source[capability.id] === 'boolean') {
+      flags[capability.id] = source[capability.id] as boolean;
+    }
   }
 
   // Dependencies are enforced after the first pass so order does not matter.

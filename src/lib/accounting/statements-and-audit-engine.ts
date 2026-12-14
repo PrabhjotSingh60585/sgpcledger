@@ -7,7 +7,7 @@
  */
 
 import { toPaise, fromPaise } from './finance-integrity-v5';
-import type { TrialBalanceAccountRow, TrialBalanceReport } from './trial-balance-engine';
+import type { TrialBalanceReport } from './trial-balance-engine';
 import type { ThreeWayReconciliationResult } from './three-way-reconciliation';
 
 export interface StatementLine {

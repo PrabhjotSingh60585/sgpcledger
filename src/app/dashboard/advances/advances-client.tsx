@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import {
   AlertDialog,

@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
+import type { Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import {
   buildAuthoritativeTrialBalance,
+  type AccountCategory,
   type OpeningBalanceInput,
   type PostedJournalInput,
 } from '@/lib/accounting/trial-balance-engine';
@@ -76,11 +78,11 @@ export async function GET(request: Request) {
 
   try {
     const journals: PostedJournalInput[] = [];
-    let lastDoc: any = null;
+    let lastDoc: QueryDocumentSnapshot | null = null;
     let isCompleteScan = true;
 
     while (journals.length < MAX_SCAN_DOCS) {
-      let query: any = db.collection('accounting_journal_entries').where('status', '==', 'posted');
+      let query: Query = db.collection('accounting_journal_entries').where('status', '==', 'posted');
       if (branchId) query = query.where('branchId', '==', branchId);
       if (from) query = query.where('accountingDate', '>=', from);
       if (to) query = query.where('accountingDate', '<=', to);
@@ -118,11 +120,11 @@ export async function GET(request: Request) {
     }
 
     // Load pending source events, open exceptions, Tally unmapped ledgers, opening balances, bank statement rows
-    let eventsQuery: any = db.collection('accounting_source_events');
-    let exceptionsQuery: any = db.collection('accounting_posting_exceptions');
-    let tallyQuery: any = db.collection('tally_import_staging');
-    let openingQuery: any = db.collection('accounting_opening_balances');
-    let bankQuery: any = db.collection('bank_statement_entries');
+    let eventsQuery: Query = db.collection('accounting_source_events');
+    let exceptionsQuery: Query = db.collection('accounting_posting_exceptions');
+    let tallyQuery: Query = db.collection('tally_import_staging');
+    let openingQuery: Query = db.collection('accounting_opening_balances');
+    let bankQuery: Query = db.collection('bank_statement_entries');
 
     if (branchId) {
       eventsQuery = eventsQuery.where('branchId', '==', branchId);
@@ -140,15 +142,15 @@ export async function GET(request: Request) {
       bankQuery.limit(1000).get(),
     ]);
 
-    const missingAccountingEntries = eventsSnap.docs.filter((doc: any) => {
+    const missingAccountingEntries = eventsSnap.docs.filter((doc: QueryDocumentSnapshot) => {
       const d = doc.data() || {};
       const st = String(d.postingStatus || d.status || '').toLowerCase();
       return st !== 'posted';
     }).length;
 
     const openExceptions = exceptionsSnap.docs
-      .map((doc: any) => ({ id: doc.id, ...(doc.data() || {}) }))
-      .filter((item: any) => String(item.status || 'open') !== 'resolved');
+      .map((doc: QueryDocumentSnapshot): Record<string, unknown> => ({ id: doc.id, ...(doc.data() || {}) }))
+      .filter((item) => String(item.status || 'open') !== 'resolved');
 
     const unmappedLedgerNames = new Set<string>();
     for (const doc of tallySnap.docs) {
@@ -166,18 +168,18 @@ export async function GET(request: Request) {
       }
     }
 
-    const openingBalances: OpeningBalanceInput[] = openingSnap.docs.map((doc: any) => {
+    const openingBalances: OpeningBalanceInput[] = openingSnap.docs.map((doc: QueryDocumentSnapshot) => {
       const d = doc.data() || {};
       return {
         accountId: String(d.accountId || doc.id),
         accountName: String(d.accountName || d.accountId || doc.id),
-        category: d.category,
+        category: d.category as AccountCategory | undefined,
         openingDebit: Number(d.openingDebit || 0),
         openingCredit: Number(d.openingCredit || 0),
       };
     });
 
-    const tallyRows: TallyStagingRow[] = tallySnap.docs.map((doc: any) => {
+    const tallyRows: TallyStagingRow[] = tallySnap.docs.map((doc: QueryDocumentSnapshot) => {
       const d = doc.data() || {};
       return {
         id: doc.id,
@@ -190,7 +192,7 @@ export async function GET(request: Request) {
       };
     });
 
-    const bankRows: BankStatementRow[] = bankSnap.docs.map((doc: any) => {
+    const bankRows: BankStatementRow[] = bankSnap.docs.map((doc: QueryDocumentSnapshot) => {
       const d = doc.data() || {};
       return {
         id: doc.id,

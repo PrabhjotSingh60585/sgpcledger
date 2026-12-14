@@ -17,7 +17,9 @@ const eslintConfig = [
   {
     ignores: [
       '.next/**',
+      'Api_Realtime.com/**',
       'android/**',
+      'assets/**',
       'build/**',
       'coupi-pg/**',
       'coverage/**',

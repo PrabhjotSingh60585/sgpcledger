@@ -25,6 +25,7 @@ import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '
 import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 
 const defaultAttendancePdfSettings: PdfSettings = {

@@ -45,3 +45,15 @@ test('6. Report Designer Client: Dynamically calculates sample totals and format
   assert.equal(designerCode.includes('sampleTotals[col.id]'), true);
   assert.equal(designerCode.includes('col.type === \'currency\''), true);
 });
+
+test('7. PDF Font & Fee Amount Rendering: Prefers Raavi (full Latin + Gurmukhi), formats KPIs, and maps em-dashes', () => {
+  const gurmukhiFontsCode = fs.readFileSync(path.resolve('src/lib/pdf-gurmukhi-fonts.ts'), 'utf8');
+  const raaviIdx = gurmukhiFontsCode.indexOf("fontList['Raavi']");
+  const notoIdx = gurmukhiFontsCode.indexOf("fontList['NotoSansGurmukhi']");
+  assert.ok(raaviIdx !== -1 && notoIdx !== -1 && raaviIdx < notoIdx, 'Raavi must precede NotoSansGurmukhi so Latin text never disappears');
+
+  const reportBuilderCode = fs.readFileSync(path.resolve('src/lib/reporting/pdf-report-builder.ts'), 'utf8');
+  assert.equal(reportBuilderCode.includes('payloadContainsGurmukhi'), true);
+  assert.equal(reportBuilderCode.includes('kpiFontSize'), true);
+  assert.equal(reportBuilderCode.includes('[\\u2013\\u2014]'), true);
+});

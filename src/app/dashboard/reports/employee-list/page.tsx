@@ -10,6 +10,7 @@ import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { format } from 'date-fns';
 import { getExpiryLabel } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

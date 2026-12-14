@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import type { Bill, StoreReceiptRecord, BillSupportingDocument } from '@/lib/types';
 import { format } from 'date-fns';
 

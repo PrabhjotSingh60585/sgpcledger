@@ -106,12 +106,14 @@ export async function ensureGurmukhiPdfFonts(doc: jsPDF): Promise<boolean> {
 
 /**
  * Returns the best available Gurmukhi font family name registered in jsPDF.
+ * Prefer Raavi because it includes complete Latin ASCII (A-Z, a-z, Rs., punctuation)
+ * alongside Gurmukhi Unicode, whereas NotoSansGurmukhi-Static lacks Latin glyphs.
  */
 export function getGurmukhiFontName(doc: jsPDF): string {
   try {
     const fontList = doc.getFontList();
-    if (fontList && fontList['NotoSansGurmukhi']) return 'NotoSansGurmukhi';
     if (fontList && fontList['Raavi']) return 'Raavi';
+    if (fontList && fontList['NotoSansGurmukhi']) return 'NotoSansGurmukhi';
   } catch {}
   return 'Raavi';
 }

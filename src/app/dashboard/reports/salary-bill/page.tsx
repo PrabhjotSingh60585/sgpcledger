@@ -26,6 +26,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';

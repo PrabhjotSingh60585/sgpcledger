@@ -25,11 +25,11 @@ export function CapabilityOffCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base font-bold">{title}</CardTitle>
           <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-900">
-            Off by default
+            Disabled by admin
           </Badge>
         </div>
         <CardDescription className="text-xs">
-          This builder is a NextGen capability. Each one is off until an administrator turns it on.
+          This NextGen capability has been turned off by an institutional administrator.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">

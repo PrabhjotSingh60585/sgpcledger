@@ -85,8 +85,8 @@ export function FinancialControlCentreCard({ branchId }: { branchId?: string }) 
       } else {
         setData(json);
       }
-    } catch (err: any) {
-      setError(err?.message || 'Network error loading Financial Control Centre.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Network error loading Financial Control Centre.');
     } finally {
       setLoading(false);
     }

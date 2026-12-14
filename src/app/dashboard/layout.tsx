@@ -18,9 +18,10 @@ import { Header } from '@/components/layout/header';
 import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
-import { Calculator, Compass, Loader2, Minimize } from 'lucide-react';
+import { Calculator, Compass, Loader2, Mic, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 import { AppFloatingHelper } from '@/components/system/app-floating-helper';
+import { FloatingVoiceControl } from '@/components/system/floating-voice-control';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
@@ -53,8 +54,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [isHelperOpen, setIsHelperOpen] = useState(false);
+  const [activeFloatingTool, setActiveFloatingTool] = useState<'none' | 'calculator' | 'voice' | 'helper'>('none');
+  const isCalculatorOpen = activeFloatingTool === 'calculator';
+  const isVoiceOpen = activeFloatingTool === 'voice';
+  const isHelperOpen = activeFloatingTool === 'helper';
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
 
@@ -347,12 +350,17 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
   const handleCalcClick = () => {
     if (hasMoved.current) return;
-    setIsCalculatorOpen(prev => !prev);
+    setActiveFloatingTool(prev => (prev === 'calculator' ? 'none' : 'calculator'));
+  }
+
+  const handleVoiceClick = () => {
+    if (hasMoved.current) return;
+    setActiveFloatingTool(prev => (prev === 'voice' ? 'none' : 'voice'));
   }
 
   const handleHelperClick = () => {
     if (hasMoved.current) return;
-    setIsHelperOpen(prev => !prev);
+    setActiveFloatingTool(prev => (prev === 'helper' ? 'none' : 'helper'));
   }
 
   useEffect(() => {
@@ -520,8 +528,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                   Exit Full Screen
                 </Button>
               )}
-              <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
-              <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setIsHelperOpen(false)} position={position} />
+              <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
+              <FloatingVoiceControl isOpen={isVoiceOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
+              <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <div 
                 className={cn("no-print fixed z-40 hidden md:flex flex-col gap-3 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
                 style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
@@ -531,13 +540,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                       <Button 
                           variant="default" size="icon" className="h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-gradient-to-br from-indigo-700 to-indigo-900 text-amber-300 hover:text-white animate-in zoom-in duration-300"
                           onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleHelperClick}
-                          title="Offline App Knowledge Navigator (Zero AI)"
+                          title="Workspace Knowledge Navigator"
                       ><Compass className="h-6 w-6" /></Button>
 
                       <Button 
-                          variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
+                          variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isVoiceOpen ? "bg-rose-600" : "bg-blue-700 hover:bg-blue-600")}
+                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleVoiceClick}
+                          title="Voice Control (EN / PA / HI)"
+                      ><Mic className="h-6 w-6" /></Button>
+
+                      <Button 
+                          variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isCalculatorOpen ? "bg-amber-600" : "bg-slate-700")}
                           onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
-                          title="Calculator"
+                          title="Smart Calculator"
                       ><Calculator className="h-6 w-6" /></Button>
                     </>
                   )}

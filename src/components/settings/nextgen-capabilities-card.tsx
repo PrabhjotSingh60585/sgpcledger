@@ -29,12 +29,8 @@ const PHASE_LABELS: Record<number, string> = {
   6: 'Phase 6',
 };
 
-function allOff(): Record<string, boolean> {
-  const flags: Record<string, boolean> = {};
-  CAPABILITIES.forEach((capability) => {
-    flags[capability.id] = false;
-  });
-  return flags;
+function defaultCapabilities(): Record<string, boolean> {
+  return resolveCapabilityFlags(null);
 }
 
 function readErrorMessage(error: unknown): string {
@@ -47,7 +43,7 @@ export function NextGenCapabilitiesCard() {
   const { toast } = useToast();
   const { flags, loading, error } = useNextgenCapabilities();
 
-  const [draft, setDraft] = React.useState<Record<string, boolean>>(allOff);
+  const [draft, setDraft] = React.useState<Record<string, boolean>>(defaultCapabilities);
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
@@ -169,7 +165,7 @@ export function NextGenCapabilitiesCard() {
                 size="sm"
                 variant="outline"
                 disabled={saving}
-                onClick={() => setDraft(allOff())}
+                onClick={() => setDraft(Object.fromEntries(CAPABILITIES.map((c) => [c.id, false])))}
               >
                 Turn all off
               </Button>

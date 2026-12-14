@@ -35,6 +35,7 @@ import { Student } from '@/lib/types';
 import { generateQrDataUrl } from '@/lib/qr-code';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 

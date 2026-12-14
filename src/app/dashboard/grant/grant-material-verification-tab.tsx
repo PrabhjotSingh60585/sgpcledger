@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';

@@ -61,6 +61,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import Image from 'next/image';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import type { LeaveRequest, Employee } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';

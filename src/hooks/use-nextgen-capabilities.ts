@@ -17,9 +17,9 @@ export interface NextgenCapabilitiesState {
 /**
  * Read the institution-wide NextGen capability flags.
  *
- * The document is `capability_settings/nextgen` with a `flags` map. A missing
- * document, a missing key or a non-boolean value all resolve to false, so every
- * capability stays off until an administrator saves it as true.
+ * The document is `capability_settings/nextgen` with a `flags` map. In Stable
+ * 1.0, missing documents/keys resolve to `true` by default while explicit
+ * `false` entries disable capabilities as an administrator kill switch.
  */
 export function useNextgenCapabilities(): NextgenCapabilitiesState {
   const db = useFirestore();

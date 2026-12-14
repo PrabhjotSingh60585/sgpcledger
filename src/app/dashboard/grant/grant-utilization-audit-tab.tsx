@@ -12,6 +12,7 @@ import { Party, PurchasePermission, PurchaseOrder, Expense, GrantAllocation, App
 import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';

@@ -1103,6 +1103,7 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/user-manual', label: isPunjabi ? 'ਸੰਚਾਲਨ ਯੂਜ਼ਰ ਮੈਨੂਅਲ' : 'User Operations Manual', icon: BookOpen, color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800' },
         { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
+        { href: '/dashboard/ai-connect', label: isPunjabi ? 'ਏਆਈ ਕਨੈਕਟ ਸੈਂਟਰ' : 'AI Connect Centre', icon: Cpu, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-800' },
         { href: '/dashboard/voice', label: isPunjabi ? 'ਆਵਾਜ਼ ਕਮਾਂਡ' : 'Voice Commands', icon: Mic, color: 'bg-gradient-to-br from-indigo-400 via-blue-600 to-cyan-700' },
       ],
     },

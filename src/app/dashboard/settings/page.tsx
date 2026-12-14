@@ -951,7 +951,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-lg font-black tracking-tight">Institutional Feature Switches</h2>
               <p className="text-xs text-muted-foreground">
-                Turn the NextGen builders on or off for the institution. All switches start off.
+                Verified NextGen builders are enabled by default in Stable 1.0. Administrators can toggle emergency kill switches here.
               </p>
             </div>
           </div>

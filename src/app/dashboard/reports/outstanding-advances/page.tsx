@@ -13,6 +13,7 @@ import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { useSearchParams } from 'next/navigation';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Suspense } from 'react';

@@ -123,19 +123,20 @@ test('the registry names all fifteen capabilities with unique ids', () => {
   assert.ok(CAPABILITIES.every((item) => item.phase >= 2 && item.phase <= 6));
 });
 
-test('every capability is off by default and unknown keys are ignored', () => {
+test('every capability defaults to enabled in Stable 1.0 and explicit kill switches + unknown keys work safely', () => {
   const flags = resolveCapabilityFlags(null);
-  assert.equal(CAPABILITIES.every((item) => flags[item.id] === false), true);
-  assert.equal(resolveCapabilityFlags({ wf: 'yes', made_up: true }).made_up, undefined);
-  assert.equal(isCapabilityEnabled('wf', { wf: true }), true);
+  assert.equal(CAPABILITIES.every((item) => flags[item.id] === true), true);
+  assert.equal(resolveCapabilityFlags({ wf: 'yes', made_up: false }).made_up, undefined);
+  assert.equal(isCapabilityEnabled('wf', { wf: false }), false);
+  assert.equal(isCapabilityEnabled('wf', null), true);
   assert.equal(isCapabilityEnabled('nope', { nope: true }), false);
 });
 
-test('a capability stays off while its dependency is off', () => {
-  assert.equal(resolveCapabilityFlags({ nc: true }).nc, false, 'app builder needs the workflow builder');
+test('a capability stays off when its dependency is explicitly disabled', () => {
+  assert.equal(resolveCapabilityFlags({ wf: false }).nc, false, 'app builder stays off when workflow builder is disabled');
   assert.equal(resolveCapabilityFlags({ wf: true, nc: true }).nc, true);
+  assert.equal(resolveCapabilityFlags({ nc: false }).market, false, 'market stays off when app builder is disabled');
   assert.equal(resolveCapabilityFlags({ nc: true, wf: true, market: true }).market, true);
-  assert.equal(resolveCapabilityFlags({ market: true, wf: true }).market, false, 'market also needs the app builder');
 });
 
 test('capability lookup does not invent capabilities', () => {

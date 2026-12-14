@@ -3,6 +3,7 @@
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { format } from 'date-fns';
 
 export interface AuditReportData {

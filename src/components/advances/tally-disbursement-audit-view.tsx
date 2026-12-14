@@ -36,6 +36,7 @@ import {
 } from '@/lib/tally-advance-service';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 
 interface TallyDisbursementAuditViewProps {

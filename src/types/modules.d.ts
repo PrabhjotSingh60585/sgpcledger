@@ -1,5 +1,4 @@
 declare module 'lucide-react';
-declare module 'openai';
 declare module 'tesseract.js';
 
 declare module 'date-fns' {

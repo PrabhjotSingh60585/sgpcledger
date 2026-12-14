@@ -11,7 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calculator, X } from 'lucide-react';
+import { Calculator, Copy, ArrowDownToLine, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -31,7 +31,13 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   currency: 'INR',
 });
 
-function BasicCalculator({ isOpen }: { isOpen: boolean }) {
+function BasicCalculator({
+  isOpen,
+  lastTargetInputRef,
+}: {
+  isOpen: boolean;
+  lastTargetInputRef: React.MutableRefObject<HTMLInputElement | HTMLTextAreaElement | null>;
+}) {
   const { toast } = useToast();
   const [expression, setExpression] = React.useState('');
   const [history, setHistory] = React.useState<string[]>([]);
@@ -286,6 +292,92 @@ function BasicCalculator({ isOpen }: { isOpen: boolean }) {
       <div className="rounded-2xl bg-muted p-4 text-right text-3xl font-mono break-all h-20 flex items-center justify-end shadow-inner ring-1 ring-black/5">
         {expression || '0'}
       </div>
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="h-7 px-2 text-[10px] font-bold rounded-lg border border-slate-200 hover:bg-muted"
+            onClick={() => {
+              const v = parseFloat(expression || '0');
+              if (Number.isFinite(v) && v >= 0) setExpression(String(Number(Math.sqrt(v).toFixed(6))));
+              else setExpression('Error');
+            }}
+            title="Square root"
+          >
+            √x
+          </button>
+          <button
+            type="button"
+            className="h-7 px-2 text-[10px] font-bold rounded-lg border border-slate-200 hover:bg-muted"
+            onClick={() => {
+              const v = parseFloat(expression || '0');
+              if (Number.isFinite(v)) setExpression(String(Number((v * v).toFixed(6))));
+            }}
+            title="Square"
+          >
+            x²
+          </button>
+          <button
+            type="button"
+            className="h-7 px-2 text-[10px] font-bold rounded-lg border border-slate-200 hover:bg-muted"
+            onClick={() => {
+              const v = parseFloat(expression || '0');
+              if (Number.isFinite(v) && v !== 0) setExpression(String(Number((1 / v).toFixed(6))));
+              else setExpression('Error');
+            }}
+            title="Reciprocal"
+          >
+            1/x
+          </button>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-[10px] gap-1"
+            onClick={async () => {
+              const val = expression || '0';
+              try {
+                await navigator.clipboard.writeText(val);
+                toast({ title: 'Copied', description: `${val} copied to clipboard.` });
+              } catch {}
+            }}
+          >
+            <Copy className="h-3 w-3" />
+            Copy
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 px-2 text-[10px] gap-1"
+            onClick={() => {
+              const target = lastTargetInputRef.current;
+              const val = expression || '0';
+              if (!target || !document.contains(target) || target.disabled || target.readOnly) {
+                toast({
+                  title: 'Select a form field first',
+                  description: 'Click an editable input box, then press Insert.',
+                });
+                return;
+              }
+              const proto = target instanceof HTMLTextAreaElement
+                ? window.HTMLTextAreaElement.prototype
+                : window.HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+              if (setter) setter.call(target, val);
+              else target.value = val;
+              target.dispatchEvent(new Event('input', { bubbles: true }));
+              target.dispatchEvent(new Event('change', { bubbles: true }));
+              toast({ title: 'Inserted into field', description: `Value ${val} inserted.` });
+            }}
+          >
+            <ArrowDownToLine className="h-3 w-3" />
+            Insert
+          </Button>
+        </div>
+      </div>
       <div className="grid grid-cols-5 gap-2">
         <button className="h-10 text-[9px] font-black rounded-xl border border-slate-200 hover:bg-muted" onClick={handleCheck}>CHECK</button>
         <button className="h-10 text-[9px] font-black rounded-xl border border-slate-200 hover:bg-muted" onClick={handleGrandTotalRecall}>GT</button>
@@ -481,9 +573,25 @@ function EpfEsiCalculator() {
 
 export function FloatingCalculator({ isOpen, onClose, position }: { isOpen: boolean; onClose: () => void; position: { x: number; y: number }; }) {
   const calculatorRef = React.useRef<HTMLDivElement>(null);
+  const lastTargetInputRef = React.useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
   const BUTTON_SIZE = 56;
   const SPACING = 8;
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (calculatorRef.current && calculatorRef.current.contains(target)) return;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        if (!target.disabled && !target.readOnly) {
+          lastTargetInputRef.current = target;
+        }
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
 
   React.useEffect(() => {
     if (!isOpen) { setStyle({ opacity: 0 }); return; };
@@ -534,7 +642,7 @@ export function FloatingCalculator({ isOpen, onClose, position }: { isOpen: bool
                     <TabsTrigger value="epf-esi" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Fund</TabsTrigger>
                 </TabsList>
             </div>
-          <TabsContent value="basic" className='m-0 focus-visible:ring-0'><BasicCalculator isOpen={isOpen}/></TabsContent>
+          <TabsContent value="basic" className='m-0 focus-visible:ring-0'><BasicCalculator isOpen={isOpen} lastTargetInputRef={lastTargetInputRef}/></TabsContent>
           <TabsContent value="gst" className='m-0 focus-visible:ring-0'><GstCalculator /></TabsContent>
           <TabsContent value="tds" className='m-0 focus-visible:ring-0'><TdsCalculator /></TabsContent>
            <TabsContent value="fine" className='m-0 focus-visible:ring-0'><FineCalculator /></TabsContent>

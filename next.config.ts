@@ -130,7 +130,7 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   images: {
     remotePatterns: [
@@ -155,9 +155,14 @@ const nextConfig: NextConfig = {
     ],
   },
   webpack: (config, { isServer }) => {
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      '@aws-sdk/client-s3': false,
+    };
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
+        '@aws-sdk/client-s3': false,
         fs: false,
         path: false,
         os: false,

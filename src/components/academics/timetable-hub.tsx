@@ -41,6 +41,7 @@ import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject, Teac
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
+import '@/lib/pdf/autotable-compat';
 import { AcademicAppearanceStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { TeacherAvailabilityView } from './teacher-availability-view';

@@ -13,6 +13,7 @@
 
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { PurchaseOrder } from './types';
 import { formatSecurityKey } from './purchase-security-key';

@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { generateQrDataUrl } from '@/lib/qr-code';
@@ -25,6 +26,7 @@ import {
 function sanitizePdfText(value: unknown, allowGurmukhi: boolean): string {
   const str = String(value ?? '')
     .replace(/₹/g, 'Rs. ')
+    .replace(/[\u2013\u2014]/g, '-')
     .replace(/[`'’]/g, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '');
@@ -144,7 +146,19 @@ async function renderPdfReport(
   });
 
   const selectedFont = custom?.fontFamily;
-  const hasGurmukhi = (!selectedFont || selectedFont === 'gurmukhi') && await ensureGurmukhiPdfFonts(doc);
+  const GURMUKHI_RE = /[\u0A00-\u0A7F]/;
+  const payloadContainsGurmukhi =
+    GURMUKHI_RE.test(String(metadata.title || '')) ||
+    GURMUKHI_RE.test(String(metadata.subtitle || '')) ||
+    GURMUKHI_RE.test(String(custom?.schoolName || metadata.branchName || '')) ||
+    tableData.columns.some((c) => GURMUKHI_RE.test(String(c.header || ''))) ||
+    tableData.rows.some((row) =>
+      Array.isArray(row)
+        ? row.some((cell) => GURMUKHI_RE.test(String(cell ?? '')))
+        : Object.values(row).some((cell) => GURMUKHI_RE.test(String(cell ?? '')))
+    );
+  const needsGurmukhiFont = selectedFont === 'gurmukhi' || (!selectedFont && payloadContainsGurmukhi);
+  const hasGurmukhi = needsGurmukhiFont && await ensureGurmukhiPdfFonts(doc);
   const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : selectedFont === 'gurmukhi' ? 'helvetica' : selectedFont || 'helvetica';
   const safePdfText = (value: unknown, allowGurmukhi = hasGurmukhi) => sanitizePdfText(value, allowGurmukhi);
 
@@ -355,13 +369,21 @@ async function renderPdfReport(
         doc.setTextColor(100, 116, 139);
         doc.text(doc.splitTextToSize(safePdfText(kpi.label).toUpperCase(), Math.max(10, cardWidth - 12)).slice(0, 1), cardX + 6, currentY + 13);
 
-        doc.setFontSize(10.5);
+        const kpiDisplay = safePdfText(
+          kpi.rawNumber !== undefined && typeof kpi.rawNumber === 'number'
+            ? formatReportCurrency(kpi.rawNumber, true)
+            : String(kpi.value).replace(/₹/g, 'Rs.')
+        );
+        const maxKpiWidth = Math.max(10, cardWidth - 12);
+        let kpiFontSize = 10.5;
+        doc.setFontSize(kpiFontSize);
+        while (kpiFontSize > 6.5 && doc.getTextWidth(kpiDisplay) > maxKpiWidth) {
+          kpiFontSize -= 0.5;
+          doc.setFontSize(kpiFontSize);
+        }
         const colorTuple = REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
         doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
-        const kpiDisplay = kpi.rawNumber !== undefined && typeof kpi.rawNumber === 'number'
-          ? formatReportCurrency(kpi.rawNumber, true)
-          : String(kpi.value).replace(/₹/g, 'Rs.');
-        doc.text(doc.splitTextToSize(safePdfText(kpiDisplay), Math.max(10, cardWidth - 12)).slice(0, 1), cardX + 6, currentY + 28);
+        doc.text(doc.splitTextToSize(kpiDisplay, maxKpiWidth).slice(0, 1), cardX + 6, currentY + 28);
       });
 
       currentY += cardHeight + 16;
@@ -393,8 +415,8 @@ async function renderPdfReport(
   // Normalize configured width weights to the printable page width so wide reports do not clip columns.
   const columnWidthWeights = tableData.columns.map((col) => {
     const isCurrency = col.type === 'currency';
-    const minWeight = isCurrency ? 22 : 8;
-    return Number(col.width) > 0 ? Number(col.width) : Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length);
+    const minWeight = isCurrency ? 22 : 11;
+    return Number(col.width) > 0 ? Number(col.width) : Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length + 4);
   });
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
 

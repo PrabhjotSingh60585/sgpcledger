@@ -66,38 +66,7 @@ console.log(`[Vercel Build] ✓ Cleaned ${deletedTempCount} temporary/stale file
 const envFromLocal = parseEnv(path.resolve(process.cwd(), '.env.local'));
 const envFromDot = parseEnv(path.resolve(process.cwd(), '.env'));
 
-// Check service account json fallback for Firebase Admin
-let saFallback = {};
-try {
-  const saPath = path.resolve(process.cwd(), 'studio-2642813347-1f8c4-firebase-adminsdk-fbsvc-c0a3465cd5.json');
-  if (fs.existsSync(saPath)) {
-    const sa = JSON.parse(fs.readFileSync(saPath, 'utf8'));
-    if (sa.client_email && sa.private_key) {
-      saFallback.FIREBASE_PROJECT_ID = sa.project_id || 'studio-2642813347-1f8c4';
-      saFallback.FIREBASE_CLIENT_EMAIL = sa.client_email;
-      saFallback.FIREBASE_PRIVATE_KEY = sa.private_key;
-    }
-  }
-} catch (_) {}
-
-// Check SMTP config fallback
-let smtpFallback = {};
-try {
-  const smtpPath = path.resolve(process.cwd(), 'src/lib/smtp-config.json');
-  if (fs.existsSync(smtpPath)) {
-    const smtp = JSON.parse(fs.readFileSync(smtpPath, 'utf8'));
-    if (smtp.user) {
-      smtpFallback.GMAIL_USER = smtp.user;
-      smtpFallback.SMTP_USER = smtp.user;
-      smtpFallback.GMAIL_APP_PASSWORD = smtp.pass;
-      smtpFallback.SMTP_PASS = smtp.pass;
-      smtpFallback.SMTP_HOST = smtp.host || 'smtp.gmail.com';
-      smtpFallback.SMTP_PORT = String(smtp.port || 587);
-      smtpFallback.SGPC_NOREPLY_EMAIL = smtp.fromEmail || smtp.user;
-      smtpFallback.SGPC_FROM_NAME = smtp.fromName || 'SGPC LEDGER';
-    }
-  }
-} catch (_) {}
+// Require explicit environment variables (or local .env files outside CI); do not load hardcoded credential JSON files.
 
 // Ensure NODE_OPTIONS leaves headroom for container OS (8GB limit) without triggering cgroup OOM SIGKILL
 let rawNodeOptions = (process.env.NODE_OPTIONS || '')
@@ -106,8 +75,6 @@ let rawNodeOptions = (process.env.NODE_OPTIONS || '')
 const nodeOptions = `${rawNodeOptions} --max-old-space-size=6144`.trim();
 
 const env = {
-  ...saFallback,
-  ...smtpFallback,
   ...envFromDot,
   ...envFromLocal,
   ...process.env,

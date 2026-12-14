@@ -43,6 +43,7 @@ import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import '@/lib/pdf/autotable-compat';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AttachBillAndDocumentsDialog } from '@/components/expenses/attach-bill-and-documents-dialog';
 import { useFirestore } from '@/firebase/provider';

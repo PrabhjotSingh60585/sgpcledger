@@ -282,4 +282,23 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.ok(uiSrc.includes('ERP Function Registry') && uiSrc.includes('Security'), '14.11: AI Connect Centre page must include registry and security tabs');
 }
 
+// ---------------------------------------------------------------------------
+// 15. Stable 1.0 Final Stabilization (Slide Recovery, Default NextGen, Floating Toolbar)
+// ---------------------------------------------------------------------------
+{
+  const slideErrorPath = path.resolve(process.cwd(), 'src/app/dashboard/error.tsx');
+  assert.ok(fs.existsSync(slideErrorPath), '15.1: src/app/dashboard/error.tsx must exist for slide-level recovery');
+  const slideErrorSrc = fs.readFileSync(slideErrorPath, 'utf8');
+  assert.ok(slideErrorSrc.includes('Retry Slide') && slideErrorSrc.includes('reset()'), '15.2: dashboard error boundary must provide Retry Slide');
+
+  const layoutSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/layout.tsx'), 'utf8');
+  assert.ok(layoutSrc.includes('activeFloatingTool') && layoutSrc.includes('<FloatingVoiceControl'), '15.3: dashboard layout must unify FloatingVoiceControl and FloatingCalculator without overlap');
+
+  const calcSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/calculator/floating-calculator.tsx'), 'utf8');
+  assert.ok(calcSrc.includes('lastTargetInputRef') && calcSrc.includes('Insert'), '15.4: FloatingCalculator must support inserting results into active form fields');
+
+  const sidebarSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/sidebar.tsx'), 'utf8');
+  assert.ok(sidebarSrc.includes("'/dashboard/ai-connect'"), '15.5: sidebar must link to /dashboard/ai-connect');
+}
+
 console.log('ALL DESKTOP 6.0 STABILIZATION TESTS PASSED.');
