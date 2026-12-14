@@ -7,11 +7,10 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -21,10 +20,8 @@ import {
 } from '@/components/ui/select';
 import {
   Building2,
-  ExternalLink,
   BookOpen,
   Calendar,
-  History,
   FileCheck2,
   BarChart3,
   Layers,
@@ -32,10 +29,7 @@ import {
   ShieldCheck,
   TrendingUp,
   FileSpreadsheet,
-  Wifi,
-  Wallet,
   Scale,
-  RefreshCw,
   Search,
   Landmark,
   Coins,
@@ -43,13 +37,7 @@ import {
   LayoutGrid,
   Plus,
   ArrowUpRight,
-  ArrowDownRight,
-  Filter,
-  CreditCard,
   FileText,
-  AlertTriangle,
-  Receipt,
-  Sparkles,
   Mail,
   Cpu,
   Lock,
@@ -58,7 +46,7 @@ import {
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getBranchDisplayName } from '@/lib/branch-display';
-import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
@@ -72,14 +60,12 @@ import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-di
 import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components/fees/coupi-bank-accounts-manager';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
-import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { PeriodClosingTab } from '@/components/accounting/period-closing-tab';
-import { useFinancialYear } from '@/context/financial-year-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,7 +134,7 @@ export default function AccountsHubPage() {
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
-  const [erpDataVisible, setErpDataVisible] = useState(true);
+  const [erpDataVisible] = useState(true);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
@@ -383,7 +369,6 @@ export default function AccountsHubPage() {
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
 
   // Tally & BRS Subtab state
-  const [reconciliationSubtab, setReconciliationSubtab] = useState<'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
   const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
@@ -628,75 +613,6 @@ export default function AccountsHubPage() {
   }, [accounts, accountCategoryFilter, accountSearchQuery]);
 
   // Core Accounting Workflows (Important Functions at a Glance)
-  const coreWorkflows = [
-    {
-      id: 'financial_centre_action',
-      title: 'Accounting Module & Financial Centre',
-      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)',
-      description: 'Master double-entry ERP accounting engine: Chart of Accounts, Cash/Bank, Journals, General Ledger, Trial Balance, P&L, Balance Sheet, Budget Control and Fixed Assets.',
-      actionLabel: 'Open 12-Slide Accounting Module',
-      icon: Layers,
-      accent: 'indigo',
-      badge: '12 Active Slides',
-      tabTarget: 'financial_centre' as AccountsActiveTab,
-    },
-    {
-      id: 'bank_desk',
-      title: 'Bank & Fee Collection Accounts',
-      punjabi: 'ਬੈਂਕ ਅਤੇ ਫੀਸ ਖਾਤੇ',
-      description: 'Configure operational bank accounts, upload statements to auto-fetch account & IFSC details, and set up UPI ID for zero-fee fee collection.',
-      actionLabel: 'Open Bank Desk',
-      icon: Landmark,
-      accent: 'emerald',
-      badge: `${bankAndCashStats.bankCount} Active Banks`,
-      tabTarget: 'bank_accounts' as AccountsActiveTab,
-    },
-    {
-      id: 'day_book_action',
-      title: 'Day Book & Cash Book',
-      punjabi: 'ਰੋਜ਼ਨਾਮਚਾ ਅਤੇ ਰੋਕੜ ਵਹੀ',
-      description: 'Daily cash and bank receipts, vendor payments, contra fund transfers, date-to-date filtering, and official Day Book PDF export.',
-      actionLabel: 'Open Day Book',
-      icon: Calendar,
-      accent: 'amber',
-      badge: `${bankAndCashStats.totalDayBookCount} Vouchers`,
-      tabTarget: 'day_book' as AccountsActiveTab,
-    },
-    {
-      id: 'journal_vouchers_action',
-      title: 'Double-Entry Journal Vouchers',
-      punjabi: 'ਜਰਨਲ ਵਾਊਚਰ ਰਜਿਸਟਰ',
-      description: 'Create verified double-entry debit/credit vouchers with automatic balancing, multi-line narration, and printable voucher slips.',
-      actionLabel: 'New Voucher / Registry',
-      icon: FileCheck2,
-      accent: 'blue',
-      badge: `${vouchers.length + serverJournals.length} Posted`,
-      tabTarget: 'vouchers' as AccountsActiveTab,
-    },
-    {
-      id: 'brs_action',
-      title: 'Bank Reconciliation (BRS) & Cheques',
-      punjabi: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਮਿਲਾਨ ਅਤੇ ਚੈੱਕ',
-      description: 'Reconcile bank statements against Tally ledger transactions, track unpresented and cleared cheques, and verify balances.',
-      actionLabel: 'Open BRS & Cheques',
-      icon: Scale,
-      accent: 'cyan',
-      badge: 'Statement → Ledger',
-      tabTarget: 'tally_reconciliation' as AccountsActiveTab,
-    },
-    {
-      id: 'reports_action',
-      title: 'Statutory Financial Reports',
-      punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਅਤੇ ਲੇਖਾ',
-      description: 'Official Trial Balance, Profit & Loss, Balance Sheet, and General Ledger drill-down statements formatted to match Tally format.',
-      actionLabel: 'View Reports & Audit',
-      icon: BarChart3,
-      accent: 'purple',
-      badge: health.balanced ? 'Audit Balanced 🟢' : 'Audit Check ⚖️',
-      tabTarget: 'reports_audit' as AccountsActiveTab,
-    },
-  ];
-
   // Daily Operations & Statutory Reports (Primary Top Tabs)
   // Streamlined Top Navigation Tabs (clean, organized, easy to remember like Fee Hub)
   const dailyNavTabs: {
@@ -927,7 +843,7 @@ export default function AccountsHubPage() {
                         <thead className="sticky top-0 bg-slate-100"><tr><th className="p-3 text-left">Date</th><th className="p-3 text-left">Voucher</th><th className="p-3 text-left">Particulars</th><th className="p-3 text-right">Amount</th><th className="p-3 text-left">Batch</th></tr></thead>
                         <tbody className="divide-y">
                           {tallyRows.map(entry => <tr key={entry.id}><td className="p-3">{entry.date}</td><td className="p-3 font-mono">{entry.voucherNumber}</td><td className="p-3">{entry.particulars}</td><td className="p-3 text-right">{inr(Number(entry.amount) || 0)}</td><td className="p-3">{entry.sourceId}</td></tr>)}
-                          {!tallyRows.length && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No active Tally-imported rows are available in this browser's local accounting store.</td></tr>}
+                          {!tallyRows.length && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No active Tally-imported rows are available in this browser&apos;s local accounting store.</td></tr>}
                         </tbody>
                       </table>
                     </div>
@@ -1566,7 +1482,11 @@ export default function AccountsHubPage() {
                         <td className="p-3 font-mono text-slate-600">{v.date}</td>
                         <td className="p-3 font-mono font-bold text-slate-900 flex items-center gap-1.5">
                           {v.voucherNumber}
-                          {v.isLocked && <Lock className="h-3 w-3 text-amber-600" title="Locked" />}
+                          {v.isLocked && (
+                            <span title="Locked" aria-label="Locked">
+                              <Lock className="h-3 w-3 text-amber-600" />
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 font-medium text-slate-800 truncate max-w-sm">{v.narration}</td>
                         <td className="p-3">

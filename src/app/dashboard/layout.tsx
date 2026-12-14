@@ -22,11 +22,10 @@ import { Calculator, Compass, Loader2, Mic, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 import { AppFloatingHelper } from '@/components/system/app-floating-helper';
 import { FloatingVoiceControl } from '@/components/system/floating-voice-control';
+import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
-import { MobileNavDock } from '@/components/layout/mobile-nav-dock';
-import { MobileQuickActionBar } from '@/components/layout/mobile-quick-actions';
 import { cn } from '@/lib/utils';
 import { prefetchCoreRoutes } from '@/lib/cache-boost';
 import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
@@ -277,7 +276,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     prefetchCoreRoutes(router);
   }, [router]);
 
-  const [position, setPosition] = React.useState({ x: 24, y: 24 }); 
+  const [position, setPosition] = React.useState({ x: 24, y: 24 });
+  const [isMobileLauncher, setIsMobileLauncher] = React.useState(false);
+  const { flags: nextgenFlags } = useNextgenCapabilities();
   const [isDragging, setIsDragging] = React.useState(false);
   const dragInfo = React.useRef({ startX: 0, startY: 0, initialX: position.x, initialY: position.y });
   const hasMoved = React.useRef(false);
@@ -289,17 +290,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     dragInfo.current = {
       startX: e.clientX,
       startY: e.clientY,
-      initialX: position.x,
-      initialY: position.y,
-    };
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLButtonElement>) => {
-    setIsDragging(true);
-    hasMoved.current = false;
-    dragInfo.current = {
-      startX: e.touches[0].clientX,
-      startY: e.touches[0].clientY,
       initialX: position.x,
       initialY: position.y,
     };
@@ -321,31 +311,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     setPosition({ x: newX, y: newY });
   }, [isDragging]);
 
-  const handleTouchMove = useCallback((e: TouchEvent) => {
-    if (!isDragging) return;
-     if (!hasMoved.current) {
-        const dx = e.touches[0].clientX - dragInfo.current.startX;
-        const dy = e.touches[0].clientY - dragInfo.current.startY;
-        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-            hasMoved.current = true;
-        }
-    }
-    const dx = e.touches[0].clientX - dragInfo.current.startX;
-    const dy = e.touches[0].clientY - dragInfo.current.startY;
-    const newX = dragInfo.current.initialX - dx;
-    const newY = dragInfo.current.initialY - dy;
-    setPosition({ x: newX, y: newY });
-  }, [isDragging]);
-
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
-  }, []);
-  
-  const handleTouchEnd = useCallback(() => {
-    setIsDragging(false);
-    setTimeout(() => {
-        hasMoved.current = false;
-    }, 50);
   }, []);
 
   const handleCalcClick = () => {
@@ -362,6 +329,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (hasMoved.current) return;
     setActiveFloatingTool(prev => (prev === 'helper' ? 'none' : 'helper'));
   }
+
+  // Phones place the voice button beside the quick-action button, above the bottom dock.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileLauncher(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     const classList = document.body.classList;
@@ -532,29 +509,33 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               <FloatingVoiceControl isOpen={isVoiceOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <div 
-                className={cn("no-print fixed z-40 hidden md:flex flex-col gap-3 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
-                style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
+                className={cn("no-print fixed z-40 flex flex-col gap-3 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
+                style={isMobileLauncher ? { bottom: 84, right: 84 } : { bottom: `${position.y}px`, right: `${position.x}px` }}
               >
                   {!isSuperAdmin && (
                     <>
                       <Button 
-                          variant="default" size="icon" className="h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-gradient-to-br from-indigo-700 to-indigo-900 text-amber-300 hover:text-white animate-in zoom-in duration-300"
-                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleHelperClick}
+                          variant="default" size="icon" className="hidden md:inline-flex h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-gradient-to-br from-indigo-700 to-indigo-900 text-amber-300 hover:text-white animate-in zoom-in duration-300"
+                          onMouseDown={handleMouseDown} onClick={handleHelperClick}
                           title="Workspace Knowledge Navigator"
                       ><Compass className="h-6 w-6" /></Button>
 
                       <Button 
-                          variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isVoiceOpen ? "bg-rose-600" : "bg-blue-700 hover:bg-blue-600")}
-                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleVoiceClick}
-                          title="Voice Control (EN / PA / HI)"
-                      ><Mic className="h-6 w-6" /></Button>
-
-                      <Button 
-                          variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isCalculatorOpen ? "bg-amber-600" : "bg-slate-700")}
-                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
+                          variant="default" size="icon" className={cn("hidden md:inline-flex h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isCalculatorOpen ? "bg-amber-600" : "bg-slate-700")}
+                          onMouseDown={handleMouseDown} onClick={handleCalcClick}
                           title="Smart Calculator"
                       ><Calculator className="h-6 w-6" /></Button>
                     </>
+                  )}
+
+                  {/* Voice is available to every authorised role and on phones. */}
+                  {nextgenFlags.voice !== false && (
+                    <Button 
+                        variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto border-4 border-white text-white animate-in zoom-in duration-300", isVoiceOpen ? "bg-rose-600" : "bg-blue-700 hover:bg-blue-600", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
+                        onMouseDown={isMobileLauncher ? undefined : handleMouseDown} onClick={handleVoiceClick}
+                        title="Voice Control (EN / PA / HI)"
+                        aria-label="Voice Control"
+                    ><Mic className="h-6 w-6" /></Button>
                   )}
               </div>
             </ClientOnly>

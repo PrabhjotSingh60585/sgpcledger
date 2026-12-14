@@ -244,13 +244,24 @@ export function VoiceClient() {
               <>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                   <div className="text-xs font-bold text-emerald-900">{result.label}</div>
-                  <div className="font-mono text-[11px] text-emerald-800">{result.route}</div>
+                  <div className="font-mono text-[11px] text-emerald-800">{result.href || result.route}</div>
+                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                    {result.action === 'export'
+                      ? 'Export the open screen'
+                      : result.action === 'read-aloud'
+                        ? 'Read aloud'
+                        : result.action === 'language'
+                          ? 'Switch interface language'
+                          : result.action === 'multi'
+                            ? `${result.steps.length} steps prepared`
+                            : 'Open screen'}
+                  </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   Heard: &ldquo;{result.transcript}&rdquo; · matched &ldquo;{result.matchedKeyword}&rdquo;
                 </p>
                 <Button asChild size="sm">
-                  <Link href={result.route || '/dashboard'}>
+                  <Link href={result.href || result.route || '/dashboard'}>
                     <ArrowRight className="mr-1.5 h-3.5 w-3.5" /> Open screen
                   </Link>
                 </Button>

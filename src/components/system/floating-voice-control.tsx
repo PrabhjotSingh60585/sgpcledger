@@ -1,8 +1,21 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
-import { Mic, Square, X, ArrowRight, ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Ear,
+  Globe2,
+  Mic,
+  ShieldCheck,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +28,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/context/language-context';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
+import { exportScreenToPdf } from '@/lib/nextgen/voice-export';
 import {
   VOICE_LANGUAGES,
   parseVoiceCommand,
@@ -24,8 +39,13 @@ import {
   type VoiceParseResult,
 } from '@/lib/nextgen/voice-intents';
 
+interface SpeechResultAlternative {
+  transcript: string;
+}
+
 interface SpeechResultEvent {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  resultIndex: number;
+  results: ArrayLike<ArrayLike<SpeechResultAlternative> & { isFinal?: boolean }>;
 }
 
 interface SpeechErrorEvent {
@@ -55,6 +75,34 @@ function getSpeechConstructor(): SpeechRecognitionConstructor | null {
   return scoped.SpeechRecognition || scoped.webkitSpeechRecognition || null;
 }
 
+const WAKE_WORD = /\b(?:hey|hay)\s+ledger\b/i;
+const PREFS_KEY = 'sgpc_voice_prefs_v2';
+
+interface VoicePrefs {
+  language: VoiceLanguage;
+  wakeWord: boolean;
+  speakReplies: boolean;
+  minimized: boolean;
+}
+
+function readPrefs(): VoicePrefs {
+  const fallback: VoicePrefs = { language: 'en', wakeWord: false, speakReplies: true, minimized: false };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<VoicePrefs>;
+    return {
+      language: parsed.language === 'hi' || parsed.language === 'pa' ? parsed.language : 'en',
+      wakeWord: parsed.wakeWord === true,
+      speakReplies: parsed.speakReplies !== false,
+      minimized: parsed.minimized === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export function FloatingVoiceControl({
   isOpen,
   onClose,
@@ -65,51 +113,96 @@ export function FloatingVoiceControl({
   position: { x: number; y: number };
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { toast } = useToast();
+  const { setLanguage } = useLanguage();
   const { flags } = useNextgenCapabilities();
   const cardRef = React.useRef<HTMLDivElement>(null);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
+  const wakeRef = React.useRef<SpeechRecognitionLike | null>(null);
+  const wakeRestartRef = React.useRef(true);
 
-  const [language, setLanguage] = React.useState<VoiceLanguage>('en');
+  const [prefs, setPrefs] = React.useState<VoicePrefs>({ language: 'en', wakeWord: false, speakReplies: true, minimized: false });
   const [listening, setListening] = React.useState(false);
+  const [pushToTalk, setPushToTalk] = React.useState(false);
   const [transcript, setTranscript] = React.useState('');
+  const [interim, setInterim] = React.useState('');
   const [parsed, setParsed] = React.useState<VoiceParseResult | null>(null);
   const [micError, setMicError] = React.useState<string | null>(null);
+  const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 });
   const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
 
+  const { language, wakeWord, speakReplies, minimized } = prefs;
+
+  const updatePrefs = React.useCallback((change: Partial<VoicePrefs>) => {
+    setPrefs((previous) => {
+      const next = { ...previous, ...change };
+      try {
+        window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      } catch {
+        /* Storage may be blocked; the session still works. */
+      }
+      return next;
+    });
+  }, []);
+
   const activeSpeechCode = React.useMemo(
-    () => VOICE_LANGUAGES.find((l) => l.id === language)?.speechCode || 'en-IN',
+    () => VOICE_LANGUAGES.find((item) => item.id === language)?.speechCode || 'en-IN',
     [language]
   );
+
+  React.useEffect(() => {
+    setPrefs(readPrefs());
+  }, []);
 
   React.useLayoutEffect(() => {
     if (!isOpen) return;
     const timer = setTimeout(() => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const w = cardRef.current?.offsetWidth || 380;
-      const h = cardRef.current?.offsetHeight || 360;
-      let left = vw - position.x - w - 84;
-      let top = vh - position.y - h;
-      if (left < 16) left = 16;
-      if (top < 16) top = 16;
-      if (left + w > vw - 16) left = Math.max(16, vw - w - 16);
-      if (top + h > vh - 16) top = Math.max(16, vh - h - 16);
+      const w = cardRef.current?.offsetWidth || 390;
+      const h = cardRef.current?.offsetHeight || 380;
+      let left = vw - position.x - w - 84 + dragOffset.x;
+      let top = vh - position.y - h + dragOffset.y;
+      left = Math.max(12, Math.min(left, vw - w - 12));
+      top = Math.max(12, Math.min(top, vh - h - 12));
       setStyle({ top: `${top}px`, left: `${left}px`, opacity: 1 });
     }, 0);
     return () => clearTimeout(timer);
-  }, [isOpen, position.x, position.y]);
+  }, [isOpen, position.x, position.y, dragOffset.x, dragOffset.y, minimized]);
+
+  const speak = React.useCallback(
+    (text: string) => {
+      if (!speakReplies || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (!text.trim()) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = activeSpeechCode;
+        utterance.rate = 1;
+        const match = window.speechSynthesis
+          .getVoices()
+          .find((voice) => voice.lang?.toLowerCase().startsWith(activeSpeechCode.slice(0, 2).toLowerCase()));
+        if (match) utterance.voice = match;
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        /* Speech output is optional. */
+      }
+    },
+    [activeSpeechCode, speakReplies]
+  );
 
   React.useEffect(() => {
-    if (!isOpen && recognitionRef.current) {
+    return () => {
       try {
-        recognitionRef.current.stop();
-      } catch {}
-      setListening(false);
-    }
-  }, [isOpen]);
+        window.speechSynthesis?.cancel();
+      } catch {
+        /* Nothing to stop. */
+      }
+    };
+  }, []);
 
-  const evaluateTranscript = React.useCallback(
+  const evaluate = React.useCallback(
     (text: string) => {
       setTranscript(text);
       const trimmed = text.trim();
@@ -117,112 +210,296 @@ export function FloatingVoiceControl({
         setParsed(null);
         return;
       }
-      setParsed(parseVoiceCommand(trimmed, language));
+      const result = parseVoiceCommand(trimmed, language, { pathname, moduleLabel: null });
+      setParsed(result);
+      if (result.status === 'ready' && result.spokenReply) speak(result.spokenReply);
     },
-    [language]
+    [language, pathname, speak]
   );
 
-  const toggleListening = () => {
-    setMicError(null);
-    if (listening && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
-      setListening(false);
-      return;
-    }
-
-    const SpeechCtor = getSpeechConstructor();
-    if (!SpeechCtor) {
-      setMicError('Browser speech recognition is unavailable here. Type a command below instead.');
-      return;
-    }
-
+  const stopListening = React.useCallback((finalText?: string) => {
     try {
-      const recognition = new SpeechCtor();
-      recognition.lang = activeSpeechCode;
-      recognition.interimResults = false;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
-      recognition.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript || '';
-        evaluateTranscript(spoken);
-        setListening(false);
-      };
-      recognition.onerror = (event) => {
-        setMicError(
-          event.error === 'not-allowed'
-            ? 'Microphone permission denied. Allow microphone access or type your command below.'
-            : `Speech recognition error: ${event.error || 'unknown'}`
-        );
-        setListening(false);
-      };
-      recognition.onend = () => {
-        setListening(false);
-      };
-      recognitionRef.current = recognition;
-      setListening(true);
-      recognition.start();
-    } catch (err) {
-      setMicError(err instanceof Error ? err.message : 'Unable to start voice capture.');
-      setListening(false);
+      recognitionRef.current?.stop();
+    } catch {
+      /* Already stopped. */
     }
-  };
+    recognitionRef.current = null;
+    setListening(false);
+    setPushToTalk(false);
+    setInterim('');
+    if (finalText) evaluate(finalText);
+  }, [evaluate]);
 
-  const confirmAndRun = () => {
-    if (!parsed || parsed.status !== 'ready' || !parsed.route) return;
-    const targetRoute = parsed.route;
-    toast({
-      title: `Voice Action Confirmed: ${parsed.label}`,
-      description: `Opening ${targetRoute}`,
-    });
+  const startListening = React.useCallback(
+    (mode: 'toggle' | 'push') => {
+      setMicError(null);
+      const SpeechCtor = getSpeechConstructor();
+      if (!SpeechCtor) {
+        setMicError('This browser cannot capture speech. Type the command below instead.');
+        return;
+      }
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        /* Fine. */
+      }
+      try {
+        const recognition = new SpeechCtor();
+        recognition.lang = activeSpeechCode;
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = (event) => {
+          let finalText = '';
+          let interimText = '';
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            const result = event.results[index];
+            const text = result?.[0]?.transcript || '';
+            if (result?.isFinal) finalText += text;
+            else interimText += text;
+          }
+          if (finalText) {
+            setInterim('');
+            evaluate(finalText);
+          } else {
+            setInterim(interimText);
+          }
+        };
+        recognition.onerror = (event) => {
+          setMicError(
+            event.error === 'not-allowed'
+              ? 'Microphone permission denied. Allow the microphone or type the command below.'
+              : `Speech recognition error: ${event.error || 'unknown'}`
+          );
+          stopListening();
+        };
+        recognition.onend = () => {
+          setListening(false);
+          setPushToTalk(false);
+          setInterim('');
+        };
+        recognitionRef.current = recognition;
+        recognition.start();
+        setListening(true);
+        setPushToTalk(mode === 'push');
+      } catch (error) {
+        setMicError(error instanceof Error ? error.message : 'Unable to start voice capture.');
+        setListening(false);
+      }
+    },
+    [activeSpeechCode, evaluate, stopListening]
+  );
+
+  // Wake word "Hey Ledger": continuous background recognition while enabled.
+  React.useEffect(() => {
+    if (!isOpen || !wakeWord || flags.voice === false) return;
+    const SpeechCtor = getSpeechConstructor();
+    if (!SpeechCtor) return;
+    wakeRestartRef.current = true;
+
+    const listen = () => {
+      if (!wakeRestartRef.current) return;
+      try {
+        const recognition = new SpeechCtor();
+        recognition.lang = activeSpeechCode;
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = (event) => {
+          let heard = '';
+          for (let index = 0; index < event.results.length; index += 1) {
+            heard += event.results[index]?.[0]?.transcript || '';
+          }
+          if (!WAKE_WORD.test(heard)) return;
+          const command = heard.replace(WAKE_WORD, '').replace(/^[,.\s]+/, '').trim();
+          if (command) evaluate(command);
+          else speak(language === 'pa' ? 'ਹਾਂ, ਦੱਸੋ।' : language === 'hi' ? 'हाँ, बोलिए।' : 'Yes, go ahead.');
+        };
+        recognition.onerror = () => {
+          /* The browser stops the engine; onend restarts it. */
+        };
+        recognition.onend = () => {
+          if (wakeRestartRef.current) setTimeout(listen, 600);
+        };
+        wakeRef.current = recognition;
+        recognition.start();
+      } catch {
+        wakeRestartRef.current = false;
+      }
+    };
+
+    listen();
+    return () => {
+      wakeRestartRef.current = false;
+      try {
+        wakeRef.current?.stop();
+      } catch {
+        /* Already stopped. */
+      }
+      wakeRef.current = null;
+    };
+  }, [isOpen, wakeWord, activeSpeechCode, evaluate, language, speak, flags.voice]);
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      stopListening();
+      try {
+        wakeRef.current?.stop();
+      } catch {
+        /* Already stopped. */
+      }
+    }
+  }, [isOpen, stopListening]);
+
+  const runCommand = React.useCallback(() => {
+    if (!parsed || parsed.status !== 'ready') return;
+
+    if (parsed.action === 'language') {
+      const next = parsed.params.appLanguage;
+      if (next) setLanguage(next);
+      toast({ title: 'Voice language', description: parsed.spokenReply || parsed.message });
+      onClose();
+      return;
+    }
+
+    if (parsed.action === 'export') {
+      const main = document.querySelector('main');
+      void (async () => {
+        try {
+          const result = await exportScreenToPdf(main, {
+            pathname: typeof window === 'undefined' ? undefined : window.location.pathname,
+          });
+          toast({
+            title: 'PDF exported',
+            description: `${result.filename} — ${result.rowCount} rows on ${result.pages} page${result.pages === 1 ? '' : 's'}.`,
+          });
+        } catch (error) {
+          toast({
+            variant: 'destructive',
+            title: 'PDF export failed',
+            description: error instanceof Error ? error.message : 'The PDF could not be generated.',
+          });
+        }
+      })();
+      onClose();
+      return;
+    }
+
+    if (parsed.action === 'read-aloud') {
+      const main = document.querySelector('main');
+      const text = (main?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 4000);
+      speak(text || 'There is no readable text on this screen.');
+      return;
+    }
+
+    const target = parsed.href || parsed.route;
+    if (!target) return;
+    toast({ title: `Voice action confirmed: ${parsed.label}`, description: `Opening ${target}` });
+    if (parsed.steps.length > 0) {
+      toast({ title: 'Multi-step command', description: parsed.steps.map((step) => step.label).join(' → ') });
+    }
     onClose();
-    router.push(targetRoute);
+    router.push(target);
+  }, [onClose, parsed, router, setLanguage, speak, toast]);
+
+  const onHeaderPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = { ...dragOffset };
+    const move = (moveEvent: PointerEvent) => {
+      setDragOffset({ x: origin.x + (moveEvent.clientX - startX), y: origin.y + (moveEvent.clientY - startY) });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   };
 
   if (!isOpen) return null;
 
   const voiceAllowed = flags.voice !== false;
 
+  if (minimized) {
+    return (
+      <div style={style} className="fixed z-50">
+        <Button
+          type="button"
+          onClick={() => updatePrefs({ minimized: false })}
+          className={`h-12 gap-2 rounded-full px-4 shadow-xl ${listening ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-700 hover:bg-indigo-800'}`}
+          title="Open SGPC Voice Assistant"
+        >
+          <Mic className={`h-4 w-4 ${listening ? 'animate-pulse' : ''}`} />
+          <span className="text-xs font-bold">SGPC Voice</span>
+          <ChevronUp className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <Card
       ref={cardRef}
       style={style}
-      className="fixed z-50 w-full max-w-[390px] shadow-2xl rounded-3xl border border-slate-200 bg-white overflow-hidden"
+      className="fixed z-50 w-[calc(100vw-24px)] max-w-[400px] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
     >
-      <CardHeader className="flex flex-row items-center justify-between bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-white py-3 px-4">
-        <CardTitle className="text-xs font-black uppercase tracking-wide flex items-center gap-2">
-          <Mic className={`h-4 w-4 ${listening ? 'text-rose-400 animate-pulse' : 'text-amber-400'}`} />
-          <span>Voice Control (EN / PA / HI)</span>
+      <CardHeader
+        onPointerDown={onHeaderPointerDown}
+        className="flex cursor-grab flex-row items-center justify-between bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 px-4 py-3 text-white active:cursor-grabbing"
+      >
+        <CardTitle className="flex items-center gap-2 text-xs font-black uppercase tracking-wide">
+          <Mic className={`h-4 w-4 ${listening ? 'animate-pulse text-rose-400' : 'text-amber-400'}`} />
+          <span>SGPC Voice Assistant</span>
         </CardTitle>
-        <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7 hover:bg-white/10 text-white">
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => updatePrefs({ speakReplies: !speakReplies })}
+            className="h-7 w-7 rounded-full text-white hover:bg-white/10"
+            title={speakReplies ? 'Spoken replies on' : 'Spoken replies off'}
+          >
+            {speakReplies ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => updatePrefs({ minimized: true })}
+            className="h-7 w-7 rounded-full text-white hover:bg-white/10"
+            title="Minimize"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onClose} className="h-7 w-7 rounded-full text-white hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
 
-      <CardContent className="p-4 space-y-3">
+      <CardContent className="space-y-3 p-4">
         {!voiceAllowed ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            Voice Control has been turned off by an institutional administrator in Settings.
+            Voice Control is turned off by an institutional administrator in Settings.
           </div>
         ) : (
           <>
             <div className="flex items-center gap-2">
               <Select
                 value={language}
-                onValueChange={(v) => {
-                  const nextLang = v as VoiceLanguage;
-                  setLanguage(nextLang);
-                  if (transcript.trim()) setParsed(parseVoiceCommand(transcript, nextLang));
+                onValueChange={(value) => {
+                  const nextLanguage = value as VoiceLanguage;
+                  updatePrefs({ language: nextLanguage });
+                  if (transcript.trim()) setParsed(parseVoiceCommand(transcript, nextLanguage, { pathname }));
                 }}
               >
-                <SelectTrigger className="h-9 text-xs flex-1">
+                <SelectTrigger className="h-9 flex-1 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {VOICE_LANGUAGES.map((lang) => (
-                    <SelectItem key={lang.id} value={lang.id} className="text-xs">
-                      {lang.label} ({lang.speechCode})
+                  {VOICE_LANGUAGES.map((item) => (
+                    <SelectItem key={item.id} value={item.id} className="text-xs">
+                      {item.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -230,51 +507,79 @@ export function FloatingVoiceControl({
               <Button
                 size="sm"
                 variant={listening ? 'destructive' : 'default'}
-                onClick={toggleListening}
-                className="h-9 gap-1.5 shrink-0"
+                onPointerDown={() => startListening('push')}
+                onPointerUp={() => stopListening()}
+                onPointerLeave={() => listening && pushToTalk && stopListening()}
+                onClick={() => {
+                  if (!pushToTalk) startListening('toggle');
+                }}
+                className="h-9 shrink-0 gap-1.5"
+                title="Hold to talk, or click to start"
               >
                 {listening ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
                 {listening ? 'Stop' : 'Speak'}
               </Button>
             </div>
 
-            {listening && (
-              <div className="flex items-center gap-2 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-800">
-                <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
-                <span>Listening in {activeSpeechCode}… speak a navigation, search, or report command.</span>
-              </div>
-            )}
-
-            {micError && (
-              <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span>{micError}</span>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Input
-                value={transcript}
-                onChange={(e) => evaluateTranscript(e.target.value)}
-                placeholder={`Try: "${voiceExample(language, 'fees')}"`}
-                className="h-9 text-xs"
-              />
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                <Ear className="h-3.5 w-3.5" /> Wake word &ldquo;Hey Ledger&rdquo;
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={wakeWord ? 'default' : 'outline'}
+                className="h-6 px-2 text-[10px] font-bold"
+                onClick={() => updatePrefs({ wakeWord: !wakeWord })}
+              >
+                {wakeWord ? 'On' : 'Off'}
+              </Button>
             </div>
 
-            {parsed && parsed.status === 'ready' && parsed.route && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2 text-xs">
+            {listening && (
+              <div className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+                <span className="h-2 w-2 animate-ping rounded-full bg-rose-500" />
+                <span>Listening ({activeSpeechCode})…</span>
+              </div>
+            )}
+
+            {interim && <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] italic text-slate-600">{interim}</div>}
+
+            {micError && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">{micError}</div>
+            )}
+
+            <Input
+              value={transcript}
+              onChange={(event) => {
+                setTranscript(event.target.value);
+                setParsed(parseVoiceCommand(event.target.value, language, { pathname }));
+              }}
+              placeholder={`Try: "${voiceExample(language, 'fees')}"`}
+              className="h-9 text-xs"
+            />
+
+            {parsed && parsed.status === 'ready' && (
+              <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-emerald-900 flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                     {parsed.label}
                   </span>
-                  <Badge variant="outline" className="text-[10px] bg-white">
-                    Confirm Required
+                  <Badge variant="outline" className="bg-white text-[10px]">
+                    {parsed.sensitive ? 'Confirm required' : 'Read only'}
                   </Badge>
                 </div>
                 <p className="text-[11px] text-emerald-800">{parsed.message}</p>
-                <Button size="sm" onClick={confirmAndRun} className="w-full h-8 gap-1.5 text-xs">
-                  <span>Confirm &amp; Open {parsed.route}</span>
+                {parsed.action === 'multi' && (
+                  <ol className="list-decimal space-y-0.5 pl-4 text-[11px] text-emerald-800">
+                    {parsed.steps.map((step) => (
+                      <li key={`${step.intentId}-${step.href}`}>{step.label}</li>
+                    ))}
+                  </ol>
+                )}
+                <Button size="sm" onClick={runCommand} className="h-8 w-full gap-1.5 text-xs">
+                  <span>{parsed.action === 'read-aloud' ? 'Read aloud' : parsed.action === 'language' ? 'Switch language' : 'Confirm'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -286,10 +591,10 @@ export function FloatingVoiceControl({
               </div>
             )}
 
-            <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t">
+            <div className="flex items-center justify-between border-t pt-1 text-[10px] text-slate-500">
               <span className="flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                Allowlisted routes · Human confirmation required
+                Allowlisted routes · no approval bypass
               </span>
               <button
                 type="button"
@@ -297,9 +602,9 @@ export function FloatingVoiceControl({
                   onClose();
                   router.push('/dashboard/voice');
                 }}
-                className="text-indigo-600 hover:underline font-medium"
+                className="flex items-center gap-1 font-medium text-indigo-600 hover:underline"
               >
-                Full Console
+                <Globe2 className="h-3 w-3" /> Voice console
               </button>
             </div>
           </>

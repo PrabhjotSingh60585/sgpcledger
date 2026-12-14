@@ -131,6 +131,7 @@ export async function logAttempt(input:CompletionInput, result:AiCompletionResul
   const tokens = Number.isSafeInteger(result.tokens) && result.tokens! >= 0 ? result.tokens! : null;
   const cost = rate != null && tokens != null ? rate * tokens / 1e6 : null;
   const record = activity().doc();
+  const startedAt = new Date().toISOString();
   await db().runTransaction(async tx => {
     if (cost !== null) {
       const docs = await tx.getAll(...refs);
@@ -140,4 +141,45 @@ export async function logAttempt(input:CompletionInput, result:AiCompletionResul
       institution:input.institution ?? null,provider:result.provider,model:result.model,status:result.status,
       latencyMs:result.latencyMs,tokens,estimatedUsd:cost});
   });
+
+  // AI Connect Centre metering ledger (plan AI-10). Append-only and best-effort:
+  // a metering failure must never block the ERP workflow that asked for AI.
+  try {
+    const { recordInvocation, firestoreStore } = await import('./metering');
+    const attemptId = `attempt_${record.id}`;
+    await recordInvocation(firestoreStore(), {
+      taskId: `task_${record.id}`,
+      attemptId,
+      branchId: input.institution ?? null,
+      actorRef: input.actor ? `actor_${input.actor.slice(0, 40)}` : null,
+      role: null,
+      module: input.playground ? 'playground' : input.module,
+      functionId: input.playground ? 'playground' : input.module,
+      entrypoint: 'api',
+      provider: result.provider,
+      upstreamProvider: null,
+      modelId: result.model,
+      modelVersion: null,
+      deployment: null,
+      routingReason: input.testProvider ? 'manual-test' : 'policy-order',
+      providerRequestId: null,
+      rateCardId: null,
+      rateCardVersion: null,
+      attemptedAt: startedAt,
+      completedAt: new Date().toISOString(),
+      latencyMs: result.latencyMs,
+      retryCount: 0,
+      isFallback: input.testProvider ? false : result.provider !== 'deterministic',
+      cacheType: 'none',
+      status: result.status === 'healthy' ? 'complete' : 'unavailable',
+      errorCategory: result.status === 'healthy' ? null : 'provider_error',
+      // This path knows only the provider total, so it records one request and
+      // keeps the token total for reconciliation. It never invents a split.
+      usage: { quantities: [{ dimension: 'request_count', quantity: 1, measurement: 'measured' }],
+        providerReportedTotalTokens: tokens, totalMismatch: false },
+      dataClass: 'internal',
+      cost: { status: cost === null ? 'unknown' : 'estimated', currency: cost === null ? null : 'USD',
+        microUnits: cost === null ? 0 : Math.max(0, Math.round(cost * 1e6)), unpricedDimensions: [] },
+    });
+  } catch { /* Metering is advisory; the workflow continues. */ }
 }
