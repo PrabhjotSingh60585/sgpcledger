@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/context/language-context';
+
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
@@ -111,6 +113,7 @@ export function ReportsHub({
   initialReportId?: string;
 } = {}) {
   const { toast } = useToast();
+  const { isPunjabi } = useLanguage();
   const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId, branches } = useData();
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
@@ -2083,12 +2086,11 @@ export function ReportsHub({
                         </Badge>
                         {isSelected && <Badge className="bg-amber-500 text-slate-950 font-black">Active</Badge>}
                       </div>
-                      <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                      <CardTitle className="text-base leading-snug">{isPunjabi ? def.punjabiTitle || def.title : def.title}</CardTitle>
                       <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3 pt-0">
                       <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        <span className="truncate font-medium">{def.punjabiTitle}</span>
                         <span className="shrink-0 font-mono text-[10px] text-emerald-700 font-bold">LIVE SYNC</span>
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">

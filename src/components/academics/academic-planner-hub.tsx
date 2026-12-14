@@ -460,11 +460,8 @@ export function AcademicPlannerHub() {
 
                     <div>
                       <CardTitle className="text-base font-black text-slate-900 leading-tight">
-                        {ch.title}
+                        {isPunjabi ? ch.punjabiTitle || ch.title : ch.title}
                       </CardTitle>
-                      {ch.punjabiTitle && (
-                        <p className="text-xs font-bold text-accent mt-0.5">{ch.punjabiTitle}</p>
-                      )}
                       <p className="text-xs text-slate-500 font-medium mt-1">{ch.subjectName}</p>
                     </div>
                   </CardHeader>

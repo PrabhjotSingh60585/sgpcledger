@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/context/language-context';
+
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
@@ -57,17 +59,16 @@ const StatCard = React.memo(({
   trend, 
   footerLabel, 
   footerValue 
-}: StatCardProps) => (
+}: StatCardProps) => {
+  const { isPunjabi } = useLanguage();
+  return (
     <Card className="border-none shadow-xl hover:shadow-2xl transition-all duration-500 group rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-white dark:bg-slate-900 border-2 border-transparent hover:border-primary/10 flex flex-col justify-between">
         <div>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-5 md:p-6 pb-2 md:pb-3">
               <div>
                 <CardTitle className="text-[11px] md:text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors flex items-center gap-1.5">
-                  {title}
+                  {isPunjabi ? punjabiTitle || title : title}
                 </CardTitle>
-                <p className="text-[10px] md:text-[11px] font-bold text-primary dark:text-primary/90 mt-0.5 font-sans">
-                  {punjabiTitle}
-                </p>
               </div>
               <div className={cn("p-2.5 md:p-3 rounded-2xl transition-all duration-500 group-hover:scale-110 shadow-sm shrink-0", color)}>
                   <Icon className="h-4 w-4 md:h-5 md:w-5" />
@@ -81,7 +82,7 @@ const StatCard = React.memo(({
                   {trend && <Badge variant="outline" className="text-[9px] md:text-[10px] font-black text-emerald-600 border-emerald-500/20 bg-emerald-500/10 uppercase mb-1">{trend}</Badge>}
               </div>
               <p className="text-[9px] md:text-[10px] font-semibold text-muted-foreground truncate mb-2">
-                {subtext} {punjabiSubtext ? `• ${punjabiSubtext}` : ''}
+                {isPunjabi ? punjabiSubtext || subtext : subtext}
               </p>
           </CardContent>
         </div>
@@ -93,7 +94,8 @@ const StatCard = React.memo(({
             </div>
         )}
     </Card>
-));
+  );
+});
 StatCard.displayName = 'StatCard';
 
 export function OverviewCards({ startDate, endDate }: { startDate: string, endDate: string }) {

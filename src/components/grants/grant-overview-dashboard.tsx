@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/context/language-context';
+
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +31,7 @@ export function GrantOverviewDashboard({
   periodLabel,
   onJumpToTab,
 }: GrantOverviewDashboardProps) {
+  const { isPunjabi } = useLanguage();
   const [selectedGrantId, setSelectedGrantId] = React.useState<string>('');
 
   React.useEffect(() => {
@@ -85,8 +88,7 @@ export function GrantOverviewDashboard({
               <div key={cat.code} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{cat.title}</span>
-                    <span className="ml-2 text-[11px] text-muted-foreground">{cat.punjabiTitle}</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{isPunjabi ? cat.punjabiTitle || cat.title : cat.title}</span>
                     <Badge variant="outline" className="ml-2 text-[10px] font-mono">
                       {cat.sgpcHeadCode} • {cat.count} grant(s)
                     </Badge>

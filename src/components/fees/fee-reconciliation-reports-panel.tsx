@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/context/language-context';
+
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
@@ -82,6 +84,7 @@ export function FeeReconciliationReportsPanel({
   forcedBranchId?: string;
 }) {
   const { toast } = useToast();
+  const { isPunjabi } = useLanguage();
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
   const {
     students = [],
@@ -540,8 +543,7 @@ export function FeeReconciliationReportsPanel({
               )}
             </div>
             <h2 className="text-xl md:text-2xl font-black tracking-tight flex flex-wrap items-center gap-2">
-              <span>{reportMeta.title}</span>
-              <span className="text-sm font-semibold text-amber-300/90">({reportMeta.punjabiTitle})</span>
+              <span>{isPunjabi ? reportMeta.punjabiTitle || reportMeta.title : reportMeta.title}</span>
             </h2>
             <p className="text-xs text-slate-300 max-w-3xl">{reportMeta.description}</p>
           </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/context/language-context';
+
 import * as React from 'react';
 import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,6 +35,7 @@ export function SgpcExplorerDialog({
   onTogglePinCode,
   onSelectFeature,
 }: SgpcExplorerDialogProps) {
+  const { isPunjabi } = useLanguage();
   const [query, setQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<MainMenuGroupId | 'all'>('all');
 
@@ -125,11 +128,10 @@ export function SgpcExplorerDialog({
                       <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-[#D4A843]/20 text-[#F8D26A]">
                         {feat.code}
                       </span>
-                      <span className="text-xs font-bold text-white truncate">{feat.title}</span>
+                      <span className="text-xs font-bold text-white truncate">{isPunjabi ? feat.punjabiTitle || feat.title : feat.title}</span>
                     </div>
                     <div className="text-[11px] text-slate-400 truncate mt-0.5">
                       {feat.module}
-                      {feat.punjabiTitle ? ` · ${feat.punjabiTitle}` : ''}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
