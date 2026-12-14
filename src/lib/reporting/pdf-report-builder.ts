@@ -358,7 +358,10 @@ async function renderPdfReport(
         doc.setFontSize(10.5);
         const colorTuple = REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
         doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
-        doc.text(doc.splitTextToSize(safePdfText(String(kpi.value).replace(/₹/g, 'Rs.')), Math.max(10, cardWidth - 12)).slice(0, 1), cardX + 6, currentY + 28);
+        const kpiDisplay = kpi.rawNumber !== undefined && typeof kpi.rawNumber === 'number'
+          ? formatReportCurrency(kpi.rawNumber, true)
+          : String(kpi.value).replace(/₹/g, 'Rs.');
+        doc.text(doc.splitTextToSize(safePdfText(kpiDisplay), Math.max(10, cardWidth - 12)).slice(0, 1), cardX + 6, currentY + 28);
       });
 
       currentY += cardHeight + 16;
@@ -397,14 +400,19 @@ async function renderPdfReport(
 
   const widthScale = custom?.scaleMode === 'custom' ? scale : 1;
   tableData.columns.forEach((col, idx) => {
-    const align = col.align || (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
+    const align = col.align || (col.type === 'currency' || col.type === 'number' || col.type === 'percentage' ? 'right' : 'left');
     const isCurrency = col.type === 'currency';
-    columnStyles[idx] = {
+    const computedCellWidth = Math.min(printableWidth, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight);
+    const colStyle: any = {
       halign: align === 'justified' ? 'justify' : align,
-      cellWidth: Math.min(printableWidth, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight),
+      cellWidth: computedCellWidth,
       minCellWidth: isCurrency ? 68 : 22,
       overflow: custom?.textWrap === false ? 'ellipsize' : 'linebreak',
     };
+    if (tableData.columns.length >= 8) {
+      colStyle.minCellWidth = Math.min(computedCellWidth, colStyle.minCellWidth);
+    }
+    columnStyles[idx] = colStyle;
   });
 
   // Transform rows to match columns
@@ -412,8 +420,11 @@ async function renderPdfReport(
     if (Array.isArray(row)) {
       return row.map((cell, cIdx) => {
         const colDef = tableData.columns[cIdx];
-        if (colDef?.type === 'currency' && typeof cell === 'number') {
-          return formatReportCurrency(cell, true);
+        if (colDef?.type === 'currency') {
+          if (cell === null || cell === undefined || String(cell).trim() === '' || String(cell).trim() === '-') {
+            return '-';
+          }
+          return formatReportCurrency(parseNumericValue(cell), true);
         }
         if (colDef?.type === 'date') {
           return formatReportDate(cell);
@@ -442,8 +453,8 @@ async function renderPdfReport(
     const totalRowCells = isArrayTotals
       ? (tableData.totalsRow as any[]).map((cell, cIdx) => {
           const colDef = tableData.columns[cIdx];
-          if (colDef?.type === 'currency' && typeof cell === 'number') {
-            return formatReportCurrency(cell, true);
+          if (colDef?.type === 'currency' && cell !== null && cell !== undefined && String(cell).trim() !== '') {
+            return formatReportCurrency(parseNumericValue(cell), true);
           }
           return safePdfText(cell !== null && cell !== undefined ? String(cell) : '');
         })

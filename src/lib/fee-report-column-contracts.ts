@@ -131,12 +131,16 @@ export function buildUploadedFeeColumnContracts(
       return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized);
     });
 
+    const isCurrencyHeader = /(amount|fee|paid|due|balance|total|concession|discount|fine|collected|demand|outstanding|rs|₹)/i.test(header);
+    const hasCurrencySymbol = values.some(value => typeof value === 'string' && /(?:₹|INR|Rs\.?)/i.test(value));
+    const isCurrency = numeric && (isCurrencyHeader || hasCurrencySymbol);
+
     return {
       id: `col_${index}`,
       header,
       sourceField: String(index),
-      type: numeric ? 'number' : 'text',
-      aggregation: 'none',
+      type: isCurrency ? 'currency' : numeric ? 'number' : 'text',
+      aggregation: isCurrency ? 'sum' : 'none',
       required: false,
       exportable: true,
     };
