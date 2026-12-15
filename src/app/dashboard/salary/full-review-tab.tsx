@@ -1,4 +1,5 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
@@ -922,6 +923,16 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     const [startMonth, setStartMonth] = React.useState<number>(prevMonthDate.getMonth() + 1);
     const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1);
     const [year, setYear] = React.useState<number>(today.getFullYear());
+    const voiceParams = useSearchParams();
+    const voiceMonth = voiceParams.get('month');
+    const voiceFy = voiceParams.get('fy');
+    const voiceYear = voiceParams.get('year');
+    React.useEffect(() => {
+      const month = Number(voiceMonth);
+      if (month >= 1 && month <= 12) { setAllMonths(false); setStartMonth(month); setEndMonth(month); }
+      if (voiceYear && /^20\d{2}$/.test(voiceYear)) setYear(Number(voiceYear));
+      else if (voiceFy && /^20\d{2}-20\d{2}$/.test(voiceFy)) setYear(Number(voiceFy.slice(0,4)) + (month > 0 && month < 4 ? 1 : 0));
+    }, [voiceMonth, voiceFy, voiceYear]);
 
     const getEmployee = (employeeId: string) => employees.find(e => e.id === employeeId);
 

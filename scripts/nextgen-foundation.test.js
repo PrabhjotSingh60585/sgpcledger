@@ -602,7 +602,7 @@ test('voice matches English, Hindi and Punjabi screen names', () => {
   const english = parseVoiceCommand('open fees', 'en');
   assert.equal(english.status, 'ready');
   assert.equal(english.route, '/dashboard/fee-management');
-  assert.equal(english.requiresConfirmation, true);
+  assert.equal(english.requiresConfirmation, false);
 
   const hindi = parseVoiceCommand('वेतन खोलो', 'hi');
   assert.equal(hindi.status, 'ready');

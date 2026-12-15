@@ -405,11 +405,10 @@ export default function ReportsPage() {
 
   React.useEffect(() => {
     if (!requestedReportId) return;
-    const match = allReportsCatalog.find(
-      (r) =>
-        (r.id === requestedReportId || r.registryId === requestedReportId) &&
-        (!r.adminOnly || isCentralAdmin)
-    );
+    const match = allReportsCatalog.find(r => {
+      const linkage = r.registryId ? getReportLinkage(r.registryId) : undefined;
+      return (r.id === requestedReportId || r.registryId === requestedReportId) && (!r.adminOnly || isCentralAdmin) && linkage?.status !== 'disabled' && linkage?.status !== 'deprecated';
+    });
     if (!match) return;
     if (requestedMode === 'designer' && (isSuperAdmin || isExecutive) && match.registryId) {
       setDesignerReportId(match.registryId);
@@ -709,6 +708,7 @@ export default function ReportsPage() {
       {isViewerOpen && (
         <UniversalReportViewerDialog
           report={viewerReport}
+          initialFinancialYear={searchParams.get('fy') || undefined}
           isOpen={isViewerOpen}
           onClose={() => {
             setIsViewerOpen(false);

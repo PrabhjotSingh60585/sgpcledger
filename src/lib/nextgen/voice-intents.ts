@@ -28,7 +28,11 @@ export interface VoiceParams {
   classNumber?: number;
   voucherNumber?: string;
   month?: string;
-  date?: 'today';
+  date?: string;
+  year?: string;
+  financialYear?: string;
+  voucherType?: 'PAYMENT' | 'RECEIPT' | 'JOURNAL' | 'CONTRA';
+  search?: string;
   status?: string;
   view?: string;
   language?: VoiceLanguage;
@@ -58,7 +62,7 @@ export const VOICE_INTENTS: VoiceIntent[] = [
     readOnly: true,
     sensitive: false,
     keywords: {
-      en: ['fee', 'fees', 'fee hub', 'collection', 'receipt', 'pending fees'],
+      en: ['fee', 'fees', 'fee hub', 'collection', 'pending fees', 'outstanding fees'],
       hi: ['फीस', 'शुल्क', 'वसूली', 'फीस हब'],
       pa: ['ਫੀਸ', 'ਫ਼ੀਸ', 'ਵਸੂਲੀ', 'ਫੀਸ ਹੱਬ'],
     },
@@ -84,7 +88,7 @@ export const VOICE_INTENTS: VoiceIntent[] = [
       hi: ['वेतन', 'सैलरी', 'तनख्वाह', 'वेतन ड्राफ्ट'],
       pa: ['ਤਨਖਾਹ', 'ਤਨਖ਼ਾਹ', 'ਸੈਲਰੀ', 'ਤਨਖਾਹ ਡਰਾਫਟ'],
     },
-    buildQuery: (params) => (params.view === 'draft' ? '?action=draft' : ''),
+    buildQuery: (params) => (params.view === 'draft' ? '?tab=drafts' : ''),
   },
   {
     id: 'attendance',
@@ -180,7 +184,7 @@ export const VOICE_INTENTS: VoiceIntent[] = [
       hi: ['समय सारणी', 'टाइमटेबल', 'स्थानापन्न'],
       pa: ['ਸਮਾਂ ਸਾਰਣੀ', 'ਟਾਈਮਟੇਬਲ', 'ਬਦਲੀ'],
     },
-    buildQuery: (params) => (params.view === 'substitution' ? '?action=substitution' : ''),
+    buildQuery: (params) => (params.view === 'substitution' ? '?tab=substitution' : ''),
   },
   {
     id: 'workflows',
@@ -300,6 +304,7 @@ export interface VoiceContext {
   pathname?: string | null;
   /** Human label of that screen, used in the spoken reply. */
   moduleLabel?: string | null;
+  previous?: VoiceParseResult | null;
 }
 
 export interface VoiceStep {
@@ -324,8 +329,8 @@ export interface VoiceParseResult {
   steps: VoiceStep[];
   params: VoiceParams;
   matchedKeyword: string | null;
-  /** Always true: the person must press the button. */
-  requiresConfirmation: true;
+  /** Only non-navigation actions may require an explicit second step. */
+  requiresConfirmation: boolean;
   /** True when the action touches money, a draft or the whole interface. */
   sensitive: boolean;
   /** File type for an export command. Undefined for every other action. */
@@ -387,7 +392,7 @@ export function extractVoiceParams(transcript: unknown): VoiceParams {
     if (Number.isInteger(value) && value >= 1 && value <= 12) params.classNumber = value;
   }
 
-  const voucherMatch = said.match(/(?:^|\s)(?:voucher|वाउचर|वाऊचर|ਵਾਊਚਰ|ਵਾਉਚਰ)\D{0,12}?([0-9]{1,8})(?=\D|$)/);
+  const voucherMatch = said.match(/(?:^|\s)(?:voucher|वाउचर|वाऊचर|ਵਾਊਚਰ|ਵਾਉਚਰ)\s*(?:number\s*|no\s*|ਨੰਬਰ\s*|नंबर\s*)?([a-z0-9][a-z0-9/-]*\d|\d)(?=\s|$)/);
   if (voucherMatch) params.voucherNumber = voucherMatch[1];
 
   for (const month of MONTHS) {
@@ -398,6 +403,14 @@ export function extractVoiceParams(transcript: unknown): VoiceParams {
   }
 
   if (TODAY_WORDS.some((word) => said.includes(word))) params.date = 'today';
+  const iso = said.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
+  if (iso && !Number.isNaN(Date.parse(iso)) && new Date(iso).toISOString().slice(0, 10) === iso) params.date = iso;
+  const fy = said.match(/\b(20\d{2})\s*[-/]\s*(20\d{2}|\d{2})\b/);
+  if (fy && Number(fy[1]) + 1 === Number(fy[2].length === 2 ? '20' + fy[2] : fy[2])) params.financialYear = `${fy[1]}-${Number(fy[1]) + 1}`;
+  const year = said.match(/\b(20\d{2})\b/)?.[1];
+  if (!params.financialYear && !iso && year) params.year = year;
+  const type = /payment|भुगतान|ਭੁਗਤਾਨ/.test(said) ? 'PAYMENT' : /receipt|रसीद|ਰਸੀਦ/.test(said) ? 'RECEIPT' : /journal|जर्नल|ਜਰਨਲ/.test(said) ? 'JOURNAL' : /contra|कॉन्ट्रा|ਕਾਂਟਰਾ/.test(said) ? 'CONTRA' : undefined;
+  if (type && /voucher|वाउचर|वाऊचर|ਵਾਊਚਰ|ਵਾਉਚਰ/.test(said)) params.voucherType = type;
   return params;
 }
 
@@ -438,8 +451,8 @@ function detectLanguageSwitch(said: string): VoiceLanguage | null {
 
 function scoreIntents(said: string, language: VoiceLanguage) {
   return VOICE_INTENTS.map((intent) => {
-    const best = intent.keywords[language]
-      .filter((keyword) => said.includes(keyword))
+    const best = [...new Set([...intent.keywords[language], ...intent.keywords.en, ...intent.keywords.hi, ...intent.keywords.pa])]
+      .filter((keyword) => /^[a-z ]+$/.test(keyword) ? (' ' + said + ' ').includes(' ' + keyword + ' ') : said.includes(keyword))
       .sort((left, right) => right.length - left.length)[0];
     return { intent, keyword: best || null, score: best ? best.length : 0 };
   })
@@ -483,7 +496,7 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
     steps: [],
     params,
     matchedKeyword: null,
-    requiresConfirmation: true as const,
+    requiresConfirmation: false,
     sensitive: false,
     suggestions: VOICE_INTENTS.slice(0, 5).map((intent) => voiceExample(lang, intent.id)),
     spokenReply: '',
@@ -493,13 +506,63 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
     return { ...base, status: 'unclear', message: 'Say a screen name, for example "open fees".' };
   }
 
-  const blocked = BLOCKED_PHRASES[lang].find((phrase) => said.includes(phrase));
-  if (blocked) {
+  const readingVoucher = /(?:voucher|वाउचर|वाऊचर|ਵਾਊਚਰ|ਵਾਉਚਰ)/.test(said) && /(?:^|\s)(?:open|show|find|view|display|खोलो|दिखाओ|ਖੋਲ੍ਹੋ|ਦਿਖਾਓ)(?:\s|$)/.test(said);
+  const blocked = Object.values(BLOCKED_PHRASES).flat().find((phrase) => said.includes(phrase) && !(readingVoucher && ['payment', 'भुगतान', 'ਭੁਗਤਾਨ'].includes(phrase)));
+  const mutating = /(?:^|\s)(?:create|edit|update|modify|save|submit|post|cancel|reverse|pay|collect|send|delete|approve|transfer|ਬਣਾਓ|ਪਾਓ|ਮਿਟਾਓ|करो|बनाओ|जमा)(?:\s|$)/.test(said) || /(?:^|\s)(?:don't|do not|never|not|ना|ਨਹੀਂ)(?:\s|$)/.test(said);
+  if (blocked || mutating) {
     return {
       ...base,
       status: 'blocked',
       message: 'Voice can open a screen or filter a list. It cannot pay, approve, post or delete.',
     };
+  }
+
+  // Do not guess which of two destinations to open. Each utterance navigates once.
+  if (/(?:\band then\b|\band\s+(?:open|show|find|view)\b|\bthen\s+(?:open|show|find|view)\b|ਅਤੇ\s+ਖੋਲ੍ਹੋ|और\s+खोलो)/.test(said)) return { ...base, status: 'unclear', message: 'Say one navigation command at a time.' };
+  // Explicit filters and follow-ups are deterministic; no AI provider is required.
+  const ready = (id: string, label: string, route: string, query: Record<string, string | undefined>, applied: VoiceParams = params): VoiceParseResult => {
+    const entries = Object.entries(query).filter((entry): entry is [string, string] => !!entry[1]);
+    const href = route + (entries.length ? '?' + new URLSearchParams(entries).toString() : '');
+    return { ...base, status: 'ready', action: entries.length ? 'filter' : 'navigate', intentId: id, label, route, href,
+      params: applied, message: 'Opening ' + label + '.', spokenReply: 'Opening ' + label + '.', suggestions: [] };
+  };
+  const previous = context?.previous;
+  const followUp = /^(?:for |in |only |show |now |what about |ਦੀ |में )?(?:class|कक्षा|क्लास|ਕਲਾਸ|ਜਮਾਤ|today|आज|ਅੱਜ|january|february|march|april|may|june|july|august|september|october|november|december|financial year|fy|20\d{2})\b/i.test(said)
+    && Object.keys(params).length > 0 && !scoreIntents(said, lang).length;
+  const applied = followUp && previous?.status === 'ready' ? { ...previous.params, ...params } : params;
+  const prior = followUp ? previous?.intentId : null;
+  const dateParams = { date: applied.date, month: applied.month, year: applied.year, fy: applied.financialYear };
+  const preview = /print preview|preview|प्रिंट प्रीव्यू|ਪ੍ਰਿੰਟ ਪ੍ਰੀਵਿਊ/.test(said);
+  if (/cash book|कैश बुक|ਕੈਸ਼ ਬੁੱਕ|ਨਕਦ ਬਹੀ|day book|डे बुक|ਡੇ ਬੁੱਕ|ਰੋਜ਼ਨਾਮਚਾ/.test(said) || prior === 'day-book' || prior === 'cash-book') {
+    const cash = /cash book|कैश बुक|ਕੈਸ਼ ਬੁੱਕ|ਨਕਦ ਬਹੀ/.test(said) || prior === 'cash-book';
+    if (preview) return ready(cash ? 'cash-book-preview' : 'day-book-preview', cash ? 'Cash Book preview' : 'Day Book preview', '/dashboard/reports', { reportId: cash ? 'accounting_cash_book' : 'accounting_day_book', mode: 'preview', fy: applied.financialYear }, applied);
+    return ready(cash ? 'cash-book' : 'day-book', cash ? 'Cash Book' : 'Day Book', '/dashboard/accounts/day-book', { ...dateParams, register: cash ? 'CASH' : undefined }, applied);
+  }
+  if (/voucher|वाउचर|वाऊचर|ਵਾਊਚਰ|ਵਾਉਚਰ/.test(said) || prior === 'vouchers') {
+    return ready('vouchers', 'Voucher register', '/dashboard/accounts/day-book', { voucher: applied.voucherNumber, type: applied.voucherType, ...dateParams }, applied);
+  }
+  if ((/fees?|फीस|शुल्क|ਫੀਸ|ਫ਼ੀਸ/.test(said) && /outstanding|pending|balance|dues|बकाया|ਬਕਾਇਆ/.test(said)) || prior === 'fee-outstanding') {
+    const student = said.match(/(?:fees?|balance|dues)\s+(?:for|of)\s+(?:student\s+)?(.+)$/)?.[1];
+    const search = student && !/^(?:class|कक्षा|ਕਲਾਸ|ਜਮਾਤ)\s/.test(student) ? student : applied.search;
+    return ready('fee-outstanding', 'Outstanding fees', '/dashboard/fee-management', { tab: 'reports', report: 'paid-unpaid', class: applied.classNumber?.toString(), search, fy: applied.financialYear }, { ...applied, search });
+  }
+  if ((/fees?|फीस|ਸ਼ुल्क|ਫੀਸ|ਫ਼ੀਸ/.test(said) && /collection|collected|वसूली|ਵਸੂਲੀ/.test(said)) || prior === 'fee-collection') {
+    return ready('fee-collection', 'Fee collection report', '/dashboard/fee-management', { tab: 'reports', report: 'daily-collection', ...dateParams }, applied);
+  }
+  if ((/salary|payroll|वेतन|सैलरी|तनख्वाह|ਤਨਖਾਹ|ਤਨਖ਼ਾਹ|ਸੈਲਰੀ/.test(said) && (applied.month || applied.year || applied.financialYear)) || prior === 'salary-records') {
+    return ready('salary-records', 'Salary records', '/dashboard/salary', { tab: 'review', ...dateParams }, applied);
+  }
+  if ((/attendance|हाजिरी|उपस्थिति|ਹਾਜ਼ਰੀ|ਹਾਜਰੀ/.test(said) && (applied.date || applied.month || applied.year || applied.financialYear)) || prior === 'attendance-records') {
+    return ready('attendance-records', 'Attendance report', '/dashboard/attendance', dateParams, applied);
+  }
+  const named = said.match(/^(?:open|show|find|view|display)\s+(?:the\s+)?(student|employee|staff member|teacher)(?:\s+(?:record|details|profile))?(?:\s+(?:of|named))?\s+(.+)$/i)
+    || said.match(/^(?:विद्यार्थी|छात्र|कर्मचारी|ਵਿਦਿਆਰਥੀ|ਕਰਮਚਾਰੀ)\s+(.+?)\s+(?:दिखाओ|खोलो|ਦਿਖਾਓ|ਖੋਲ੍ਹੋ)$/);
+  if (named) {
+    const staff = /employee|staff|teacher|कर्मचारी|ਕਰਮਚਾਰੀ/.test(said);
+    const search = (named[2] || named[1]).replace(/\s+(?:record|details|profile)$/, '').trim();
+    if (search && !/^(?:records?|details|profiles?|management|directory|data)$/.test(search)) {
+      return ready(staff ? 'employees' : 'students', staff ? 'Staff directory' : 'Student records', staff ? '/dashboard/staff' : '/dashboard/student-management', { tab: staff ? 'directory' : undefined, search }, { ...params, search });
+    }
   }
 
   // 1. Language switch.
@@ -518,6 +581,7 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
       label: languageTarget === 'hi' ? 'Hindi speech input' : languageTarget === 'pa' ? 'Punjabi interface' : 'English interface',
       params: { ...params, language: languageTarget, appLanguage },
       sensitive: true,
+      requiresConfirmation: true,
       message: spokenReply,
       spokenReply,
       suggestions: [],
@@ -543,7 +607,7 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
       : 'Read the open document aloud';
     const spokenReply = contextAction.id === 'export'
       ? `Ready to export as ${exportFormat === 'excel' ? 'Excel' : 'PDF'}. Press confirm.`
-      : 'Ready to read aloud. Press confirm to start.';
+      : 'Ready to read aloud. ';
     return {
       ...base,
       status: 'ready',
@@ -556,6 +620,7 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
       matchedKeyword: keyword,
       // Export only reads the screen and saves a file; it changes nothing.
       sensitive: false,
+      requiresConfirmation: contextAction.id === 'export',
       message: spokenReply,
       spokenReply,
       suggestions: [],
@@ -591,9 +656,10 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
         route: steps[0].route,
         href: steps[0].href,
         steps,
-        sensitive: steps.length > 1,
+        sensitive: false,
+        requiresConfirmation: true,
         message: `${steps.length} steps: ${steps.map((step) => step.label).join(', ')}.`,
-        spokenReply: `${steps.length} steps prepared. Press confirm to continue.`,
+        spokenReply: `${steps.length} steps prepared. `,
         suggestions: [],
       };
     }
@@ -629,7 +695,7 @@ export function parseVoiceCommand(transcript: unknown, language: unknown, contex
   const href = buildHref(intent, refinedParams);
   const detail = describedPage(refinedParams);
   const action: VoiceActionType = href === intent.route ? 'navigate' : 'filter';
-  const message = detail ? `Open ${intent.label} with ${detail}. Press confirm.` : `Open ${intent.label}. Press confirm.`;
+  const message = detail ? `Opening ${intent.label} with ${detail}.` : `Opening ${intent.label}.`;
 
   return {
     ...base,

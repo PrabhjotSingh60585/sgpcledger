@@ -1,4 +1,5 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -3597,6 +3598,19 @@ export default function AttendanceManagementTab() {
   const [month, setMonth] = React.useState(today.getMonth() + 1);
   const [year, setYear] = React.useState(today.getFullYear());
   const [periodInitialized, setPeriodInitialized] = React.useState(false);
+  const voicePeriod = useSearchParams().toString();
+  React.useEffect(() => {
+    if (!periodInitialized) return;
+    const params = new URLSearchParams(voicePeriod);
+    if (!['date','month','year','status','search','fy'].some(key => params.has(key))) return;
+    const date = params.get('date');
+    const requested = date === 'today' ? new Date() : date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T12:00:00') : null;
+    const m = requested?.getMonth() != null ? requested.getMonth() + 1 : Number(params.get('month'));
+    const y = requested?.getFullYear() || Number(params.get('year')) || (params.get('fy') ? Number(params.get('fy')?.slice(0,4)) + (m > 0 && m < 4 ? 1 : 0) : 0);
+    if (m >= 1 && m <= 12) setMonth(m);
+    if (y >= 2000 && y <= 2100) setYear(y);
+    setActiveTab('detailed-report');
+  }, [voicePeriod, periodInitialized]);
 
   const handleAttendancePeriodChange = React.useCallback((nextMonth: number, nextYear: number) => {
     setMonth(nextMonth);

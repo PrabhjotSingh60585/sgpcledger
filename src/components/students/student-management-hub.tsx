@@ -1,4 +1,5 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
@@ -286,6 +287,8 @@ export function StudentManagementHub() {
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [student360Target, setStudent360Target] = React.useState<Student | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const voiceSearch = useSearchParams().get('search');
+  React.useEffect(() => { if (voiceSearch) { setSearchQuery(voiceSearch); setSelectedStudentId(null); } }, [voiceSearch]);
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
   const [selectedSection, setSelectedSection] = React.useState<string>('all');
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
@@ -392,6 +395,14 @@ export function StudentManagementHub() {
         || String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     });
   }, [students, classFees, searchQuery, selectedClassId, selectedSection, selectedStudentType, selectedStatus, isAdmin, isBranch, staffInChargeClassIds]);
+  const openedVoiceStudent = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!voiceSearch || searchQuery !== voiceSearch || openedVoiceStudent.current === voiceSearch) return;
+    const exact = filteredStudents.filter(student => [student.name, student.admissionNo].some(value => String(value || '').toLowerCase() === voiceSearch.toLowerCase()));
+    if (filteredStudents.length === 1 && exact.length === 1 && (isAdmin || isBranch)) {
+      openedVoiceStudent.current = voiceSearch; setSelectedStudentId(exact[0].id);
+    }
+  }, [voiceSearch, searchQuery, filteredStudents, isAdmin, isBranch]);
 
   const sortedClasses = React.useMemo(() => [...(classFees || [])].sort((a, b) => {
     const srA = a.srNo ?? 9999;

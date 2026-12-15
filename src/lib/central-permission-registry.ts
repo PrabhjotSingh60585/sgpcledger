@@ -67,6 +67,7 @@ export const CENTRAL_SLIDE_REGISTRY: SlideDefinition[] = [
       { id: 'ledger', label: 'Salary Calculation & Ledger', description: 'Compute and preview monthly staff salaries', route: '/dashboard/salary?tab=process', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
       { id: 'attendance', label: 'Staff Attendance & Muster Roll', description: 'Monthly muster roll, leave debits, and payable days', route: '/dashboard/salary?tab=attendance', supportsSubmit: true, supportsPrint: true },
       { id: 'drafts', label: 'Salary Drafts & Proposals', description: 'Draft salary batches submitted to branch principal', route: '/dashboard/salary?tab=drafts', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
+      { id: 'review', label: 'Final Salary Review', description: 'Review existing salary records', route: '/dashboard/salary?tab=review', supportsSubmit: false, supportsPrint: true, supportsApprove: true },
       { id: 'audit', label: 'Salary Audit & Matching', description: 'Compliance audit and bank transfer disbursement sheets', route: '/dashboard/salary?tab=audit', supportsSubmit: false, supportsPrint: true },
       { id: 'arrears', label: 'Salary Arrears Processing', description: 'Retroactive allowance and grade pay increments', route: '/dashboard/salary?tab=arrears', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
     ],

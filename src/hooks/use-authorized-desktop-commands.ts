@@ -7,6 +7,7 @@ import { SGPC_GATEWAY_COMMANDS, isCommandAuthorizedForPortal, isDesktopCommandVi
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 import { isDashboardSlideHidden, slideForDashboardRoute } from '@/lib/dashboard-route-access';
 import { resolvePortalId } from '@/lib/portal-registry';
+import { hasPermission } from '@/lib/permission-presets';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 
 export function useAuthorizedDesktopCommands() {
@@ -32,6 +33,7 @@ export function useAuthorizedDesktopCommands() {
       if (portal === 'branch' && ['/dashboard/workflows','/dashboard/schools-directory'].includes(path)) return false;
       if (portal === 'auditor' && ['/dashboard/timetable','/dashboard/academic-planner','/dashboard/student-ranking','/dashboard/academics'].includes(path)) return false;
       const params = new URLSearchParams(query);
+      if (path === '/dashboard/salary' && params.get('tab') === 'review' && portal === 'branch' && !hasPermission('canManageSalaryApprovals', currentUserRole, profile.assignedDuties)) return false;
       const slide = slideForDashboardRoute(path, params);
       if (isDashboardSlideHidden(slide, context)) return false;
       if (disabledRoutes.has(command.path) || disabledRoutes.has(path)) return false;

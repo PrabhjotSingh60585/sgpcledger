@@ -66,13 +66,22 @@ export function writeVoicePrefs(prefs: VoicePrefs): void {
  * A wake-word command is captured before the panel exists. It waits here until
  * the panel mounts and takes it.
  */
-let pendingCommand: string | null = null;
+let pendingCommand: { transcript: string; language: VoiceLanguage } | null = null;
 
-export function setPendingVoiceCommand(text: string): void {
-  pendingCommand = String(text || '').trim() || null;
+export function submitVoiceCommand(text: string, language: VoiceLanguage = readVoicePrefs().language): void {
+  const transcript = String(text || '').trim();
+  pendingCommand = transcript ? { transcript, language } : null;
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(VOICE_OPEN_EVENT));
+  if (pendingCommand) window.dispatchEvent(new CustomEvent(VOICE_COMMAND_EVENT));
 }
 
-export function takePendingVoiceCommand(): string | null {
+export function setPendingVoiceCommand(text: string): void {
+  const transcript = String(text || '').trim();
+  pendingCommand = transcript ? { transcript, language: readVoicePrefs().language } : null;
+}
+
+export function takePendingVoiceCommand(): typeof pendingCommand {
   const value = pendingCommand;
   pendingCommand = null;
   return value;

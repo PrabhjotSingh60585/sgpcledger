@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useSearchParams } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -111,6 +112,14 @@ export function ReportsHub({
   initialReportId?: string;
 } = {}) {
   const { toast } = useToast();
+  const voiceParams = useSearchParams();
+  const voiceReport = voiceParams.get('report');
+  const voiceClass = voiceParams.get('class');
+  const voiceSearch = voiceParams.get('search');
+  const voiceFy = voiceParams.get('fy');
+  const voiceDate = voiceParams.get('date');
+  const voiceMonth = voiceParams.get('month');
+  const voiceYear = voiceParams.get('year');
   const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId, branches } = useData();
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
@@ -246,6 +255,20 @@ export function ReportsHub({
     }
     setCurrentPage(1);
   }, [dataSource]);
+
+  React.useEffect(() => {
+    if (!voiceReport || !FEE_REPORT_DEFINITIONS.some(def => def.id === voiceReport)) return;
+    const patch: Partial<FeeReportFilterState> = {};
+    if (voiceClass && /^(?:[1-9]|1[0-2])$/.test(voiceClass)) patch.classFilter = voiceClass;
+    if (voiceReport === 'paid-unpaid') patch.minAmount = '0.01';
+    if (voiceSearch) patch.searchQuery = voiceSearch;
+    if (voiceDate === 'today') Object.assign(patch, getPresetDateRange('today'));
+    else if (voiceDate && /^\d{4}-\d{2}-\d{2}$/.test(voiceDate)) Object.assign(patch, { startDate: voiceDate, endDate: voiceDate });
+    if (voiceMonth && /^(0[1-9]|1[0-2])$/.test(voiceMonth)) patch.monthFilter = new Date(2026, Number(voiceMonth) - 1, 1).toLocaleString('en', { month: 'long' });
+    if (voiceYear && /^20\d{2}$/.test(voiceYear)) patch.yearFilter = voiceYear;
+    if (voiceFy && /^20\d{2}-20\d{2}$/.test(voiceFy)) setSelectedFinancialYear(voiceFy);
+    switchReport(voiceReport as FeeReportCategory, patch);
+  }, [voiceReport, voiceClass, voiceSearch, voiceDate, voiceMonth, voiceYear, voiceFy, switchReport, setSelectedFinancialYear]);
 
   const switchEnhancedReport = React.useCallback((nextId: EnhancedFeeReportId) => {
     setActiveEnhancedReportId(nextId);
@@ -1190,6 +1213,7 @@ export function ReportsHub({
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-xl max-h-64">
                     <SelectItem value="all" className="font-bold">All Classes</SelectItem>
+                    {voiceClass && filters.classFilter === voiceClass && !availableClasses.includes(voiceClass) && <SelectItem value={voiceClass}>Class {voiceClass}</SelectItem>}
                     {availableClasses.map((cls) => (
                       <SelectItem key={cls} value={cls}>{cls}</SelectItem>
                     ))}

@@ -336,6 +336,8 @@ export function StaffManagementHub() {
 
   // Directory Search and Multi-Filtering State
   const [directorySearch, setDirectorySearch] = React.useState('');
+  const voiceSearch = searchParams.get('search');
+  React.useEffect(() => { if (voiceSearch) setDirectorySearch(voiceSearch); }, [voiceSearch]);
   const [filterDepartment, setFilterDepartment] = React.useState('ALL');
   const [filterDesignation, setFilterDesignation] = React.useState('ALL');
   const [filterCategory, setFilterCategory] = React.useState('ALL');
@@ -406,6 +408,12 @@ export function StaffManagementHub() {
 
   // Selected Employee for Dossier Dialog
   const [selectedDossierEmp, setSelectedDossierEmp] = React.useState<Employee | null>(null);
+  const openedVoiceEmployee = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!voiceSearch || directorySearch !== voiceSearch || openedVoiceEmployee.current === voiceSearch) return;
+    const exact = filteredEmployees.filter(employee => [employee.name, employee.staffId, employee.employeeId].some(value => String(value || '').toLowerCase() === voiceSearch.toLowerCase()));
+    if (filteredEmployees.length === 1 && exact.length === 1) { openedVoiceEmployee.current = voiceSearch; setSelectedDossierEmp(exact[0]); }
+  }, [voiceSearch, directorySearch, filteredEmployees]);
 
   // ---------------------------------------------------------------------------
   // 3. Non-Teaching Duties State & Handlers

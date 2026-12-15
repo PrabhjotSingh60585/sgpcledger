@@ -317,7 +317,8 @@ export function applyFeeReportFilters(
     const classCol = findColumnIndex(headers, /^class(\s*&\s*sec(tion)?)?$/i);
     result = result.filter((r) => {
       if (classCol >= 0) {
-        return String(r[classCol] || '').toLowerCase().includes(q);
+        const value = String(r[classCol] || '').toLowerCase();
+        return /^\d{1,2}$/.test(q) ? new RegExp('(?:^|[^0-9])' + q + '(?:$|[^0-9])').test(value) : value.includes(q);
       }
       return r.some((cell) => String(cell || '').toLowerCase().includes(q));
     });
@@ -548,7 +549,8 @@ export function applyFeeReportFilters(
   }
 
   if (has('amountRange') && (filters.minAmount || filters.maxAmount)) {
-    const amountCol = findColumnIndex(headers, /dues\s*balance|due\s*amount|balance\s*amount|outstanding|approved\s*concession|total\s*pending|total\s*collection|reversed|amount|collected|paid|demand|total/i);
+    const dueCol = findColumnIndex(headers, /dues\s*balance|due\s*amount|balance\s*amount|outstanding/i);
+    const amountCol = dueCol >= 0 ? dueCol : findColumnIndex(headers, /approved\s*concession|total\s*pending|total\s*collection|reversed|amount|collected|paid|demand|total/i);
     if (amountCol >= 0) {
       const min = filters.minAmount ? Number(filters.minAmount) : null;
       const max = filters.maxAmount ? Number(filters.maxAmount) : null;

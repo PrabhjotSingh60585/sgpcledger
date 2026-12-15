@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -131,8 +132,12 @@ export default function DayBookPage() {
   }, [currentUserProfile, currentBranchId, branches]);
 
   // Date Filter Mode: 'single' | 'range'
+  const voiceParams = useSearchParams();
+  const voiceKey = voiceParams.toString();
+  const voiceVoucher = voiceParams.get('voucher');
+  const openedVoiceVoucher = React.useRef<string | null>(null);
   const [dateFilterMode, setDateFilterMode] = useState<'single' | 'range'>('single');
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [startDate, setStartDate] = useState<string>(todayStr);
   const [endDate, setEndDate] = useState<string>(todayStr);
@@ -167,6 +172,29 @@ export default function DayBookPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<DayBookEntry | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(voiceKey);
+    if (!['date','voucher','type','month','fy','register','tab'].some(key => params.has(key))) return;
+    openedVoiceVoucher.current = null;
+    setSelectedVoucherForModal(null);
+    setSearchTerm(params.get('voucher') || '');
+    const type = params.get('type');
+    setTypeFilter(type && ['PAYMENT','RECEIPT','JOURNAL','CONTRA'].includes(type) ? type : 'ALL');
+    setRegisterTab(params.get('register') === 'CASH' || params.get('tab') === 'cash' ? 'CASH' : params.get('register') === 'BANK' ? 'BANK' : 'ALL');
+    const date = params.get('date');
+    const fy = params.get('fy') || selectedFinancialYear || '';
+    const month = Number(params.get('month'));
+    const startYear = Number(fy.slice(0,4)) || new Date().getFullYear();
+    if (date === 'today' || (date && /^\d{4}-\d{2}-\d{2}$/.test(date))) {
+      setSelectedDate(date === 'today' ? todayStr : date); setDateFilterMode('single');
+    } else if (month >= 1 && month <= 12) {
+      const year = Number(params.get('year')) || startYear + (month < 4 ? 1 : 0);
+      const prefix = year + '-' + String(month).padStart(2, '0');
+      setStartDate(prefix + '-01'); setEndDate(prefix + '-' + new Date(year, month, 0).getDate()); setDateFilterMode('range');
+    } else if (params.has('voucher') || params.has('type') || params.has('fy')) {
+      setStartDate(startYear + '-04-01'); setEndDate((startYear + 1) + '-03-31'); setDateFilterMode('range');
+    }
+  }, [voiceKey, todayStr, selectedFinancialYear]);
   // Form State for New Voucher
   const [formData, setFormData] = useState({
     voucherType: 'Receipt' as 'Receipt' | 'Payment' | 'Contra' | 'Journal',
@@ -327,6 +355,14 @@ export default function DayBookPage() {
     });
   }, [entries, dateFilterMode, selectedDate, startDate, endDate, typeFilter, registerTab, searchTerm]);
 
+  useEffect(() => {
+    if (!voiceVoucher || openedVoiceVoucher.current === voiceKey || !currentUser) return;
+    const branch = currentBranchId || currentUserProfile?.branchId;
+    if (!branch) return; // An institution must be selected before opening an individual record.
+    const key = voiceVoucher.toLowerCase();
+    const matches = dateEntries.filter(entry => String(entry.branchId || '') === String(branch) && (String(entry.voucherNumber).toLowerCase() === key || (/^\d+$/.test(key) && String(entry.voucherNumber).split(/[-/]/).pop() === key)));
+    if (matches.length === 1) { openedVoiceVoucher.current = voiceKey; setSelectedVoucherForModal(matches[0]); }
+  }, [voiceVoucher, voiceKey, currentUser, currentUserProfile?.branchId, currentBranchId, dateEntries]);
   // Summary Metrics for the filtered period
   const periodSummary = useMemo(() => {
     const receipts = dateEntries

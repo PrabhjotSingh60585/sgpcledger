@@ -148,6 +148,11 @@ export default function SalaryManagementPage() {
     op9: () => setActiveTab('audit'),
   }, []);
 
+  // URL navigation must not expose tabs hidden by the existing role/duty policy.
+  React.useEffect(() => {
+    if (!isAdmin && activeTab === 'review' && !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) setActiveTab('setup');
+  }, [activeTab, isAdmin, currentUserRole, currentUserProfile?.assignedDuties]);
+
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
     if (!searchParams?.get('tab')) {
@@ -399,9 +404,10 @@ export default function SalaryManagementPage() {
             <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>
 
-          <TabsContent value="review" className="m-0 focus-visible:ring-0">
+          {(isAdmin || hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) && <TabsContent value="review" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>
+          }
           <TabsContent value="disbursement" className="m-0 focus-visible:ring-0">
             <SalaryDisbursementDesk />
           </TabsContent>

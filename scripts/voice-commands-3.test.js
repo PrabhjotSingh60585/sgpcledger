@@ -42,21 +42,21 @@ test('every intent is read-only and opens an allowlisted dashboard screen', () =
 test('the twelve briefed commands map to existing screens and filters', () => {
   const cases = [
     ['Open Fee Hub', 'en', { intentId: 'fees', href: '/dashboard/fee-management' }],
-    ["Show today's fee collection", 'en', { intentId: 'fees', href: '/dashboard/fee-management?view=collection&date=today' }],
-    ['Show pending fees of Class 5', 'en', { intentId: 'fees', href: '/dashboard/fee-management?class=5&status=pending' }],
-    ['Generate salary draft', 'en', { intentId: 'salary', href: '/dashboard/salary?action=draft' }],
+    ["Show today's fee collection", 'en', { intentId: 'fee-collection', href: '/dashboard/fee-management?tab=reports&report=daily-collection&date=today' }],
+    ['Show pending fees of Class 5', 'en', { intentId: 'fee-outstanding', href: '/dashboard/fee-management?tab=reports&report=paid-unpaid&class=5' }],
+    ['Generate salary draft', 'en', { intentId: 'salary', href: '/dashboard/salary?tab=drafts' }],
     ['Show budget balance', 'en', { intentId: 'budgets', href: '/dashboard/budgets?view=balance' }],
-    ['Find voucher number 125', 'en', { intentId: 'vouchers', href: '/dashboard/accounts?voucher=125' }],
+    ['Find voucher number 125', 'en', { intentId: 'vouchers', href: '/dashboard/accounts/day-book?voucher=125' }],
     ["Compare this month's expenses", 'en', { intentId: 'expenses', href: '/dashboard/expenses?compare=month' }],
     ['Show absent teachers', 'en', { intentId: 'attendance', href: '/dashboard/attendance?status=absent' }],
-    ["Prepare today's substitution", 'en', { intentId: 'timetable', href: '/dashboard/timetable?action=substitution' }],
+    ["Prepare today's substitution", 'en', { intentId: 'timetable', href: '/dashboard/timetable?tab=substitution' }],
   ];
   for (const [command, language, expected] of cases) {
     const result = parseVoiceCommand(command, language);
     assert.equal(result.status, 'ready', command);
     assert.equal(result.intentId, expected.intentId, command);
     assert.equal(result.href, expected.href, command);
-    assert.equal(result.requiresConfirmation, true, command);
+    assert.equal(result.requiresConfirmation, false, command);
     assert.ok(result.spokenReply.length > 0, command);
   }
 });
@@ -110,13 +110,8 @@ test('filters are read in Latin, Gurmukhi and Devanagari digits', () => {
   assert.deepEqual(extractVoiceParams('ਅੱਜ ਦੀ ਵਸੂਲੀ'), { date: 'today' });
 });
 
-test('multi-step command returns ordered steps', () => {
-  const result = parseVoiceCommand('open fee hub and show budget balance', 'en');
-  assert.equal(result.status, 'ready');
-  assert.equal(result.action, 'multi');
-  assert.equal(result.steps.length, 2);
-  assert.equal(result.steps[0].route, '/dashboard/fee-management');
-  assert.equal(result.steps[1].route, '/dashboard/budgets');
+test('multiple destinations are not guessed', () => {
+  assert.equal(parseVoiceCommand('open fee hub and show budget balance', 'en').status, 'unclear');
 });
 
 test('unsafe and unclear speech never guesses', () => {
@@ -159,4 +154,43 @@ test('examples are language specific', () => {
   assert.ok(voiceExample('pa', 'budgets').includes('ਬਜਟ'));
   assert.ok(voiceExample('hi', 'fees').includes('फीस'));
   assert.equal(voiceExample('en', 'missing-intent'), '');
+});
+
+const { resolveVoiceNavigation, isVoiceTargetAuthorized } = loadTs('src/lib/nextgen/voice-navigation.ts');
+test('read-only examples execute without a second confirmation', () => {
+  for (const [command, expected] of [
+    ['Show December salary', '/dashboard/salary?tab=review&month=12'],
+    ['Open voucher 105', '/dashboard/accounts/day-book?voucher=105'],
+    ['Open payment voucher 105', '/dashboard/accounts/day-book?voucher=105&type=PAYMENT'],
+    ['Show Class 7 outstanding fees', '/dashboard/fee-management?tab=reports&report=paid-unpaid&class=7'],
+    ["Open today's Day Book", '/dashboard/accounts/day-book?date=today'],
+    ['Print preview of Cash Book', '/dashboard/reports?reportId=accounting_cash_book&mode=preview'],
+    ['ਕਲਾਸ ੭ ਦੀ ਬਕਾਇਆ ਫੀਸ ਦਿਖਾਓ', '/dashboard/fee-management?tab=reports&report=paid-unpaid&class=7'],
+    ['वाउचर १०५ खोलो', '/dashboard/accounts/day-book?voucher=105'],
+    ['Show employee Jaspreet Singh', '/dashboard/staff?tab=directory&search=jaspreet+singh'],
+    ['Open student Manpreet Singh', '/dashboard/student-management?search=manpreet+singh'],
+  ]) {
+    const result = parseVoiceCommand(command, 'en');
+    assert.equal(result.href, expected, command);
+    assert.equal(result.requiresConfirmation, false, command);
+  }
+});
+test('follow-up filters retain the last view without starting a new operation', () => {
+  const previous = parseVoiceCommand('Show Class 7 outstanding fees', 'en');
+  const result = parseVoiceCommand('class 8', 'en', { previous });
+  assert.equal(result.href, '/dashboard/fee-management?tab=reports&report=paid-unpaid&class=8');
+  assert.equal(parseVoiceCommand('class 8', 'en').status, 'unclear');
+});
+test('navigation is authorized against the exact registered destination', () => {
+  const cmd = (path, label) => ({ path, label, code: 'X', module: label });
+  const result = parseVoiceCommand('Show Class 7 outstanding fees', 'en');
+  assert.equal(isVoiceTargetAuthorized(result, [cmd('/dashboard/fee-management?tab=collect','Fee counter')]), false);
+  assert.equal(isVoiceTargetAuthorized(result, [cmd('/dashboard/fee-management','Fee Hub')]), false);
+  assert.equal(isVoiceTargetAuthorized(result, [cmd('/dashboard/fee-management?tab=reports','Fee reports')]), true);
+  const local = parseVoiceCommand('Open Transport Register', 'en');
+  const mapped = resolveVoiceNavigation(local, 'Open Transport Register', [cmd('/dashboard/transport?tab=register','Transport Register')], []);
+  assert.equal(mapped.href, '/dashboard/transport?tab=register');
+  assert.equal(isVoiceTargetAuthorized(mapped, []), false);
+  assert.equal(parseVoiceCommand('delete payment voucher 105', 'en').status, 'blocked');
+  assert.equal(parseVoiceCommand('post journal voucher 105', 'en').status, 'blocked');
 });

@@ -17,9 +17,7 @@ import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { VOICE_LANGUAGES } from '@/lib/nextgen/voice-intents';
 import {
   readVoicePrefs,
-  setPendingVoiceCommand,
-  VOICE_COMMAND_EVENT,
-  VOICE_OPEN_EVENT,
+  submitVoiceCommand,
   VOICE_PREFS_EVENT,
   type VoicePrefs,
 } from '@/lib/nextgen/voice-prefs';
@@ -55,7 +53,7 @@ function getSpeechConstructor(): SpeechRecognitionConstructor | null {
 const WAKE_WORD = /\b(?:hey|hay)\s+ledger\b/i;
 
 export function VoiceWakeListener() {
-  const { flags } = useNextgenCapabilities();
+  const { flags, loading } = useNextgenCapabilities();
   const [prefs, setPrefs] = React.useState<VoicePrefs>(() => readVoicePrefs());
 
   React.useEffect(() => {
@@ -71,7 +69,7 @@ export function VoiceWakeListener() {
     };
   }, []);
 
-  const enabled = prefs.wakeWord && flags.voice !== false;
+  const enabled = prefs.wakeWord && !loading && flags.voice !== false;
   const speechCode = VOICE_LANGUAGES.find((item) => item.id === prefs.language)?.speechCode || 'en-IN';
 
   React.useEffect(() => {
@@ -88,19 +86,17 @@ export function VoiceWakeListener() {
       try {
         const engine = new SpeechCtor();
         engine.lang = speechCode;
-        engine.interimResults = true;
+        engine.interimResults = false;
         engine.continuous = true;
         engine.maxAlternatives = 1;
         engine.onresult = (event) => {
           let heard = '';
-          for (let index = 0; index < event.results.length; index += 1) {
-            heard += event.results[index]?.[0]?.transcript || '';
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            if (event.results[index]?.isFinal) heard += event.results[index]?.[0]?.transcript || '';
           }
           if (!WAKE_WORD.test(heard)) return;
           const command = heard.replace(WAKE_WORD, '').replace(/^[,\s]+/, '').trim();
-          setPendingVoiceCommand(command);
-          window.dispatchEvent(new CustomEvent(VOICE_OPEN_EVENT));
-          if (command) window.dispatchEvent(new CustomEvent(VOICE_COMMAND_EVENT, { detail: { transcript: command } }));
+          submitVoiceCommand(command, prefs.language);
         };
         engine.onerror = () => {
           /* The browser stops the engine; onend restarts it. */
@@ -126,7 +122,7 @@ export function VoiceWakeListener() {
         /* Already stopped. */
       }
     };
-  }, [enabled, speechCode]);
+  }, [enabled, speechCode, prefs.language]);
 
   return null;
 }

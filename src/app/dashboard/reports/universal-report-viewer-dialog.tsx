@@ -60,6 +60,7 @@ interface UniversalReportViewerDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenDesigner?: (reportId: string) => void;
+  initialFinancialYear?: string;
 }
 
 export function UniversalReportViewerDialog({
@@ -67,6 +68,7 @@ export function UniversalReportViewerDialog({
   isOpen,
   onClose,
   onOpenDesigner,
+  initialFinancialYear,
 }: UniversalReportViewerDialogProps) {
   const contextData = useData();
   const { selectedFinancialYear } = useFinancialYear();
@@ -107,8 +109,9 @@ export function UniversalReportViewerDialog({
 
   React.useEffect(() => {
     if (!isOpen) return;
-    setSelectedFy(selectedFinancialYear || contextData.currentUserProfile?.defaultFinancialYear || '2026-27');
-  }, [isOpen, selectedFinancialYear, contextData.currentUserProfile]);
+    const requested = initialFinancialYear?.match(/^(20\d{2})-(?:20)?(\d{2})$/);
+    setSelectedFy(requested ? requested[1] + '-' + requested[2] : selectedFinancialYear || contextData.currentUserProfile?.defaultFinancialYear || '2026-27');
+  }, [isOpen, selectedFinancialYear, contextData.currentUserProfile, initialFinancialYear]);
 
   React.useEffect(() => {
     if (!isOpen) return;

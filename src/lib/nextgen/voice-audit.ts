@@ -1,7 +1,7 @@
 /**
  * SGPC Ledger — voice command audit trail.
  *
- * Every confirmed voice command is written to `voice_command_audit` so an
+ * Every executed voice command is written to `voice_command_audit` so an
  * auditor can see who said what, which screen opened and when. The write is
  * best-effort: a logging failure never blocks the person using the app.
  */
