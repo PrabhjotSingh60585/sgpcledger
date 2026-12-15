@@ -51,7 +51,15 @@ export function credentials(id: Provider, policy:Policy, vision:boolean) {
   const stored = id === 'custom' ? undefined : policy.secrets[id];
   const envEndpoint = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL).baseUrl;
   if (id==='nvidia_nim' && (stored ? policy.keyEndpoint : envEndpoint) !== policy.nimEndpoint) return null;
-  const key = stored ? decryptToken(stored) : process.env[envKeys[id]] || (id==='nvidia_nim' ? process.env.NIM_API_KEY : undefined);
+  let key: string | undefined;
+  try {
+    key = stored ? decryptToken(stored) : process.env[envKeys[id]] || (id==='nvidia_nim' ? process.env.NIM_API_KEY : undefined);
+  } catch {
+    // A stale encryption key or corrupt saved credential must not disable other providers.
+    // Do not silently fall back to a different credential for this provider.
+    console.warn('[AI policy] Saved credential could not be decrypted:', id);
+    return null;
+  }
   if (!key) return null;
   return { label:diagnostic.label, key, model: vision && id==='groq' ? process.env.GROQ_VISION_MODEL! : policy.models[id] || diagnostic.model, url };
 }

@@ -222,3 +222,97 @@ test('AI fee registry does not eagerly import route or browser-dependent report 
   assert.equal(catalogue.ENHANCED_FEE_REPORT_DEFINITIONS.length,9);
   assert.equal(module.reportFunctions.length,10);
 });
+
+test('AI Connect API isolates startup failures and rejects anonymous requests before importing Firebase',async()=>{
+  let loaded=0;
+  const route=loadAiTestModule('src/app/api/ai-connect/route.ts', name=>{
+    assert.equal(name,'@/lib/ai/connect-api');
+    loaded++;
+    throw Error('Private startup exception');
+  });
+  const url='https://ledger.invalid/api/ai-connect';
+  for(const method of ['GET','POST']){
+    const anonymous=await route[method](new Request(url,{method}));
+    assert.equal(anonymous.status,401);
+    assert.match(anonymous.headers.get('content-type'),/application\/json/);
+  }
+  assert.equal(loaded,0);
+  for(const method of ['GET','POST']){
+    const res=await route[method](new Request(url,{method,headers:{Authorization:'Bearer fake'}}));
+    assert.equal(res.status,503);
+    assert.equal(res.headers.get('cache-control'),'no-store');
+    assert.match(res.headers.get('content-type'),/application\/json/);
+    const body=await res.json();
+    assert.match(body.error,/could not initialize/);
+    assert.doesNotMatch(body.error,/Private startup exception/);
+  }
+  assert.equal(loaded,2);
+});
+test('AI Connect delegates authenticated requests and preserves handler status',async()=>{
+  const route=loadAiTestModule('src/app/api/ai-connect/route.ts',name=>{
+    assert.equal(name,'@/lib/ai/connect-api');
+    return {GET:async()=>Response.json({ok:true}),POST:async()=>Response.json({error:'Denied'},{status:403})};
+  });
+  for(const [method,status] of [['GET',200],['POST',403]]){
+    const res=await route[method](new Request('https://ledger.invalid/api/ai-connect',{method,headers:{Authorization:'Bearer fake'}}));
+    assert.equal(res.status,status);
+    assert.equal(res.headers.get('cache-control'),'no-store');
+  }
+});
+test('AI Connect still shows deployment diagnostics if the saved policy fails to load',async()=>{
+  const providers=[{provider:'nvidia_nim',configured:true,model:'deployment'}];
+  const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
+    if(name==='next/server')return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
+    if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
+    if(name==='@/lib/ai/function-registry')return {AI_FUNCTION_REGISTRY:[]};
+    if(name==='@/lib/ai/provider-router')return {getAiProviderDiagnostics:()=>providers};
+    if(name==='@/lib/ai/server-policy')throw Error('Could not load policy');
+    throw Error('Unexpected dependency: '+name);
+  });
+  const response=await connect.GET(new Request('https://ledger.invalid/api/ai-connect'));
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.policyAvailable,false);
+  assert.deepEqual(body.providers,providers);
+});
+test('bad stored credential does not cause the entire settings service to fail',()=>{
+  const policy=loadAiTestModule('src/lib/ai/server-policy.ts',name=>{
+    if(name==='zod')return require(name);
+    if(name==='@/lib/firebase-admin')return {};
+    if(name==='@/lib/gmail/gmail-crypto')return {decryptToken:()=>{throw Error('Invalid cipher');}};
+    if(name==='./provider-router')return {getAiProviderDiagnostics:()=>[
+      {provider:'openai',label:'OpenAI',model:'test'},
+      {provider:'groq',label:'Groq',model:'test'}
+    ],customBaseUrl:()=>undefined,validateNimBaseUrl:()=>({valid:true,baseUrl:'https://integrate.api.nvidia.com/v1'})};
+    throw Error('Unexpected dependency: '+name);
+  });
+  const base={models:{},secrets:{openai:{iv:'bad',data:'bad',tag:'bad'}}};
+  assert.equal(policy.credentials('openai',base,false),null);
+  const previous=process.env.GROQ_API_KEY;
+  try {
+    process.env.GROQ_API_KEY='fixture-only';
+    assert.equal(policy.credentials('groq',base,false).key,'fixture-only');
+  } finally {
+    if(previous===undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY=previous;
+  }
+});
+
+test('AI connect rejects unknown provider probes and reports effective credential state',async()=>{
+  let sent=0;
+  const providers=[{provider:'openai',configured:true,model:'deployment'},{provider:'groq',configured:false,model:'deployment'}];
+  const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
+    if(name==='next/server') return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
+    if(name==='@/lib/api-auth') return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
+    if(name==='@/lib/ai/function-registry') return {AI_FUNCTION_REGISTRY:[]};
+    if(name==='@/lib/ai/provider-router') return {getAiProviderDiagnostics:()=>providers,requestAdvisoryChatCompletion:async()=>{sent++;}};
+    if(name==='@/lib/ai/server-policy') return {loadPolicy:async()=>({models:{groq:'saved'}}),credentials:id=>id==='groq'?{key:'fixture'}:null};
+    throw Error('Unexpected dependency: '+name);
+  });
+  const url='https://ledger.invalid/api/ai-connect';
+  const data=await (await connect.GET(new Request(url))).json();
+  assert.equal(data.policyAvailable,true);
+  assert.deepEqual(data.providers.map(p=>[p.provider,p.configured,p.model]),[['openai',false,'deployment'],['groq',true,'saved']]);
+  const res=await connect.POST(new Request(url,{method:'POST',body:JSON.stringify({action:'test_provider',provider:'bad'})}));
+  assert.equal(res.status,400);
+  assert.equal(sent,0);
+});

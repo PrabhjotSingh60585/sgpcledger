@@ -19,6 +19,7 @@ export default function AiConnectCentrePage() {
   const [functions, setFunctions] = React.useState<ErpAiFunctionDef[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string>('');
+  const [policyWarning, setPolicyWarning] = React.useState(false);
   const [testResult, setTestResult] = React.useState<string>('');
   const [activeTab, setActiveTab] = React.useState<string>('providers');
 
@@ -29,6 +30,7 @@ export default function AiConnectCentrePage() {
     }
     setLoading(true);
     setLoadError('');
+    setPolicyWarning(false);
     try {
       const token = await currentUser.getIdToken();
       const res = await fetch('/api/ai-connect', {
@@ -41,6 +43,7 @@ export default function AiConnectCentrePage() {
         return;
       }
       setProviders(data.providers || []);
+      setPolicyWarning(data.policyAvailable === false);
       setFunctions(data.functions || []);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.');
@@ -127,6 +130,12 @@ export default function AiConnectCentrePage() {
         </div>
       )}
 
+      {policyWarning && (
+        <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Saved provider settings could not be loaded. Showing deployment configuration only; live tests require the saved policy to be available.
+        </div>
+      )}
+
       {testResult && (
         <div className="rounded-md border border-[#CBD5E1] bg-[#F1F4F8] px-3 py-2 text-xs font-medium text-[#172B45]">
           {testResult}
@@ -179,6 +188,7 @@ export default function AiConnectCentrePage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={policyWarning}
                         onClick={() => handleTestProvider(p.provider)}
                         className="h-7 text-[11px] flex-1"
                       >
