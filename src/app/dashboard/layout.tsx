@@ -68,7 +68,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   // Bind the Firestore cache to the authenticated principal/permission epoch.
   // A principal change increments the epoch and hides data from the old login.
   useEffect(() => {
-    setCachePrincipal(currentUser?.uid, (currentUserProfile as any)?.permissionVersion || currentUserProfile?.role || '1');
+    // Profile data is briefly hidden while a new cache scope is loading.
+    // Never reset the epoch to '1' during that gap: doing so would invalidate
+    // the very profile subscription that is trying to finish loading.
+    const permissionEpoch = currentUserProfile
+      ? String((currentUserProfile as any).permissionVersion ?? currentUserProfile.role ?? '1')
+      : undefined;
+    setCachePrincipal(currentUser?.uid, permissionEpoch);
   }, [currentUser?.uid, currentUserProfile]);
 
   // Resolve the selected Admin record to its canonical institution branch.

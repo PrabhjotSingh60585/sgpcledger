@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { bumpCacheGeneration, getCacheGeneration, getCacheScopeToken } from './cache-identity';
+import { bumpCacheGeneration, getCacheGeneration, getCacheScopeToken, subscribeCacheScope } from './cache-identity';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -211,6 +211,8 @@ export function useCollection<T = any>(
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
+  // Observe identity changes rather than waiting for an unrelated render.
+  React.useSyncExternalStore(subscribeCacheScope, getCacheScopeToken, getCacheScopeToken);
   const cacheKey = getQueryCacheKey(memoizedTargetRefOrQuery);
   const initialCachedData = React.useMemo<StateDataType>(() => {
     if (!cacheKey) return null;
@@ -241,7 +243,7 @@ export function useCollection<T = any>(
       return () => { active = false; };
     }
 
-    const key = getQueryCacheKey(memoizedTargetRefOrQuery);
+    const key = cacheKey;
     const cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
 
     // Replace state for the new key. Never keep the old query's rows while
@@ -257,7 +259,7 @@ export function useCollection<T = any>(
       memoizedTargetRefOrQuery,
       { includeMetadataChanges: false },
       (snapshot: QuerySnapshot<DocumentData>) => {
-        if (!active) return;
+        if (!active || getQueryCacheKey(memoizedTargetRefOrQuery) !== key) return;
 
         const results: ResultItemType[] = [];
         for (const doc of snapshot.docs) {
@@ -273,7 +275,7 @@ export function useCollection<T = any>(
         }
       },
       (err: FirestoreError) => {
-        if (!active) return;
+        if (!active || getQueryCacheKey(memoizedTargetRefOrQuery) !== key) return;
         // If offline or service unavailable, retain only data already loaded
         // for this exact key and stop loading. Missing data stays null.
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || err.code === 'unavailable' || err.message?.toLowerCase().includes('offline');
@@ -317,7 +319,7 @@ export function useCollection<T = any>(
       active = false;
       unsubscribe();
     };
-  }, [memoizedTargetRefOrQuery]);
+  }, [memoizedTargetRefOrQuery, cacheKey]);
 
   if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');

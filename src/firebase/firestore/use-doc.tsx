@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { bumpCacheGeneration, getCacheGeneration, getCacheScopeToken } from './cache-identity';
+import { bumpCacheGeneration, getCacheScopeToken, subscribeCacheScope } from './cache-identity';
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -101,6 +101,8 @@ export function useDoc<T = any>(
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
+  // A login, permission change or explicit cache clear invalidates the listener key.
+  React.useSyncExternalStore(subscribeCacheScope, getCacheScopeToken, getCacheScopeToken);
   const pathKey = getDocCacheKey(memoizedDocRef);
   const initialCachedData = React.useMemo<StateDataType>(() => {
     if (!pathKey) return null;
@@ -131,7 +133,7 @@ export function useDoc<T = any>(
       return () => { active = false; };
     }
 
-    const cacheKey = getDocCacheKey(memoizedDocRef);
+    const cacheKey = pathKey;
     const cached = cacheKey ? (globalDocMemoryCache.get(cacheKey) as StateDataType) : null;
 
     setState({
@@ -145,7 +147,7 @@ export function useDoc<T = any>(
       memoizedDocRef,
       { includeMetadataChanges: false },
       (snapshot: DocumentSnapshot<DocumentData>) => {
-        if (!active) return;
+        if (!active || getDocCacheKey(memoizedDocRef) !== cacheKey) return;
 
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
@@ -163,7 +165,7 @@ export function useDoc<T = any>(
         }
       },
       (err: FirestoreError) => {
-        if (!active) return;
+        if (!active || getDocCacheKey(memoizedDocRef) !== cacheKey) return;
         // If offline or service unavailable, retain only data already loaded
         // for this exact key and stop loading. Missing data stays null.
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || err.code === 'unavailable' || err.message?.toLowerCase().includes('offline');
@@ -198,7 +200,7 @@ export function useDoc<T = any>(
       // Delay unsubscription slightly to avoid Firebase SDK HMR target ID (ca9/b815) races
       setTimeout(() => unsubscribe(), 10);
     };
-  }, [memoizedDocRef]);
+  }, [memoizedDocRef, pathKey]);
 
   const current = state.key === pathKey
     ? state
