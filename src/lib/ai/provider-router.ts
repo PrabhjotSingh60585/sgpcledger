@@ -4,6 +4,8 @@
  * Never logs or exposes API keys, and never silently hops to unapproved keyless services.
  */
 
+import { AI_PROVIDER_CATALOGUE } from './provider-catalog';
+
 export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'ollama' | 'huggingface' | 'deepseek' | 'custom' | 'deterministic';
 
 export interface AiProviderDiagnostic {
@@ -28,7 +30,6 @@ export interface AiCompletionResult {
 }
 
 const DEFAULT_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
-const DEFAULT_NIM_MODEL = 'meta/llama-3.1-70b-instruct';
 
 export function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: string; host: string; error?: string } {
   const candidate = (rawUrl || DEFAULT_NIM_BASE_URL).trim().replace(/\/+$/, '');
@@ -63,61 +64,23 @@ export function customBaseUrl() {
 }
 
 export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
-  const nimKey = Boolean(process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY);
   const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
-  return [
-    {
-      provider: 'nvidia_nim',
-      label: 'NVIDIA NIM',
-      configured: Boolean(nimKey && nimUrl.valid),
-      model: process.env.NVIDIA_NIM_MODEL || DEFAULT_NIM_MODEL,
-      endpointHost: nimUrl.host,
-      supportsVision: false,
-      supportsAdvisoryChat: true,
-    },
-    {
-      provider: 'openai',
-      label: 'OpenAI',
-      configured: Boolean(process.env.OPENAI_API_KEY),
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-      endpointHost: 'api.openai.com',
-      supportsVision: true,
-      supportsAdvisoryChat: true,
-    },
-    {
-      provider: 'groq',
-      label: 'GroqCloud',
-      configured: Boolean(process.env.GROQ_API_KEY),
-      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-      endpointHost: 'api.groq.com',
-      supportsVision: Boolean(process.env.GROQ_VISION_MODEL),
-      supportsAdvisoryChat: true,
-    },
-    {
-      provider: 'mistral',
-      label: 'Mistral AI',
-      configured: Boolean(process.env.MISTRAL_API_KEY),
-      model: process.env.MISTRAL_MODEL || 'mistral-small-latest',
-      endpointHost: 'api.mistral.ai',
-      supportsVision: true,
-      supportsAdvisoryChat: true,
-    },
-    { provider: 'gemini', label: 'Google Gemini', configured: Boolean(process.env.GEMINI_API_KEY),
-      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash', endpointHost: 'generativelanguage.googleapis.com',
-      supportsVision: true, supportsAdvisoryChat: true },
-    { provider: 'ollama', label: 'Ollama Local', configured: process.env.SGPC_OLLAMA_ENABLED === 'true',
-      model: process.env.OLLAMA_MODEL || 'qwen3:8b', endpointHost: '127.0.0.1:11434',
-      supportsVision: false, supportsAdvisoryChat: true },
-    { provider: 'huggingface', label: 'Hugging Face', configured: Boolean(process.env.HF_TOKEN),
-      model: process.env.HF_MODEL || 'Qwen/Qwen2.5-72B-Instruct', endpointHost: 'router.huggingface.co',
-      supportsVision: false, supportsAdvisoryChat: true },
-    { provider: 'deepseek', label: 'DeepSeek', configured: Boolean(process.env.DEEPSEEK_API_KEY),
-      model: process.env.DEEPSEEK_MODEL || 'deepseek-flash', endpointHost: 'api.deepseek.com',
-      supportsVision: false, supportsAdvisoryChat: true },
-    { provider: 'custom', label: 'Custom API', configured: Boolean(customBaseUrl() && process.env.SGPC_AI_CUSTOM_KEY),
-      model: process.env.SGPC_AI_CUSTOM_MODEL || 'deployment-model', endpointHost: new URL(customBaseUrl() || 'https://unconfigured').host,
-      supportsVision: false, supportsAdvisoryChat: true },
-  ];
+  const customUrl = customBaseUrl();
+  const configuration: Record<Exclude<AiProviderId, 'deterministic'>, { configured: boolean; model?: string; endpointHost?: string; supportsVision?: boolean }> = {
+    nvidia_nim: { configured: Boolean((process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY) && nimUrl.valid), model: process.env.NVIDIA_NIM_MODEL, endpointHost: nimUrl.host },
+    openai: { configured: Boolean(process.env.OPENAI_API_KEY), model: process.env.OPENAI_MODEL },
+    groq: { configured: Boolean(process.env.GROQ_API_KEY), model: process.env.GROQ_MODEL, supportsVision: Boolean(process.env.GROQ_VISION_MODEL) },
+    mistral: { configured: Boolean(process.env.MISTRAL_API_KEY), model: process.env.MISTRAL_MODEL },
+    gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL },
+    ollama: { configured: process.env.SGPC_OLLAMA_ENABLED === 'true', model: process.env.OLLAMA_MODEL },
+    huggingface: { configured: Boolean(process.env.HF_TOKEN), model: process.env.HF_MODEL },
+    deepseek: { configured: Boolean(process.env.DEEPSEEK_API_KEY), model: process.env.DEEPSEEK_MODEL },
+    custom: { configured: Boolean(customUrl && process.env.SGPC_AI_CUSTOM_KEY), model: process.env.SGPC_AI_CUSTOM_MODEL, endpointHost: customUrl ? new URL(customUrl).host : 'unconfigured' },
+  };
+  return AI_PROVIDER_CATALOGUE.map(item => {
+    const config = configuration[item.provider];
+    return { ...item, configured: config.configured, model: config.model || item.model, endpointHost: config.endpointHost || item.endpointHost, supportsVision: config.supportsVision ?? item.supportsVision };
+  });
 }
 
 export type Provider = Exclude<AiProviderId, 'deterministic'>;

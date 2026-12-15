@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Network } from 'lucide-react';
 import { AiInstitutionSettings } from './ai-institution-settings';
-import { readAiApiJson } from '@/lib/ai/api-response';
+import { requestAiApi } from '@/lib/ai/api-response';
+import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
 import { useUser } from '@/firebase/auth/use-user';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +31,7 @@ type Snapshot = {
   hardware?: {architecture:string;cpuThreads:number;memoryGiB:number};
   settings: Settings; configured: ProviderMap<boolean>;
   health: ProviderMap<{ status: string; at: string; latencyMs: number | null }>;
-  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string;
+  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string; partial?: boolean;
 };
 const ids = Object.keys(labels) as Provider[];
 const selectStyle = 'mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -39,12 +40,12 @@ const groupStyle = 'space-y-4 border-t pt-4';
 const legendStyle = 'text-sm font-semibold';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed.';
 
-export function AiConfiguration() {
+export function AiConfiguration({ refreshRevision = 0 }: { refreshRevision?: number } = {}) {
   const { user } = useUser();
-  return user ? <ConnectCentre key={user.uid} user={user} /> : null;
+  return user ? <ConnectCentre key={user.uid} user={user} refreshRevision={refreshRevision} /> : null;
 }
 
-function ConnectCentre({ user }: { user: User }) {
+function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision: number }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [draft, setDraft] = useState<Settings>();
   const [selected, setSelected] = useState<Provider>('nvidia_nim');
@@ -56,24 +57,29 @@ function ConnectCentre({ user }: { user: User }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const endpoint = useRef<string | undefined>(undefined);
   const call = useCallback(async (body?: unknown) => {
     const token = await user.getIdToken();
-    const response = await fetch('/api/settings/ai', {
+    const response = await requestAiApi('settings', {
       method: body ? 'POST' : 'GET', cache: 'no-store',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
-    });
-    return readAiApiJson(response);
+    }, endpoint.current);
+    endpoint.current = response.endpoint;
+    return response.data;
   }, [user]);
   const reload = useCallback(async (replaceDraft: boolean) => {
+    setVerified(false);
     const data: Snapshot = await call();
     if (!data.settings || !data.configured || !data.health || !Array.isArray(data.activity) || !Array.isArray(data.functions)) {
       throw new Error('AI configuration response is incomplete. Please retry.');
     }
     setSnapshot(data);
+    setVerified(true);
     if (replaceDraft) setDraft(data.settings);
   }, [call]);
-  useEffect(() => { void reload(true).catch(e => setError(errorMessage(e))); }, [reload]);
+  useEffect(() => { setError(''); void reload(true).catch(e => setError(errorMessage(e))); }, [reload, refreshRevision]);
 
   function patch(changes: Partial<Settings>) {
     setDraft(value => value && { ...value, ...changes });
@@ -93,6 +99,7 @@ function ConnectCentre({ user }: { user: User }) {
     if (action === 'playground') setAnswer('');
     try {
       if (action === 'reload') { await reload(true); return; }
+      if (!verified) throw new Error('Reload verified server settings before making changes.');
       const result = await call(action === 'save'
         ? { action, settings: draft, ...(key ? { key: { provider: selected, value: key } } : {}) }
         : { action, provider: selected, ...(action === 'playground' ? { sample } : {}) });
@@ -130,7 +137,13 @@ function ConnectCentre({ user }: { user: User }) {
     </header>
     <div className="space-y-4 p-4 sm:p-5">
       {!draft && !error && <p role="status" className="text-sm text-muted-foreground">Loading provider settings…</p>}
-      {draft && snapshot && <fieldset disabled={busy} className="min-w-0 text-sm">
+      {!verified && error && <div className="rounded-md border bg-muted/40 p-3 space-y-2 text-sm">
+        <p className="font-semibold">Provider catalogue · read-only</p>
+        <p className="text-muted-foreground">Saved settings could not be verified. Key entry, saving and connection tests are disabled until the server responds.</p>
+        <ul className="grid gap-2 sm:grid-cols-2">{AI_PROVIDER_CATALOGUE.map(item => <li key={item.provider} className="rounded border bg-background p-2"><p className="font-medium">{item.label}</p><p className="text-xs text-muted-foreground">Connection status unavailable</p></li>)}</ul>
+      </div>}
+      {snapshot?.partial && verified && <p className="rounded-md border border-amber-300 p-3 text-xs text-amber-900">Provider settings loaded. Some registry or activity entries could not be retrieved; their absence is not a health result.</p>}
+      {draft && snapshot && <fieldset disabled={busy || !verified} className="min-w-0 text-sm">
         <legend className="sr-only">AI Connect Centre settings and diagnostics</legend>
         <Tabs defaultValue="providers">
           <TabsList aria-label="Connect Centre sections" className="flex w-full flex-wrap justify-start">
@@ -214,7 +227,7 @@ function ConnectCentre({ user }: { user: User }) {
         </div>}
       </fieldset>}
       {(busy || notice) && <p role="status" className="text-sm text-muted-foreground">{busy ? 'Working…' : notice}</p>}
-      {error && <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><p>{error}</p>{!draft && <Button type="button" variant="outline" disabled={busy} onClick={() => run('reload')}>Retry</Button>}</div>}
+      {error && <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><p>{error}</p>{!verified && <Button type="button" variant="outline" disabled={busy} onClick={() => run('reload')}>Retry server settings</Button>}</div>}
     </div>
   </section>;
 }

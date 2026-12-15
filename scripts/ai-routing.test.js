@@ -264,7 +264,9 @@ test('AI Connect still shows deployment diagnostics if the saved policy fails to
   const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
     if(name==='next/server')return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
     if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
-    if(name==='@/lib/ai/function-registry')return {AI_FUNCTION_REGISTRY:[]};
+    if(name==='@/lib/portal-registry')return {resolvePortalId:role=>role};
+    if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>true};
+    if(name==='@/lib/ai/function-registry')return {functionsForPortal:()=>[]};
     if(name==='@/lib/ai/provider-router')return {getAiProviderDiagnostics:()=>providers};
     if(name==='@/lib/ai/server-policy')throw Error('Could not load policy');
     throw Error('Unexpected dependency: '+name);
@@ -303,7 +305,9 @@ test('AI connect rejects unknown provider probes and reports effective credentia
   const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
     if(name==='next/server') return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
     if(name==='@/lib/api-auth') return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
-    if(name==='@/lib/ai/function-registry') return {AI_FUNCTION_REGISTRY:[]};
+    if(name==='@/lib/portal-registry')return {resolvePortalId:role=>role};
+    if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>true};
+    if(name==='@/lib/ai/function-registry') return {functionsForPortal:()=>[]};
     if(name==='@/lib/ai/provider-router') return {getAiProviderDiagnostics:()=>providers,requestAdvisoryChatCompletion:async()=>{sent++;}};
     if(name==='@/lib/ai/server-policy') return {loadPolicy:async()=>({models:{groq:'saved'}}),credentials:id=>id==='groq'?{key:'fixture'}:null};
     throw Error('Unexpected dependency: '+name);
@@ -315,4 +319,109 @@ test('AI connect rejects unknown provider probes and reports effective credentia
   const res=await connect.POST(new Request(url,{method:'POST',body:JSON.stringify({action:'test_provider',provider:'bad'})}));
   assert.equal(res.status,400);
   assert.equal(sent,0);
+});
+
+test('provider catalogue is complete and contains no saved credential or health information',()=>{
+  const {AI_PROVIDER_CATALOGUE}=loadAiTestModule('src/lib/ai/provider-catalog.ts');
+  assert.equal(AI_PROVIDER_CATALOGUE.length,9);
+  assert.equal(new Set(AI_PROVIDER_CATALOGUE.map(p=>p.provider)).size,9);
+  for (const p of AI_PROVIDER_CATALOGUE) {
+    assert.ok(p.label && p.model);
+    assert.ok(!('configured' in p) && !('key' in p) && !('status' in p));
+  }
+});
+test('GET-only recovery retries the alternate AI route after an HTML 500',async()=>{
+  const {requestAiApi}=loadAiTestModule('src/lib/ai/api-response.ts');
+  const calls=[];
+  const mock=async(path,init)=>{calls.push([path,init.method || 'GET']);return calls.length === 1
+    ? new Response('<html>500</html>',{status:500,headers:{'Content-Type':'text/html'}})
+    : Response.json({ok:true});};
+  const result=await requestAiApi('diagnostics',{},undefined,mock);
+  assert.equal(result.endpoint,'/api/ai-centre?section=diagnostics');
+  assert.deepEqual(calls,[['/api/ai-connect','GET'],['/api/ai-centre?section=diagnostics','GET']]);
+});
+test('AI configuration changes are never replayed, and access denials are never retried',async()=>{
+  const {requestAiApi}=loadAiTestModule('src/lib/ai/api-response.ts');
+  let calls=0;
+  await assert.rejects(requestAiApi('settings',{method:'POST'},undefined,async()=>{calls++;return new Response('crash',{status:500});}),/HTTP 500/);
+  assert.equal(calls,1);
+  calls=0;
+  await assert.rejects(requestAiApi('settings',{},undefined,async()=>{calls++;return Response.json({error:'Denied'},{status:403});}),/Denied/);
+  assert.equal(calls,1);
+  calls=0;
+  await assert.rejects(requestAiApi('settings',{},undefined,async()=>{calls++;return Response.json({error:'Saved policy unavailable'},{status:503});}),/Saved policy unavailable/);
+  assert.equal(calls,1);
+});
+test('alternative API entry rejects anonymous traffic before importing runtime',async()=>{
+  let imports=0;
+  const route=loadAiTestModule('src/app/api/ai-centre/route.ts',()=>{imports++;throw new Error('sensitive stack detail');});
+  const url='https://ledger.invalid/api/ai-centre?section=settings';
+  assert.equal((await route.GET(new Request(url))).status,401);
+  assert.equal(imports,0);
+  const res=await route.GET(new Request(url,{headers:{Authorization:'Bearer test'}}));
+  assert.equal(res.status,503);
+  assert.equal(res.headers.get('cache-control'),'no-store');
+  assert.doesNotMatch((await res.json()).error,/sensitive stack/);
+});
+test('ERP metadata respects portal roles and deterministic functions stay deterministic',()=>{
+  const {functionsForPortal,routeTaskToEngine}=loadAiTestModule('src/lib/ai/function-registry.ts');
+  assert.equal(functionsForPortal('developer').length,10);
+  assert.equal(functionsForPortal('student').length,0);
+  assert.equal(functionsForPortal(null).length,0);
+  assert.ok(functionsForPortal('auditor').some(x=>x.id==='getFeeOutstanding'));
+  assert.ok(!functionsForPortal('staff').some(x=>x.id==='analysePayroll'));
+  const task=functionsForPortal('staff').find(x=>x.id==='suggestSubstitution');
+  assert.equal(routeTaskToEngine(task,{internetAvailable:true,configuredProviders:['nvidia_nim']}),'deterministic');
+});
+test('diagnostic route refuses unauthorized function requests and second-factor failures',async()=>{
+  const functions=loadAiTestModule('src/lib/ai/function-registry.ts');
+  let secondFactor=true;
+  const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
+    if(name==='next/server')return {NextResponse:Response};
+    if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'staff',uid:'staff'})};
+    if(name==='@/lib/portal-registry')return {resolvePortalId:role=>role};
+    if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>secondFactor};
+    if(name==='@/lib/ai/function-registry')return functions;
+    if(name==='@/lib/ai/provider-router')return {getAiProviderDiagnostics:()=>[]};
+    if(name==='@/lib/ai/server-policy')return {loadPolicy:async()=>({models:{}})};
+    throw Error('Unexpected dependency: '+name);
+  });
+  const url='https://ledger.invalid/api/ai-connect';
+  const command=query=>new Request(url,{method:'POST',body:JSON.stringify({action:'route_command',query})});
+  assert.equal((await connect.POST(command('salary'))).status,404);
+  assert.equal((await connect.POST(command('unknown command'))).status,404);
+  assert.equal((await connect.POST(command('attendance'))).status,200);
+  secondFactor=false;
+  assert.equal((await connect.GET(new Request(url))).status,403);
+});
+
+test('settings survive optional activity or registry failure without returning API keys',async()=>{
+  const functions=loadAiTestModule('src/lib/ai/function-registry.ts');
+  const z=require('zod').z;
+  const policy={primary:'openai',models:{openai:'model'}};
+  const branch=z.string();
+  const serverPolicy={availableModels:()=>[],credentials:()=>({key:'DO_NOT_RETURN'}),loadPolicy:async()=>policy,
+    provider:z.enum(['openai']),providerHealth:async()=>({}),recentActivity:async()=>{throw Error('history unavailable')},savePolicy:()=>{},settings:z.object({primary:z.string(),models:z.record(z.string())})};
+  const api=loadAiTestModule('src/lib/ai/settings-api.ts',name=>{
+    if(name==='next/server')return {NextResponse:Response};
+    if(name==='node:os'||name==='zod')return require(name);
+    if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'developer',uid:'u'})};
+    if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>true};
+    if(name==='@/lib/ai/server-policy')return serverPolicy;
+    if(name==='@/lib/ai/provider-router')return {customBaseUrl:()=>undefined};
+    if(name==='@/lib/ai/function-registry')return functions;
+    if(name==='@/lib/ai/institution')return {branch,institutionPolicy:z.object({}),knowledgeDocument:z.object({})};
+    if(name==='@/lib/ai/register-context')return {registeredFunctions:[]};
+    if(name==='@/lib/ai/report-commands')throw Error('unavailable reports');
+    if(name==='@/lib/ai/audit-commands')return {auditFunctions:[]};
+    throw Error('Unexpected dependency: '+name);
+  });
+  const response=await api.GET(new Request('https://ledger.invalid/api/settings/ai'));
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.partial,true);
+  assert.equal(data.configured.openai,true);
+  assert.deepEqual(data.activity,[]);
+  assert.ok(data.functions.some(fn=>fn.id==='getFeeOutstanding'));
+  assert.doesNotMatch(JSON.stringify(data),/DO_NOT_RETURN/);
 });

@@ -148,11 +148,18 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
   },
 ];
 
+/** The registry is metadata, never authorization to execute or open a target route. */
+export function functionsForPortal(portal: string | null | undefined): ErpAiFunctionDef[] {
+  if (!portal || portal === 'student') return [];
+  return AI_FUNCTION_REGISTRY.filter(fn => portal === 'developer' || fn.allowedPortals.includes(portal));
+}
+
 export function routeTaskToEngine(
   task: ErpAiFunctionDef,
   opts: { internetAvailable: boolean; configuredProviders: AiProviderId[] }
 ): AiProviderId {
   const has = (p: AiProviderId) => opts.configuredProviders.includes(p);
+  if (task.preferredEngine === 'deterministic') return 'deterministic';
   if (!opts.internetAvailable || task.sensitivity === 'sensitive_local') {
     if (has('ollama')) return 'ollama';
     return 'deterministic';

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAiProviderDiagnostics, requestAdvisoryChatCompletion, type Provider } from '@/lib/ai/provider-router';
-import { AI_FUNCTION_REGISTRY, routeTaskToEngine } from '@/lib/ai/function-registry';
+import { functionsForPortal, routeTaskToEngine } from '@/lib/ai/function-registry';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { resolvePortalId } from '@/lib/portal-registry';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 const VALID_PROVIDERS = new Set<Provider>([
   'nvidia_nim',
@@ -41,11 +43,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
-  const portal = String(principal.role || 'branch').toLowerCase();
+  const portal = resolvePortalId(principal.role, principal.profile?.role);
+  if (!portal || portal === 'student' || !await hasCompletedAccountingTwoFactor(req, principal)) {
+    return NextResponse.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
+  }
   const { providers, policyAvailable } = await resolveConfiguredProviders();
-  const functions = AI_FUNCTION_REGISTRY.filter(
-    (fn) => portal === 'developer' || fn.allowedPortals.includes(portal)
-  );
+  const functions = functionsForPortal(portal);
 
   return NextResponse.json({
     ok: true,
@@ -69,6 +72,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
+  const portal = resolvePortalId(principal.role, principal.profile?.role);
+  if (!portal || portal === 'student' || !await hasCompletedAccountingTwoFactor(req, principal)) {
+    return NextResponse.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
+  }
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action || '');
 
@@ -102,7 +109,7 @@ export async function POST(req: Request) {
       ? diagnostics.providers.filter((p) => p.configured).map((p) => p.provider)
       : [];
     const matched =
-      AI_FUNCTION_REGISTRY.find((fn) =>
+      functionsForPortal(portal).find((fn) =>
         query.includes(fn.module.toLowerCase()) ||
         query.includes(fn.id.toLowerCase()) ||
         (query.includes('fee') && fn.id === 'getFeeOutstanding') ||
@@ -111,7 +118,8 @@ export async function POST(req: Request) {
         (query.includes('tally') && fn.id === 'suggestLedgerMapping') ||
         (query.includes('budget') && fn.id === 'analyseBudgetVariance') ||
         (query.includes('substitution') && fn.id === 'suggestSubstitution')
-      ) || AI_FUNCTION_REGISTRY[0];
+      );
+    if (!matched) return NextResponse.json({ error: 'No authorized ERP function matches this command.' }, { status: 404 });
 
     const selectedEngine = routeTaskToEngine(matched, {
       internetAvailable: true,

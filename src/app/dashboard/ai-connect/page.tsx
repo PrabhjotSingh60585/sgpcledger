@@ -9,13 +9,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
 import { AiConfiguration } from '@/components/integrations/ai-configuration';
-import { readAiApiJson } from '@/lib/ai/api-response';
+import { requestAiApi } from '@/lib/ai/api-response';
+import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
+import { functionsForPortal } from '@/lib/ai/function-registry';
+import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
+import { resolvePortalId } from '@/lib/portal-registry';
 import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
 export default function AiConnectCentrePage() {
-  const { currentUser } = useData();
+  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus } = useData();
+  const authorizedCommands = useAuthorizedDesktopCommands();
+  const portal = currentUser && currentUserProfile && (currentUserProfile.uid === currentUser.uid || currentUserProfile.id === currentUser.uid) && permissionSettingsStatus === 'ready'
+    ? resolvePortalId(currentUserRole, currentUserProfile.role) : null;
+  const canOpen = (route: string) => authorizedCommands.some(command => command.path.split('?')[0] === route);
+  const fallbackFunctions = functionsForPortal(portal).filter(fn => portal === 'developer' || canOpen(fn.targetRoute));
+  const endpoint = React.useRef<string | undefined>(undefined);
+  const requestId = React.useRef(0);
+  const [settingsRevision, setSettingsRevision] = React.useState(0);
   const [providers, setProviders] = React.useState<AiProviderDiagnostic[]>([]);
+  const [live, setLive] = React.useState(false);
   const [functions, setFunctions] = React.useState<ErpAiFunctionDef[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string>('');
@@ -24,47 +37,53 @@ export default function AiConnectCentrePage() {
   const [activeTab, setActiveTab] = React.useState<string>('providers');
 
   const loadDiagnostics = React.useCallback(async () => {
+    const id = ++requestId.current;
     if (!currentUser) {
       setLoading(false);
+      setLive(false);
+      setProviders([]);
+      setFunctions([]);
+      endpoint.current = undefined;
       return;
     }
     setLoading(true);
     setLoadError('');
     setPolicyWarning(false);
+    setLive(false);
     try {
       const token = await currentUser.getIdToken();
-      const res = await fetch('/api/ai-connect', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        cache: 'no-store',
-      });
-      const data = await readAiApiJson(res);
-      if (!res.ok || !data?.ok) {
-        setLoadError(data?.error || 'Could not load AI Connect Centre diagnostics.');
-        return;
-      }
-      setProviders(data.providers || []);
+      const response = await requestAiApi('diagnostics', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }, endpoint.current);
+      if (id !== requestId.current) return;
+      const data = response.data;
+      if (!data?.ok || !Array.isArray(data.providers) || !Array.isArray(data.functions) || data.providers.length === 0) throw new Error('Server returned incomplete AI diagnostics.');
+      endpoint.current = response.endpoint;
+      setProviders(data.providers);
       setPolicyWarning(data.policyAvailable === false);
-      setFunctions(data.functions || []);
+      setFunctions(data.functions);
+      setLive(true);
     } catch (error) {
+      if (id !== requestId.current) return;
       setLoadError(error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [currentUser]);
 
   React.useEffect(() => {
+    endpoint.current = undefined;
     void loadDiagnostics();
+    return () => { requestId.current++; };
   }, [loadDiagnostics]);
 
   const handleTestProvider = async (provider: string) => {
-    if (!currentUser) {
+    if (!currentUser || !live || policyWarning) {
       setTestResult('Sign in is required to test AI providers.');
       return;
     }
     setTestResult(`Testing ${provider}...`);
     try {
       const token = await currentUser.getIdToken();
-      const res = await fetch('/api/ai-connect', {
+      const response = await requestAiApi('diagnostics', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -72,8 +91,8 @@ export default function AiConnectCentrePage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ action: 'test_provider', provider }),
-      });
-      const data = await readAiApiJson(res);
+      }, endpoint.current);
+      const data = response.data;
       setTestResult(
         data.ok
           ? `${data.provider} (${data.model}) responded in ${data.latencyMs}ms [${data.status}]`
@@ -83,6 +102,9 @@ export default function AiConnectCentrePage() {
       setTestResult(`${provider}: ${error instanceof Error ? error.message : 'Connection check failed'}`);
     }
   };
+
+  const displayedProviders = live ? providers : currentUser ? AI_PROVIDER_CATALOGUE.map(item => ({ ...item, configured: null })) : [];
+  const displayedFunctions = live ? functions : fallbackFunctions;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
@@ -113,7 +135,7 @@ export default function AiConnectCentrePage() {
             type="button"
             size="sm"
             variant="ghost"
-            onClick={() => void loadDiagnostics()}
+            onClick={() => { void loadDiagnostics(); setSettingsRevision(value => value + 1); }}
             className="h-8 gap-1 text-xs font-semibold"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -126,7 +148,7 @@ export default function AiConnectCentrePage() {
 
       {loadError && (
         <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-          {loadError}
+          {loadError}<p className="mt-1 font-normal">The built-in catalogue remains available. Saved settings, live connection tests and provider keys are not available until the server responds.</p>
         </div>
       )}
 
@@ -153,9 +175,9 @@ export default function AiConnectCentrePage() {
         className="space-y-3"
       >
         <TabsList className="sgpc-desktop-tabs-list">
-          <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Providers ({providers.length})</TabsTrigger>
+          <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Providers ({displayedProviders.length})</TabsTrigger>
           <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Provider Settings &amp; Keys</TabsTrigger>
-          <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({functions.length})</TabsTrigger>
+          <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({displayedFunctions.length})</TabsTrigger>
           <TabsTrigger value="security" className="sgpc-desktop-tabs-trigger">Security &amp; Routing Policy</TabsTrigger>
         </TabsList>
 
@@ -164,12 +186,14 @@ export default function AiConnectCentrePage() {
             <p className="text-xs text-[#52657C]">Loading AI Connect Centre diagnostics...</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {providers.map((p) => (
+              {displayedProviders.map((p) => (
                 <Card key={p.provider} className="border-[#CBD5E1] shadow-xs">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-sm font-bold text-[#102D50]">{p.label}</CardTitle>
-                      {p.configured ? (
+                      {!live || policyWarning || p.configured === null ? (
+                        <Badge variant="outline" className="text-[10px] text-amber-800">Status unavailable</Badge>
+                      ) : p.configured ? (
                         <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] gap-1">
                           <CheckCircle2 className="h-3 w-3" /> Configured
                         </Badge>
@@ -179,7 +203,7 @@ export default function AiConnectCentrePage() {
                         </Badge>
                       )}
                     </div>
-                    <CardDescription className="text-[11px] font-mono">{p.model}</CardDescription>
+                    <CardDescription className="text-[11px] font-mono">{!live ? 'Default: ' : ''}{p.model}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
                     <div className="text-[#52657C]">Host: <span className="font-mono text-[#172B45]">{p.endpointHost}</span></div>
@@ -188,7 +212,7 @@ export default function AiConnectCentrePage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={policyWarning}
+                        disabled={!live || policyWarning}
                         onClick={() => handleTestProvider(p.provider)}
                         className="h-7 text-[11px] flex-1"
                       >
@@ -212,12 +236,13 @@ export default function AiConnectCentrePage() {
         </TabsContent>
 
         <TabsContent value="settings">
-          <AiConfiguration />
+          <AiConfiguration refreshRevision={settingsRevision} />
         </TabsContent>
 
         <TabsContent value="functions">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {functions.map((fn) => (
+            {displayedFunctions.length === 0 && <p className="text-xs text-muted-foreground">No ERP functions are available for the current portal or session.</p>}
+            {displayedFunctions.map((fn) => (
               <Card key={fn.id} className="border-[#CBD5E1] shadow-xs">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-2">
@@ -230,9 +255,9 @@ export default function AiConnectCentrePage() {
                   <span className="inline-flex items-center gap-1 text-[#52657C]">
                     <Cpu className="h-3 w-3" /> Preferred: <strong>{fn.preferredEngine}</strong>
                   </span>
-                  <Link href={fn.targetRoute} className="font-semibold text-[#0E7490] hover:underline">
+                  {canOpen(fn.targetRoute) && <Link href={fn.targetRoute} className="font-semibold text-[#0E7490] hover:underline">
                     Open Module →
-                  </Link>
+                  </Link>}
                 </CardContent>
               </Card>
             ))}

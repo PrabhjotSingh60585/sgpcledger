@@ -30,3 +30,45 @@ export async function readAiApiJson(response: Response) {
   }
   return data;
 }
+
+export type AiApiSection = 'diagnostics' | 'settings';
+const endpoints = (section: AiApiSection): [string, string] => [
+  section === 'diagnostics' ? '/api/ai-connect' : '/api/settings/ai',
+  '/api/ai-centre?section=' + section,
+];
+
+/**
+ * Recover a read-only request from a missing/crashed legacy Vercel function.
+ * A POST is sent exactly once to the last verified endpoint. No replay of key
+ * changes, tests, or other writes, and no retry after an authorization denial.
+ */
+export async function requestAiApi(section: AiApiSection, init: RequestInit, preferred?: string, transport: typeof fetch = fetch) {
+  const candidates = endpoints(section);
+  const first = preferred && candidates.includes(preferred) ? preferred : candidates[0];
+  const method = (init.method || 'GET').toUpperCase();
+  const urls = method === 'GET' ? [first, ...candidates.filter(path => path !== first)] : [first];
+  let lastError: unknown;
+  for (let index = 0; index < urls.length; index++) {
+    let response: Response;
+    try {
+      response = await transport(urls[index], { ...init, cache: 'no-store' });
+    } catch (error) {
+      lastError = error;
+      if (index === urls.length - 1) throw error;
+      continue;
+    }
+    const contentType = response.headers.get('content-type') || '';
+    // A structured 503 is an actual application/policy error, not a platform
+    // crash. Preserve its actionable message instead of retrying it blindly.
+    const platformFailure = response.status === 404 || response.status === 500 ||
+      response.status >= 502 && !/json/i.test(contentType);
+    try {
+      const data = await readAiApiJson(response);
+      return { data, endpoint: urls[index] };
+    } catch (error) {
+      lastError = error;
+      if (!platformFailure || index === urls.length - 1) throw error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('AI server is unavailable.');
+}

@@ -5,9 +5,7 @@ import { getRequestPrincipal } from '@/lib/api-auth';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { availableModels, credentials, loadPolicy, provider, providerHealth, recentActivity, savePolicy, settings } from '@/lib/ai/server-policy';
 import { customBaseUrl, requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
-import { registeredFunctions } from '@/lib/ai/register-context';
-import { reportFunctions } from '@/lib/ai/report-commands';
-import { auditFunctions } from '@/lib/ai/audit-commands';
+import { functionsForPortal } from '@/lib/ai/function-registry';
 import { branch, institutionPolicy, institutionSettings, knowledgeDocument, updateInstitution } from '@/lib/ai/institution';
 async function developer(req:Request) {
   const p = await getRequestPrincipal(req);
@@ -17,11 +15,31 @@ export async function GET(req:Request) {
   if (!await developer(req)) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
   try {
     const policy=await loadPolicy();
-    return NextResponse.json({settings:settings.parse(policy), functions:[...registeredFunctions,...reportFunctions,...auditFunctions],
+    // Optional activity/history and auxiliary registries must not block access
+    // to the authoritative policy or the provider configuration form.
+    const [registers, reports, audits, health, activity] = await Promise.allSettled([
+      import('@/lib/ai/register-context').then(m => m.registeredFunctions),
+      import('@/lib/ai/report-commands').then(m => m.reportFunctions),
+      import('@/lib/ai/audit-commands').then(m => m.auditFunctions),
+      providerHealth(),
+      recentActivity(),
+    ] as const);
+    const functions = new Map(functionsForPortal('developer').map(fn => [fn.id,{id:fn.id,label:fn.name}]));
+    for (const result of [registers,reports,audits]) {
+      if (result.status === 'fulfilled') for (const fn of result.value) functions.set(fn.id, {id:fn.id,label:fn.label});
+    }
+    const partial = [registers,reports,audits,health,activity].some(result => result.status === 'rejected');
+    return NextResponse.json({settings:settings.parse(policy), functions:[...functions.values()],
       hardware:{architecture:arch(),cpuThreads:availableParallelism(),memoryGiB:Math.round(totalmem()/2**30)},
       customEndpoint:customBaseUrl(), configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
-      health:await providerHealth(), activity:await recentActivity(), checkedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}});
-  } catch { return NextResponse.json({error:'AI configuration unavailable.'},{status:503}); }
+      health:health.status === 'fulfilled' ? health.value : {},
+      activity:activity.status === 'fulfilled' ? activity.value : [], partial,
+      checkedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}});
+
+  } catch (error) {
+    console.error('[AI settings] Policy read failed:', error instanceof Error ? error.name : 'Unknown error');
+    return NextResponse.json({error:'Saved AI policy could not be read or validated. No settings were changed. Check Firestore and server configuration.'},{status:503});
+  }
 }
 const action=z.discriminatedUnion('action',[
   z.object({action:z.literal('institution'),branch}),
