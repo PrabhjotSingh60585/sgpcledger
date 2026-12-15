@@ -1,7 +1,5 @@
-import { GET as generateReport } from '@/app/api/fees/reconciliation-reports/route';
-import { ENHANCED_FEE_REPORT_DEFINITIONS } from '@/lib/fee-receipt-reconciliation-engine';
+import { ENHANCED_FEE_REPORT_DEFINITIONS } from '@/lib/fee-reconciliation-report-definitions';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getFeeOutstanding } from './fee-outstanding';
 
 export const reportFunctions = [{id:'getFeeOutstanding',label:'Outstanding fees by class and financial year'},...ENHANCED_FEE_REPORT_DEFINITIONS.map(report=>({
   id:'report.'+report.id,label:report.title,
@@ -28,6 +26,7 @@ export async function runFeeReport(request:Request, query:string, branch:string,
   if (!report) {
     try {
       const grade = /\b(?:class|grade)\s+([a-z0-9]+)/.exec(normalized)?.[1];
+      const { getFeeOutstanding } = await import('./fee-outstanding');
       const answer = await getFeeOutstanding(branch,Number(selected[1]),grade);
       await db.doc('ai_private/policy').collection('activity').add({...record,at:new Date().toISOString()});
       return {source,answer};
@@ -37,6 +36,7 @@ export async function runFeeReport(request:Request, query:string, branch:string,
   url.search = new URLSearchParams({branchId:branch,reportId:report.id,
     session:selected[1]+'-'+(Number(selected[1])+1),includeStudentName:'false',pageSize:'10'}).toString();
   try {
+    const { GET: generateReport } = await import('@/app/api/fees/reconciliation-reports/route');
     const result = await generateReport(new Request(url,{headers:request.headers}));
     if (!result.ok) throw new Error('Report unavailable');
     const data = await result.json();

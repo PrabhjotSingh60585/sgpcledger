@@ -174,3 +174,51 @@ test('class fee command uses the existing fee position engine and excludes other
   assert.match(summary,/1 active student in class 5/);
   assert.match(await fee.getFeeOutstanding('a',2026,'6'),/No matching class/);
 });
+
+
+function loadAiTestModule(file, mockRequire=()=>{throw Error('Unexpected eager dependency');}) {
+  const source=fs.readFileSync(file,'utf8');
+  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const mod={exports:{}};
+  new Function('module','exports','require',code)(mod,mod.exports,mockRequire);
+  return mod.exports;
+}
+test('AI response parser handles JSON successes, HTML failures and malformed JSON',async()=>{
+  const {readAiApiJson}=loadAiTestModule('src/lib/ai/api-response.ts');
+  assert.deepEqual(await readAiApiJson(Response.json({settings:{}})),{settings:{}});
+  for(const status of [200,404,500,502,503]) {
+    await assert.rejects(readAiApiJson(new Response('<!DOCTYPE html>SECRET ERROR',{status,headers:{'Content-Type':'text/html'}})),
+      error=>error.message.includes('HTTP '+status) && !error.message.includes('SECRET') && !error.message.includes('Unexpected token'));
+  }
+  await assert.rejects(readAiApiJson(new Response('{',{headers:{'Content-Type':'application/json'}})),/invalid response/);
+  await assert.rejects(readAiApiJson(Response.json({error:'Administrator or Developer access required.'},{status:403})),/Administrator or Developer/);
+});
+test('AI settings API returns JSON even if the runtime cannot initialize',async()=>{
+  let loaded=0;
+  const route=loadAiTestModule('src/app/api/settings/ai/route.ts', name=>{
+    if(name==='next/server')return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
+    loaded++;
+    throw Error('Private runtime diagnostic');
+  });
+  const url='https://ledger.invalid/api/settings/ai';
+  const anonymous=await route.GET(new Request(url));
+  assert.equal(anonymous.status,401);
+  assert.equal(loaded,0);
+  for(const method of ['GET','POST']){
+    const res=await route[method](new Request(url,{method,headers:{Authorization:'Bearer fake'}}));
+    assert.equal(res.status,503);
+    assert.match(res.headers.get('content-type'),/application\/json/);
+    assert.match((await res.json()).error,/temporarily unavailable/);
+  }
+  assert.equal(loaded,2);
+});
+test('AI fee registry does not eagerly import route or browser-dependent report engine',()=>{
+  const catalogue=loadAiTestModule('src/lib/fee-reconciliation-report-definitions.ts');
+  const module=loadAiTestModule('src/lib/ai/report-commands.ts',name=>{
+    if(name==='@/lib/fee-reconciliation-report-definitions')return catalogue;
+    if(name==='@/lib/firebase-admin')return {getAdminDb:()=>null};
+    throw Error('Unexpected eager dependency: '+name);
+  });
+  assert.equal(catalogue.ENHANCED_FEE_REPORT_DEFINITIONS.length,9);
+  assert.equal(module.reportFunctions.length,10);
+});

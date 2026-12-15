@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Network } from 'lucide-react';
 import { AiInstitutionSettings } from './ai-institution-settings';
+import { readAiApiJson } from '@/lib/ai/api-response';
 import { useUser } from '@/firebase/auth/use-user';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,15 +60,16 @@ function ConnectCentre({ user }: { user: User }) {
     const token = await user.getIdToken();
     const response = await fetch('/api/settings/ai', {
       method: body ? 'POST' : 'GET', cache: 'no-store',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || data.message || 'AI configuration unavailable.');
-    return data;
+    return readAiApiJson(response);
   }, [user]);
   const reload = useCallback(async (replaceDraft: boolean) => {
     const data: Snapshot = await call();
+    if (!data.settings || !data.configured || !data.health || !Array.isArray(data.activity) || !Array.isArray(data.functions)) {
+      throw new Error('AI configuration response is incomplete. Please retry.');
+    }
     setSnapshot(data);
     if (replaceDraft) setDraft(data.settings);
   }, [call]);

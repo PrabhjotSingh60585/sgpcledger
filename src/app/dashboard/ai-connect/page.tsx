@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
 import { AiConfiguration } from '@/components/integrations/ai-configuration';
+import { readAiApiJson } from '@/lib/ai/api-response';
 import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
@@ -31,18 +32,18 @@ export default function AiConnectCentrePage() {
     try {
       const token = await currentUser.getIdToken();
       const res = await fetch('/api/ai-connect', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         cache: 'no-store',
       });
-      const data = await res.json().catch(() => null);
+      const data = await readAiApiJson(res);
       if (!res.ok || !data?.ok) {
         setLoadError(data?.error || 'Could not load AI Connect Centre diagnostics.');
         return;
       }
       setProviders(data.providers || []);
       setFunctions(data.functions || []);
-    } catch {
-      setLoadError('Could not connect to AI Connect Centre diagnostics.');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.');
     } finally {
       setLoading(false);
     }
@@ -64,18 +65,19 @@ export default function AiConnectCentrePage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ action: 'test_provider', provider }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await readAiApiJson(res);
       setTestResult(
         data.ok
           ? `${data.provider} (${data.model}) responded in ${data.latencyMs}ms [${data.status}]`
           : `${data.provider || provider}: ${data.fallbackReason || data.error || data.status || 'Not configured'}`
       );
-    } catch {
-      setTestResult(`${provider}: Connection check failed`);
+    } catch (error) {
+      setTestResult(`${provider}: ${error instanceof Error ? error.message : 'Connection check failed'}`);
     }
   };
 

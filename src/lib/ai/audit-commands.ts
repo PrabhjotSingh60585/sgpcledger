@@ -1,4 +1,3 @@
-import { GET as readAuditFindings } from '@/app/api/internal-audit/findings/route';
 import { summarizeContinuousAudit, type ContinuousAuditFinding } from '@/lib/continuous-audit';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { PortalCapabilities } from '@/lib/portal-registry';
@@ -24,6 +23,7 @@ export async function runAuditCommand(request:Request, query:string, branch:stri
   try {
     const url = new URL('https://ledger.invalid/api/internal-audit/findings');
     url.searchParams.set('branchId',branch);
+    const { GET: readAuditFindings } = await import('@/app/api/internal-audit/findings/route');
     const res = await readAuditFindings(new Request(url,{headers:request.headers}));
     if (!res.ok) throw new Error();
     const {findings} = await res.json() as {findings:ContinuousAuditFinding[]};

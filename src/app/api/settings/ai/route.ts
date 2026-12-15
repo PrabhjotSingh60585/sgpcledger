@@ -1,66 +1,36 @@
 import { NextResponse } from 'next/server';
-import { arch, availableParallelism, totalmem } from 'node:os';
-import { z } from 'zod';
-import { getRequestPrincipal } from '@/lib/api-auth';
-import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
-import { availableModels, credentials, loadPolicy, provider, providerHealth, recentActivity, savePolicy, settings } from '@/lib/ai/server-policy';
-import { customBaseUrl, requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
-import { registeredFunctions } from '@/lib/ai/register-context';
-import { reportFunctions } from '@/lib/ai/report-commands';
-import { auditFunctions } from '@/lib/ai/audit-commands';
-import { branch, institutionPolicy, institutionSettings, knowledgeDocument, updateInstitution } from '@/lib/ai/institution';
-async function developer(req:Request) {
-  const p = await getRequestPrincipal(req);
-  return p && (p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
-}
-export async function GET(req:Request) {
-  if (!await developer(req)) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const noStore = { 'Cache-Control': 'no-store' };
+
+async function dispatch(req: Request, method: 'GET' | 'POST') {
+  // Reject missing credentials before loading the AI runtime. The actual
+  // handler still verifies the Firebase token, role and 2FA on every request.
+  if (!/^Bearer\s+\S+$/i.test(req.headers.get('authorization') || '')) {
+    return NextResponse.json({ error: 'Authentication required.' }, { status: 401, headers: noStore });
+  }
   try {
-    const policy=await loadPolicy();
-    return NextResponse.json({settings:settings.parse(policy), functions:[...registeredFunctions,...reportFunctions,...auditFunctions],
-      hardware:{architecture:arch(),cpuThreads:availableParallelism(),memoryGiB:Math.round(totalmem()/2**30)},
-      customEndpoint:customBaseUrl(), configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
-      health:await providerHealth(), activity:await recentActivity(), checkedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}});
-  } catch { return NextResponse.json({error:'AI configuration unavailable.'},{status:503}); }
+    // Initialization failures must be caught here, not returned as Next HTML.
+    const handlers = await import('@/lib/ai/settings-api');
+    const response = await handlers[method](req);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
+  } catch (error) {
+    // Do not include credentials, request bodies or provider response bodies in logs.
+    console.error('[AI settings API]', method, error instanceof Error ? error.name : 'Unknown error');
+    return NextResponse.json(
+      { error: 'AI configuration service is temporarily unavailable. Please retry.' },
+      { status: 503, headers: noStore }
+    );
+  }
 }
-const action=z.discriminatedUnion('action',[
-  z.object({action:z.literal('institution'),branch}),
-  z.object({action:z.literal('saveInstitution'),branch,policy:institutionPolicy}),
-  z.object({action:z.literal('publish'),branch,document:knowledgeDocument}),
-  z.object({action:z.literal('playground'),provider,sample:z.enum(['summary','translation','classification'])}),
-  z.object({action:z.literal('models'),provider}),
-  z.object({action:z.literal('test'),provider}),
-  z.object({action:z.literal('save'),settings,key:z.object({provider,value:z.string().trim().min(1).max(4096)}).optional()})
-]);
-export async function POST(req:Request) {
-  const p=await developer(req);
-  if (!p) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
-  const body=action.safeParse(await req.json().catch(()=>null));
-  if (!body.success) return NextResponse.json({error:'Review provider settings and limits.'},{status:400});
-  const data=body.data;
-  if ('branch' in data) {
-    try {
-      if (data.action === 'institution') return NextResponse.json(await institutionSettings(data.branch));
-      await updateInstitution(data.branch,p.uid,data.action === 'publish' ? {document:data.document} : {policy:data.policy});
-      return NextResponse.json({message:'Institution settings saved.'});
-    } catch { return NextResponse.json({error:'Institution settings unavailable.'},{status:503}); }
-  }
-  if (data.action==='playground') {
-    const samples = {summary:'Summarize this notice in ten words. The school library opens on Monday and accepts returns until Friday.',
-      translation:'Translate into Punjabi and Hindi. Please submit the library books on Friday.',
-      classification:'Classify this sample as a circular, invoice or timetable. All classes will meet at assembly on Monday.'};
-    const result=await requestAdvisoryChatCompletion({actor:p.uid,module:'diagnostics',testProvider:data.provider,
-      playground:true,systemPrompt:'Complete the sample task using only its supplied text.',userPayload:samples[data.sample]});
-    return NextResponse.json(result.ok ? {text:result.text} : {error:result.fallbackReason},{status:result.ok?200:503});
-  }
-  if(data.action==='models') {
-    try{return NextResponse.json({models:await availableModels(data.provider)});}
-    catch{return NextResponse.json({error:'Model discovery failed. Check the saved endpoint and credential.'},{status:503});}
-  }
-  if (data.action==='test') {
-    const result=await requestAdvisoryChatCompletion({module:'diagnostics',actor:p.uid,testProvider:data.provider,systemPrompt:'Connection test.',userPayload:'Reply OK.'});
-    return NextResponse.json({message:result.ok ? result.model+' responded in '+result.latencyMs+' ms.' : result.fallbackReason},{status:result.ok?200:503});
-  }
-  try { await savePolicy(data.settings,p.uid,data.key); return NextResponse.json({message:'Configuration saved.'}); }
-  catch { return NextResponse.json({error:'Save failed. Check the approved NIM host and server encryption configuration.'},{status:400}); }
+
+export function GET(req: Request) {
+  return dispatch(req, 'GET');
+}
+
+export function POST(req: Request) {
+  return dispatch(req, 'POST');
 }
