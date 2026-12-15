@@ -6,6 +6,10 @@ import {
   pushDayBookToServer,
   pushJournalVouchersToServer,
   DAY_BOOK_STORAGE_KEY,
+  getActiveAccountingStorageKey,
+  isActiveAccountingDatasetUnavailable,
+  clearActiveAccountingDatasetUnavailable,
+  type AccountingDataset,
 } from './server-accounting-sync';
 export { DAY_BOOK_STORAGE_KEY } from './server-accounting-sync';
 
@@ -41,6 +45,25 @@ export const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
 const JV_STORAGE_KEY = 'sgpc_journal_vouchers_v1';
 const ARCHIVED_DAY_BOOK_STORAGE_KEY = 'sgpc_archived_day_book_v1';
 const EVENTS_STORAGE_KEY = 'sgpc_events_planner_v1';
+
+// Read the scoped key written by server-accounting-sync when a branch/principal
+// scope is active. If that scoped key is absent or marked unavailable, do not
+// fall back to shared legacy keys from another scope or an older session.
+function readAccountingStorage(dataset: AccountingDataset, legacyKey: string): string | null {
+  const scopedKey = getActiveAccountingStorageKey(dataset);
+  if (scopedKey) {
+    if (isActiveAccountingDatasetUnavailable(dataset)) return null;
+    return localStorage.getItem(scopedKey);
+  }
+  return localStorage.getItem(legacyKey);
+}
+
+function writeAccountingStorage(dataset: AccountingDataset, legacyKey: string, value: unknown): void {
+  const scopedKey = getActiveAccountingStorageKey(dataset);
+  const storageKey = scopedKey || legacyKey;
+  localStorage.setItem(storageKey, JSON.stringify(value));
+  if (scopedKey) clearActiveAccountingDatasetUnavailable(dataset);
+}
 
 // IDs of demo records that shipped with earlier builds. Returning users may
 // still hold them in localStorage, so reads drop them (fresh installs never
@@ -158,7 +181,7 @@ function withoutLegacyDemoAccounts(accounts: AccountHead[]): AccountHead[] {
 export function getStoredAccounts(): AccountHead[] {
   if (typeof window === 'undefined') return [];
   try {
-    const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    const data = readAccountingStorage('chart_of_accounts', ACCOUNTS_STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
@@ -177,7 +200,7 @@ export function getStoredAccounts(): AccountHead[] {
 export function getPersistedAccounts(): AccountHead[] {
   if (typeof window === 'undefined') return [];
   try {
-    const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    const data = readAccountingStorage('chart_of_accounts', ACCOUNTS_STORAGE_KEY);
     if (!data) return [];
     const parsed = JSON.parse(data);
     return Array.isArray(parsed) ? withoutLegacyDemoAccounts(zeroLegacyDemoBalances<AccountHead>(parsed)) : [];
@@ -190,7 +213,7 @@ export function getPersistedAccounts(): AccountHead[] {
 export function saveStoredAccounts(accounts: AccountHead[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    writeAccountingStorage('chart_of_accounts', ACCOUNTS_STORAGE_KEY, accounts);
     window.dispatchEvent(new Event('sgpc:accounts-updated'));
     pushAccountsToServer(accounts, branchId);
   } catch (err) {
@@ -201,7 +224,7 @@ export function saveStoredAccounts(accounts: AccountHead[], branchId?: string): 
 export function clearStoredAccounts(branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify([]));
+    writeAccountingStorage('chart_of_accounts', ACCOUNTS_STORAGE_KEY, []);
     window.dispatchEvent(new Event('sgpc:accounts-updated'));
     pushAccountsToServer([], branchId);
   } catch (err) {
@@ -212,7 +235,7 @@ export function clearStoredAccounts(branchId?: string): void {
 export function getStoredJournalVouchers(): JournalVoucher[] {
   if (typeof window === 'undefined') return DEFAULT_JOURNAL_VOUCHERS;
   try {
-    const data = localStorage.getItem(JV_STORAGE_KEY);
+    const data = readAccountingStorage('journal_vouchers', JV_STORAGE_KEY);
     if (data !== null) {
       const parsed = JSON.parse(data);
       return Array.isArray(parsed) ? withoutLegacyDemoRecords<JournalVoucher>(parsed) : [];
@@ -226,7 +249,7 @@ export function getStoredJournalVouchers(): JournalVoucher[] {
 export function saveStoredJournalVouchers(vouchers: JournalVoucher[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(JV_STORAGE_KEY, JSON.stringify(vouchers));
+    writeAccountingStorage('journal_vouchers', JV_STORAGE_KEY, vouchers);
     window.dispatchEvent(new CustomEvent('sgpc:vouchers-updated'));
     pushJournalVouchersToServer(vouchers, branchId);
   } catch (err) {
@@ -237,7 +260,7 @@ export function saveStoredJournalVouchers(vouchers: JournalVoucher[], branchId?:
 export function getStoredDayBook(): DayBookEntry[] {
   if (typeof window === 'undefined') return DEFAULT_DAY_BOOK_ENTRIES;
   try {
-    const data = localStorage.getItem(DAY_BOOK_STORAGE_KEY);
+    const data = readAccountingStorage('day_book', DAY_BOOK_STORAGE_KEY);
     if (data !== null) {
       const parsed = JSON.parse(data);
       return Array.isArray(parsed) ? withoutLegacyDemoRecords<DayBookEntry>(parsed) : [];
@@ -251,7 +274,7 @@ export function getStoredDayBook(): DayBookEntry[] {
 export function saveStoredDayBook(entries: DayBookEntry[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
+    writeAccountingStorage('day_book', DAY_BOOK_STORAGE_KEY, entries);
     // Notify mounted reports immediately after an import or day-book edit.
     window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
     pushDayBookToServer(entries, branchId);

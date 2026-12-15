@@ -25,7 +25,7 @@ import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import type { TallyImportBatch } from '@/lib/tally-importer';
 
 const ACCOUNTING_DATASETS = ['chart_of_accounts', 'day_book', 'journal_vouchers', 'tally_batches'] as const;
-type AccountingDataset = (typeof ACCOUNTING_DATASETS)[number];
+export type AccountingDataset = (typeof ACCOUNTING_DATASETS)[number];
 
 export const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
 
@@ -36,6 +36,7 @@ let activePrincipalUid: string = '';
 let activeUserEmail: string = '';
 let activeGeneration = 0;
 let isReceivingRemoteUpdate = false;
+const unavailableDatasets = new Set<AccountingDataset>();
 
 function isValidBranch(branchId?: string | null): boolean {
   const clean = String(branchId || '').trim();
@@ -81,10 +82,21 @@ function writeScopedDataset(
   const storageKey = getScopedAccountingStorageKey(dataset, branchId, principalUid, db);
   if (!storageKey) return;
   try {
+    unavailableDatasets.delete(dataset);
     window.localStorage.setItem(storageKey, JSON.stringify(payload));
     window.dispatchEvent(new Event(eventName));
   } catch {
     // Storage quota or privacy mode: remote data remains the source of truth.
+  }
+}
+
+function markDatasetUnavailable(dataset: AccountingDataset, eventName: string): void {
+  unavailableDatasets.add(dataset);
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new Event(eventName));
+  } catch {
+    // Listeners still read the unavailable state on their next refresh.
   }
 }
 
@@ -99,10 +111,26 @@ export function setActiveAccountingContext(
   activeBranchScope = isValidBranch(branchId) ? String(branchId).trim() : '';
   activePrincipalUid = String(principalUid || '').trim();
   activeUserEmail = String(userEmail || '').trim();
+  unavailableDatasets.clear();
 }
 
 export function getActiveAccountingBranch(): string | null {
   return isValidBranch(activeBranchScope) ? activeBranchScope : null;
+}
+
+/** Returns the scoped storage key for the current active branch/principal. */
+export function getActiveAccountingStorageKey(dataset: AccountingDataset): string | null {
+  const activeBranch = String(activeBranchScope || '').trim();
+  if (!isValidBranch(activeBranch)) return null;
+  return getScopedAccountingStorageKey(dataset, activeBranch, activePrincipalUid || 'anonymous', activeFirestoreDb);
+}
+
+export function isActiveAccountingDatasetUnavailable(dataset: AccountingDataset): boolean {
+  return unavailableDatasets.has(dataset);
+}
+
+export function clearActiveAccountingDatasetUnavailable(dataset: AccountingDataset): void {
+  unavailableDatasets.delete(dataset);
 }
 
 function resolveTargetBranch(branchId?: string | null): string | null {
@@ -194,8 +222,8 @@ export async function pushTallyBatchesToServer(
  * Realtime multi-computer synchronizer listener.
  *
  * Requires a canonical institution branch. A missing remote dataset stays
- * unavailable: no empty array or update event is written to local storage, so
- * the UI cannot show a false zero. Local cache is never uploaded
+ * unavailable: no empty array is written to local storage, the store hides
+ * stale scoped data, and listeners are notified. Local cache is never uploaded
  * automatically. All local writes go to the captured branch/principal
  * namespace only.
  */
@@ -228,12 +256,17 @@ export function initServerAccountingSync(
       if (!isCurrent()) return;
       if (!snap.exists()) {
         // Verified remote absence: keep this dataset unavailable. Do not write
-        // an empty array or dispatch an update, and do not seed from local caches.
+        // an empty array or seed from local caches; notify listeners so stale
+        // scoped data is hidden.
+        markDatasetUnavailable(dataset, eventName);
         return;
       }
       const data = snap.data();
       const values = data?.[field];
-      if (!Array.isArray(values)) return;
+      if (!Array.isArray(values)) {
+        markDatasetUnavailable(dataset, eventName);
+        return;
+      }
       isReceivingRemoteUpdate = true;
       try {
         writeScopedDataset(dataset, values, cleanBranch, cleanPrincipal, db, eventName);

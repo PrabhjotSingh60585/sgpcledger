@@ -235,7 +235,7 @@ test('S05: accounting sync requires an explicit branch and never auto-seeds miss
       listener.onNext({ exists: () => false, data: () => undefined });
     }
     assert.equal(localWrites.length, 0, 'Missing remote data must not write an empty array or any local cache');
-    assert.equal(events.length, 0, 'Missing remote data must not dispatch an update event');
+    assert.equal(events.length, 4, 'Missing remote data must notify UI listeners without writing local data');
     cleanup();
   } finally {
     if (previousWindow === undefined) delete global.window;
@@ -252,6 +252,102 @@ test('S05: accounting sync requires an explicit branch and never auto-seeds miss
   assert.notEqual(aKey, otherUserKey);
   assert.match(aKey, /branch-A/);
   assert.match(aKey, /u1/);
+});
+
+test('S06: accounting store reads scoped sync keys and hides missing remote data', () => {
+  const storage = new Map();
+  const localWrites = [];
+  const events = [];
+  const listeners = new Map();
+  const previousWindow = global.window;
+  const previousLocalStorage = global.localStorage;
+  const local = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null;
+    },
+    setItem(key, value) {
+      localWrites.push({ key, value: String(value) });
+      storage.set(key, String(value));
+    },
+    removeItem(key) {
+      storage.delete(key);
+    },
+  };
+  global.window = {
+    localStorage: local,
+    dispatchEvent(event) {
+      events.push(event.type);
+    },
+  };
+  global.localStorage = local;
+
+  try {
+    storage.set('sgpc_accounts_heads_v1', JSON.stringify([
+      { id: 'legacy-account', code: 'OLD', name: 'Legacy Account', category: 'Asset', balanceType: 'Dr', openingBalance: 0, currentBalance: 0 },
+    ]));
+    storage.set('sgpc_day_book_v1', JSON.stringify([
+      { id: 'legacy-daybook', date: '2026-04-01', voucherNumber: 'OLD-1', voucherType: 'Receipt', particulars: 'Legacy entry', amount: 100 },
+    ]));
+
+    const sync = transpile('src/lib/server-accounting-sync.ts', (req) => {
+      if (req === 'firebase/firestore') {
+        return {
+          doc: (...args) => ({ args }),
+          onSnapshot: (target, onNext) => {
+            listeners.set(target.args[4], onNext);
+            return () => {};
+          },
+          getDoc: async () => ({ exists: () => false }),
+          setDoc: async () => {},
+          serverTimestamp: () => ({}),
+        };
+      }
+      if (req === '@/lib/types') return {};
+      if (req === '@/lib/tally-importer') return {};
+      return require(req);
+    });
+    const store = transpile('src/lib/accounts-store.ts', (req) => {
+      if (req === './server-accounting-sync') return sync;
+      if (req === './types') return {};
+      return require(req);
+    });
+
+    const cleanup = sync.initServerAccountingSync(
+      { _databaseId: { projectId: 'proj', database: '(default)' } },
+      'branch-A',
+      'staff@example.com',
+      'u1'
+    );
+
+    assert.deepEqual(store.getStoredAccounts(), [], 'Active branch must not fall back to shared legacy accounts');
+    assert.deepEqual(store.getStoredDayBook(), [], 'Active branch must not fall back to shared legacy day book');
+
+    const remoteAccount = { id: 'remote-account', code: 'R1', name: 'Remote Bank', category: 'Asset', balanceType: 'Dr', openingBalance: 0, currentBalance: 500 };
+    listeners.get('chart_of_accounts')({
+      exists: () => true,
+      data: () => ({ accounts: [remoteAccount] }),
+    });
+    assert.deepEqual(store.getStoredAccounts(), [remoteAccount], 'Store must read scoped accounts written by sync');
+    assert.ok(events.includes('sgpc:accounts-updated'));
+
+    const remoteEntry = { id: 'remote-daybook', date: '2026-05-01', voucherNumber: 'R-1', voucherType: 'Payment', particulars: 'Remote entry', amount: 250 };
+    listeners.get('day_book')({
+      exists: () => true,
+      data: () => ({ entries: [remoteEntry] }),
+    });
+    assert.deepEqual(store.getStoredDayBook(), [remoteEntry], 'Store must read scoped day book written by sync');
+
+    const writesBeforeMissing = localWrites.length;
+    listeners.get('day_book')({ exists: () => false, data: () => undefined });
+    assert.equal(localWrites.length, writesBeforeMissing, 'Missing remote data must not write local storage');
+    assert.deepEqual(store.getStoredDayBook(), [], 'Missing remote data must hide stale scoped data in the UI');
+    cleanup();
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+    if (previousLocalStorage === undefined) delete global.localStorage;
+    else global.localStorage = previousLocalStorage;
+  }
 });
 
 test('S07/S13: fee report uses real demand, active strength and actual receipts; unsupported reports are blocked', () => {
