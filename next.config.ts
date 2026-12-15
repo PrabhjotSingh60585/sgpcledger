@@ -31,6 +31,14 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
   experimental: {
+    // The custom webpack callback opts out of Next.js's automatic build worker.
+    // Restore process isolation on Vercel so compilation memory is released before
+    // TypeScript validation; keep static generation concurrency within the 8 GB worker.
+    ...(process.env.VERCEL === '1' ? {
+      webpackBuildWorker: true,
+      webpackMemoryOptimizations: true,
+      cpus: 1,
+    } : {}),
     serverActions: {
       allowedOrigins: [
         'localhost:34567',
