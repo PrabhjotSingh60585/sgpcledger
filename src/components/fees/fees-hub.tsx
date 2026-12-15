@@ -157,7 +157,7 @@ const feeActionTabs: {
 export function FeesHub() {
     const searchParams = useSearchParams();
     const db = useFirestore();
-    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserRole, currentUserProfile, currentUser, allUsers, employees, updateFeeStructure } = useData();
+    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserRole, currentUserProfile, currentUser, allUsers, branches, selectedUserIdForAdmin, currentBranchId, employees, updateFeeStructure } = useData();
     const { toast } = useToast();
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
     const [configTab, setConfigTab] = React.useState('fee_structures');
@@ -224,7 +224,28 @@ export function FeesHub() {
         }
     };
 
-    const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+    // The fee counter and pending-payment listener follow the selected Admin
+    // institution, never the signed-in central user's profile branch.
+    const isCentralRole = ['admin', 'superadmin', 'super-admin', 'executive', 'head_office'].includes(String(currentUserRole || '').toLowerCase());
+    const selectedAdminUser = React.useMemo(() => {
+        if (!selectedUserIdForAdmin) return null;
+        return (allUsers || []).find((account: any) =>
+            account.uid === selectedUserIdForAdmin || account.id === selectedUserIdForAdmin
+        ) || null;
+    }, [allUsers, selectedUserIdForAdmin]);
+    const selectedAdminBranch = React.useMemo(() => {
+        if (!selectedUserIdForAdmin) return null;
+        const raw = selectedAdminUser?.branchId || selectedAdminUser?.branchCode || selectedAdminUser?.uid || selectedUserIdForAdmin;
+        const clean = String(raw || '').trim();
+        if (!clean || clean.includes('@')) return null;
+        const branch = (branches || []).find((candidate: any) =>
+            candidate.id === clean || candidate.branchId === clean || candidate.branchCode === clean
+        ) as any;
+        return branch?.branchId || branch?.id || clean;
+    }, [selectedUserIdForAdmin, selectedAdminUser, branches]);
+    const branchId = isCentralRole
+        ? (selectedUserIdForAdmin ? selectedAdminBranch : null)
+        : (currentUserProfile?.branchId || currentUserProfile?.uid || null);
     const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
 
     // Check if daily fee counter is closed
@@ -233,7 +254,11 @@ export function FeesHub() {
         const checkClosed = () => {
             try {
                 const todayStr = format(new Date(), 'yyyy-MM-dd');
-                const key = 'sgpc_fee_counter_closed_' + (branchId || 'central') + '_' + todayStr;
+                if (!branchId) {
+                    setIsCounterClosedToday(false);
+                    return;
+                }
+                const key = 'sgpc_fee_counter_closed_' + branchId + '_' + todayStr;
                 setIsCounterClosedToday(!!localStorage.getItem(key));
             } catch {
                 setIsCounterClosedToday(false);

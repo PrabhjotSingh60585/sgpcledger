@@ -10,6 +10,8 @@ import { Calculator, IndianRupee } from 'lucide-react';
 import {
   computeTransportFinancialPosition,
   calculateRouteViability,
+  isActiveTransportStudent,
+  sumActualTransportFeeReceipts,
 } from '@/lib/transport/transport-financial-engine';
 
 interface TransportFinanceWorkspaceProps {
@@ -17,6 +19,7 @@ interface TransportFinanceWorkspaceProps {
   fuelLogs: any[];
   maintenanceLogs: any[];
   privateVans: any[];
+  feeReceipts?: any[];
 }
 
 export function TransportFinanceWorkspace({
@@ -24,6 +27,7 @@ export function TransportFinanceWorkspace({
   fuelLogs,
   maintenanceLogs,
   privateVans,
+  feeReceipts = [],
 }: TransportFinanceWorkspaceProps) {
   const [payingStudents, setPayingStudents] = useState(32);
   const [monthlyFare, setMonthlyFare] = useState(1000);
@@ -31,10 +35,17 @@ export function TransportFinanceWorkspace({
   const [otherCosts, setOtherCosts] = useState(5000);
 
   const financialPosition = useMemo(() => {
-    const grossFeeDemand = students.reduce(
+    const transportStudents = students.filter(isActiveTransportStudent);
+    const grossFeeDemand = transportStudents.reduce(
       (s, st) => s + Number(st.transportFee || st.monthlyTransportFee || 0),
       0
     );
+    const concessionsAndAdjustments = transportStudents.reduce(
+      (s, st) => s + Number(st.transportConcession || st.transportDiscount || 0),
+      0
+    );
+    // Actual transport receipts only. Demand is never treated as cash received.
+    const actualFeeReceived = sumActualTransportFeeReceipts(feeReceipts);
     const fuelExpenditure = fuelLogs.reduce(
       (s, f) => s + Number(f.totalCost || f.amount || 0),
       0
@@ -51,15 +62,15 @@ export function TransportFinanceWorkspace({
     return computeTransportFinancialPosition({
       periodLabel: 'Current Session',
       grossFeeDemand,
-      concessionsAndAdjustments: 0,
-      actualFeeReceived: grossFeeDemand,
+      concessionsAndAdjustments,
+      actualFeeReceived,
       fuelExpenditure,
       maintenanceExpenditure,
       contractorCosts,
       driverSalaryCosts: 0,
       insuranceAndPermits: 0,
     });
-  }, [students, fuelLogs, maintenanceLogs, privateVans]);
+  }, [students, fuelLogs, maintenanceLogs, privateVans, feeReceipts]);
 
   const viability = useMemo(
     () =>

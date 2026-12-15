@@ -74,11 +74,20 @@ export function UniversalReportViewerDialog({
   const { toast } = useToast();
 
   const defaultProfileFy = selectedFinancialYear || contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || '2026-27';
+  const centralRole = ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'head_office'].includes(
+    String(contextData.currentUserRole || '').toLowerCase(),
+  ) || ['auditor', 'secretary_education', 'assistant_director', 'head_office'].includes(
+    String(contextData.currentUserProfile?.role || '').toLowerCase(),
+  );
+  const selectedAdminAccount = contextData.selectedUserIdForAdmin
+    ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin || user.id === contextData.selectedUserIdForAdmin)
+    : undefined;
   const initialBranch = contextData.selectedUserIdForAdmin
-    ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchId
-      || contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchCode
-    : contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode;
-  const [selectedBranch, setSelectedBranch] = React.useState<string>(initialBranch || 'all-users');
+    ? (selectedAdminAccount?.branchId || selectedAdminAccount?.branchCode || '__UNRESOLVED__')
+    : centralRole
+      ? 'all-users'
+      : (contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode || 'all-users');
+  const [selectedBranch, setSelectedBranch] = React.useState<string>(initialBranch);
   const [selectedFy, setSelectedFy] = React.useState<string>(defaultProfileFy);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [tableSearch, setTableSearch] = React.useState<string>('');
@@ -104,10 +113,15 @@ export function UniversalReportViewerDialog({
   React.useEffect(() => {
     if (!isOpen) return;
     const selectedAdminUser = contextData.selectedUserIdForAdmin
-      ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)
+      ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin || user.id === contextData.selectedUserIdForAdmin)
       : undefined;
-    setSelectedBranch(selectedAdminUser?.branchId || selectedAdminUser?.branchCode || contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode || 'all-users');
-  }, [isOpen, contextData.selectedUserIdForAdmin, contextData.allUsers, contextData.currentBranchId, contextData.currentUserProfile]);
+    const nextBranch = contextData.selectedUserIdForAdmin
+      ? (selectedAdminUser?.branchId || selectedAdminUser?.branchCode || '__UNRESOLVED__')
+      : centralRole
+        ? 'all-users'
+        : (contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode || 'all-users');
+    setSelectedBranch(nextBranch);
+  }, [isOpen, contextData.selectedUserIdForAdmin, contextData.allUsers, contextData.currentBranchId, contextData.currentUserProfile, centralRole]);
 
   // Reset filters when opening a new report
   React.useEffect(() => {
@@ -199,6 +213,14 @@ export function UniversalReportViewerDialog({
   }, [reportData, filteredRows]);
 
   const canExportValidatedReport = () => {
+    if (reportData && (reportData.state === 'source-unavailable' || reportData.state === 'not-implemented')) {
+      toast({
+        title: 'Export unavailable',
+        description: 'A verified source dataset is not connected for this report. Placeholder figures are blocked from export.',
+        variant: 'destructive',
+      });
+      return false;
+    }
     if (!completeness || completeness.status === 'empty') {
       toast({
         title: 'Export unavailable',
@@ -481,11 +503,11 @@ export function UniversalReportViewerDialog({
             <div className="text-center py-16 space-y-3 bg-muted/10 rounded-2xl border border-dashed">
               <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto" />
               <div className="space-y-1">
-              <p className="text-sm font-bold text-foreground">{reportData.state === 'not-implemented' ? 'Report Not Implemented' : 'No Records for Selected Filters'}</p>
+              <p className="text-sm font-bold text-foreground">{reportData.state === 'not-implemented' ? 'Report Not Implemented' : reportData.state === 'source-unavailable' ? 'Verified Source Unavailable' : 'No Records for Selected Filters'}</p>
                 <p className="text-xs text-muted-foreground">
-                  {reportData.state === 'not-implemented' ? 'This report is not available in the production registry.' : 'No live records matched the selected institution, financial year, and filters.'}
+                  {reportData.state === 'not-implemented' ? 'This report is not available in the production registry.' : reportData.state === 'source-unavailable' ? 'No verified source dataset is connected. Official export is blocked until the source is available.' : 'No live records matched the selected institution, financial year, and filters.'}
                 </p>
-                {reportData.state !== 'not-implemented' && (
+                {reportData.state !== 'not-implemented' && reportData.state !== 'source-unavailable' && (
                   <Button
                     type="button"
                     size="sm"

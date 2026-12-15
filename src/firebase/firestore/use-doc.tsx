@@ -1,5 +1,5 @@
 'use client';
-    
+
 import * as React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { bumpCacheGeneration, getCacheGeneration, getCacheScopeToken } from './cache-identity';
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -66,27 +67,52 @@ class BoundedDocCache {
 const globalDocMemoryCache = new BoundedDocCache();
 
 export function clearGlobalDocCache() {
+  bumpCacheGeneration();
   globalDocMemoryCache.clear();
 }
 
+function getDocCacheKey(refOrDoc: any): string | null {
+  if (!refOrDoc) return null;
+  try {
+    const databaseId = refOrDoc.firestore?._databaseId;
+    const dbToken = databaseId
+      ? `${databaseId.projectId || ''}/${databaseId.database || '(default)'}`
+      : 'default-db';
+    return `d:${dbToken}:${refOrDoc.path}:${getCacheScopeToken()}`;
+  } catch {
+    return null;
+  }
+}
+
+type DocState<T> = {
+  key: string | null;
+  data: WithId<T> | null;
+  isLoading: boolean;
+  error: FirestoreError | Error | null;
+};
+
 /**
  * React hook to subscribe to a single Firestore document in real-time.
- * Features a bounded memory cache for instantaneous 0ms rendering.
+ * Features a bounded memory cache scoped by database, path, principal and
+ * permission epoch. Old document data is hidden immediately on target change.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
-  const pathKey = memoizedDocRef ? memoizedDocRef.path : null;
+  const pathKey = getDocCacheKey(memoizedDocRef);
   const initialCachedData = React.useMemo<StateDataType>(() => {
     if (!pathKey) return null;
     return globalDocMemoryCache.get(pathKey) as StateDataType;
   }, [pathKey]);
 
-  const [data, setData] = useState<StateDataType>(initialCachedData || null);
-  const [isLoading, setIsLoading] = useState<boolean>(!initialCachedData && !!memoizedDocRef);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+  const [state, setState] = useState<DocState<T>>(() => ({
+    key: pathKey,
+    data: initialCachedData || null,
+    isLoading: !initialCachedData && !!memoizedDocRef,
+    error: null,
+  }));
 
   const isMountedRef = useRef(true);
 
@@ -98,53 +124,57 @@ export function useDoc<T = any>(
   }, []);
 
   useEffect(() => {
+    let active = true;
+
     if (!memoizedDocRef) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+      setState({ key: null, data: null, isLoading: false, error: null });
+      return () => { active = false; };
     }
 
-    const path = memoizedDocRef.path;
-    const cached = globalDocMemoryCache.get(path) as StateDataType;
+    const cacheKey = getDocCacheKey(memoizedDocRef);
+    const cached = cacheKey ? (globalDocMemoryCache.get(cacheKey) as StateDataType) : null;
 
-    if (cached) {
-      setData(cached);
-      setIsLoading(false);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
+    setState({
+      key: cacheKey,
+      data: cached ?? null,
+      isLoading: !cached,
+      error: null,
+    });
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       { includeMetadataChanges: false },
       (snapshot: DocumentSnapshot<DocumentData>) => {
+        if (!active) return;
+
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
-          globalDocMemoryCache.set(path, docData);
+          if (cacheKey) globalDocMemoryCache.set(cacheKey, docData);
 
           if (isMountedRef.current) {
-            setData(docData);
-            setError(null);
-            setIsLoading(false);
+            setState({ key: cacheKey, data: docData, isLoading: false, error: null });
           }
         } else {
-          globalDocMemoryCache.delete(path);
+          if (cacheKey) globalDocMemoryCache.delete(cacheKey);
 
           if (isMountedRef.current) {
-            setData(null);
-            setError(null);
-            setIsLoading(false);
+            setState({ key: cacheKey, data: null, isLoading: false, error: null });
           }
         }
       },
       (err: FirestoreError) => {
-        // If offline or service unavailable, maintain cached data without fatal error
+        if (!active) return;
+        // If offline or service unavailable, retain only data already loaded
+        // for this exact key and stop loading. Missing data stays null.
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || err.code === 'unavailable' || err.message?.toLowerCase().includes('offline');
         if (isOffline) {
           if (isMountedRef.current) {
-            setIsLoading(false);
+            setState((prev) => ({
+              key: cacheKey,
+              data: prev.key === cacheKey ? prev.data : cached,
+              isLoading: false,
+              error: err,
+            }));
           }
           return;
         }
@@ -155,8 +185,7 @@ export function useDoc<T = any>(
         });
 
         if (isMountedRef.current) {
-          setError(contextualError);
-          setIsLoading(false);
+          setState({ key: cacheKey, data: null, isLoading: false, error: contextualError });
         }
 
         // trigger global error propagation
@@ -165,10 +194,20 @@ export function useDoc<T = any>(
     );
 
     return () => {
+      active = false;
       // Delay unsubscription slightly to avoid Firebase SDK HMR target ID (ca9/b815) races
       setTimeout(() => unsubscribe(), 10);
     };
   }, [memoizedDocRef]);
 
-  return { data, isLoading, error };
+  const current = state.key === pathKey
+    ? state
+    : {
+        key: pathKey,
+        data: initialCachedData || null,
+        isLoading: !initialCachedData && !!memoizedDocRef,
+        error: null,
+      };
+
+  return { data: current.data, isLoading: current.isLoading, error: current.error };
 }

@@ -5,6 +5,43 @@
  * creating duplicate accounting entries.
  */
 
+/** A student is on transport unless explicitly removed; legacy fare fields alone are not enough. */
+export function isActiveTransportStudent(student: any): boolean {
+  if (!student) return false;
+  if (student.transportEnrolled === false) return false;
+  return Boolean(
+    student.transportEnrolled ||
+    Number(student.transportFee || 0) > 0 ||
+    Number(student.monthlyTransportFee || 0) > 0 ||
+    student.transportRouteId
+  );
+}
+
+/**
+ * Sums actual realized transport fee receipts. Gross demand is never included.
+ * Void/cancelled/refunded receipts are excluded.
+ */
+export function sumActualTransportFeeReceipts(receipts: any[] | null | undefined): number {
+  if (!Array.isArray(receipts)) return 0;
+  return receipts.reduce((sum, receipt: any) => {
+    const status = String(receipt?.status || '').trim().toLowerCase();
+    if (['cancelled', 'canceled', 'void', 'reversed', 'refunded'].includes(status)) return sum;
+    const allocations = Array.isArray(receipt?.feeAllocations)
+      ? receipt.feeAllocations
+      : Array.isArray(receipt?.allocations)
+        ? receipt.allocations
+        : [];
+    const allocatedTransport = allocations
+      .filter((entry: any) => String(entry?.feeHead || entry?.head || entry?.name || '').toLowerCase().includes('transport'))
+      .reduce((s: number, entry: any) => s + Number(entry?.amount || entry?.allocatedAmount || 0), 0);
+    if (allocatedTransport > 0) return sum + allocatedTransport;
+    const head = String(receipt?.feeHead || receipt?.head || receipt?.category || receipt?.purpose || '').toLowerCase();
+    if (head.includes('transport')) return sum + Number(receipt?.amount || 0);
+    if (receipt?.transportFee !== undefined) return sum + Number(receipt.transportFee || 0);
+    return sum;
+  }, 0);
+}
+
 export interface TransportFinancialPosition {
   periodLabel: string;
   grossFeeDemand: number;

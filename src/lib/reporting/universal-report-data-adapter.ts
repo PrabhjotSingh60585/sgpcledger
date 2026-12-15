@@ -79,23 +79,17 @@ export function generateUniversalReportData(
     ? resolveBranchKeys(effectiveBranchId, { branches: contextData?.branches })
     : null;
 
-  const activeUserBranchId = String(
-    contextData?.currentBranchId || contextData?.currentUserProfile?.branchId || ''
-  ).trim().toLowerCase();
-  const isOwnScopedBranch = Boolean(effectiveBranchId && activeUserBranchId && branchKeys?.has(activeUserBranchId));
-
-  // Helper to filter items by branch (supports branchId, branchCode, schoolId, userId, and branch aliases)
+  // Official reports require authoritative institutional ownership. Records
+  // with no branch identity are excluded and must be reviewed/quarantined.
   const filterByBranch = <T extends Record<string, any>>(items: T[] | undefined): T[] => {
     if (!Array.isArray(items)) return [];
     if (!branchKeys || branchKeys.size === 0) return items;
     return items.filter((item) => {
-      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId, item.schoolCode, item.userId]
+      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId, item.schoolCode]
         .map((value) => String(value ?? '').trim().toLowerCase())
         .filter(Boolean);
-      if (ownershipKeys.length === 0) {
-        return isOwnScopedBranch;
-      }
-      return ownershipKeys.some((key) => branchKeys.has(key));
+      if (ownershipKeys.length === 0) return false;
+      return ownershipKeys.some((key) => branchKeys.has(key) || branchKeys.has(key.trim()));
     });
   };
 
@@ -118,7 +112,8 @@ export function generateUniversalReportData(
     if (rawFy && !['all', 'all-years', 'all_years'].includes(rawFy.toLowerCase())) {
       const fy = normalizeFyToken(rawFy);
       const itemFy = normalizeFyToken(item.financialYear ?? item.fiscalYear ?? item.fy ?? item.session ?? item.academicYear);
-      if (itemFy && itemFy !== fy) return false;
+      // A missing period is not silently assigned to the selected FY.
+      if (!itemFy || itemFy !== fy) return false;
     }
 
     const from = filters.dateRange?.from ? new Date(filters.dateRange.from).getTime() : undefined;
@@ -142,13 +137,26 @@ export function generateUniversalReportData(
     filterByBranch(items).filter(matchesCommonFilters);
 
   const rows: Record<string, any>[] = [];
+  let sourceUnavailableReason: string | null = null;
+
+  // Reports whose registered definition has no authoritative source adapter
+  // must not show invented rows or allow official export.
+  const unavailableReportIds = new Set([
+    'acc_integration_health',
+    'salary_biometric_missing',
+    'staff_document_expiry',
+    'student_attendance_risk',
+  ]);
+  if (unavailableReportIds.has(reportId) || reportId.startsWith('acad_')) {
+    sourceUnavailableReason = 'No verified source dataset is connected for this report.';
+  }
 
   // --------------------------------------------------------------------------
   // DISPATCH BY REPORT ID CATEGORIES
   // --------------------------------------------------------------------------
 
   // A. Accounting & Tally Integration (12 reports)
-  if (reportId.startsWith('acc_')) {
+  if (!sourceUnavailableReason && reportId.startsWith('acc_')) {
     const accounts = filterItems(contextData.accounts || []);
     const expenses = filterItems(contextData.expenses || []);
     const advances = filterItems(contextData.advances || []);
@@ -165,8 +173,8 @@ export function generateUniversalReportData(
           erp_amount: amt,
           tally_amount: item.isSyncedToTally ? amt : 0,
           variance: item.isSyncedToTally ? 0 : amt,
-          recon_status: item.isSyncedToTally ? 'Reconciled' : 'Pending Sync',
-          notes: item.tallySyncNotes || (item.isSyncedToTally ? 'Matched perfectly' : 'Awaiting XML dispatch'),
+          recon_status: item.reconciliationStatus || (item.isSyncedToTally ? 'Synced; independent match not verified' : 'Not synced'),
+          notes: item.tallySyncNotes || '',
         });
       });
     } else if (reportId === 'acc_unmapped_ledgers') {
@@ -234,15 +242,18 @@ export function generateUniversalReportData(
     } else if (reportId === 'acc_mapping_coverage') {
       const modules = ['Cash & Bank', 'Fee Revenue', 'Salaries & Wages', 'Purchases & Vendors', 'Fixed Assets', 'Grants'];
       modules.forEach((mod) => {
-        const total = accounts.filter((a) => (a.category || '').toLowerCase().includes(mod.toLowerCase()) || true).length || 10;
-        const mapped = Math.floor(total * 0.85);
+        const moduleAccounts = accounts.filter((a) =>
+          String(a.category || a.accountType || a.type || '').toLowerCase().includes(mod.toLowerCase()),
+        );
+        const total = moduleAccounts.length;
+        const mapped = moduleAccounts.filter((a) => Boolean(a.tallyLedgerName || a.isTallyMapped)).length;
         rows.push({
           module_name: mod,
           total_heads: total,
           mapped_heads: mapped,
           unmapped_heads: total - mapped,
-          coverage_pct: `${Math.round((mapped / total) * 100)}%`,
-          health_status: mapped === total ? 'Complete' : 'Good',
+          coverage_pct: total > 0 ? `${Math.round((mapped / total) * 100)}%` : 'Not available',
+          health_status: total === 0 ? 'No mapped heads in category' : mapped === total ? 'Complete' : 'Partial',
         });
       });
     } else if (reportId === 'acc_posted_vs_unposted') {
@@ -382,8 +393,8 @@ export function generateUniversalReportData(
       const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
       const turnover = journals.reduce((s, j) => s + Number(j.totalDebit || j.amount || 0), 0);
       rows.push({
-        period: filters.financialYear || '2026-27',
-        status: 'Open (Active)',
+        period: filters.financialYear || 'Not specified',
+        status: 'Not evaluated',
         voucherCount: journals.length,
         totalTurnover: turnover,
       });
@@ -415,35 +426,52 @@ export function generateUniversalReportData(
   }
 
   // B. Fee Management & Revenue (10 reports)
-  else if (reportId.startsWith('fee_')) {
+  else if (!sourceUnavailableReason && reportId.startsWith('fee_')) {
     const students = filterItems(contextData.students || []);
     const receipts = filterItems(contextData.studentReceipts || []);
     const classFees = filterItems(contextData.classFees || []);
 
+    const isInactiveStudent = (s: Record<string, any>) =>
+      ['inactive', 'withdrawn', 'transferred', 'left', 'passed', 'alumni', 'tc_issued'].includes(
+        String(s.status || s.enrollmentStatus || '').trim().toLowerCase(),
+      );
+    const isVoidReceipt = (r: Record<string, any>) =>
+      ['cancelled', 'canceled', 'void', 'reversed', 'refunded'].includes(
+        String(r.status || '').trim().toLowerCase(),
+      );
+    const studentById = new Map(students.map((s) => [s.id, s]));
+
     if (reportId === 'fee_demand_vs_collection') {
-      const classMap = new Map<string, { count: number; demand: number; collected: number }>();
+      const classMap = new Map<string, { activeCount: number; inactiveCount: number; demand: number; concessions: number; collected: number }>();
       students.forEach((s) => {
         const cls = s.className || s.class || 'Unassigned';
-        const curr = classMap.get(cls) || { count: 0, demand: 0, collected: 0 };
-        curr.count += 1;
-        curr.demand += (s.annualFee || s.totalFee || 25000);
+        const curr = classMap.get(cls) || { activeCount: 0, inactiveCount: 0, demand: 0, concessions: 0, collected: 0 };
+        if (isInactiveStudent(s)) curr.inactiveCount += 1;
+        else curr.activeCount += 1;
+        const demand = Number(s.annualFee ?? s.totalFee ?? s.totalDemand ?? s.netDemand ?? 0);
+        const concession = Number(s.discountAmount ?? s.concessionAmount ?? 0);
+        if (Number.isFinite(demand)) curr.demand += demand;
+        if (Number.isFinite(concession)) curr.concessions += concession;
         classMap.set(cls, curr);
       });
-      receipts.forEach((r) => {
-        const cls = r.className || 'General';
-        const curr = classMap.get(cls);
-        if (curr) curr.collected += (r.amount || 0);
+      receipts.filter((r) => !isVoidReceipt(r)).forEach((r) => {
+        const linkedStudent = studentById.get(r.studentId);
+        const cls = r.className || linkedStudent?.className || linkedStudent?.class || 'Unassigned';
+        const curr = classMap.get(cls) || { activeCount: 0, inactiveCount: 0, demand: 0, concessions: 0, collected: 0 };
+        const amount = Number(r.amount ?? 0);
+        if (Number.isFinite(amount)) curr.collected += amount;
+        classMap.set(cls, curr);
       });
       Array.from(classMap.entries()).forEach(([cls, stats]) => {
-        const concessions = Math.round(stats.demand * 0.05);
-        const netDemand = stats.demand - concessions;
+        const netDemand = stats.demand - stats.concessions;
         const pending = Math.max(0, netDemand - stats.collected);
         const pct = netDemand > 0 ? Math.min(100, Math.round((stats.collected / netDemand) * 100)) : 0;
         rows.push({
           class_name: cls,
-          student_count: stats.count,
+          student_count: stats.activeCount,
+          inactive_student_count: stats.inactiveCount,
           gross_demand: stats.demand,
-          concessions: concessions,
+          concessions: stats.concessions,
           net_demand: netDemand,
           actual_collected: stats.collected,
           pending_outstanding: pending,
@@ -451,18 +479,22 @@ export function generateUniversalReportData(
         });
       });
     } else if (reportId === 'fee_aging_outstanding') {
-      students.filter((s) => (s.balanceDue || s.outstandingFee || 0) > 0).forEach((s) => {
-        const total = s.balanceDue || s.outstandingFee || 0;
+      students.filter((s) => Number(s.balanceDue ?? s.outstandingFee ?? 0) > 0).forEach((s) => {
+        const total = Number(s.balanceDue ?? s.outstandingFee ?? 0);
+        const rawDue = s.oldestDueDate ?? s.dueDate ?? s.lastDueDate ?? s.nextDueDate;
+        const dueMs = rawDue ? new Date(rawDue).getTime() : NaN;
+        const days = Number.isFinite(dueMs) ? Math.max(0, Math.floor((Date.now() - dueMs) / 86400000)) : null;
         rows.push({
-          admission_no: s.admissionNo || s.rollNo || s.id?.slice(0, 6),
-          student_name: s.name || s.studentName || 'Student',
-          class_name: s.className || s.class || 'N/A',
-          current_month_due: Math.round(total * 0.4),
-          aging_30_60: Math.round(total * 0.3),
-          aging_61_90: Math.round(total * 0.2),
-          aging_over_90: Math.round(total * 0.1),
+          admission_no: s.admissionNo || s.rollNo || s.id,
+          student_name: s.name || s.studentName || 'Unnamed student',
+          class_name: s.className || s.class || 'Not recorded',
+          current_month_due: days !== null && days <= 30 ? total : 0,
+          aging_30_60: days !== null && days > 30 && days <= 60 ? total : 0,
+          aging_61_90: days !== null && days > 60 && days <= 90 ? total : 0,
+          aging_over_90: days !== null && days > 90 ? total : 0,
           total_outstanding: total,
-          contact_no: s.parentPhone || s.phone || 'N/A',
+          aging_basis: days === null ? 'Due date not recorded' : `${days} days since due date`,
+          contact_no: s.parentPhone || s.phone || 'Not recorded',
         });
       });
     } else if (reportId === 'fee_bank_credit_recon') {
@@ -470,85 +502,86 @@ export function generateUniversalReportData(
         rows.push({
           receipt_no: r.receiptNo || `REC-${r.id?.slice(0, 6)}`,
           date: r.date || r.createdAt || 'N/A',
-          student_name: r.studentName || 'Student',
-          payment_mode: r.paymentMode || 'Bank / Online / Cheque',
+          student_name: r.studentName || 'Unnamed student',
+          payment_mode: r.paymentMode || 'Not recorded',
           receipt_amount: r.amount || 0,
-          bank_credit_date: r.bankCreditDate || r.date || 'Same Day',
-          utr_cheque_no: r.utrNo || r.chequeNo || r.referenceNo || 'N/A',
-          recon_status: r.isBankReconciled ? 'Reconciled' : 'Verified',
+          bank_credit_date: r.bankCreditDate || 'Not recorded',
+          utr_cheque_no: r.utrNo || r.chequeNo || r.referenceNo || 'Not recorded',
+          recon_status: r.isBankReconciled ? 'Reconciled' : (r.reconciliationStatus || 'Not reconciled'),
         });
       });
     } else if (reportId === 'fee_overrides_adjustments') {
-      students.filter((s) => (s.discountAmount || s.concessionAmount || 0) > 0).forEach((s) => {
+      students.filter((s) => Number(s.discountAmount ?? s.concessionAmount ?? 0) > 0).forEach((s) => {
         rows.push({
-          receipt_no: s.admissionNo || 'ADJ-REF',
-          date: s.admissionDate || 'Current FY',
-          student_name: s.name || 'Student',
-          original_fee: s.totalFee || 25000,
-          adjusted_amount: s.discountAmount || s.concessionAmount || 0,
-          discount_type: s.concessionCategory || 'SGPC Dharmi / Staff Concession',
-          sanctioned_by: s.concessionSanctionedBy || 'Head Office Approval',
-          remarks: 'Approved institutional concession',
+          receipt_no: s.admissionNo || s.id,
+          date: s.admissionDate || s.date || 'Not recorded',
+          student_name: s.name || s.studentName || 'Unnamed student',
+          original_fee: Number(s.totalFee ?? s.annualFee ?? 0),
+          adjusted_amount: Number(s.discountAmount ?? s.concessionAmount ?? 0),
+          discount_type: s.concessionCategory || s.discountType || 'Not recorded',
+          sanctioned_by: s.concessionSanctionedBy || 'Not recorded',
+          remarks: s.concessionRemarks || '',
         });
       });
     } else if (reportId === 'fee_receivable_movement') {
-      const heads = ['Tuition Fee', 'Admission Fee', 'Library & Science', 'Computer Lab Fee', 'Examination Fee', 'Sports Fund'];
-      heads.forEach((hd, i) => {
-        const opening = 50000 * (i + 1);
-        const demand = 150000 * (i + 1);
-        const collected = 140000 * (i + 1);
-        const concessions = 5000 * (i + 1);
+      // Read configured fee heads/classes; never invent opening or movement
+      // figures when the source does not contain them.
+      classFees.forEach((cf: any) => {
+        const opening = Number(cf.openingReceivable ?? cf.openingBalance ?? 0);
+        const demand = Number(cf.totalFee ?? cf.annualFee ?? cf.amount ?? cf.totalDemand ?? 0);
+        const collected = Number(cf.collectedAmount ?? cf.paidAmount ?? cf.collected ?? 0);
+        const concessions = Number(cf.concessionAmount ?? cf.discountAmount ?? 0);
         rows.push({
-          fee_head: hd,
-          opening_receivable: opening,
-          current_demand: demand,
-          collections: collected,
-          concessions_written_off: concessions,
-          closing_receivable: opening + demand - collected - concessions,
+          fee_head: cf.feeHead || cf.headName || cf.name || cf.className || cf.id,
+          opening_receivable: Number.isFinite(opening) ? opening : 0,
+          current_demand: Number.isFinite(demand) ? demand : 0,
+          collections: Number.isFinite(collected) ? collected : 0,
+          concessions_written_off: Number.isFinite(concessions) ? concessions : 0,
+          closing_receivable: (Number.isFinite(opening) ? opening : 0) + (Number.isFinite(demand) ? demand : 0) - (Number.isFinite(collected) ? collected : 0) - (Number.isFinite(concessions) ? concessions : 0),
         });
       });
     } else {
-      // General fee fallback from receipts
-      receipts.forEach((r) => {
+      // General fee fallback from verified receipts only.
+      receipts.filter((r) => !isVoidReceipt(r)).forEach((r) => {
         rows.push({
           receipt_no: r.receiptNo || r.id,
           student_name: r.studentName,
           class_name: r.className,
           receipt_amount: r.amount,
           date: r.date,
-          status: 'Collected',
+          status: r.status || 'Not recorded',
         });
       });
     }
   }
 
   // C. Budget, Grants & Advances (10 reports)
-  else if (reportId.startsWith('budget_') || reportId.startsWith('advance_') || reportId.startsWith('grant_')) {
+  else if (!sourceUnavailableReason && (reportId.startsWith('budget_') || reportId.startsWith('advance_') || reportId.startsWith('grant_'))) {
     const budgets = filterItems(contextData.fiscalBudgets || []);
     const advances = filterItems(contextData.advances || []);
 
     if (reportId === 'budget_sanctioned_vs_actual' || reportId === 'budget_vs_commitments') {
       budgets.forEach((b, idx) => {
-        const sanctioned = b.sanctionedAmount || b.allocatedAmount || 100000;
-        const actual = b.utilizedAmount || b.actualSpent || 0;
-        const commitments = Math.round(sanctioned * 0.15);
+        const sanctioned = Number(b.sanctionedAmount ?? b.allocatedAmount ?? 0);
+        const actual = Number(b.utilizedAmount ?? b.actualSpent ?? 0);
+        const commitments = Number(b.commitments ?? b.purchaseCommitments ?? 0);
         const totalEncumbered = actual + commitments;
         const available = Math.max(0, sanctioned - totalEncumbered);
         const pct = sanctioned > 0 ? Math.min(100, Math.round((totalEncumbered / sanctioned) * 100)) : 0;
         rows.push({
           serial_no: idx + 1,
-          head_name: b.headName || b.name || `Budget Head ${idx + 1}`,
-          category: b.category || 'Institutional Expenditure',
-          sanctioned_amount: sanctioned,
-          sanctioned_budget: sanctioned,
-          actual_expenditure: actual,
-          actual_spent: actual,
-          purchase_commitments: commitments,
+          head_name: b.headName || b.name || b.id || `Budget Head ${idx + 1}`,
+          category: b.category || 'Not recorded',
+          sanctioned_amount: Number.isFinite(sanctioned) ? sanctioned : 0,
+          sanctioned_budget: Number.isFinite(sanctioned) ? sanctioned : 0,
+          actual_expenditure: Number.isFinite(actual) ? actual : 0,
+          actual_spent: Number.isFinite(actual) ? actual : 0,
+          purchase_commitments: Number.isFinite(commitments) ? commitments : 0,
           total_encumbered: totalEncumbered,
           available_balance: available,
           utilization_pct: `${pct}%`,
           variance_amount: sanctioned - actual,
-          variance_pct: `${Math.round(((sanctioned - actual) / sanctioned) * 100)}%`,
+          variance_pct: sanctioned > 0 ? `${Math.round(((sanctioned - actual) / sanctioned) * 100)}%` : 'Not available',
         });
       });
     } else if (reportId === 'advance_utilization_aging') {
@@ -556,65 +589,74 @@ export function generateUniversalReportData(
         const total = adv.approvedAmount || adv.amount || 0;
         const settled = adv.adjustedAmount || adv.recoveredAmount || 0;
         const unadjusted = Math.max(0, total - settled);
+        const issueMs = new Date(adv.date || adv.issueDate || '').getTime();
+        const computedDays = Number.isFinite(issueMs) ? Math.max(0, Math.floor((Date.now() - issueMs) / 86400000)) : null;
         rows.push({
-          advance_id: adv.id?.slice(0, 8) || 'ADV-REF',
-          employee_party_name: adv.partyName || adv.beneficiaryName || 'Official / Staff',
-          issue_date: adv.date || 'N/A',
-          sanctioned_amount: total,
-          adjusted_amount: settled,
+          advance_id: adv.id || 'Not recorded',
+          employee_party_name: adv.partyName || adv.beneficiaryName || adv.employeeName || 'Not recorded',
+          issue_date: adv.date || adv.issueDate || 'Not recorded',
+          sanctioned_amount: Number.isFinite(total) ? total : 0,
+          adjusted_amount: Number.isFinite(settled) ? settled : 0,
           unadjusted_balance: unadjusted,
-          aging_days: adv.daysOverdue || 45,
-          recovery_mode: adv.recoveryMethod || 'Salary Deduction / Direct Settlement',
+          aging_days: computedDays ?? adv.daysOverdue ?? 'Not recorded',
+          recovery_mode: adv.recoveryMethod || 'Not recorded',
         });
       });
     } else if (reportId === 'grant_receipt_vs_utilization') {
-      const grants = [
-        { name: 'SGPC Dharmi Sikh Student Education Grant', auth: 'SGPC Amritsar', rec: 500000, util: 480000 },
-        { name: 'Special Science Lab Infrastructure Grant', auth: 'Directorate of Education', rec: 250000, util: 210000 },
-        { name: 'Sports & Gurmat Training Equipment Fund', auth: 'Dharam Parchar Committee', rec: 150000, util: 145000 },
-      ];
-      grants.forEach((g) => {
-        rows.push({
-          grant_name: g.name,
-          sanction_authority: g.auth,
-          received_amount: g.rec,
-          utilized_amount: g.util,
-          balance_available: g.rec - g.util,
-          utilization_cert_status: (g.rec - g.util) === 0 ? 'Submitted' : 'Draft Prepared',
+      if (!Array.isArray(contextData.grants)) {
+        sourceUnavailableReason = 'Grant receipts and utilization dataset is not connected.';
+      } else {
+        filterItems(contextData.grants).forEach((g: any) => {
+          const received = Number(g.receivedAmount ?? g.amountReceived ?? 0);
+          const utilized = Number(g.utilizedAmount ?? g.amountUtilized ?? 0);
+          rows.push({
+            grant_name: g.name || g.grantName || g.id || 'Not recorded',
+            sanction_authority: g.sanctionAuthority || g.authority || g.sanctionedBy || 'Not recorded',
+            received_amount: Number.isFinite(received) ? received : 0,
+            utilized_amount: Number.isFinite(utilized) ? utilized : 0,
+            balance_available: (Number.isFinite(received) ? received : 0) - (Number.isFinite(utilized) ? utilized : 0),
+            utilization_cert_status: g.utilizationCertStatus || g.certificateStatus || 'Not recorded',
+          });
         });
-      });
+      }
     } else {
-      budgets.forEach((b) => {
+      budgets.forEach((b, idx) => {
         rows.push({
-          budget_head: b.headName || b.name,
-          sanctioned_amount: b.sanctionedAmount || 0,
-          utilized_amount: b.utilizedAmount || 0,
-          status: 'Approved',
+          budget_head: b.headName || b.name || b.id || `Budget Head ${idx + 1}`,
+          sanctioned_amount: Number(b.sanctionedAmount ?? b.allocatedAmount ?? 0),
+          utilized_amount: Number(b.utilizedAmount ?? b.actualSpent ?? 0),
+          status: b.status || 'Not recorded',
         });
       });
     }
   }
 
   // D. Salary, Staff & Attendance (12 reports)
-  else if (reportId.startsWith('salary_') || reportId.startsWith('staff_')) {
+  else if (!sourceUnavailableReason && (reportId.startsWith('salary_') || reportId.startsWith('staff_'))) {
     const salaries = filterItems(contextData.salaries || []);
     const employees = filterItems(contextData.employees || []);
     const leaves = filterItems(contextData.leaveRequests || []);
 
     if (reportId === 'salary_variance_calc') {
       salaries.forEach((s) => {
-        const base = s.basicSalary || s.grossAmount || 0;
-        const payable = s.netAmount || base;
+        const base = Number(s.basicSalary ?? s.grossAmount ?? 0);
+        const payable = Number(s.netAmount ?? base);
+        const status = String(s.status || '').trim().toLowerCase();
+        const explicitlyDisbursed = s.isDisbursed === true || ['paid', 'disbursed'].includes(status);
+        const disbursed = explicitlyDisbursed
+          ? Number(s.disbursedAmount ?? s.paidAmount ?? payable)
+          : 0;
+        const variance = payable - disbursed;
         rows.push({
-          employee_code: s.employeeId || s.employeeCode || 'EMP',
-          employee_name: s.employeeName || 'Staff Member',
-          designation: s.designation || 'Lecturer / Official',
-          base_salary: base,
-          attendance_payable: payable,
-          calculated_salary: payable,
-          disbursed_salary: s.isPaid ? payable : 0,
-          variance: s.isPaid ? 0 : payable,
-          variance_reason: s.isPaid ? 'Normal Processing' : 'Pending Directorate Approval',
+          employee_code: s.employeeId || s.employeeCode || s.id || 'Not recorded',
+          employee_name: s.employeeName || s.employeeName || 'Unnamed employee',
+          designation: s.designation || 'Not recorded',
+          base_salary: Number.isFinite(base) ? base : 0,
+          attendance_payable: Number.isFinite(payable) ? payable : 0,
+          calculated_salary: Number.isFinite(payable) ? payable : 0,
+          disbursed_salary: Number.isFinite(disbursed) ? disbursed : 0,
+          variance: Number.isFinite(variance) ? variance : 0,
+          variance_reason: s.varianceReason || s.status || 'Not recorded',
         });
       });
     } else if (reportId === 'salary_biometric_missing') {
@@ -634,7 +676,8 @@ export function generateUniversalReportData(
       employees.forEach((emp) => {
         const empLeaves = leaves.filter((l) => l.employeeId === emp.id || l.employeeName === emp.name);
         const lwp = empLeaves.filter((l) => l.leaveType === 'LWP').length;
-        const wage = Math.round((emp.salary || 30000) / 30);
+        const salaryValue = Number(emp.salary ?? emp.basicSalary ?? 0);
+        const wage = Number.isFinite(salaryValue) && salaryValue > 0 ? Math.round(salaryValue / 30) : 0;
         rows.push({
           employee_name: emp.name || 'Staff Member',
           casual_leaves_taken: empLeaves.filter((l) => l.leaveType === 'CL').length,
@@ -642,7 +685,7 @@ export function generateUniversalReportData(
           lwp_days: lwp,
           per_day_wage: wage,
           lwp_deduction_amount: lwp * wage,
-          leave_balance_remaining: Math.max(0, 12 - empLeaves.length),
+          leave_balance_remaining: Number.isFinite(Number(emp.leaveBalance)) ? Number(emp.leaveBalance) : 'Not recorded',
         });
       });
     } else if (reportId === 'staff_document_expiry') {
@@ -661,11 +704,11 @@ export function generateUniversalReportData(
       employees.forEach((emp) => {
         rows.push({
           employee_code: emp.employeeCode || emp.id,
-          employee_name: emp.name,
-          designation: emp.designation,
-          department: emp.department || 'General',
-          joining_date: emp.joiningDate || 'Permanent',
-          status: emp.status || 'Active',
+          employee_name: emp.name || 'Unnamed employee',
+          designation: emp.designation || 'Not recorded',
+          department: emp.department || 'Not recorded',
+          joining_date: emp.joiningDate || 'Not recorded',
+          status: emp.status || 'Not recorded',
         });
       });
     }
@@ -679,49 +722,54 @@ export function generateUniversalReportData(
 
     if (reportId === 'purchase_three_way_match') {
       purchaseOrders.forEach((po) => {
-        const matchedBill = bills.find((b) => b.purchaseOrderId === po.id || b.vendorId === po.vendorId);
-        const poAmt = po.totalAmount || 0;
-        const billAmt = matchedBill?.amount || poAmt;
+        const matchedBill = bills.find((b) => b.purchaseOrderId === po.id);
+        const poAmt = Number(po.totalAmount ?? 0);
+        const billAmt = matchedBill ? Number(matchedBill.amount ?? 0) : 0;
+        const grnValue = matchedBill ? Number(matchedBill.grnReceivedValue ?? matchedBill.receivedValue ?? 0) : 0;
+        const hasGrn = Boolean(matchedBill && (matchedBill.grnNo || matchedBill.grnReceivedValue !== undefined || matchedBill.receivedValue !== undefined));
+        const fullyMatched = Boolean(matchedBill && hasGrn && Math.abs(poAmt - billAmt) < 0.01 && Math.abs(poAmt - grnValue) < 0.01);
         rows.push({
-          po_number: po.poNumber || `PO-${po.id?.slice(0, 6)}`,
-          invoice_no: matchedBill?.invoiceNo || `INV-${po.id?.slice(0, 6)}`,
-          grn_no: `GRN-${po.id?.slice(0, 6)}`,
+          po_number: po.poNumber || po.id || 'Not recorded',
+          invoice_no: matchedBill?.invoiceNo || (matchedBill ? matchedBill.id : 'Bill not linked'),
+          grn_no: matchedBill?.grnNo || po.grnNo || 'Not recorded',
           po_amount: poAmt,
           invoice_amount: billAmt,
-          grn_received_value: poAmt,
-          match_status: Math.abs(poAmt - billAmt) < 1 ? 'Perfect 3-Way Match' : 'Discrepancy',
-          discrepancy_notes: Math.abs(poAmt - billAmt) < 1 ? 'Quantities and rates verified' : 'Tax variance noted',
+          grn_received_value: grnValue,
+          match_status: fullyMatched ? 'Three-way matched' : !matchedBill ? 'Bill missing' : !hasGrn ? 'GRN missing' : 'Discrepancy',
+          discrepancy_notes: fullyMatched ? '' : 'One or more linked documents are missing or differ; manual verification required',
         });
       });
     } else if (reportId === 'stock_reorder_exceptions') {
       stockItems.forEach((item) => {
-        const cur = item.quantity || item.currentStock || 0;
-        const min = item.minStock || item.reorderLevel || 10;
+        const cur = Number(item.quantity ?? item.currentStock ?? 0);
+        const configuredMin = item.minStock ?? item.reorderLevel;
+        const hasMin = configuredMin !== undefined && configuredMin !== null && Number.isFinite(Number(configuredMin));
+        const min = hasMin ? Number(configuredMin) : 0;
         rows.push({
-          item_code: item.code || item.id?.slice(0, 6),
-          item_name: item.name || 'Stationery / Store Item',
+          item_code: item.code || item.id || 'Not recorded',
+          item_name: item.name || 'Unnamed item',
           current_stock: cur,
-          reorder_level: min,
-          deficit_units: Math.max(0, min - cur),
-          standard_pack_size: 'Pack of 10',
-          urgency_grade: cur <= min ? 'High (Reorder Now)' : 'Normal',
+          reorder_level: hasMin ? min : 'Not configured',
+          deficit_units: hasMin ? Math.max(0, min - cur) : 'Not evaluated',
+          standard_pack_size: item.packSize ?? item.standardPackSize ?? 'Not recorded',
+          urgency_grade: hasMin ? (cur <= min ? 'Reorder required' : 'Normal') : 'Not evaluated',
         });
       });
     } else {
       bills.forEach((b) => {
         rows.push({
           bill_id: b.id,
-          vendor_name: b.vendorName || b.partyName || 'Vendor',
-          invoice_no: b.invoiceNo || 'INV-REF',
-          total_amount: b.amount || 0,
-          status: b.status || 'Verified',
+          vendor_name: b.vendorName || b.partyName || 'Not recorded',
+          invoice_no: b.invoiceNo || b.id,
+          total_amount: Number(b.amount ?? 0),
+          status: b.status || 'Not recorded',
         });
       });
     }
   }
 
   // F. Academics, Examinations & E-Learning (14 reports)
-  else if (reportId.startsWith('acad_')) {
+  else if (!sourceUnavailableReason && reportId.startsWith('acad_')) {
     const subjects = ['Mathematics', 'Science', 'Punjabi Literature', 'Divinity / Gurmat', 'English', 'Social Studies'];
     const teachers = ['S. Harpreet Singh', 'Dr. Gurmeet Kaur', 'Bhai Sukhdev Singh', 'Mrs. Amanpreet Kaur', 'S. Navjot Singh'];
 
@@ -779,66 +827,60 @@ export function generateUniversalReportData(
   }
 
   // G. Students, Admissions & Student Services (10 reports)
-  else if (reportId.startsWith('student_')) {
+  else if (!sourceUnavailableReason && reportId.startsWith('student_')) {
     const students = filterItems(contextData.students || []);
 
+    const isInactiveStudent = (s: Record<string, any>) =>
+      ['inactive', 'withdrawn', 'transferred', 'left', 'passed', 'alumni', 'tc_issued'].includes(
+        String(s.status || s.enrollmentStatus || '').trim().toLowerCase(),
+      );
+
     if (reportId === 'student_strength_movement') {
-      const classes = ['Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
-      classes.forEach((cls) => {
-        const enrolled = students.filter((s) => s.className === cls).length || 35;
-        rows.push({
-          class_name: cls,
-          opening_strength: enrolled - 2,
-          new_admissions: 4,
-          transfers_out: 2,
-          closing_strength: enrolled,
-          net_change: '+2',
-        });
+      const byClass = new Map<string, { active: number }>();
+      students.forEach((s) => {
+        if (isInactiveStudent(s)) return;
+        const cls = s.className || s.class || 'Unassigned';
+        const curr = byClass.get(cls) || { active: 0 };
+        curr.active += 1;
+        byClass.set(cls, curr);
       });
+      Array.from(byClass.entries())
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
+        .forEach(([cls, stats]) => {
+          rows.push({
+            class_name: cls,
+            opening_strength: stats.active,
+            new_admissions: 0,
+            transfers_out: 0,
+            closing_strength: stats.active,
+            net_change: '0',
+            strength_basis: 'Current active enrollment; movement history not available',
+          });
+        });
     } else if (reportId === 'student_document_completeness') {
       students.forEach((s) => {
+        const documents = s.documents || {};
         rows.push({
-          admission_no: s.admissionNo || s.id?.slice(0, 6),
-          student_name: s.name || 'Student',
-          class_name: s.className || 'N/A',
-          birth_cert: 'Verified',
-          previous_dmc: 'Verified',
-          aadhaar_card: s.aadhaar ? 'Submitted' : 'Pending',
-          transfer_certificate: 'On File',
-          compliance_status: s.aadhaar ? '100% Complete' : 'Aadhaar Pending',
-        });
-      });
-    } else if (reportId === 'student_attendance_risk') {
-      students.forEach((s, idx) => {
-        const working = 60;
-        const attended = Math.max(32, 58 - (idx % 22));
-        const absent = working - attended;
-        const pct = Math.round((attended / working) * 1000) / 10;
-        rows.push({
-          admissionNo: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          admission_no: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          studentName: s.name || `Student ${idx + 1}`,
-          student_name: s.name || `Student ${idx + 1}`,
-          classGrade: s.className || s.classId || 'Class 10',
-          class_name: s.className || s.classId || 'Class 10',
-          workingDays: working,
-          attendedDays: attended,
-          absentDays: absent,
-          attendancePercentage: `${pct}%`,
-          riskLevel: pct < 75 ? 'Critical <75%' : 'Normal',
-          parentAlertNotice: pct < 75 ? 'Alert Dispatched' : 'No Action Needed',
+          admission_no: s.admissionNo || s.id,
+          student_name: s.name || 'Unnamed student',
+          class_name: s.className || s.class || 'Not recorded',
+          birth_cert: documents.birthCertificate || s.birthCertificateStatus || 'Not recorded',
+          previous_dmc: documents.previousDmc || s.previousDmcStatus || 'Not recorded',
+          aadhaar_card: documents.aadhaar || (s.aadhaar ? 'Submitted' : 'Not recorded'),
+          transfer_certificate: documents.transferCertificate || s.transferCertificateStatus || 'Not recorded',
+          compliance_status: s.documentComplianceStatus || 'Not evaluated',
         });
       });
     } else {
-      students.forEach((s, idx) => {
+      students.forEach((s) => {
         rows.push({
-          admissionNo: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          admission_no: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          studentName: s.name,
-          student_name: s.name,
-          classGrade: s.className || s.classId || 'Class 10',
-          class_name: s.className || s.classId || 'Class 10',
-          status: s.status || 'Active',
+          admissionNo: s.admissionNo || s.id,
+          admission_no: s.admissionNo || s.id,
+          studentName: s.name || 'Unnamed student',
+          student_name: s.name || 'Unnamed student',
+          classGrade: s.className || s.classId || 'Not recorded',
+          class_name: s.className || s.classId || 'Not recorded',
+          status: s.status || s.enrollmentStatus || 'Not recorded',
         });
       });
     }
@@ -851,25 +893,27 @@ export function generateUniversalReportData(
 
     if (reportId === 'bank_unmatched_transactions') {
       transactions.filter((tx) => !tx.isReconciled).forEach((tx) => {
+        const txMs = new Date(tx.date || '').getTime();
+        const days = Number.isFinite(txMs) ? Math.max(0, Math.floor((Date.now() - txMs) / 86400000)) : null;
         rows.push({
-          bank_account_no: tx.accountNo || banks[0]?.accountNumber || 'HDFC-00123984',
-          transaction_date: tx.date || 'N/A',
-          cheque_ref_no: tx.chequeNo || tx.reference || 'N/A',
-          bank_amount: tx.amount || 0,
-          direction: tx.type === 'credit' ? 'Credit / Deposit' : 'Debit / Withdrawal',
-          days_unreconciled: 12,
-          action_required: 'Match with Institutional Voucher',
+          bank_account_no: tx.accountNo || banks[0]?.accountNumber || 'Not linked',
+          transaction_date: tx.date || 'Not recorded',
+          cheque_ref_no: tx.chequeNo || tx.reference || 'Not recorded',
+          bank_amount: Number(tx.amount ?? 0),
+          direction: tx.type === 'credit' ? 'Credit / Deposit' : (tx.type === 'debit' ? 'Debit / Withdrawal' : 'Not recorded'),
+          days_unreconciled: days ?? 'Not recorded',
+          action_required: 'Match with institutional voucher',
         });
       });
     } else if (reportId === 'bank_account_compliance') {
       banks.forEach((b) => {
         rows.push({
-          bank_name: b.bankName || 'State Bank of India',
-          account_no: b.accountNumber || 'SBI-3094857291',
-          sgpc_authorized_purpose: b.purpose || 'Institutional General & Fee Operations',
-          authorized_signatories: 'Principal & Secretary Education SGPC',
-          sanctioned_overdraft_limit: 'NIL (Standard Current Account)',
-          compliance_status: 'Fully Compliant with SGPC Guidelines',
+          bank_name: b.bankName || 'Not recorded',
+          account_no: b.accountNumber || 'Not recorded',
+          sgpc_authorized_purpose: b.purpose || 'Not recorded',
+          authorized_signatories: b.authorizedSignatories || 'Not recorded',
+          sanctioned_overdraft_limit: b.overdraftLimit ?? 'Not recorded',
+          compliance_status: b.complianceStatus || 'Not evaluated',
         });
       });
     } else {
@@ -892,29 +936,29 @@ export function generateUniversalReportData(
     if (reportId === 'admin_dispatch_delivery') {
       letters.forEach((l) => {
         rows.push({
-          dispatch_no: l.dispatchNumber || `SGPC/DISP/${l.id?.slice(0, 6)}`,
-          dispatch_date: l.dispatchDate || l.date || 'N/A',
-          recipient_address: l.recipientName || 'Directorate of Education, SGPC Amritsar',
-          courier_speed_post_tracking_no: l.trackingNumber || 'SP-PB893475IN',
-          delivery_status: l.deliveryStatus || 'Delivered & Acknowledged',
-          acknowledgement_received: 'Certified Seal Received',
+          dispatch_no: l.dispatchNumber || l.id || 'Not recorded',
+          dispatch_date: l.dispatchDate || l.date || 'Not recorded',
+          recipient_address: l.recipientName || l.recipientAddress || 'Not recorded',
+          courier_speed_post_tracking_no: l.trackingNumber || 'Not recorded',
+          delivery_status: l.deliveryStatus || 'Not recorded',
+          acknowledgement_received: l.acknowledgementReceived || l.acknowledgement || 'Not recorded',
         });
       });
     } else {
-      const tasks = [
-        { title: 'Annual Building Safety Audit', role: 'Principal & Estate Incharge', due: '15/12/2026', done: '10/12/2026', stat: 'Completed' },
-        { title: 'Biometric Attendance Reconciliation', role: 'Accountant', due: '05/11/2026', done: '04/11/2026', stat: 'Completed' },
-        { title: 'Gurmat Curriculum Evaluation', role: 'Divinity Head', due: '20/11/2026', done: '19/11/2026', stat: 'Completed' },
-      ];
-      tasks.forEach((t) => {
-        rows.push({
-          task_title: t.title,
-          assigned_to: t.role,
-          deadline_date: t.due,
-          completion_date: t.done,
-          task_status: t.stat,
+      const tasks = filterItems(contextData.officeTasks || contextData.tasks || []);
+      if (!Array.isArray(contextData.officeTasks) && !Array.isArray(contextData.tasks)) {
+        sourceUnavailableReason = 'Office task register is not connected.';
+      } else {
+        tasks.forEach((t: any) => {
+          rows.push({
+            task_title: t.title || t.taskTitle || t.name || 'Not recorded',
+            assigned_to: t.assignedTo || t.assignedToName || 'Not recorded',
+            deadline_date: t.deadlineDate || t.deadline || t.dueDate || 'Not recorded',
+            completion_date: t.completionDate || t.completedAt || 'Not recorded',
+            task_status: t.status || 'Not recorded',
+          });
         });
-      });
+      }
     }
   }
 
@@ -925,24 +969,24 @@ export function generateUniversalReportData(
     if (reportId === 'sec_passkey_usage_audit' || reportId === 'sec_2fa_compliance') {
       users.forEach((u) => {
         rows.push({
-          user_name: u.displayName || u.email || 'User',
-          role: u.role || 'Institutional User',
-          branch_code: u.branchCode || 'SGPC-INST',
-          passkey_registered: u.hasPasskey ? 'Yes (FIDO2 Certified)' : 'Enrolled',
-          last_passkey_auth: 'Today',
-          fallback_otp_count: 0,
-          compliance_grade: 'A+ Secure',
-          two_fa_enrolled_users: 'Enrolled',
-          compliance_pct: '100%',
+          user_name: u.displayName || u.email || 'Unnamed user',
+          role: u.role || 'Not recorded',
+          branch_code: u.branchCode || 'Not recorded',
+          passkey_registered: u.hasPasskey ? 'Yes' : 'No',
+          last_passkey_auth: u.lastPasskeyAuth || u.lastPasskeyAuthAt || 'Not recorded',
+          fallback_otp_count: u.fallbackOtpCount ?? 'Not recorded',
+          compliance_grade: u.complianceGrade || 'Not evaluated',
+          two_fa_enrolled_users: u.twoFactorEnabled ? 'Enabled' : 'Not enabled',
+          compliance_pct: u.compliancePercent ?? 'Not evaluated',
         });
       });
     } else {
       users.forEach((u) => {
         rows.push({
-          user_name: u.displayName || u.email,
-          role: u.role,
-          status: 'Compliant',
-          compliance_score: '98%',
+          user_name: u.displayName || u.email || 'Unnamed user',
+          role: u.role || 'Not recorded',
+          status: u.status || u.accountStatus || 'Not recorded',
+          compliance_score: u.complianceScore ?? 'Not evaluated',
         });
       });
     }
@@ -959,6 +1003,10 @@ export function generateUniversalReportData(
   else {
     // Unknown reports must not return unrelated account rows. They are marked
     // not implemented and should be hidden from the production catalog.
+  }
+
+  if (sourceUnavailableReason) {
+    rows.length = 0;
   }
 
   // Auto-derive columns if a report definition omitted fields but rows were generated
@@ -997,6 +1045,7 @@ export function generateUniversalReportData(
     });
   }
 
+  const unavailable = Boolean(sourceUnavailableReason);
   return {
     reportId,
     title,
@@ -1006,9 +1055,13 @@ export function generateUniversalReportData(
       .filter(column => column.identity)
       .map(column => column.sourceField || column.id),
     rows,
-    totals: Object.keys(totals).length > 1 ? totals : undefined,
-    hasAuthenticData: rows.length > 0,
-    totalRecordsCount: rows.length,
-    state: reportDef ? (rows.length > 0 ? 'verified' : 'empty') : 'not-implemented',
+    totals: !unavailable && Object.keys(totals).length > 1 ? totals : undefined,
+    hasAuthenticData: !unavailable && rows.length > 0,
+    totalRecordsCount: unavailable ? 0 : rows.length,
+    state: unavailable
+      ? 'source-unavailable'
+      : reportDef
+        ? (rows.length > 0 ? 'verified' : 'empty')
+        : 'not-implemented',
   };
 }

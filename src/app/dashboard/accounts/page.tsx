@@ -66,6 +66,7 @@ import { CentralExceptionControlDesk } from '@/components/accounting/central-exc
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { PeriodClosingTab } from '@/components/accounting/period-closing-tab';
+import { matchesBranchKeys, resolveBranchKeys } from '@/lib/branch-alias-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,13 +123,29 @@ export default function AccountsHubPage() {
     currentBranchId, 
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
+    allUsers = [],
     safeNonAdminUsers = [],
     branches = [], 
     advances = [], 
     expenses = [] 
   } = useData();
 
-  const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
+  const selectedAdminUser = React.useMemo(
+    () => (selectedUserIdForAdmin ? allUsers.find((u: any) => u.uid === selectedUserIdForAdmin || u.id === selectedUserIdForAdmin) : null),
+    [allUsers, selectedUserIdForAdmin],
+  );
+  const effectiveActiveBranchId =
+    (selectedAdminUser as any)?.branchId ||
+    (selectedAdminUser as any)?.branchCode ||
+    selectedUserIdForAdmin ||
+    currentBranchId ||
+    undefined;
+  const activeBranchKeys = React.useMemo(
+    () => (effectiveActiveBranchId
+      ? resolveBranchKeys(effectiveActiveBranchId, { branches, allUsers: safeNonAdminUsers, currentUserProfile })
+      : null),
+    [effectiveActiveBranchId, branches, safeNonAdminUsers, currentUserProfile],
+  );
 
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
@@ -187,26 +204,25 @@ export default function AccountsHubPage() {
       detectedAt: string;
     }> = [];
 
-    // Filter server journals by current branch if set
-    const relevantJournals = (effectiveActiveBranchId
-      ? (serverJournals || []).filter((j: any) => j.branchId === effectiveActiveBranchId)
-      : (serverJournals || [])
-    ).filter((j: any) => j?.demoRecord !== true && j?.demoAccount !== true && !String(j?.branchCode || '').toUpperCase().startsWith('DEMO-'));
+    // Filter by the canonical branch and its verified legacy aliases. Strict
+    // UID equality drops genuine postings saved with an older alias.
+    const inActiveBranch = (record: any) =>
+      !activeBranchKeys || matchesBranchKeys(record, activeBranchKeys);
+    const relevantJournals = (serverJournals || [])
+      .filter((j: any) => inActiveBranch(j))
+      .filter((j: any) => j?.demoRecord !== true && j?.demoAccount !== true && !String(j?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExceptions = (effectiveActiveBranchId
-      ? (postingExceptions || []).filter((ex: any) => ex.branchId === effectiveActiveBranchId)
-      : (postingExceptions || [])
-    ).filter((ex: any) => ex?.demoRecord !== true && ex?.demoAccount !== true && !String(ex?.branchCode || '').toUpperCase().startsWith('DEMO-'));
+    const relevantExceptions = (postingExceptions || [])
+      .filter((ex: any) => inActiveBranch(ex))
+      .filter((ex: any) => ex?.demoRecord !== true && ex?.demoAccount !== true && !String(ex?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantAdvances = (effectiveActiveBranchId
-      ? (advances || []).filter((a: any) => a.branchId === effectiveActiveBranchId)
-      : (advances || [])
-    ).filter((a: any) => a?.demoRecord !== true && a?.demoAccount !== true && !String(a?.branchCode || '').toUpperCase().startsWith('DEMO-'));
+    const relevantAdvances = (advances || [])
+      .filter((a: any) => inActiveBranch(a))
+      .filter((a: any) => a?.demoRecord !== true && a?.demoAccount !== true && !String(a?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExpenses = (effectiveActiveBranchId
-      ? (expenses || []).filter((e: any) => e.branchId === effectiveActiveBranchId)
-      : (expenses || [])
-    ).filter((e: any) => e?.demoRecord !== true && e?.demoAccount !== true && !String(e?.branchCode || '').toUpperCase().startsWith('DEMO-'));
+    const relevantExpenses = (expenses || [])
+      .filter((e: any) => inActiveBranch(e))
+      .filter((e: any) => e?.demoRecord !== true && e?.demoAccount !== true && !String(e?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
     // A. Posting Exceptions
     relevantExceptions.forEach((ex: any) => {
@@ -284,7 +300,7 @@ export default function AccountsHubPage() {
     });
 
     return list;
-  }, [postingExceptions, serverJournals, advances, expenses, branches, currentBranchId]);
+  }, [postingExceptions, serverJournals, advances, expenses, branches, currentBranchId, activeBranchKeys]);
 
   // Filtered branch inaccuracies
   const filteredBranchInaccuracies = useMemo(() => {
@@ -493,10 +509,13 @@ export default function AccountsHubPage() {
     if (!db) return;
     const role = String(currentUserProfile?.role || '').toLowerCase();
     const canReadAll = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role) && !effectiveActiveBranchId;
+    const branchQueryKeys = activeBranchKeys ? Array.from(activeBranchKeys).slice(0, 10) : [];
 
     const journalQuery = canReadAll
       ? collection(db, 'accounting_journal_entries')
-      : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', effectiveActiveBranchId));
+      : branchQueryKeys.length > 1
+        ? query(collection(db, 'accounting_journal_entries'), where('branchId', 'in', branchQueryKeys))
+        : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', effectiveActiveBranchId));
 
     const unsubJournals = onSnapshot(journalQuery, (snapshot) => {
       const docs: ServerJournal[] = snapshot.docs.map((d) => ({
@@ -508,7 +527,9 @@ export default function AccountsHubPage() {
 
     const exceptionQuery = canReadAll
       ? collection(db, 'accounting_posting_exceptions')
-      : query(collection(db, 'accounting_posting_exceptions'), where('branchId', '==', effectiveActiveBranchId));
+      : branchQueryKeys.length > 1
+        ? query(collection(db, 'accounting_posting_exceptions'), where('branchId', 'in', branchQueryKeys))
+        : query(collection(db, 'accounting_posting_exceptions'), where('branchId', '==', effectiveActiveBranchId));
 
     const unsubExceptions = onSnapshot(exceptionQuery, (snapshot) => {
       const docs = snapshot.docs.map((d) => ({
@@ -522,7 +543,7 @@ export default function AccountsHubPage() {
       unsubJournals();
       unsubExceptions();
     };
-  }, [db, currentUserProfile?.role, effectiveActiveBranchId]);
+  }, [db, currentUserProfile?.role, effectiveActiveBranchId, activeBranchKeys]);
 
   // General Ledger Health Calculation
   const health = useMemo(() => {

@@ -309,16 +309,20 @@ export default function ReportsPage() {
   }, [allReportsCatalog, isCentralAdmin]);
 
   const selectedUser = React.useMemo(() => {
-    if (isSuperAdmin && selectedUserIdForAdmin) {
-      return allUsers.find((u) => u.uid === selectedUserIdForAdmin);
+    if (isCentralAdmin && selectedUserIdForAdmin) {
+      return allUsers.find((u) => u.uid === selectedUserIdForAdmin || u.id === selectedUserIdForAdmin);
     }
     return null;
-  }, [isSuperAdmin, selectedUserIdForAdmin, allUsers]);
+  }, [isCentralAdmin, selectedUserIdForAdmin, allUsers]);
 
   // Admin branch selection stores a user UID for backwards compatibility; the
   // report pipeline must receive the user's verified institutional branch ID.
+  // Central roles with no selection read All Authorized institutions; they must
+  // never silently fall back to the login profile's branch.
   const selectedAdminBranchId = selectedUser?.branchId || selectedUser?.branchCode;
-  const effectiveBranchId = selectedAdminBranchId || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '';
+  const effectiveBranchId = isCentralAdmin
+    ? (selectedUserIdForAdmin ? (selectedAdminBranchId || '__UNRESOLVED__') : '')
+    : (currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '');
 
   const reportHeader = branchIdentity.name;
 
@@ -333,6 +337,14 @@ export default function ReportsPage() {
         branchId: effectiveBranchId || undefined,
         financialYear: selectedFinancialYear,
       });
+      if (reportData.state === 'source-unavailable' || reportData.state === 'not-implemented') {
+        toast({
+          variant: 'destructive',
+          title: 'Official export blocked',
+          description: 'A verified source dataset is not connected for this report. No placeholder figures were exported.',
+        });
+        return;
+      }
       if (!reportData.rows.length) {
         toast({
           title: 'No Records in Current Filter',

@@ -217,8 +217,9 @@ export function AccountManagementDashboard({
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      if (db) {
-        await forceSyncFromServer(db, selectedBranchId !== 'ALL' ? selectedBranchId : currentBranchId || 'central');
+      const explicitSyncBranch = selectedBranchId !== 'ALL' ? selectedBranchId : currentBranchId;
+      if (db && explicitSyncBranch) {
+        await forceSyncFromServer(db, explicitSyncBranch);
       }
       if (onRefreshData) {
         await onRefreshData();

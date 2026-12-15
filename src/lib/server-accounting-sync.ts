@@ -1,12 +1,16 @@
 /**
  * SGPC Institutional Server-Side Accounting Synchronizer
  * ─────────────────────────────────────────────────────────────────────────────
- * Synchronizes Chart of Accounts, Day Book, Journal Vouchers, and Tally Batches
- * directly with Cloud Firestore on the server side.
- * 
- * Ensures that all computers, devices, and stations (Accountants, Principals,
- * Auditors, and Central Head Office) share the exact same real-time accounting
- * data instead of storing data locally in an isolated browser localStorage.
+ * Synchronizes Chart of Accounts, Day Book, Journal Vouchers and Tally Batches
+ * with Firestore.
+ *
+ * Isolation rules:
+ * - Every remote path requires an explicit canonical branch. There is no
+ *   'central' fallback and no automatic seed-on-missing upload.
+ * - Browser storage is namespaced by Firebase project, principal, branch and
+ *   dataset. Shared legacy keys are never written by a branch listener.
+ * - Each listener captures a generation and drops stale callbacks after a
+ *   branch/principal switch.
  */
 
 import {
@@ -20,308 +24,232 @@ import {
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import type { TallyImportBatch } from '@/lib/tally-importer';
 
+const ACCOUNTING_DATASETS = ['chart_of_accounts', 'day_book', 'journal_vouchers', 'tally_batches'] as const;
+type AccountingDataset = (typeof ACCOUNTING_DATASETS)[number];
+
 export const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
 
 // In-memory reference to Firestore instance for background push calls
 let activeFirestoreDb: Firestore | null = null;
-let activeBranchScope: string = 'central';
+let activeBranchScope: string = '';
+let activePrincipalUid: string = '';
 let activeUserEmail: string = '';
+let activeGeneration = 0;
 let isReceivingRemoteUpdate = false;
+
+function isValidBranch(branchId?: string | null): boolean {
+  const clean = String(branchId || '').trim();
+  if (!clean) return false;
+  const upper = clean.toUpperCase();
+  return upper !== 'CENTRAL' && upper !== 'ALL' && upper !== 'ALL_USERS' && upper !== 'GLOBAL';
+}
+
+function projectToken(db?: Firestore | null): string {
+  const databaseId = (db || activeFirestoreDb) as any;
+  const target = db || activeFirestoreDb;
+  const id = (target as any)?._databaseId || databaseId?._databaseId;
+  return `${id?.projectId || 'default'}_${id?.database || '(default)'}`;
+}
+
+/**
+ * Returns the namespaced localStorage key for one accounting dataset.
+ * No principal, branch or dataset is shared with another scope.
+ */
+export function getScopedAccountingStorageKey(
+  dataset: AccountingDataset,
+  branchId: string,
+  principalUid?: string | null,
+  db?: Firestore | null
+): string | null {
+  const cleanBranch = String(branchId || '').trim();
+  if (!isValidBranch(cleanBranch)) return null;
+  const principal = String(principalUid || activePrincipalUid || 'anonymous').trim() || 'anonymous';
+  return `sgpc_accounting_v2:${projectToken(db)}:${principal}:${cleanBranch}:${dataset}`;
+}
+
+function writeScopedDataset(
+  dataset: AccountingDataset,
+  payload: unknown[],
+  branchId: string,
+  principalUid: string,
+  db: Firestore | null,
+  eventName: string
+): void {
+  if (typeof window === 'undefined') return;
+  if (activeGeneration <= 0 || branchId !== activeBranchScope) return;
+  if (principalUid !== (activePrincipalUid || 'anonymous')) return;
+  const storageKey = getScopedAccountingStorageKey(dataset, branchId, principalUid, db);
+  if (!storageKey) return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(payload));
+    window.dispatchEvent(new Event(eventName));
+  } catch {
+    // Storage quota or privacy mode: remote data remains the source of truth.
+  }
+}
 
 export function setActiveAccountingContext(
   db: Firestore | null,
   branchId?: string | null,
-  userEmail?: string | null
+  userEmail?: string | null,
+  principalUid?: string | null
 ) {
-  if (db) activeFirestoreDb = db;
-  if (branchId) activeBranchScope = branchId.trim();
-  if (userEmail) activeUserEmail = userEmail.trim();
+  activeGeneration += 1;
+  activeFirestoreDb = db;
+  activeBranchScope = isValidBranch(branchId) ? String(branchId).trim() : '';
+  activePrincipalUid = String(principalUid || '').trim();
+  activeUserEmail = String(userEmail || '').trim();
 }
 
-export function getActiveAccountingBranch(): string {
-  return activeBranchScope || 'central';
+export function getActiveAccountingBranch(): string | null {
+  return isValidBranch(activeBranchScope) ? activeBranchScope : null;
 }
 
-/**
- * Pushes updated Chart of Accounts to Firestore server side
- */
+function resolveTargetBranch(branchId?: string | null): string | null {
+  const explicit = String(branchId || '').trim();
+  if (isValidBranch(explicit)) return explicit;
+  if (!explicit && isValidBranch(activeBranchScope)) return activeBranchScope;
+  return null;
+}
+
+async function pushDataset(
+  dataset: AccountingDataset,
+  field: 'accounts' | 'entries' | 'vouchers' | 'batches',
+  values: unknown[],
+  branchId: string | undefined,
+  db: Firestore | null | undefined,
+  summaryField?: string
+): Promise<void> {
+  if (isReceivingRemoteUpdate) return;
+  const targetDb = db || activeFirestoreDb;
+  const targetBranch = resolveTargetBranch(branchId);
+  if (!targetDb || !targetBranch) {
+    console.warn('[ServerAccountingSync] Skipped push: an explicit institution branch is required.');
+    return;
+  }
+
+  try {
+    const docRef = doc(targetDb, 'branch_accounting_store', targetBranch, 'datasets', dataset);
+    await setDoc(docRef, {
+      branchId: targetBranch,
+      dataset,
+      [field]: values,
+      count: values.length,
+      updatedAt: serverTimestamp(),
+      updatedBy: activeUserEmail || 'Staff',
+      lastPushedAt: new Date().toISOString(),
+    }, { merge: true });
+
+    if (summaryField) {
+      const summaryRef = doc(targetDb, 'branch_accounting_store', targetBranch);
+      await setDoc(summaryRef, {
+        branchId: targetBranch,
+        [summaryField]: values.length,
+        updatedAt: serverTimestamp(),
+        updatedBy: activeUserEmail || 'Staff',
+      }, { merge: true });
+    }
+  } catch (err) {
+    console.warn(`[ServerAccountingSync] Failed to push ${dataset} to server:`, err);
+  }
+}
+
+/** Pushes updated Chart of Accounts to Firestore for an explicit institution. */
 export async function pushAccountsToServer(
   accounts: AccountHead[],
   branchId?: string,
   db?: Firestore | null
 ): Promise<void> {
-  if (isReceivingRemoteUpdate) return;
-  const targetDb = db || activeFirestoreDb;
-  const targetBranch = (branchId || activeBranchScope || 'central').trim();
-  if (!targetDb) return;
-
-  try {
-    const docRef = doc(targetDb, 'branch_accounting_store', targetBranch, 'datasets', 'chart_of_accounts');
-    await setDoc(docRef, {
-      branchId: targetBranch,
-      dataset: 'chart_of_accounts',
-      accounts,
-      count: accounts.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-      lastPushedAt: new Date().toISOString(),
-    }, { merge: true });
-
-    // Also update parent summary doc
-    const summaryRef = doc(targetDb, 'branch_accounting_store', targetBranch);
-    await setDoc(summaryRef, {
-      branchId: targetBranch,
-      accountsCount: accounts.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-    }, { merge: true });
-  } catch (err) {
-    console.warn('[ServerAccountingSync] Failed to push accounts to server:', err);
-  }
+  await pushDataset('chart_of_accounts', 'accounts', accounts, branchId, db, 'accountsCount');
 }
 
-/**
- * Pushes updated Day Book vouchers to Firestore server side
- */
+/** Pushes updated Day Book vouchers to Firestore for an explicit institution. */
 export async function pushDayBookToServer(
   entries: DayBookEntry[],
   branchId?: string,
   db?: Firestore | null
 ): Promise<void> {
-  if (isReceivingRemoteUpdate) return;
-  const targetDb = db || activeFirestoreDb;
-  const targetBranch = (branchId || activeBranchScope || 'central').trim();
-  if (!targetDb) return;
-
-  try {
-    const docRef = doc(targetDb, 'branch_accounting_store', targetBranch, 'datasets', 'day_book');
-    await setDoc(docRef, {
-      branchId: targetBranch,
-      dataset: 'day_book',
-      entries,
-      count: entries.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-      lastPushedAt: new Date().toISOString(),
-    }, { merge: true });
-
-    const summaryRef = doc(targetDb, 'branch_accounting_store', targetBranch);
-    await setDoc(summaryRef, {
-      branchId: targetBranch,
-      dayBookCount: entries.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-    }, { merge: true });
-  } catch (err) {
-    console.warn('[ServerAccountingSync] Failed to push Day Book to server:', err);
-  }
+  await pushDataset('day_book', 'entries', entries, branchId, db, 'dayBookCount');
 }
 
-/**
- * Pushes updated Journal Vouchers to Firestore server side
- */
+/** Pushes updated Journal Vouchers to Firestore for an explicit institution. */
 export async function pushJournalVouchersToServer(
   vouchers: JournalVoucher[],
   branchId?: string,
   db?: Firestore | null
 ): Promise<void> {
-  if (isReceivingRemoteUpdate) return;
-  const targetDb = db || activeFirestoreDb;
-  const targetBranch = (branchId || activeBranchScope || 'central').trim();
-  if (!targetDb) return;
-
-  try {
-    const docRef = doc(targetDb, 'branch_accounting_store', targetBranch, 'datasets', 'journal_vouchers');
-    await setDoc(docRef, {
-      branchId: targetBranch,
-      dataset: 'journal_vouchers',
-      vouchers,
-      count: vouchers.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-      lastPushedAt: new Date().toISOString(),
-    }, { merge: true });
-
-    const summaryRef = doc(targetDb, 'branch_accounting_store', targetBranch);
-    await setDoc(summaryRef, {
-      branchId: targetBranch,
-      journalVouchersCount: vouchers.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-    }, { merge: true });
-  } catch (err) {
-    console.warn('[ServerAccountingSync] Failed to push Journal Vouchers to server:', err);
-  }
+  await pushDataset('journal_vouchers', 'vouchers', vouchers, branchId, db, 'journalVouchersCount');
 }
 
-/**
- * Pushes updated Tally Batches to Firestore server side
- */
+/** Pushes updated Tally Batches to Firestore for an explicit institution. */
 export async function pushTallyBatchesToServer(
   batches: TallyImportBatch[],
   branchId?: string,
   db?: Firestore | null
 ): Promise<void> {
-  if (isReceivingRemoteUpdate) return;
-  const targetDb = db || activeFirestoreDb;
-  const targetBranch = (branchId || activeBranchScope || 'central').trim();
-  if (!targetDb) return;
-
-  try {
-    const docRef = doc(targetDb, 'branch_accounting_store', targetBranch, 'datasets', 'tally_batches');
-    await setDoc(docRef, {
-      branchId: targetBranch,
-      dataset: 'tally_batches',
-      batches,
-      count: batches.length,
-      updatedAt: serverTimestamp(),
-      updatedBy: activeUserEmail || 'Staff',
-      lastPushedAt: new Date().toISOString(),
-    }, { merge: true });
-  } catch (err) {
-    console.warn('[ServerAccountingSync] Failed to push Tally Batches to server:', err);
-  }
+  await pushDataset('tally_batches', 'batches', batches, branchId, db);
 }
 
 /**
  * Realtime multi-computer synchronizer listener.
- * Connects to Firestore server for the active branch and automatically keeps
- * all computers and devices in step.
+ *
+ * Requires a canonical institution branch. A missing remote dataset stays
+ * unavailable: no empty array or update event is written to local storage, so
+ * the UI cannot show a false zero. Local cache is never uploaded
+ * automatically. All local writes go to the captured branch/principal
+ * namespace only.
  */
 export function initServerAccountingSync(
   db: Firestore,
   branchId?: string | null,
-  userEmail?: string | null
+  userEmail?: string | null,
+  principalUid?: string | null
 ): () => void {
-  const cleanBranch = (branchId || 'central').trim();
-  setActiveAccountingContext(db, cleanBranch, userEmail);
+  if (!isValidBranch(branchId)) {
+    setActiveAccountingContext(db, null, userEmail, principalUid);
+    console.warn('[ServerAccountingSync] Disabled: no explicit institution branch is selected.');
+    return () => {};
+  }
 
-  // 1. Listen for Chart of Accounts updates across all computers
-  const accountsDocRef = doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'chart_of_accounts');
-  const unsubAccounts = onSnapshot(accountsDocRef, (snap) => {
-    if (snap.exists()) {
-      const data = snap.data();
-      if (Array.isArray(data?.accounts)) {
-        isReceivingRemoteUpdate = true;
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem('sgpc_accounts_data', JSON.stringify(data.accounts));
-            window.dispatchEvent(new Event('sgpc:accounts-updated'));
-          }
-        } finally {
-          isReceivingRemoteUpdate = false;
-        }
-      }
-    } else {
-      // If server does not have accounts yet, check if this computer has existing custom accounts to seed to server
-      if (typeof window !== 'undefined') {
-        const local = window.localStorage.getItem('sgpc_accounts_data');
-        if (local) {
-          try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              pushAccountsToServer(parsed, cleanBranch, db);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }, (err) => console.warn('[ServerAccountingSync] Accounts listener error:', err));
+  const cleanBranch = String(branchId).trim();
+  const cleanPrincipal = String(principalUid || '').trim() || 'anonymous';
+  setActiveAccountingContext(db, cleanBranch, userEmail, cleanPrincipal);
+  const generation = activeGeneration;
 
-  // 2. Listen for Day Book updates across all computers
-  const dayBookDocRef = doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'day_book');
-  const unsubDayBook = onSnapshot(dayBookDocRef, (snap) => {
-    if (snap.exists()) {
-      const data = snap.data();
-      if (Array.isArray(data?.entries)) {
-        isReceivingRemoteUpdate = true;
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(data.entries));
-            window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
-          }
-        } finally {
-          isReceivingRemoteUpdate = false;
-        }
-      }
-    } else {
-      if (typeof window !== 'undefined' && window.localStorage.getItem(DAY_BOOK_STORAGE_KEY) === null) {
-        const local = window.localStorage.getItem('sgpc_day_book');
-        if (local) {
-          try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(entry => entry?.branchId === cleanBranch)) {
-              pushDayBookToServer(parsed, cleanBranch, db);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }, (err) => console.warn('[ServerAccountingSync] Day Book listener error:', err));
+  const isCurrent = () => generation === activeGeneration && activeBranchScope === cleanBranch;
 
-  // 3. Listen for Journal Vouchers updates across all computers
-  const jvDocRef = doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'journal_vouchers');
-  const unsubJV = onSnapshot(jvDocRef, (snap) => {
-    if (snap.exists()) {
+  const subscribe = (
+    dataset: AccountingDataset,
+    field: 'accounts' | 'entries' | 'vouchers' | 'batches',
+    eventName: string
+  ): (() => void) => {
+    const docRef = doc(db, 'branch_accounting_store', cleanBranch, 'datasets', dataset);
+    return onSnapshot(docRef, (snap) => {
+      if (!isCurrent()) return;
+      if (!snap.exists()) {
+        // Verified remote absence: keep this dataset unavailable. Do not write
+        // an empty array or dispatch an update, and do not seed from local caches.
+        return;
+      }
       const data = snap.data();
-      if (Array.isArray(data?.vouchers)) {
-        isReceivingRemoteUpdate = true;
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem('sgpc_journal_vouchers', JSON.stringify(data.vouchers));
-            window.dispatchEvent(new CustomEvent('sgpc:vouchers-updated'));
-          }
-        } finally {
-          isReceivingRemoteUpdate = false;
-        }
+      const values = data?.[field];
+      if (!Array.isArray(values)) return;
+      isReceivingRemoteUpdate = true;
+      try {
+        writeScopedDataset(dataset, values, cleanBranch, cleanPrincipal, db, eventName);
+      } finally {
+        isReceivingRemoteUpdate = false;
       }
-    } else {
-      if (typeof window !== 'undefined') {
-        const local = window.localStorage.getItem('sgpc_journal_vouchers');
-        if (local) {
-          try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              pushJournalVouchersToServer(parsed, cleanBranch, db);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }, (err) => console.warn('[ServerAccountingSync] Journal Vouchers listener error:', err));
+    }, (err) => console.warn(`[ServerAccountingSync] ${dataset} listener error:`, err));
+  };
 
-  // 4. Listen for Tally Batches updates across all computers
-  const tallyDocRef = doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'tally_batches');
-  const unsubTally = onSnapshot(tallyDocRef, (snap) => {
-    if (snap.exists()) {
-      const data = snap.data();
-      if (Array.isArray(data?.batches)) {
-        isReceivingRemoteUpdate = true;
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem('sgpc_tally_batches', JSON.stringify(data.batches));
-            window.dispatchEvent(new CustomEvent('sgpc:tally-updated'));
-          }
-        } finally {
-          isReceivingRemoteUpdate = false;
-        }
-      }
-    } else {
-      if (typeof window !== 'undefined') {
-        const local = window.localStorage.getItem('sgpc_tally_batches');
-        if (local) {
-          try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              pushTallyBatchesToServer(parsed, cleanBranch, db);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }, (err) => console.warn('[ServerAccountingSync] Tally Batches listener error:', err));
+  const unsubAccounts = subscribe('chart_of_accounts', 'accounts', 'sgpc:accounts-updated');
+  const unsubDayBook = subscribe('day_book', 'entries', 'sgpc:daybook-updated');
+  const unsubJV = subscribe('journal_vouchers', 'vouchers', 'sgpc:vouchers-updated');
+  const unsubTally = subscribe('tally_batches', 'batches', 'sgpc:tally-updated');
 
   return () => {
+    if (generation === activeGeneration) activeGeneration += 1;
     unsubAccounts();
     unsubDayBook();
     unsubJV();
@@ -330,14 +258,21 @@ export function initServerAccountingSync(
 }
 
 /**
- * Manually force-fetch all accounting datasets from Firestore server
+ * Manually fetch all accounting datasets from Firestore for one explicit
+ * branch. Writes to that branch/principal namespace only, and discards results
+ * if the active scope changed while requests were in flight.
  */
 export async function forceSyncFromServer(
   db: Firestore,
   branchId?: string
 ): Promise<{ accounts: number; dayBook: number; jvs: number; tallyBatches: number }> {
-  const initialScope = activeBranchScope;
-  const cleanBranch = (branchId || activeBranchScope || 'central').trim();
+  const cleanBranch = resolveTargetBranch(branchId);
+  if (!cleanBranch) {
+    throw new Error('An explicit institution branch is required to synchronize accounting data.');
+  }
+  const generation = activeGeneration;
+  const cleanPrincipal = activePrincipalUid || 'anonymous';
+  const isCurrent = () => generation === activeGeneration && activeBranchScope === cleanBranch;
 
   let accountsCount = 0;
   let dayBookCount = 0;
@@ -346,43 +281,35 @@ export async function forceSyncFromServer(
 
   try {
     const accSnap = await getDoc(doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'chart_of_accounts'));
+    if (!isCurrent()) return { accounts: 0, dayBook: 0, jvs: 0, tallyBatches: 0 };
     if (accSnap.exists() && Array.isArray(accSnap.data()?.accounts)) {
       const accs = accSnap.data().accounts;
       accountsCount = accs.length;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('sgpc_accounts_data', JSON.stringify(accs));
-        window.dispatchEvent(new Event('sgpc:accounts-updated'));
-      }
+      writeScopedDataset('chart_of_accounts', accs, cleanBranch, cleanPrincipal, db, 'sgpc:accounts-updated');
     }
 
     const dbSnap = await getDoc(doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'day_book'));
+    if (!isCurrent()) return { accounts: 0, dayBook: 0, jvs: 0, tallyBatches: 0 };
     if (dbSnap.exists() && Array.isArray(dbSnap.data()?.entries)) {
       const entries = dbSnap.data().entries;
       dayBookCount = entries.length;
-      if (typeof window !== 'undefined' && activeBranchScope === initialScope) {
-        window.localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
-        window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
-      }
+      writeScopedDataset('day_book', entries, cleanBranch, cleanPrincipal, db, 'sgpc:daybook-updated');
     }
 
     const jvSnap = await getDoc(doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'journal_vouchers'));
+    if (!isCurrent()) return { accounts: 0, dayBook: 0, jvs: 0, tallyBatches: 0 };
     if (jvSnap.exists() && Array.isArray(jvSnap.data()?.vouchers)) {
       const vchs = jvSnap.data().vouchers;
       jvsCount = vchs.length;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('sgpc_journal_vouchers', JSON.stringify(vchs));
-        window.dispatchEvent(new CustomEvent('sgpc:vouchers-updated'));
-      }
+      writeScopedDataset('journal_vouchers', vchs, cleanBranch, cleanPrincipal, db, 'sgpc:vouchers-updated');
     }
 
     const tallySnap = await getDoc(doc(db, 'branch_accounting_store', cleanBranch, 'datasets', 'tally_batches'));
+    if (!isCurrent()) return { accounts: 0, dayBook: 0, jvs: 0, tallyBatches: 0 };
     if (tallySnap.exists() && Array.isArray(tallySnap.data()?.batches)) {
       const batches = tallySnap.data().batches;
       tallyCount = batches.length;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('sgpc_tally_batches', JSON.stringify(batches));
-        window.dispatchEvent(new CustomEvent('sgpc:tally-updated'));
-      }
+      writeScopedDataset('tally_batches', batches, cleanBranch, cleanPrincipal, db, 'sgpc:tally-updated');
     }
   } catch (err) {
     console.warn('[ServerAccountingSync] Force sync error:', err);

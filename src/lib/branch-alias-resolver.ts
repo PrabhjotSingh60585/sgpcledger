@@ -125,23 +125,50 @@ export function resolveBranchKeys(
 
 /**
  * Checks if a record belongs to the resolved branch key set (case-insensitive).
+ *
+ * Authoritative ownership (branchId / branchCode / parent path ID passed as
+ * fallbackBranchId) wins. createdBy and userId are provenance only and must
+ * never move a record into another institution when an authoritative branch
+ * identity exists.
  */
+export type BranchOwnershipRecord = {
+  branchId?: string | null;
+  branchCode?: string | null;
+  branch?: string | null;
+  schoolId?: string | null;
+  schoolCode?: string | null;
+  createdBy?: string | null;
+  userId?: string | null;
+};
+
 export function matchesBranchKeys(
-  record: { branchId?: string | null; createdBy?: string | null; userId?: string | null } | null | undefined,
+  record: BranchOwnershipRecord | null | undefined,
   branchKeys: Set<string>,
   fallbackBranchId?: string | null
 ): boolean {
   if (!branchKeys || branchKeys.size === 0) return false;
   if (!record) return false;
 
-  const candidates = [
-    record.branchId,
-    record.createdBy,
-    record.userId,
-    fallbackBranchId,
-  ]
-    .map((v) => String(v || '').trim())
-    .filter(Boolean);
+  const matches = (value?: string | null) => {
+    const clean = String(value || '').trim();
+    if (!clean) return false;
+    return branchKeys.has(clean) || branchKeys.has(clean.toLowerCase());
+  };
 
-  return candidates.some((c) => branchKeys.has(c) || branchKeys.has(c.toLowerCase()));
+  const authoritative = [
+    record.branchId,
+    record.branchCode,
+    record.branch,
+    record.schoolId,
+    record.schoolCode,
+    fallbackBranchId,
+  ].filter((value) => String(value || '').trim().length > 0);
+
+  if (authoritative.length > 0) {
+    return authoritative.some(matches);
+  }
+
+  // No authoritative owner is present. Provenance cannot establish ownership
+  // for official totals; callers must quarantine such records.
+  return false;
 }

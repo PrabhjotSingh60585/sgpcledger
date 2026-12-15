@@ -35,6 +35,7 @@ import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mod
 import { slideForDashboardRoute, isDashboardSlideHidden } from '@/lib/dashboard-route-access';
 import { normalizePortalRole } from '@/lib/portal-access';
 import { initServerAccountingSync } from '@/lib/server-accounting-sync';
+import { setCachePrincipal } from '@/firebase/firestore/cache-identity';
 import { DesktopAppShell } from '@/components/desktop/desktop-app-shell';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
@@ -50,6 +51,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     isSuperAdmin,
     currentBranchId,
     selectedUserIdForAdmin,
+    allUsers = [],
+    branches = [],
   } = useData();
   const db = useFirestore();
   const router = useRouter();
@@ -62,14 +65,39 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
 
-  // Real-Time Server-Side Accounting Sync across all connected computers
+  // Bind the Firestore cache to the authenticated principal/permission epoch.
+  // A principal change increments the epoch and hides data from the old login.
+  useEffect(() => {
+    setCachePrincipal(currentUser?.uid, (currentUserProfile as any)?.permissionVersion || currentUserProfile?.role || '1');
+  }, [currentUser?.uid, currentUserProfile]);
+
+  // Resolve the selected Admin record to its canonical institution branch.
+  // Never use the selected user UID as a branch key.
+  const syncBranchId = React.useMemo(() => {
+    if (selectedUserIdForAdmin) {
+      const selected = (allUsers || []).find(
+        (account: any) => account.uid === selectedUserIdForAdmin || account.id === selectedUserIdForAdmin,
+      ) as any;
+      const raw = selected?.branchId || selected?.branchCode || '';
+      const clean = String(raw || '').trim();
+      if (!clean || clean.includes('@')) return '';
+      const branch = (branches || []).find(
+        (candidate: any) =>
+          candidate.id === clean || candidate.branchId === clean || candidate.branchCode === clean,
+      ) as any;
+      return String(branch?.branchId || branch?.id || clean).trim();
+    }
+    return String(currentBranchId || currentUserProfile?.branchId || '').trim();
+  }, [selectedUserIdForAdmin, allUsers, branches, currentBranchId, currentUserProfile?.branchId]);
+
+  // Real-Time Server-Side Accounting Sync for one explicit institution only.
+  // Central/all-institution scope stays read-only here: no shared cache push.
   useEffect(() => {
     if (!db || isProfileLoading) return;
-    const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'central';
     const email = currentUser?.email || currentUserProfile?.email || '';
-    const cleanup = initServerAccountingSync(db, branchId, email);
+    const cleanup = initServerAccountingSync(db, syncBranchId, email, currentUser?.uid);
     return () => cleanup();
-  }, [db, isProfileLoading, selectedUserIdForAdmin, currentBranchId, currentUserProfile?.branchId, currentUser?.email]);
+  }, [db, isProfileLoading, syncBranchId, currentUser?.email, currentUserProfile?.email, currentUser?.uid]);
 
   // Mandatory Session 2FA Verification:
   // Even if device is trusted or remembered, user MUST enter the 2FA code to access the dashboard.

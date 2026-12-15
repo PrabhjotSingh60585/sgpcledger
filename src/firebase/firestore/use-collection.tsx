@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { bumpCacheGeneration, getCacheGeneration, getCacheScopeToken } from './cache-identity';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -34,8 +35,8 @@ export interface InternalQuery extends Query<DocumentData> {
     path: {
       canonicalString(): string;
       toString(): string;
-    }
-  }
+    };
+  };
 }
 
 /**
@@ -87,34 +88,99 @@ class BoundedQueryCache {
 
 const globalQueryMemoryCache = new BoundedQueryCache();
 
-/** Helper to extract a unique, canonical cache key from a CollectionRef or Query without deep circular serialization */
+function stableSerialize(value: unknown): string {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  if (value instanceof Date) return `date:${value.toISOString()}`;
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(',')}]`;
+  }
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`).join(',')}}`;
+  }
+  return String(value);
+}
+
+function canonicalField(field: any): string {
+  return String(field?.canonicalString?.() || field?._internalPath || field || '');
+}
+
+function canonicalBound(bound: any): string {
+  if (!bound) return '';
+  if (Array.isArray(bound.fields)) {
+    return `${bound.before ? 'before' : 'after'}:${bound.fields.map(canonicalField).join(',')}`;
+  }
+  return stableSerialize(bound);
+}
+
+/**
+ * Builds a collision-resistant cache key from a CollectionRef or Query.
+ *
+ * The key includes Firebase project/database, collection path (including
+ * collection-group identity), typed filters and values, order, limit, bounds,
+ * and the authenticated principal/permission epoch. It does not rely on
+ * private Query internals alone: any missing descriptor produces a stable
+ * fallback derived from the public reference path.
+ */
 export function getQueryCacheKey(refOrQuery: any): string | null {
   if (!refOrQuery) return null;
   try {
+    const scopeToken = getCacheScopeToken();
+    const firestore = refOrQuery.firestore;
+    const databaseId = firestore?._databaseId;
+    const dbToken = databaseId
+      ? `${databaseId.projectId || ''}/${databaseId.database || '(default)'}`
+      : 'default-db';
+
     if (refOrQuery.type === 'collection') {
-      return (refOrQuery as CollectionReference).path;
+      return `c:${dbToken}:${refOrQuery.path}:${scopeToken}`;
     }
-    if (refOrQuery._query?.path) {
-      const pathStr = refOrQuery._query.path.canonicalString
-        ? refOrQuery._query.path.canonicalString()
-        : refOrQuery._query.path.toString();
-      
-      const constraints = Array.isArray(refOrQuery._query?.explicitOrderBy)
-        ? refOrQuery._query.explicitOrderBy.map((c: any) => `${c.field?.canonicalString?.() || c.field || ''}:${c.dir || ''}`).join(';')
-        : '';
-      const filters = Array.isArray(refOrQuery._query?.filters)
-        ? refOrQuery._query.filters.map((f: any) => `${f.field?.canonicalString?.() || f.field || ''}:${f.op || ''}:${String(f.value ?? '')}`).join(';')
-        : '';
-      return `${pathStr}__${constraints}__${filters}`;
-    }
-    return String(refOrQuery);
+
+    const internal = refOrQuery._query || refOrQuery.query || {};
+    const pathObj = internal.path;
+    const pathStr = pathObj
+      ? (pathObj.canonicalString ? pathObj.canonicalString() : String(pathObj))
+      : String(refOrQuery.path || '');
+
+    const collectionGroup = internal.collectionGroup
+      ? canonicalField(internal.collectionGroup)
+      : '';
+    const queryKind = collectionGroup ? `g:${collectionGroup}` : 'q';
+
+    const constraints = Array.isArray(internal.explicitOrderBy)
+      ? internal.explicitOrderBy
+          .map((c: any) => `${canonicalField(c.field)}:${String(c.dir || '')}`)
+          .join(';')
+      : '';
+    const filters = Array.isArray(internal.filters)
+      ? internal.filters
+          .map((f: any) => {
+            const value = f.value?.value !== undefined ? stableSerialize(f.value) : stableSerialize(f.value);
+            return `${canonicalField(f.field)}:${String(f.op || '')}:${value}`;
+          })
+          .join(';')
+      : '';
+    const limit = internal.limit !== null && internal.limit !== undefined
+      ? `${String(internal.limit)}:${String(internal.limitType || '')}`
+      : '';
+    const startAt = canonicalBound(internal.startAt);
+    const endAt = canonicalBound(internal.endAt);
+
+    return `${queryKind}:${dbToken}:${pathStr}__order=${constraints}__filters=${filters}__limit=${limit}__start=${startAt}__end=${endAt}__scope=${scopeToken}`;
   } catch {
     return null;
   }
 }
 
-/** Clear all in-memory query caches */
+/** Clear all in-memory query caches and invalidate pending callbacks. */
 export function clearGlobalQueryCache() {
+  bumpCacheGeneration();
   globalQueryMemoryCache.clear();
 }
 
@@ -122,13 +188,22 @@ export function clearGlobalQueryCache() {
 export function getGlobalQueryCacheStats() {
   return {
     cachedQueriesCount: globalQueryMemoryCache.size(),
+    generation: getCacheGeneration(),
     keys: globalQueryMemoryCache.keys(),
   };
 }
 
+type QueryState<T> = {
+  key: string | null;
+  data: WithId<T>[] | null;
+  isLoading: boolean;
+  error: FirestoreError | Error | null;
+};
+
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
- * Features a bounded memory cache for 0ms instantaneous rendering.
+ * Features a bounded memory cache scoped by exact query identity. Data from a
+ * previous query/scope is hidden immediately when the target changes.
  */
 export function useCollection<T = any>(
   memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & { __memo?: boolean }) | null | undefined,
@@ -142,10 +217,12 @@ export function useCollection<T = any>(
     return globalQueryMemoryCache.get(cacheKey) as StateDataType;
   }, [cacheKey]);
 
-  // Initialize with cached memory data for 0ms initial render
-  const [data, setData] = useState<StateDataType>(initialCachedData || null);
-  const [isLoading, setIsLoading] = useState<boolean>(!initialCachedData && !!memoizedTargetRefOrQuery);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+  const [state, setState] = useState<QueryState<T>>(() => ({
+    key: cacheKey,
+    data: initialCachedData || null,
+    isLoading: !initialCachedData && !!memoizedTargetRefOrQuery,
+    error: null,
+  }));
 
   const isMountedRef = useRef(true);
 
@@ -157,51 +234,57 @@ export function useCollection<T = any>(
   }, []);
 
   useEffect(() => {
+    let active = true;
+
     if (!memoizedTargetRefOrQuery) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+      setState({ key: null, data: null, isLoading: false, error: null });
+      return () => { active = false; };
     }
 
     const key = getQueryCacheKey(memoizedTargetRefOrQuery);
     const cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
 
-    if (cached) {
-      setData(cached);
-      setIsLoading(false);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
+    // Replace state for the new key. Never keep the old query's rows while
+    // loading the new institution/scope.
+    setState({
+      key,
+      data: cached ?? null,
+      isLoading: !cached,
+      error: null,
+    });
 
-    // Live onSnapshot listener
     const unsubscribe = onSnapshot(
       memoizedTargetRefOrQuery,
       { includeMetadataChanges: false },
       (snapshot: QuerySnapshot<DocumentData>) => {
+        if (!active) return;
+
         const results: ResultItemType[] = [];
         for (const doc of snapshot.docs) {
           results.push({ ...(doc.data() as T), id: doc.id });
         }
 
-        // Store into global bounded memory cache
         if (key) {
           globalQueryMemoryCache.set(key, results);
         }
 
         if (isMountedRef.current) {
-          setData(results);
-          setError(null);
-          setIsLoading(false);
+          setState({ key, data: results, isLoading: false, error: null });
         }
       },
       (err: FirestoreError) => {
-        // If offline or service unavailable, maintain cached data without fatal error
+        if (!active) return;
+        // If offline or service unavailable, retain only data already loaded
+        // for this exact key and stop loading. Missing data stays null.
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || err.code === 'unavailable' || err.message?.toLowerCase().includes('offline');
         if (isOffline) {
           if (isMountedRef.current) {
-            setIsLoading(false);
+            setState((prev) => ({
+              key,
+              data: prev.key === key ? prev.data : cached,
+              isLoading: false,
+              error: err,
+            }));
           }
           return;
         }
@@ -217,8 +300,12 @@ export function useCollection<T = any>(
         });
 
         if (isMountedRef.current) {
-          setError(contextualError);
-          setIsLoading(false);
+          setState({
+            key,
+            data: null,
+            isLoading: false,
+            error: contextualError,
+          });
         }
 
         // trigger global error propagation
@@ -227,6 +314,7 @@ export function useCollection<T = any>(
     );
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, [memoizedTargetRefOrQuery]);
@@ -235,5 +323,14 @@ export function useCollection<T = any>(
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
   }
 
-  return { data, isLoading, error };
+  const current = state.key === cacheKey
+    ? state
+    : {
+        key: cacheKey,
+        data: initialCachedData || null,
+        isLoading: !initialCachedData && !!memoizedTargetRefOrQuery,
+        error: null,
+      };
+
+  return { data: current.data, isLoading: current.isLoading, error: current.error };
 }
