@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
 import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
+import { attendancePunchIssue, makePunchReviewRemarks, normalizedPunch, recoverSyncedPunches, unresolvedPunch, verifiedPunchReview } from '@/lib/attendance-punch-review';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import '@/lib/pdf/autotable-compat';
@@ -263,9 +264,9 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
 }
 
 function ConfirmAttendanceDialog({
-    employee, month, year, biometricRecords, holidays, salaries, onConfirm
+    employee, month, year, biometricRecords, holidays, salaries, onConfirm, disabled = false
 }: {
-    employee: Employee; month: number; year: number; biometricRecords: BiometricRecord[]; holidays: string[]; salaries: Salary[]; onConfirm: (cl: number, lwp: number) => Promise<void>;
+    employee: Employee; month: number; year: number; biometricRecords: BiometricRecord[]; holidays: string[]; salaries: Salary[]; onConfirm: (cl: number, lwp: number) => Promise<void>; disabled?: boolean;
 }) {
     const [open, setOpen] = React.useState(false);
     const [isProcessing, setIsProcessing] = React.useState(false);
@@ -281,7 +282,7 @@ function ConfirmAttendanceDialog({
             const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
             if (new Date(dateStr.replace(/-/g, '/')).getDay() === 0 || (holidays || []).includes(dateStr)) continue;
             const rec = biometricRecords.find(r => normalizeDateStr(r.date) === dateStr);
-            if (!rec) {
+            if (!rec || rec.status === 'A' || rec.status === 'LWP') {
                 absents++;
             } else if (rec.isHalfDay || rec.status === 'HD') {
                 halfDays += 1;
@@ -306,7 +307,7 @@ function ConfirmAttendanceDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild><Button size="sm" className="h-8 rounded-xl font-black text-xs uppercase shadow-md bg-primary text-white">Commit Hub</Button></DialogTrigger>
+            <DialogTrigger asChild><Button size="sm" disabled={disabled} className="h-8 rounded-xl font-black text-xs uppercase shadow-md bg-primary text-white">Commit Hub</Button></DialogTrigger>
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl text-slate-900">
                 <DialogHeader><DialogTitle className="text-xl font-black">Audit Confirmation: {employee.name}</DialogTitle></DialogHeader>
                 <div className="space-y-6 py-6 border-y-2 border-dashed text-slate-900">
@@ -328,37 +329,20 @@ function ConfirmAttendanceDialog({
     );
 }
 
-function isBlankPunchTime(value?: string) {
-    const time = String(value ?? '').trim();
-    return !time || /^0{1,2}:?0{0,2}(:?0{0,2})?$/.test(time) || ['--:--', '--', '-', '—'].includes(time);
-}
-
 function validatePayrollAttendance(records: BiometricRecord[], periodLabel?: string) {
     const today = format(new Date(), 'yyyy-MM-dd');
     const period = periodLabel ? ` for ${periodLabel}` : '';
     if (!records.length || records.some(record => record.date > today)) throw new Error(`Payroll requires a completed attendance period${period}; future dates cannot be finalized.`);
-    const incomplete = records.filter(record => {
-        const status = String(record.status);
-        if (!['P', 'HD'].includes(status)) return false;
-        if (String(record.remarks || '').includes('manual override')) return false;
-        const blankIn = isBlankPunchTime(record.inTime);
-        const blankOut = isBlankPunchTime(record.outTime);
-        // A half day can have only one punch. A full present day needs both.
-        return status === 'HD' ? blankIn && blankOut : blankIn || blankOut;
-    });
+    const incomplete = records.filter(record => unresolvedPunch(record));
     if (incomplete.length > 0) {
-        const first = incomplete[0];
-        const name = String(first.name || '').trim();
         const dates = incomplete.slice(0, 3).map(record => record.date).join(', ');
-        const more = incomplete.length > 3 ? ` and ${incomplete.length - 3} more day(s)` : '';
-        const day = incomplete.length === 1 ? 'day' : 'days';
-        throw new Error(`${name ? name + ': ' : ''}incomplete attendance punch on ${dates}${more}${period}. Type the missing time in Arrived Time or Dept. Time, or click the day status to set HD, A or LWP. Then save again.`);
+        throw new Error(`Attendance review required${period}: ${dates}. Review the marked dates in the employee card. Biometric times remain read-only.`);
     }
 }
 
 type TimeCorrection = { inTime?: string; outTime?: string };
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, reverseLogOrder = false, isLocked = false, canUnlock = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, canUnlock?: boolean, onUnlock?: (eid: string) => void }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, timeCorrections, onTimeCorrectionChange, statusOverrides, onStatusOverrideChange, punchReviews, onReviewPunches, reverseLogOrder = false, isLocked = false, canUnlock = false, onUnlock }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?: string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, timeCorrections: Record<string, TimeCorrection>, onTimeCorrectionChange: (date: string, field: 'inTime' | 'outTime', value: string) => void, statusOverrides: Record<number, string>, onStatusOverrideChange: (day: number, status: string) => void, punchReviews: Record<string, string>, onReviewPunches: (records: BiometricRecord[], reason: string) => void, reverseLogOrder?: boolean, isLocked?: boolean, canUnlock?: boolean, onUnlock?: (eid: string) => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
@@ -371,6 +355,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const [timeEdits, setTimeEdits] = React.useState<Record<string, TimeCorrection>>(timeCorrections);
     const [breakDays, setBreakDays] = React.useState(Number(salaryRecord?.breakDays || 0));
     const [isSavingAttendance, setIsSavingAttendance] = React.useState(false);
+    const [reviewOpen, setReviewOpen] = React.useState(false);
+    const [reviewReason, setReviewReason] = React.useState('');
 
     React.useEffect(() => setBreakDays(Number(salaryRecord?.breakDays || 0)), [salaryRecord?.breakDays, employee?.id, month, year]);
     React.useEffect(() => setTimeEdits({}), [employee?.id, month, year]);
@@ -481,6 +467,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             inTimeInput: hasInEdit ? String(timeEdit?.inTime ?? '') : (inT === '00:00' ? '' : inT),
             outTimeInput: hasOutEdit ? String(timeEdit?.outTime ?? '') : (outT === '00:00' ? '' : outT),
             hasTimeEdit: hasInEdit || hasOutEdit,
+            sourceRemarks: record?.remarks || approvedLeave?.reason || '',
             workingHrs: durT,
             overTimeHrs: ovT,
             status: s,
@@ -506,8 +493,34 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const matrixLwp = absentLwp + leaveOverflow;
     const paidDays = pCount + hCount + wCount + cl + ml - breakDays;
 
+    const matrixRecords: BiometricRecord[] = employee ? dailyData.map(dayItem => {
+        const record: BiometricRecord = {
+            employeeId: employee.id,
+            name: employee.name,
+            date: dayItem.dateStr,
+            inTime: normalizedPunch(dayItem.inTime),
+            outTime: normalizedPunch(dayItem.outTime),
+            status: dayItem.status,
+            isHalfDay: dayItem.status === 'HD',
+            isOnDuty: dayItem.status === 'OD',
+            remarks: dayItem.sourceRemarks || (statusOverrides[dayItem.day] ? 'Attendance Matrix manual status override' : 'Attendance Matrix save'),
+        };
+        const review = punchReviews[record.date];
+        if (review && verifiedPunchReview({ ...record, remarks: review })) record.remarks = review;
+        return record;
+    }) : [];
+    const unresolvedRecords = matrixRecords.filter(record => unresolvedPunch(record));
+    const reviewDates = new Set(unresolvedRecords.map(record => record.date));
+    const reviewedDates = new Set(matrixRecords.filter(record => attendancePunchIssue(record) && verifiedPunchReview(record)).map(record => record.date));
+
+    const openPunchReview = () => {
+        setReviewReason('');
+        setReviewOpen(true);
+    };
+
     const saveEmployeeAttendance = async () => {
-        if (!employee) return false;
+        if (!employee || isLocked) return false;
+        if (unresolvedRecords.length) { openPunchReview(); return false; }
         const badEdit = Object.entries(timeEdits).find(([, edit]) =>
             (edit.inTime !== undefined && normalizeTimeInput(edit.inTime) === null) ||
             (edit.outTime !== undefined && normalizeTimeInput(edit.outTime) === null));
@@ -517,21 +530,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         }
         setIsSavingAttendance(true);
         try {
-            const records: BiometricRecord[] = dailyData.map((dayItem) => {
-                const date = `${year}-${String(month).padStart(2, '0')}-${String(dayItem.day).padStart(2, '0')}`;
-                return {
-                    employeeId: employee.id,
-                    name: employee.name,
-                    date,
-                    inTime: dayItem.inTime,
-                    outTime: dayItem.outTime,
-                    status: dayItem.status,
-                    isHalfDay: dayItem.status === 'HD',
-                    isOnDuty: dayItem.status === 'OD',
-                    remarks: statusOverrides[dayItem.day] || dayItem.hasTimeEdit ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
-                };
-            });
-            await onSaveAttendance(records);
+            await onSaveAttendance(matrixRecords);
             await onConfirm(employee.id, cl, ml, matrixLwp, breakDays);
             toast({ title: 'Attendance saved', description: `${employee.name}'s ${format(new Date(year, month - 1, 1), 'MMMM yyyy')} attendance and leave totals are ready in the salary record.` });
             return true;
@@ -600,6 +599,24 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                     ))}
                 </div>
             </div>
+            {employee && unresolvedRecords.length > 0 && (
+                <div className="mx-4 mb-3 mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div><p className="font-bold">{unresolvedRecords.length} attendance day(s) need review</p><p className="text-xs">Missing machine punches: {unresolvedRecords.map(record => record.date.slice(-2)).join(', ')}. Verify the existing attendance status or choose the correct status in the matrix. Times are read-only.</p></div>
+                        <Button type="button" variant="outline" className="border-amber-400 bg-white text-amber-900" disabled={isLocked || isSavingAttendance} onClick={openPunchReview}>Review missing punches</Button>
+                    </div>
+                </div>
+            )}
+            <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+                <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+                    <DialogHeader><DialogTitle>Verify attendance status</DialogTitle><DialogDescription>Confirm the existing status only if supported by the attendance register or authorized evidence. Missing biometric times will remain blank; no hours will be invented.</DialogDescription></DialogHeader>
+                    <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-3 text-sm">
+                        {unresolvedRecords.map(record => <div key={record.date} className="flex flex-wrap justify-between gap-1 border-b pb-2 last:border-0"><span className="font-semibold">{record.date} · {record.status}</span><span>{attendancePunchIssue(record)} · In {record.inTime || '—'} / Out {record.outTime || '—'}</span></div>)}
+                    </div>
+                    <div className="space-y-1"><Label htmlFor="punch-review-reason">Verification reason (at least 10 characters)</Label><Input id="punch-review-reason" value={reviewReason} onChange={event => setReviewReason(event.target.value)} maxLength={500} placeholder="e.g. Verified against signed muster register" /></div>
+                    <DialogFooter><Button type="button" variant="outline" onClick={() => setReviewOpen(false)}>Cancel / change status</Button><Button type="button" disabled={isLocked || !unresolvedRecords.length || reviewReason.trim().length < 10} onClick={() => { onReviewPunches(unresolvedRecords, reviewReason); setReviewOpen(false); }}>Confirm verified status</Button></DialogFooter>
+                </DialogContent>
+            </Dialog>
             <div className="p-0 overflow-hidden">
                 <ScrollArea className="w-full">
                     <div className="min-w-[1200px]">
@@ -608,7 +625,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                 <TableRow className="hover:bg-slate-900 border-none text-white">
                                     <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-xs uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
                                     {orderedDays.map(day => (
-                                        <TableHead key={day} className="text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[64px]">{day.toString().padStart(2, '0')}</TableHead>
+                                        <TableHead key={day} className={cn("text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[64px]", reviewDates.has(dailyData.find(item => item.day === day)?.dateStr || '') && 'bg-amber-700')}>{day.toString().padStart(2, '0')}</TableHead>
                                     ))}
                                 </TableRow>
                             </TableHeader>
@@ -630,7 +647,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                             const isLateComer = dayInfo.isLate;
 
                                             return (
-                                                <TableCell key={i} className={cn("text-center p-1 font-mono text-xs border-r border-muted/30 font-black", isAbsent && "bg-red-50/40")}>
+                                                <TableCell key={i} className={cn("text-center p-1 font-mono text-xs border-r border-muted/30 font-black", isAbsent && "bg-red-50/40", reviewDates.has(dayInfo.dateStr) && 'bg-amber-50')}>
                                                     {row.label === 'Status' ? (
                                                         <button
                                                             type="button"
@@ -654,7 +671,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                     ) : (row.label === 'Arrived Time' || row.label === 'Dept. Time') ? (
                                                         <div
                                                             className="flex flex-col items-center gap-0.5 select-none"
-                                                            title="Biometric punch timing is strictly read-only"
+                                                            title={reviewDates.has(dayInfo.dateStr) ? 'Missing punch — review the attendance status above' : reviewedDates.has(dayInfo.dateStr) ? 'Attendance status verified separately; punch remains read-only' : 'Biometric punch timing is strictly read-only'}
                                                         >
                                                             <span className={cn("font-mono font-black text-xs", val === '00:00' ? 'text-slate-400' : row.label === 'Arrived Time' ? 'text-emerald-700' : 'text-slate-800')}>
                                                                 {val === '00:00' ? '---' : val}
@@ -696,6 +713,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             <Input id={`break-days-${employee.id}`} type="number" min="0" max={totalDaysInMonth} step="0.5" disabled={isLocked} value={breakDays} onChange={event => setBreakDays(Math.max(0, Math.min(totalDaysInMonth, Number(event.target.value) || 0)))} className="h-10 w-28 rounded-xl border-orange-200 bg-white text-center text-base font-bold text-slate-900" />
                         </div>
                         <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">CL {cl}/{clLimit} · ML {ml}/{mlLimit} · LWP {matrixLwp}</div>
+                        {reviewedDates.size > 0 && <Badge variant="outline" className="border-emerald-300 text-emerald-800">{reviewedDates.size} missing-punch status(es) verified</Badge>}
                         {leaveOverflow > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{leaveOverflow} CL/ML day(s) exceed the remaining allowance and will be counted as LWP.</div>}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
@@ -717,7 +735,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                 <Unlock className="mr-1.5 h-4 w-4" /> Unlock
                             </Button>
                         )}
-                        <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, ml, l, breakDays)} />
+                        <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={matrixRecords} holidays={holidays?.holidays || []} salaries={salaries} disabled={isLocked || isSavingAttendance || unresolvedRecords.length > 0} onConfirm={async (_c, l) => { await onSaveAttendance(matrixRecords); await onConfirm(employee.id, cl, ml, l + leaveOverflow, breakDays); }} />
                     </div>
                 </>}
             </CardFooter>
@@ -745,6 +763,13 @@ export default function DetailedAttendanceReport({
     const [lockedEmpIds, setLockedEmpIds] = React.useState<Set<string>>(new Set());
     const [timeCorrections, setTimeCorrections] = React.useState<Record<string, Record<string, TimeCorrection>>>({});
     const [statusOverrides, setStatusOverrides] = React.useState<Record<string, Record<number, string>>>({});
+    const [punchReviews, setPunchReviews] = React.useState<Record<string, Record<string, string>>>({});
+
+    const handleReviewPunches = (employeeId: string, records: BiometricRecord[], reason: string) => {
+        if (!currentUser?.uid || lockedEmpIds.has(employeeId)) return;
+        const reviewed = Object.fromEntries(records.filter(record => record.employeeId === employeeId && unresolvedPunch(record)).map(record => [record.date, makePunchReviewRemarks(record, currentUser.uid, reason)]));
+        setPunchReviews(prev => ({ ...prev, [employeeId]: { ...prev[employeeId], ...reviewed } }));
+    };
 
     const handleStatusOverrideChange = React.useCallback((employeeId: string, day: number, status: string) => {
         setStatusOverrides(prev => ({
@@ -804,7 +829,7 @@ export default function DetailedAttendanceReport({
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isMassProcessing, setIsMassProcessing] = React.useState(false);
-    const [livePunches, setLivePunches] = React.useState<any[]>([]);
+    const [livePunches, setLivePunches] = React.useState<{ branchId: string; records: any[] } | null>(null);
     const [reverseLogOrder, setReverseLogOrder] = React.useState(false);
     const [isSyncing, setIsSyncing] = React.useState(false);
     const [correctionOpen, setCorrectionOpen] = React.useState(false);
@@ -830,7 +855,7 @@ export default function DetailedAttendanceReport({
     // Active month for matrix calculation
     const activeMonth = startMonth;
 
-    React.useEffect(() => { setTimeCorrections({}); setStatusOverrides({}); }, [activeMonth, year]);
+    React.useEffect(() => { setTimeCorrections({}); setStatusOverrides({}); setPunchReviews({}); }, [activeMonth, year, selectedUserIdForAdmin, currentBranchId]);
 
     React.useEffect(() => {
         const periodKey = `${activeMonth}-${year}`;
@@ -880,8 +905,8 @@ export default function DetailedAttendanceReport({
             if (res.ok) {
                 const data = await res.json();
                 const list = data.dataTable || data.records || data.punches || [];
-                if (Array.isArray(list) && list.length > 0) {
-                    setLivePunches(list);
+                if (Array.isArray(list)) {
+                    setLivePunches({ branchId: branchParam, records: list });
                     toast({
                         title: "Machine Logs Synced",
                         description: `Loaded ${list.length} punches from machine database.`
@@ -1009,9 +1034,10 @@ export default function DetailedAttendanceReport({
         } catch (_) { }
 
         // Merge in live punches if not already in Firestore
-        if (livePunches.length > 0) {
+        const expectedLiveBranch = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
+        if (livePunches?.branchId === expectedLiveBranch && livePunches.records.length > 0) {
             const punchByEmpDate = new Map<string, any[]>();
-            livePunches.forEach(p => {
+            livePunches.records.forEach(p => {
                 const empCode = String(p.employeeCode || p.biometricId || p.employeeId || '');
                 const logDate = p.logDate || (p.punchTime ? p.punchTime.substring(0, 10) : '');
                 if (!empCode || !logDate) return;
@@ -1024,11 +1050,13 @@ export default function DetailedAttendanceReport({
                 const [rawCode, logDate] = key.split('_');
                 const matched = matchEmployee(rawCode, punches[0]?.name || punches[0]?.employeeName, employees);
                 const empCode = matched ? matched.id : rawCode;
-                const alreadyInFirestore = data.some(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && normalizeDateStr(r.date) === normalizeDateStr(logDate));
-                if (!alreadyInFirestore) {
-                    punches.sort((a, b) => (a.logTime || '').localeCompare(b.logTime || ''));
-                    const firstIn = punches[0]?.logTime || '00:00';
-                    const lastOut = punches[punches.length - 1]?.logTime || firstIn;
+                const existingIndex = data.findIndex(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && normalizeDateStr(r.date) === normalizeDateStr(logDate));
+                const times = [...new Set<string>(punches.map(punch => normalizedPunch(punch.logTime)).filter(Boolean))].sort();
+                if (existingIndex >= 0) {
+                    data[existingIndex] = recoverSyncedPunches(data[existingIndex], times);
+                } else if (times.length) {
+                    const firstIn = times[0];
+                    const lastOut = times.length > 1 ? times[times.length - 1] : '';
 
                     // Evaluate status according to branch time limits
                     let status = 'P';
@@ -1046,7 +1074,7 @@ export default function DetailedAttendanceReport({
                         const minFullDayMins = (Number(branchTimeLimits.minFullDayHours) || 7) * 60;
                         const cutoffMins = branchTimeLimits.halfDayInTimeCutoff ? timeStringToMinutes(branchTimeLimits.halfDayInTimeCutoff) : null;
 
-                        if (punches.length === 1 || duration === 0) {
+                        if (times.length === 1 || duration === 0) {
                             status = 'HD';
                             isHalfDay = true;
                         } else if (duration < minHalfDayMins) {
@@ -1175,21 +1203,22 @@ export default function DetailedAttendanceReport({
             if (override) status = override;
             const correction = timeCorrections[emp.id]?.[date];
             const isCorrected = correction?.inTime !== undefined || correction?.outTime !== undefined;
-            return {
+            const record: BiometricRecord = {
                 employeeId: emp.id,
                 name: emp.name,
                 date,
-                inTime: correction?.inTime !== undefined ? correction.inTime : (punch?.inTime || ''),
-                outTime: correction?.outTime !== undefined ? correction.outTime : (punch?.outTime || ''),
+                inTime: normalizedPunch(correction?.inTime !== undefined ? correction.inTime : punch?.inTime),
+                outTime: normalizedPunch(correction?.outTime !== undefined ? correction.outTime : punch?.outTime),
                 status,
                 isHalfDay: status === 'HD',
                 isOnDuty: status === 'OD',
-                remarks: isCorrected || override
-                    ? `Attendance Matrix manual override${punch?.remarks ? ' — ' + punch.remarks : ''}`
-                    : punch?.remarks || approvedLeave?.reason || `Attendance matrix (${status})`,
+                remarks: punch?.remarks || approvedLeave?.reason || (isCorrected || override ? 'Attendance Matrix manual status override' : `Attendance matrix (${status})`),
             };
+            const review = punchReviews[emp.id]?.[date];
+            if (review && verifiedPunchReview({ ...record, remarks: review })) record.remarks = review;
+            return record;
         });
-    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests, timeCorrections, statusOverrides]);
+    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests, timeCorrections, statusOverrides, punchReviews]);
 
     const handleScrollMatrixTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1236,7 +1265,13 @@ export default function DetailedAttendanceReport({
         setIsMassProcessing(true);
         try {
             const recordsByBranch = new Map<string, BiometricRecord[]>();
-            let count = 0;
+            const pendingCommits: { eid: string; cl: number; ml: number; lwp: number; breakDays: number }[] = [];
+            const unresolved = employeesInReport.filter(emp => !lockedEmpIds.has(emp.id) && getMatrixRecordsForEmployee(emp).some(record => unresolvedPunch(record)));
+            if (unresolved.length) {
+                toast({ title: 'Attendance review required', description: `Review missing punches for ${unresolved.length} staff before sending the batch to salary. No salary records have been changed.` });
+                handleJumpToCard(employeesInReport.findIndex(emp => emp.id === unresolved[0].id));
+                return;
+            }
             for (const emp of employeesInReport) {
                 if (lockedEmpIds.has(emp.id)) continue;
                 const records = getMatrixRecordsForEmployee(emp);
@@ -1256,11 +1291,12 @@ export default function DetailedAttendanceReport({
                 const overflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
                 const absentLwp = countStatus('LWP') + countStatus('A') + countStatus('HD') * 0.5;
                 const lwp = absentLwp + overflow;
-                await handleCommit(emp.id, cl, ml, lwp, Number(existing?.breakDays || 0));
-                count++;
+                pendingCommits.push({ eid: emp.id, cl, ml, lwp, breakDays: Number(existing?.breakDays || 0) });
             }
             const totalRecords = Array.from(recordsByBranch.values()).reduce((sum, records) => sum + records.length, 0);
             for (const [branchId, records] of recordsByBranch) await saveBiometricData(records, branchId);
+            for (const item of pendingCommits) await handleCommit(item.eid, item.cl, item.ml, item.lwp, item.breakDays);
+            const count = pendingCommits.length;
             const nextLocked = new Set(lockedEmpIds);
             localLockedIdsRef.current.forEach(id => nextLocked.add(id));
             setLockedEmpIds(nextLocked);
@@ -1558,6 +1594,8 @@ export default function DetailedAttendanceReport({
                                 timeCorrections={timeCorrections[emp.id] || {}}
                                 onTimeCorrectionChange={(date, field, value) => handleTimeCorrectionChange(emp.id, date, field, value)}
                                 statusOverrides={statusOverrides[emp.id] || {}}
+                                punchReviews={punchReviews[emp.id] || {}}
+                                onReviewPunches={(records, reason) => handleReviewPunches(emp.id, records, reason)}
                                 onStatusOverrideChange={(day, status) => handleStatusOverrideChange(emp.id, day, status)}
                                 reverseLogOrder={reverseLogOrder}
                                 isLocked={empLocked}

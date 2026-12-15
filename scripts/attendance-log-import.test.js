@@ -165,3 +165,28 @@ test('attendance management is available as a dedicated Human Resources sidebar 
   assert.match(sidebar, /itemsFor\(\[[\s\S]*?'\/dashboard\/attendance'/);
   assert.match(attendancePage, /import AttendanceTab from '@\/app\/dashboard\/salary\/attendance-tab'/);
 });
+
+const { attendancePunchIssue, makePunchReviewRemarks, unresolvedPunch, recoverSyncedPunches } = loadTypeScriptModule('src/lib/attendance-punch-review.ts');
+test('missing-punch attendance requires explicit verification; generic override cannot bypass payroll gate', () => {
+  const record = { employeeId:'e1', name:'Sample', date:'2026-11-04', status:'P', inTime:'08:49', outTime:'', remarks:'Attendance Matrix manual override' };
+  assert.match(unresolvedPunch(record), /Missing departure/);
+  assert.throws(() => makePunchReviewRemarks(record,'u1','short'), /reason/);
+  const reviewed = {...record, remarks:makePunchReviewRemarks(record,'u1','Verified signed muster register','2026-12-15T00:00:00.000Z')};
+  assert.equal(unresolvedPunch(reviewed), null);
+  assert.equal(reviewed.outTime,'');
+  assert.ok(unresolvedPunch({...reviewed,date:'2026-11-05'}));
+  assert.ok(unresolvedPunch({...reviewed,inTime:'09:12'}));
+  assert.equal(unresolvedPunch({...record,status:'HD'}), null);
+  assert.ok(unresolvedPunch({...record,status:'HD',inTime:''}));
+  assert.equal(unresolvedPunch({...record,status:'LWP'}), null);
+  assert.ok(attendancePunchIssue({...record,outTime:'08:49'}));
+});
+test('sync restores only distinct observed machine punches without inventing time', () => {
+  const record = { employeeId:'e1', name:'Sample', date:'2026-11-04', status:'P', inTime:'08:49', outTime:'' };
+  assert.equal(recoverSyncedPunches(record,['08:49:00','08:49:00']),record);
+  assert.equal(recoverSyncedPunches(record,['09:12','15:05']),record);
+  const fixed=recoverSyncedPunches(record,['08:49:00','15:04:00']);
+  assert.equal(fixed.outTime,'15:04');
+  assert.equal(record.outTime,'');
+  assert.equal(unresolvedPunch(fixed),null);
+});
