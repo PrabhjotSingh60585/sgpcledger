@@ -28,32 +28,49 @@ async function resolveConfiguredProviders() {
 }
 
 export async function GET(req: Request) {
-  const principal = await getRequestPrincipal(req);
+  let principal: Awaited<ReturnType<typeof getRequestPrincipal>> = null;
+  try {
+    principal = await getRequestPrincipal(req);
+  } catch {
+    principal = null;
+  }
   if (!principal) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
 
   const portal = resolvePortalId(principal.role, principal.profile?.role);
-  if (!portal || portal === 'student' || !await hasCompletedAccountingTwoFactor(req, principal)) {
-    return NextResponse.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
+  let twoFactorOk = false;
+  try {
+    twoFactorOk = await hasCompletedAccountingTwoFactor(req, principal);
+  } catch {
+    twoFactorOk = false;
+  }
+  if (!portal || portal === 'student' || !twoFactorOk) {
+    return NextResponse.json(
+      { error: 'AI Connect Centre is unavailable for this portal or session.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
   const { providers, policyAvailable } = await resolveConfiguredProviders();
   const functions = functionsForPortal(portal);
 
-  return NextResponse.json({
-    ok: true,
-    portal,
-    branchId: principal.branchId || null,
-    providers,
-    policyAvailable,
-    functions,
-    governance: {
-      readOnlyAdvisory: true,
-      noAutonomousFinancialWrites: true,
-      sensitiveDataLocalFirst: true,
-      promptInjectionProtection: true,
+  return NextResponse.json(
+    {
+      ok: true,
+      portal,
+      branchId: principal.branchId || null,
+      providers,
+      policyAvailable,
+      functions,
+      governance: {
+        readOnlyAdvisory: true,
+        noAutonomousFinancialWrites: true,
+        sensitiveDataLocalFirst: true,
+        promptInjectionProtection: true,
+      },
     },
-  });
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 export async function POST(req: Request) {

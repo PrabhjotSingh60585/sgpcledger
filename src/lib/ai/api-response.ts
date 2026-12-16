@@ -58,10 +58,12 @@ export async function requestAiApi(section: AiApiSection, init: RequestInit, pre
       continue;
     }
     const contentType = response.headers.get('content-type') || '';
-    // A structured 503 is an actual application/policy error, not a platform
+    // A structured 503 on settings is an actual application/policy error, not a platform
     // crash. Preserve its actionable message instead of retrying it blindly.
+    // For read-only diagnostics GET, fall back to /api/ai-centre if /api/ai-connect fails to initialize.
     const platformFailure = response.status === 404 || response.status === 500 ||
-      response.status >= 502 && !/json/i.test(contentType);
+      (response.status === 503 && section === 'diagnostics' && method === 'GET') ||
+      (response.status >= 502 && !/json/i.test(contentType));
     try {
       const data = await readAiApiJson(response);
       return { data, endpoint: urls[index] };
