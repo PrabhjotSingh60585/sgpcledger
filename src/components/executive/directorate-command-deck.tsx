@@ -259,8 +259,8 @@ export function DirectorateCommandDeck({
       const teacherCount = bTeachers.length;
       const ratio = teacherCount > 0 ? Math.round(studentCount / teacherCount) : studentCount > 0 ? 'N/A' : '0:1';
 
-      // Pending high-value approvals (> ₹5,000)
-      const highValueApprovals = bApprovals.filter((a) => Number(a.amount) > 5000);
+      // Pending high-value approvals (>= ₹5,000)
+      const highValueApprovals = bApprovals.filter((a) => Number(a.amount) >= 5000);
       const pendingApprovalValue = bApprovals.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
       // Active notices and queries

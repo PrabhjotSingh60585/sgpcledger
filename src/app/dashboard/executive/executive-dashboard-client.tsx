@@ -41,6 +41,7 @@ import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
 import { DirectorateCommandDeck } from '@/components/executive/directorate-command-deck';
 import { SecretaryInstitutionalVisibility } from '@/components/executive/secretary-institutional-visibility';
 import { SecretaryStaffAttendance } from '@/components/executive/secretary-staff-attendance';
+import { SecretaryPortal4Navigation } from '@/components/executive/secretary-portal-4-navigation';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
@@ -115,7 +116,26 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     safeNonAdminUsers = [],
   } = useData();
 
-  const portalRole = forcedRole || (currentUserProfile?.role === 'head_office' ? 'head_office' : currentUserProfile?.role === 'assistant_director' ? 'assistant_director' : 'secretary_education');
+  const authenticatedExecutiveRole: 'secretary_education' | 'assistant_director' | 'head_office' =
+    currentUserProfile?.role === 'head_office'
+      ? 'head_office'
+      : currentUserProfile?.role === 'assistant_director'
+      ? 'assistant_director'
+      : currentUserProfile?.role === 'secretary_education' || isSuperAdmin
+      ? 'secretary_education'
+      : isHeadOffice
+      ? 'head_office'
+      : 'assistant_director';
+
+  // SEC-F07: Prevent assistant_director or head_office from elevating to secretary_education via forcedRole
+  const portalRole: 'secretary_education' | 'assistant_director' | 'head_office' =
+    forcedRole &&
+    (isSuperAdmin ||
+      currentUserProfile?.role === 'secretary_education' ||
+      forcedRole === authenticatedExecutiveRole ||
+      (authenticatedExecutiveRole === 'assistant_director' && forcedRole === 'head_office'))
+      ? forcedRole
+      : authenticatedExecutiveRole;
 
   // Route security check: ensure user has executive credentials or super admin privileges
   useEffect(() => {
@@ -246,15 +266,6 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       }
     });
 
-    const hasAjapal = list.some(b => b.id === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(b.id).includes('babaajapal'));
-    if (!hasAjapal) {
-      list.push({
-        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        name: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        city: 'Patiala / Nabha',
-      });
-    }
-
     return list;
   }, [branches, safeNonAdminUsers]);
 
@@ -316,16 +327,18 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     const safeStudents = students || [];
     const safeFees = classFees || [];
 
-    // Filter relevant receipts
+    // Filter relevant realized receipts (exclude Cancelled, Failed, Pending, Void)
     const validReceipts = safeReceipts.filter(r => {
-      if (r.status === 'Cancelled') return false;
+      const st = String(r.status || 'Paid').toLowerCase();
+      if (st.includes('cancel') || st.includes('void') || st.includes('fail') || st.includes('reject') || st.includes('refund')) return false;
+      if (String((r as any).onlinePaymentStatus || '').toLowerCase() === 'pending_verification') return false;
       if (targetBranchId && r.branchId !== targetBranchId) return false;
       return true;
     });
 
-    const totalCollected = validReceipts.reduce((sum, r) => sum + (Number(r.amountPaid) || 0), 0);
+    const totalCollected = validReceipts.reduce((sum, r) => sum + (Number(r.amountPaid ?? (r as any).amount) || 0), 0);
 
-    // Calculate total expected fees from enrolled active students
+    // Calculate total expected fees from enrolled active students (branch-scoped class match)
     const activeStudents = safeStudents.filter(s => {
       if (s.status !== 'Active') return false;
       if (targetBranchId && s.branchId !== targetBranchId) return false;
@@ -336,7 +349,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     let totalOtherReceivable = 0;
 
     activeStudents.forEach(st => {
-      const classFee = safeFees.find(cf => cf.className === st.currentClass);
+      const classFee = safeFees.find(cf => cf.className === st.currentClass && (!cf.branchId || !st.branchId || cf.branchId === st.branchId));
       if (classFee) {
         totalTuitionReceivable += Number(classFee.tuitionFee) || 0;
         totalOtherReceivable += (Number(classFee.annualCharges) || 0) + (Number(classFee.admissionFee) || 0);
@@ -361,9 +374,13 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     const safeBankDetails = bankDetails || [];
     const relevantAccounts = safeBankDetails.filter(a => !targetBranchId || a.branchId === targetBranchId);
 
-    const totalBankBalance = relevantAccounts.reduce((sum, a) => sum + (Number((a as any).currentBalance) || Number((a as any).openingBalance) || 0), 0);
+    const totalBankBalance = relevantAccounts.reduce((sum, a) => {
+      const cur = (a as any).currentBalance;
+      const val = cur !== undefined && cur !== null ? Number(cur) : Number((a as any).openingBalance || 0);
+      return sum + (Number.isFinite(val) ? val : 0);
+    }, 0);
 
-    // Estimate Cash in hand from cash receipts minus cash expenses
+    // Cash in hand from cash receipts minus cash expenses (never clamp negative discrepancy to zero)
     const cashReceipts = (unifiedLedger?.incomeTransactions || [])
       .filter(t => t.paymentMode?.toLowerCase().includes('cash'))
       .reduce((s, t) => s + t.amount, 0);
@@ -372,9 +389,9 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       .filter(t => t.paymentMode?.toLowerCase().includes('cash'))
       .reduce((s, t) => s + t.amount, 0);
 
-    const netCashInHand = Math.max(0, cashReceipts - cashExpenses);
+    const netCashInHand = cashReceipts - cashExpenses;
 
-    // BRS Status: check reconciled vs pending bank transactions
+    // BRS Status: require actual statement rows before claiming Fully Reconciled
     const safeBankTx = bankStatementTransactions || [];
     const relevantBankTx = safeBankTx.filter(tx => !targetBranchId || tx.branchId === targetBranchId);
     const reconciledCount = relevantBankTx.filter(tx => tx.isReconciled).length;
@@ -387,7 +404,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       bankAccountCount: relevantAccounts.length,
       reconciledBrsCount: reconciledCount,
       pendingBrsCount: pendingBrsCount,
-      brsStatus: pendingBrsCount === 0 ? 'Fully Reconciled' : `${pendingBrsCount} Unreconciled Items`,
+      brsStatus: relevantBankTx.length === 0 ? 'Statement Import Missing' : pendingBrsCount === 0 ? 'Fully Reconciled' : `${pendingBrsCount} Unreconciled Items`,
     };
   }, [bankDetails, unifiedLedger, bankStatementTransactions, selectedBranchId]);
 
@@ -456,26 +473,31 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     });
   }, [branches, studentReceipts, expenses, salaries, students, employees]);
 
-  // 6. Trial Balance Calculations (Accounts Head Store)
+  // 6. Trial Balance Calculations (Branch-scoped, preserving explicit zero balances)
+  const scopedAccounts = useMemo(() => {
+    const targetBranchId = selectedBranchId === 'ALL' ? null : selectedBranchId;
+    return (accounts || []).filter(acc => !targetBranchId || !acc.branchId || acc.branchId === targetBranchId);
+  }, [accounts, selectedBranchId]);
+
   const trialBalanceRows = useMemo(() => {
-    return (accounts || []).map(acc => {
+    return scopedAccounts.map(acc => {
       const isDr = acc.balanceType === 'Dr' || acc.category === 'Asset' || acc.category === 'Expense';
-      const balance = acc.currentBalance || acc.openingBalance || 0;
+      const balance = acc.currentBalance !== undefined && acc.currentBalance !== null ? acc.currentBalance : (acc.openingBalance || 0);
       return {
         ...acc,
         debit: isDr ? balance : 0,
         credit: !isDr ? balance : 0,
       };
     });
-  }, [accounts]);
+  }, [scopedAccounts]);
 
   const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
   const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
   const trialBalanceDifference = Math.abs(totalTrialDebit - totalTrialCredit);
 
-  // 7. Balance Sheet Calculations
+  // 7. Balance Sheet Calculations (Branch-scoped)
   const balanceSheetData = useMemo(() => {
-    const safeAccounts = accounts || [];
+    const safeAccounts = scopedAccounts;
     const assetHeads = safeAccounts.filter(a => a.category === 'Asset');
     const liabilityHeads = safeAccounts.filter(a => a.category === 'Liability');
     const equityHeads = safeAccounts.filter(a => a.category === 'Equity');
@@ -500,12 +522,14 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     const safeRequests = approvalRequests || [];
     const safeBranches = branches || [];
     return safeRequests.filter(req => {
-      // Executive final-approval scope: all Salary, Advance and Budget requests,
-      // plus Procurement/Expenditure bills strictly above ₹5,000.
+      // Executive final-approval scope: all Salary and Budget requests,
+      // plus Procurement/Expenditure bills ₹5,000 and above.
       const stage = String((req as any).currentStage || req.approvalStage || '').toLowerCase();
-      const isPendingSecretary = req.status === 'Pending' &&
-        ['secretary_education', 'pending_secretary', 'pending_secretary_education'].includes(stage);
-      if (!isPendingSecretary) return false;
+      if (approvalStatusFilter === 'all' || approvalStatusFilter === 'Pending') {
+        const isPendingSecretary = req.status === 'Pending' &&
+          ['secretary_education', 'pending_secretary', 'pending_secretary_education'].includes(stage);
+        if (!isPendingSecretary) return false;
+      }
       // Branch filter
       if (selectedBranchId !== 'ALL') {
         const branchKeys = resolveBranchKeys(selectedBranchId, { branches: safeBranches });
@@ -634,9 +658,6 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   // Helper for Institution Name
   const getBranchName = (branchId?: string) => {
     if (!branchId) return 'Main Office';
-    if (branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchId).includes('babaajapal')) {
-      return 'Baba Ajapal Singh Khalsa Public School, Nabha';
-    }
     const found = branches.find(b => b.id === branchId || b.branchId === branchId || b.branchCode === branchId || (b as any).email === branchId || (b as any).contactEmail === branchId);
     return found ? (found.name || (found as any).branchName || branchId) : branchId;
   };
@@ -861,6 +882,16 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       )}
 
       {portalRole === 'secretary_education' && <SecretaryInstitutionalVisibility />}
+
+      <SecretaryPortal4Navigation
+        activeMainTab={activeMainTab}
+        onSelectTab={setActiveMainTab}
+        portalRole={portalRole}
+        selectedFy={selectedFy}
+        selectedBranchLabel={selectedBranchId === 'ALL' ? 'All SGPC Institutions' : getBranchName(selectedBranchId)}
+        pendingApprovalsCount={pendingApprovalsCount}
+        brsStatus={bankingMetrics.brsStatus}
+      />
 
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">

@@ -72,7 +72,7 @@ export async function submitDirectorateQuery(
 export async function serveDirectorateNotice(
   db: Firestore,
   noticeData: Omit<DirectorateNotice, 'id' | 'noticeRefNo' | 'issuedAt' | 'status' | 'acknowledgementStatus'>
-): Promise<DirectorateNotice> {
+): Promise<DirectorateNotice & { dakSyncStatus: 'synced' | 'failed'; dakSyncError?: string }> {
   const id = `NOT_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   const noticeRefNo = generateNoticeReferenceNumber(noticeData.noticeType);
   const issuedAt = new Date().toISOString();
@@ -116,10 +116,26 @@ export async function serveDirectorateNotice(
     isInternal: true,
   };
 
+  let dakSyncStatus: 'synced' | 'failed' = 'synced';
+  let dakSyncError: string | undefined;
+
   try {
     await setDoc(doc(db, 'dispatch_letters', dispatchId), dispatchEntry);
-  } catch (err) {
+  } catch (err: unknown) {
+    dakSyncStatus = 'failed';
+    dakSyncError =
+      err instanceof Error && err.message
+        ? err.message
+        : 'Failed to mirror notice to dispatch_letters';
     console.warn('Could not mirror notice to dispatch_letters:', err);
+    try {
+      await updateDoc(doc(db, 'directorate_notices', id), {
+        dakSyncStatus,
+        dakSyncError,
+      });
+    } catch {
+      // Surface failure via returned record even if secondary status update fails
+    }
   }
 
   // 3. Log audit event
@@ -137,10 +153,16 @@ export async function serveDirectorateNotice(
       subject: noticeData.subject,
       complianceDeadline: noticeData.complianceDeadlineDate,
       freezeAccountHeads: noticeData.freezeAccountHeads,
+      dakSyncStatus,
+      ...(dakSyncError ? { dakSyncError } : {}),
     },
   });
 
-  return noticeRecord;
+  return {
+    ...noticeRecord,
+    dakSyncStatus,
+    ...(dakSyncError ? { dakSyncError } : {}),
+  };
 }
 
 /**
