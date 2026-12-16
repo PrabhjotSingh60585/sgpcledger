@@ -78,3 +78,13 @@ test('SE37-SE40: 7-Group Secretary Executive Navigation UI is wired into executi
   }
   assert.equal(execClient.includes('SecretaryPortal4Navigation'), true);
 });
+
+test('SE-ITG: Secretary Portal includes read-only Assets, Fleet & Grants Exposure panel', () => {
+  const exposurePanel = readRepoFile('src/components/executive/secretary-itg-exposure-panel.tsx');
+  assert.equal(execClient.includes('SecretaryItgExposurePanel'), true);
+  assert.equal(execClient.includes("'assets-grants'"), true);
+  assert.equal(exposurePanel.includes('buildAdminInventoryGovernanceSummary'), true);
+  assert.equal(exposurePanel.includes('buildAdminTransportGovernanceSummary'), true);
+  assert.equal(exposurePanel.includes('buildAdminGrantGovernanceSummary'), true);
+  assert.equal(exposurePanel.includes('No operational mutations'), true);
+});

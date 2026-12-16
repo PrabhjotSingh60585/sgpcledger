@@ -42,6 +42,7 @@ import { DirectorateCommandDeck } from '@/components/executive/directorate-comma
 import { SecretaryInstitutionalVisibility } from '@/components/executive/secretary-institutional-visibility';
 import { SecretaryStaffAttendance } from '@/components/executive/secretary-staff-attendance';
 import { SecretaryPortal4Navigation } from '@/components/executive/secretary-portal-4-navigation';
+import { SecretaryItgExposurePanel } from '@/components/executive/secretary-itg-exposure-panel';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
@@ -182,7 +183,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [activeMainTab, setActiveMainTab] = useState<'directorate' | 'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance' | 'staff-attendance' | 'branch-tasks'>('directorate');
-  const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
+  const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions' | 'assets-grants'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
   useEffect(() => {
@@ -1013,8 +1014,20 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
               >
                 Budget vs Actual
               </Button>
+              <Button
+                variant={financialSubTab === 'assets-grants' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setFinancialSubTab('assets-grants')}
+                className={`rounded-xl text-xs font-bold ${financialSubTab === 'assets-grants' ? 'bg-emerald-700 text-white' : 'text-slate-600'}`}
+              >
+                Assets, Fleet &amp; Grants
+              </Button>
             </div>
           </div>
+
+          {financialSubTab === 'assets-grants' && (
+            <SecretaryItgExposurePanel selectedBranchId={selectedBranchId} selectedFy={selectedFy} />
+          )}
 
           {/* 1. OVERVIEW & KPIS */}
           {financialSubTab === 'overview' && (
