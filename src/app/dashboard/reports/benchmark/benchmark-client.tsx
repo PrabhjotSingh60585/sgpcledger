@@ -53,11 +53,11 @@ export function BenchmarkClient() {
       if (!value) return 'Unassigned';
       return aliasToCanonical.get(value.toLowerCase()) || value;
     };
-    const aggregate = new Map<string, { students: number; staff: number; assets: number; spend: number }>();
+    const aggregate = new Map<string, { students: number; staff: number; assets: number; billedSpend: number; estimatedCommitments: number }>();
     const ensure = (key: string) => {
       const existing = aggregate.get(key);
       if (existing) return existing;
-      const created = { students: 0, staff: 0, assets: 0, spend: 0 };
+      const created = { students: 0, staff: 0, assets: 0, billedSpend: 0, estimatedCommitments: 0 };
       aggregate.set(key, created);
       return created;
     };
@@ -84,10 +84,13 @@ export function BenchmarkClient() {
     (purchaseOrders || []).forEach((order) => {
       if (EXCLUDED_ORDER_STATUSES.has(String(order.status || ''))) return;
       const total = Number(order.purchaseDetails?.totalBillAmount);
-      const amount = Number.isFinite(total) && total > 0
-        ? total
-        : (order.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
-      ensure(canonicalKey(order?.branchId)).spend += amount;
+      const bucket = ensure(canonicalKey(order?.branchId));
+      if (Number.isFinite(total) && total > 0) {
+        bucket.billedSpend += total;
+      } else {
+        const est = (order.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
+        bucket.estimatedCommitments += est;
+      }
     });
 
     const resolveName = (key: string): string => {
@@ -117,10 +120,24 @@ export function BenchmarkClient() {
         students: value.students,
         staff: value.staff,
         assets: value.assets,
-        purchaseSpend: value.spend,
+        purchaseSpend: value.billedSpend,
       };
     });
   }, [branches, students, employees, fixedAssets, purchaseOrders]);
+
+  const spendBreakdown = React.useMemo(() => {
+    const map = new Map<string, { billed: number; estimated: number }>();
+    (purchaseOrders || []).forEach((order) => {
+      if (EXCLUDED_ORDER_STATUSES.has(String(order.status || ''))) return;
+      const key = String(order?.branchId || 'Unassigned').trim();
+      const row = map.get(key) || { billed: 0, estimated: 0 };
+      const total = Number(order.purchaseDetails?.totalBillAmount);
+      if (Number.isFinite(total) && total > 0) row.billed += total;
+      else row.estimated += (order.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
+      map.set(key, row);
+    });
+    return map;
+  }, [purchaseOrders]);
 
   const result = React.useMemo(() => buildInstitutionalBenchmark(inputs), [inputs]);
 
@@ -191,6 +208,7 @@ export function BenchmarkClient() {
                       {BENCHMARK_KPIS.map((kpi) => (
                         <TableHead key={kpi.id} className="text-right text-[10px] uppercase">{kpi.label}</TableHead>
                       ))}
+                      <TableHead className="text-right text-[10px] uppercase">Est. Commitments</TableHead>
                       <TableHead className="text-right text-[10px] uppercase">Score</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -205,6 +223,7 @@ export function BenchmarkClient() {
                             {kpiValue(kpi.id, cohort.medians[kpi.id])}
                           </TableCell>
                         ))}
+                        <TableCell className="text-right text-[10px] text-slate-500">—</TableCell>
                         <TableCell className="text-right text-[10px] text-slate-500">—</TableCell>
                       </TableRow>
                     )}
@@ -226,6 +245,9 @@ export function BenchmarkClient() {
                             )}
                           </TableCell>
                         ))}
+                        <TableCell className="text-right text-xs text-slate-500">
+                          {row.suppressed ? 'Hidden' : rupee(spendBreakdown.get(row.branchId)?.estimated ?? 0)}
+                        </TableCell>
                         <TableCell className="text-right text-xs">{row.score === null ? 'Unavailable' : `${row.score}`}</TableCell>
                       </TableRow>
                     ))}

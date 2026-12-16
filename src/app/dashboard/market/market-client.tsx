@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
@@ -14,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
+import { isCapabilityActionAvailable } from '@/lib/nextgen/capability-registry';
+import { buildPurchaseRequestDraftFromQuote } from '@/lib/nextgen/integration-handoff';
 import { CapabilityOffCard } from '@/components/nextgen/capability-off-card';
 import {
   aggregateMarketDemand,
@@ -51,7 +54,8 @@ export function MarketClient() {
   const { currentBranchId, currentUser, currentUserProfile, parties = [] } = useData();
   const db = useFirestore();
   const { toast } = useToast();
-  const { flags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
+  const { rawFlags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
+  const marketReadAllowed = isCapabilityActionAvailable('market', 'read', rawFlags);
 
   const [rfqs, setRfqs] = React.useState<MarketRfq[]>([]);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -218,19 +222,69 @@ export function MarketClient() {
         updatedAt: new Date().toISOString(),
       });
       toast({
-        title: 'Quote marked for award',
-        description: `${vendorName} is recorded as the preferred quote. Raise the purchase request for approval; no order was placed.`,
+        title: 'Preferred quote selected',
+        description: `${vendorName} is recorded as the preferred quotation. Prepare the purchase request draft for formal approval; no order was placed.`,
       });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Award could not be saved',
+        title: 'Preferred quote could not be saved',
         description: error instanceof Error ? error.message : 'Try again.',
       });
     }
   };
 
-  if (capabilityLoading || flags.market !== true) {
+  const preparePurchaseRequest = async () => {
+    if (!selected || !db || !currentBranchId) return;
+    const preferredName = (selected as { awardedVendorName?: string }).awardedVendorName;
+    if (!preferredName) return;
+    const existingPrId = (selected as { linkedPurchaseOrderId?: string }).linkedPurchaseOrderId;
+    if (existingPrId) {
+      toast({
+        title: 'Purchase request draft already linked',
+        description: `Draft ${existingPrId} is already prepared for ${preferredName}. Open Purchase Centre to submit for approval.`,
+      });
+      return;
+    }
+    const quoteRow = (selected.quotes || []).find((q) => q.vendorName === preferredName);
+    const quoteTotal = quoteRow ? quoteTotals(selected, quoteRow).total || 0 : 0;
+    const matchedVendor = (parties || []).find((p) => String(p.name || '').trim().toLowerCase() === preferredName.trim().toLowerCase());
+    const { draftId, handoffKey, payload } = buildPurchaseRequestDraftFromQuote({
+      rfqId: selected.id as string,
+      rfqTitle: selected.title,
+      branchId: currentBranchId,
+      vendorId: matchedVendor?.id || null,
+      vendorName: preferredName,
+      items: (selected.items || []).map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unit: item.unit,
+        unitRate: quoteRow?.lines?.find((line) => line.itemId === item.id)?.unitPrice ?? 0,
+      })),
+      quoteTotal,
+      actorUid: currentUser?.uid || '',
+    });
+    try {
+      await setDoc(doc(db, 'purchase_orders', draftId), payload, { merge: true });
+      await updateDoc(doc(db, 'market_rfqs', selected.id as string), {
+        linkedPurchaseOrderId: draftId,
+        handoffKey,
+        updatedAt: new Date().toISOString(),
+      });
+      toast({
+        title: 'Purchase request draft prepared',
+        description: `Created draft ${draftId} for ${preferredName}. Submit it through the ordinary approval chain.`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not prepare purchase request',
+        description: error instanceof Error ? error.message : 'Try again.',
+      });
+    }
+  };
+
+  if (capabilityLoading || !marketReadAllowed) {
     return (
       <CapabilityOffCard
         title="Demand and Quotation Desk"
@@ -313,9 +367,24 @@ export function MarketClient() {
                       {awardedVendor ? ` · Preferred: ${awardedVendor}` : ''}
                     </CardDescription>
                   </div>
-                  <Button size="sm" variant="outline" onClick={openQuote} disabled={selected.status === 'Awarded'}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add quotation
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {awardedVendor && (
+                      (selected as { linkedPurchaseOrderId?: string }).linkedPurchaseOrderId ? (
+                        <Button asChild size="sm" variant="default">
+                          <Link href="/dashboard/bill-management">
+                            Open Purchase Request ({(selected as { linkedPurchaseOrderId?: string }).linkedPurchaseOrderId})
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="default" onClick={() => void preparePurchaseRequest()}>
+                          Prepare Purchase Request Draft
+                        </Button>
+                      )
+                    )}
+                    <Button size="sm" variant="outline" onClick={openQuote} disabled={selected.status === 'Awarded'}>
+                      <Plus className="mr-1.5 h-3.5 w-3.5" /> Add quotation
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <Table>

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
@@ -14,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
+import { isCapabilityActionAvailable } from '@/lib/nextgen/capability-registry';
+import { buildBillReviewDraftFromMilestone } from '@/lib/nextgen/integration-handoff';
 import { CapabilityOffCard } from '@/components/nextgen/capability-off-card';
 import {
   assessContract,
@@ -55,7 +58,8 @@ export function ContractsClient() {
   const { currentBranchId, currentUser, currentUserProfile, parties = [] } = useData();
   const db = useFirestore();
   const { toast } = useToast();
-  const { flags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
+  const { rawFlags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
+  const contractReadAllowed = isCapabilityActionAvailable('contract', 'read', rawFlags);
 
   const [contracts, setContracts] = React.useState<ContractRecord[]>([]);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -190,6 +194,43 @@ export function ContractsClient() {
     }
   };
 
+  const prepareMilestonePaymentDraft = async (milestoneId: string, milestoneTitle: string) => {
+    if (!active || !db || !currentBranchId) return;
+    const { draftId, handoffKey, payload } = buildBillReviewDraftFromMilestone({
+      contractId: active.id as string,
+      contractTitle: active.title,
+      contractVersion: active.version || 1,
+      milestoneId,
+      milestoneTitle,
+      branchId: currentBranchId,
+      vendorId: active.counterpartyId || null,
+      vendorName: active.counterpartyName,
+      amount: active.value,
+      actorUid: currentUser?.uid || '',
+    });
+    try {
+      await setDoc(doc(db, 'purchase_orders', draftId), payload, { merge: true });
+      const updated = (active.milestones || []).map((m) =>
+        m.id === milestoneId ? { ...m, linkedDraftId: draftId, handoffKey } : m
+      );
+      await updateDoc(doc(db, 'contracts', active.id as string), {
+        milestones: updated,
+        updatedAt: new Date().toISOString(),
+      });
+      setActive({ ...active, milestones: updated });
+      toast({
+        title: 'Payment-review draft prepared',
+        description: `Draft ${draftId} linked to Bill/Purchase review. No money was posted.`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Draft could not be prepared',
+        description: error instanceof Error ? error.message : 'Try again.',
+      });
+    }
+  };
+
   const openRenew = () => {
     if (!active) return;
     setRenewEnd(active.endDate || todayIso(365));
@@ -246,7 +287,7 @@ export function ContractsClient() {
     }
   };
 
-  if (capabilityLoading || flags.contract !== true) {
+  if (capabilityLoading || !contractReadAllowed) {
     return (
       <CapabilityOffCard
         title="Contract Register"
@@ -528,7 +569,23 @@ export function ContractsClient() {
                           {milestone.title} <span className="font-normal text-slate-500">· {milestone.dueDate}</span>
                         </span>
                         {milestone.status === 'Met' ? (
-                          <Badge variant="outline" className="text-[9px]">Met</Badge>
+                          <span className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-[9px]">Met (unpaid until posted)</Badge>
+                            {(milestone as { linkedDraftId?: string }).linkedDraftId ? (
+                              <Link href="/dashboard/bill-management" className="text-[10px] font-semibold text-teal-700 hover:underline">
+                                Open review draft
+                              </Link>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-6 text-[10px]"
+                                onClick={() => void prepareMilestonePaymentDraft(milestone.id, milestone.title)}
+                              >
+                                Prepare payment-review draft
+                              </Button>
+                            )}
+                          </span>
                         ) : (
                           <span className="flex items-center gap-2">
                             {milestone.overdue && <span className="font-bold text-rose-700">Overdue</span>}
