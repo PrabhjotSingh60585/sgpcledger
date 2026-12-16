@@ -119,28 +119,40 @@ export async function GET(request: Request) {
       }
     }
 
-    // Load pending source events, open exceptions, Tally unmapped ledgers, opening balances, bank statement rows
-    let eventsQuery: Query = db.collection('accounting_source_events');
-    let exceptionsQuery: Query = db.collection('accounting_posting_exceptions');
-    let tallyQuery: Query = db.collection('tally_import_staging');
-    let openingQuery: Query = db.collection('accounting_opening_balances');
-    let bankQuery: Query = db.collection('bank_statement_entries');
+    // Load pending source events, open exceptions, Tally unmapped ledgers, opening balances, bank statement rows with cursor pagination
+    const scanSupportCollection = async (colName: string): Promise<{ docs: QueryDocumentSnapshot[]; truncated: boolean }> => {
+      const docs: QueryDocumentSnapshot[] = [];
+      let cursor: QueryDocumentSnapshot | null = null;
+      let truncated = false;
+      while (docs.length < MAX_SCAN_DOCS) {
+        let q: Query = db.collection(colName).orderBy('__name__');
+        if (branchId) q = q.where('branchId', '==', branchId);
+        if (cursor) q = q.startAfter(cursor);
+        const snap = await q.limit(500).get();
+        if (snap.empty) break;
+        docs.push(...snap.docs);
+        cursor = snap.docs[snap.docs.length - 1];
+        if (snap.docs.length < 500) break;
+      }
+      if (docs.length >= MAX_SCAN_DOCS) truncated = true;
+      return { docs, truncated };
+    };
 
-    if (branchId) {
-      eventsQuery = eventsQuery.where('branchId', '==', branchId);
-      exceptionsQuery = exceptionsQuery.where('branchId', '==', branchId);
-      tallyQuery = tallyQuery.where('branchId', '==', branchId);
-      openingQuery = openingQuery.where('branchId', '==', branchId);
-      bankQuery = bankQuery.where('branchId', '==', branchId);
-    }
-
-    const [eventsSnap, exceptionsSnap, tallySnap, openingSnap, bankSnap] = await Promise.all([
-      eventsQuery.limit(1000).get(),
-      exceptionsQuery.limit(500).get(),
-      tallyQuery.limit(1000).get(),
-      openingQuery.limit(500).get(),
-      bankQuery.limit(1000).get(),
+    const [eventsRes, exceptionsRes, tallyRes, openingRes, bankRes] = await Promise.all([
+      scanSupportCollection('accounting_source_events'),
+      scanSupportCollection('accounting_posting_exceptions'),
+      scanSupportCollection('tally_import_staging'),
+      scanSupportCollection('accounting_opening_balances'),
+      scanSupportCollection('bank_statement_entries'),
     ]);
+    const eventsSnap = { docs: eventsRes.docs };
+    const exceptionsSnap = { docs: exceptionsRes.docs };
+    const tallySnap = { docs: tallyRes.docs };
+    const openingSnap = { docs: openingRes.docs };
+    const bankSnap = { docs: bankRes.docs };
+    if (eventsRes.truncated || exceptionsRes.truncated || tallyRes.truncated || openingRes.truncated || bankRes.truncated) {
+      isCompleteScan = false;
+    }
 
     const missingAccountingEntries = eventsSnap.docs.filter((doc: QueryDocumentSnapshot) => {
       const d = doc.data() || {};

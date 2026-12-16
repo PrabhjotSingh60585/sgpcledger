@@ -88,12 +88,14 @@ export function getAllMasterAccounts(branchId?: string): AccountHead[] {
 /**
  * Get a specific master account by unique ID or code.
  */
-export function getMasterAccountById(accountIdOrCode: string): AccountHead | undefined {
+export function getMasterAccountById(accountIdOrCode: string, branchId?: string): AccountHead | undefined {
   if (!accountIdOrCode) return undefined;
   const clean = accountIdOrCode.trim().toLowerCase();
   const accounts = getStoredAccounts();
   return accounts.find(
-    (a) => a.id.toLowerCase() === clean || a.code.toLowerCase() === clean
+    (a) =>
+      (a.id.toLowerCase() === clean || a.code.toLowerCase() === clean) &&
+      (!branchId || !a.branchId || a.branchId === branchId || a.branchId === 'ALL')
   );
 }
 
@@ -538,12 +540,19 @@ export async function recordUnifiedTransaction(
     };
   }
 
-  const transactionId = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  if (!branchId || !branchId.trim()) {
+    return { success: false, message: 'Canonical branchId is required for double-entry accounting.' };
+  }
+
+  const safeRef = (referenceNumber || '').trim();
+  const transactionId = safeRef
+    ? `TXN-${branchId.trim()}-${sourceModule}-${safeRef.replace(/[^a-zA-Z0-9_-]+/g, '_')}`
+    : `TXN-${branchId.trim()}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
   const financialYear = getFiscalYearFromDate(transactionDate);
 
   const unifiedTx: UnifiedFinancialTransaction = {
     transactionId,
-    branchId: branchId || 'Main Campus',
+    branchId: branchId.trim(),
     accountId: debitAccount.id,
     ledgerId: creditAccount.id,
     transactionDate,
@@ -699,8 +708,18 @@ export async function reverseUnifiedTransaction(
     details: reversalReason,
   });
 
-  // Create an explicit offsetting reversal transaction
-  const revId = `REV-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  if (!reversalReason || !reversalReason.trim() || !user || !user.trim()) {
+    return { success: false, message: 'Reversal reason and authenticated actor are required.' };
+  }
+  if ((original as any).isReversed || (original as any).reversalTransactionId) {
+    return { success: false, message: `Transaction #${transactionId} has already been reversed.` };
+  }
+
+  // Create an explicit offsetting reversal transaction (never fabricate bank Reconciled state on reversal)
+  const revId = `REV-${original.transactionId}`;
+  (original as any).isReversed = true;
+  (original as any).reversalTransactionId = revId;
+
   const reversalTx: UnifiedFinancialTransaction = {
     transactionId: revId,
     branchId: original.branchId,
@@ -712,7 +731,7 @@ export async function reverseUnifiedTransaction(
     currency: original.currency,
     sourceModule: original.sourceModule,
     approvalStatus: 'Approved',
-    paymentStatus: 'Reconciled',
+    paymentStatus: 'Unpaid',
     narration: `Reversal of #${original.transactionId}: ${reversalReason}`,
     particulars: `REVERSAL [${original.transactionId}] - ${reversalReason}`,
     debitAccountId: original.creditAccountId,

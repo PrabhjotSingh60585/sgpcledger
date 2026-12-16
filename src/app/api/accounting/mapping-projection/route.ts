@@ -48,9 +48,9 @@ export async function GET(request: Request) {
 
   try {
     const [byBranch, byInstitution, mappingsSnap] = await Promise.all([
-      db.collection('budget_documents').where('branchId', '==', branchId).limit(200).get(),
-      db.collection('budget_documents').where('institutionId', '==', branchId).limit(200).get(),
-      db.collection('users').doc(branchId).collection('tallyAccountMappings').limit(500).get(),
+      db.collection('budget_documents').where('branchId', '==', branchId).limit(2000).get(),
+      db.collection('budget_documents').where('institutionId', '==', branchId).limit(2000).get(),
+      db.collection('users').doc(branchId).collection('tallyAccountMappings').limit(5000).get(),
     ]);
     // Union both supported Budget identifiers; do not allow cached/draft Budgets
     // from a local browser to authorize official ledger labels.

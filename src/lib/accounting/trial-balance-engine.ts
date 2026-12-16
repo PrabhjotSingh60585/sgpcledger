@@ -197,6 +197,7 @@ export function buildAuthoritativeTrialBalance(params: {
   let totalExpenditurePaise = 0;
   let bookBankBalancePaise = 0;
   let postedJournalCount = 0;
+  let missingLinesJournalCount = 0;
 
   for (const journal of journals) {
     if (!journal || journal.status !== 'posted' || journal.isDemo === true) continue;
@@ -208,25 +209,17 @@ export function buildAuthoritativeTrialBalance(params: {
     bucket.push(journal);
     fingerprintBuckets.set(fp, bucket);
 
-    const lines = Array.isArray(journal.lines) && journal.lines.length > 0
-      ? journal.lines
-      : [
-          {
-            accountId: `${journal.sourceModule || 'general'}_debit`,
-            debit: journal.totalDebit,
-            credit: 0,
-          },
-          {
-            accountId: `${journal.sourceModule || 'general'}_credit`,
-            debit: 0,
-            credit: journal.totalCredit,
-          },
-        ];
+    if (!Array.isArray(journal.lines) || journal.lines.length === 0) {
+      missingLinesJournalCount += 1;
+      continue;
+    }
+    const lines = journal.lines;
 
     for (const line of lines) {
       const debitPaise = toPaise(line.debit);
       const creditPaise = toPaise(line.credit);
-      const acc = ensureAccount(line.accountId, line.accountName, line.category);
+      const scopedAccountKey = journal.branchId ? `${journal.branchId}::${line.accountId}` : String(line.accountId || 'unmapped');
+      const acc = ensureAccount(scopedAccountKey, line.accountName || String(line.accountId || 'unmapped'), line.category);
       acc.periodDebitPaise += debitPaise;
       acc.periodCreditPaise += creditPaise;
       acc.entryCount += 1;
@@ -354,7 +347,7 @@ export function buildAuthoritativeTrialBalance(params: {
     trialBalanceCreditTotal: fromPaise(tbCreditTotalPaise),
     trialBalanceDifference: fromPaise(trialBalanceDifferencePaise),
     postedJournalCount,
-    isCompleteScan,
+    isCompleteScan: isCompleteScan && missingLinesJournalCount === 0,
   };
 
   const drillDowns: Record<string, ControlCentreDrillDown> = {

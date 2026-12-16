@@ -124,7 +124,7 @@ export function AccountManagementDashboard({
   // Branch Scoping Rule: A branch user can ONLY see their own branch data.
   const isBranchScopedUser = currentUserRole === 'branch' || (!['superadmin', 'admin', 'principal', 'executive'].includes(currentUserRole || '') && Boolean(currentUserProfile?.branchId || currentBranchId));
   const userEnforcedBranchId = currentUserProfile?.branchId || currentBranchId || selectedUserIdForAdmin || 'ALL';
-  const effectiveScopedBranchId = isBranchScopedUser ? (userEnforcedBranchId !== 'ALL' ? userEnforcedBranchId : (branches[0]?.id || 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2')) : (selectedUserIdForAdmin || currentBranchId || 'ALL');
+  const effectiveScopedBranchId = isBranchScopedUser ? (userEnforcedBranchId !== 'ALL' ? userEnforcedBranchId : '') : (selectedUserIdForAdmin || currentBranchId || 'ALL');
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();

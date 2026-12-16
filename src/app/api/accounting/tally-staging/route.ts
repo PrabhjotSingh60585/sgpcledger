@@ -140,8 +140,19 @@ export async function POST(request: Request) {
       ledgerEntries,
       rawXml,
     };
+    const rowExtra = row as typeof row & { companyGuid?: string; companyName?: string; financialYear?: string };
+    const companyKey = String(rowExtra.companyGuid || rowExtra.companyName || body?.companyGuid || '').trim().toLowerCase();
+    const fyKey = String(rowExtra.financialYear || body?.financialYear || '').trim();
+    const linesDigest = createHash('sha256')
+      .update(JSON.stringify(ledgerEntries.map((l: any) => ({
+        ledger: String(l?.ledgerName || l?.ledger || '').trim().toLowerCase(),
+        amount: Number(l?.amount || 0).toFixed(2),
+        isDeemedPositive: Boolean(l?.isDeemedPositive),
+      }))))
+      .digest('hex')
+      .slice(0, 16);
     const fingerprint = createHash('sha256')
-      .update([branchId, voucherType.toLowerCase(), voucherNumber.toLowerCase(), date, amount.toFixed(2)].join('|'))
+      .update([branchId, companyKey, fyKey, voucherType.toLowerCase(), voucherNumber.toLowerCase(), date, amount.toFixed(2), linesDigest].join('|'))
       .digest('hex');
     if (batchFingerprints.has(fingerprint)) return jsonError(`Duplicate voucher ${voucherNumber} appears more than once in this batch.`, 409);
     batchFingerprints.add(fingerprint);

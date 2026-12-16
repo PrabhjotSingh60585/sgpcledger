@@ -1429,23 +1429,29 @@ export default function AccountsHubPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const deletable = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked);
-                    const lockedCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && v.isLocked).length;
+                    const isLocalDraft = (v: any) =>
+                      !String(v.id).startsWith('server-jv:') &&
+                      !v.isLocked &&
+                      (!v.status || String(v.status).toLowerCase() === 'draft') &&
+                      !v.isPosted &&
+                      !v.tallyVoucherReference;
+                    const deletable = vouchers.filter(isLocalDraft);
+                    const protectedCount = vouchers.length - deletable.length;
                     if (deletable.length === 0) {
                       toast({
                         variant: 'destructive',
-                        title: 'Cannot Delete',
-                        description: lockedCount > 0 ? `All ${lockedCount} vouchers are locked. Unlock them first.` : 'No editable journal vouchers to delete.',
+                        title: 'Cannot Delete Posted/Locked Vouchers',
+                        description: protectedCount > 0 ? `All ${protectedCount} voucher(s) are posted, server-backed, or locked. Use authorized reversal instead.` : 'No local draft vouchers to delete.',
                       });
                       return;
                     }
-                    if (!confirm(`Delete ${deletable.length} unlocked journal vouchers? ${lockedCount > 0 ? `(${lockedCount} locked vouchers will remain safely preserved).` : ''}`)) {
+                    if (!confirm(`Delete ${deletable.length} local draft voucher(s)? (${protectedCount} posted/locked vouchers remain preserved).`)) {
                       return;
                     }
-                    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked);
+                    const remaining = vouchers.filter(v => !isLocalDraft(v));
                     saveStoredJournalVouchers(remaining);
                     setVouchers(remaining);
-                    toast({ title: 'Vouchers Deleted', description: `Successfully deleted ${deletable.length} unlocked voucher(s).` });
+                    toast({ title: 'Draft Vouchers Deleted', description: `Deleted ${deletable.length} local draft voucher(s).` });
                   }}
                   className="h-9 px-3 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1.5"
                 >

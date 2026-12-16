@@ -196,6 +196,8 @@ export function getTallySyncStateSummary(branchId: string) {
  */
 export function computeVoucherContentHash(input: {
   branchId: string;
+  companyId?: string;
+  financialYear?: string;
   voucherType: string;
   voucherNumber: string;
   date: string;
@@ -203,6 +205,8 @@ export function computeVoucherContentHash(input: {
 }): string {
   const normalized = [
     input.branchId.trim(),
+    String(input.companyId || '').trim().toLowerCase(),
+    String(input.financialYear || '').trim(),
     input.voucherType.trim(),
     input.voucherNumber.trim(),
     input.date.slice(0, 10),
@@ -211,12 +215,18 @@ export function computeVoucherContentHash(input: {
       .sort(),
   ].join('|');
 
-  let hash = 2166136261;
+  let h1 = 2166136261;
+  let h2 = 33554467;
   for (let i = 0; i < normalized.length; i++) {
-    hash ^= normalized.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+    const code = normalized.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 16777619);
+    h2 ^= code + i;
+    h2 = Math.imul(h2, 16777619);
   }
-  return `SGPC-${(hash >>> 0).toString(16).padStart(8, '0').toUpperCase()}`;
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  return `SGPC-${part1}${part2}`;
 }
 
 /**

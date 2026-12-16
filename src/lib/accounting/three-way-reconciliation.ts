@@ -23,6 +23,7 @@ export interface TallyStagingRow {
 export interface BankStatementRow {
   id: string;
   branchId: string;
+  bankAccountId?: string;
   transactionDate: string;
   utrNumber?: string;
   description?: string;
@@ -85,11 +86,11 @@ export function runThreeWayReconciliation(params: {
     const jPaise = toPaise(j.totalDebit);
     if (jPaise <= 0) continue;
 
-    // 1. Strict 1-to-1 ERP <-> Tally match on (date, amount)
+    // 1. Strict 1-to-1 ERP <-> Tally match on branch + (date, amount)
     const tallyCandidates = tallyRows.filter(
       (t) =>
         !usedTally.has(t.id) &&
-        (!j.branchId || !t.branchId || t.branchId === j.branchId) &&
+        (!j.branchId || (t.branchId && t.branchId === j.branchId)) &&
         t.voucherDate === j.accountingDate &&
         toPaise(t.amount) === jPaise
     );
@@ -107,10 +108,12 @@ export function runThreeWayReconciliation(params: {
       });
     }
 
-    // 2. Strict 1-to-1 ERP <-> Bank match on UTR or (date, amount)
+    // 2. Strict 1-to-1 ERP <-> Bank match on branch + bankAccountId (when present) + UTR or (date, amount)
+    const journalBankAccountId = (j as PostedJournalInput & { bankAccountId?: string }).bankAccountId;
     const bankCandidates = bankRows.filter((b) => {
       if (usedBank.has(b.id)) return false;
-      if (j.branchId && b.branchId && b.branchId !== j.branchId) return false;
+      if (j.branchId && (!b.branchId || b.branchId !== j.branchId)) return false;
+      if (journalBankAccountId && b.bankAccountId && b.bankAccountId !== journalBankAccountId) return false;
       const bankPaise = Math.max(toPaise(b.creditAmount), toPaise(b.debitAmount));
       if (bankPaise !== jPaise) return false;
       if (b.utrNumber && j.sourceRecordId && b.utrNumber === j.sourceRecordId) return true;
@@ -123,9 +126,17 @@ export function runThreeWayReconciliation(params: {
       matchedBankId = bankCandidates[0].id;
       if (bankCandidates[0].utrNumber && bankCandidates[0].utrNumber === j.sourceRecordId) {
         matchBasis = 'utr';
+        usedBank.add(matchedBankId);
+        erpBankMatchedCount += 1;
+      } else {
+        // Date+amount-only candidates require explicit reviewer confirmation rather than silent BRS clearance
+        ambiguousExceptions.push({
+          source: 'bank',
+          recordId: matchedBankId,
+          reason: `Date/amount candidate match for ERP journal ${j.id} requires UTR or reviewer confirmation.`,
+        });
+        matchedBankId = null;
       }
-      usedBank.add(matchedBankId);
-      erpBankMatchedCount += 1;
     } else if (bankCandidates.length > 1) {
       ambiguousExceptions.push({
         source: 'bank',
@@ -150,12 +161,21 @@ export function runThreeWayReconciliation(params: {
     }
   }
 
-  // Derive latest imported statement closing balance if available, else null
-  const sortedWithClosing = [...bankRows]
-    .filter((b) => b.closingBalance !== undefined && b.closingBalance !== null && Number.isFinite(Number(b.closingBalance)))
-    .sort((a, b) => String(b.transactionDate || '').localeCompare(String(a.transactionDate || '')));
+  // Derive per-bank-account latest imported statement closing balance and sum across distinct bank accounts
+  const latestByBankKey = new Map<string, { closingBalance: number; transactionDate: string }>();
+  for (const b of bankRows) {
+    if (b.closingBalance === undefined || b.closingBalance === null || !Number.isFinite(Number(b.closingBalance))) continue;
+    const bankKey = `${b.branchId || 'global'}::${b.bankAccountId || 'default'}`;
+    const dt = String(b.transactionDate || '');
+    const prev = latestByBankKey.get(bankKey);
+    if (!prev || dt.localeCompare(prev.transactionDate) >= 0) {
+      latestByBankKey.set(bankKey, { closingBalance: Number(b.closingBalance), transactionDate: dt });
+    }
+  }
   const statementBankBalance =
-    sortedWithClosing.length > 0 ? Number(sortedWithClosing[0].closingBalance) : null;
+    latestByBankKey.size > 0
+      ? Math.round(Array.from(latestByBankKey.values()).reduce((s, r) => s + r.closingBalance, 0) * 100) / 100
+      : null;
 
   return {
     summary: {
