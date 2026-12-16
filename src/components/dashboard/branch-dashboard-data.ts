@@ -228,6 +228,50 @@ export function getBranchDashboardData(data: BranchData, period: BranchDashboard
     fiscalBudgets: budgets.length,
   };
 
+  const sumAmounts = (values: Array<number | null>): number | null => {
+    let total = 0;
+    let seen = false;
+    for (const v of values) {
+      if (v !== null && Number.isFinite(v)) {
+        total += v;
+        seen = true;
+      }
+    }
+    return seen ? Math.round(total * 100) / 100 : null;
+  };
+
+  const amounts: Record<BranchDashboardSlide, number | null> = {
+    advances: sumAmounts(
+      advances
+        .filter(({ row }) => String(row.status) === 'Approved' || String(row.status) === 'Cleared')
+        .map(({ row }) => monetaryValue(row.approvedAmount ?? row.amount))
+    ),
+    expenses: sumAmounts(
+      expenses
+        .filter(({ row }) => row.status === 'Approved')
+        .map(({ row }) => monetaryValue(row.amount))
+    ),
+    purchaseOrders: sumAmounts(
+      purchaseOrders
+        .filter(({ row }) => !['Draft', 'Rejected by Branch', 'Rejected by Admin', 'Returned for Correction'].includes(String(row.status || '')))
+        .map(({ row }) => monetaryValue(row.purchaseDetails?.totalBillAmount) ?? monetaryValue((row.items || []).reduce((s, i) => s + (Number(i.estimatedAmount) || 0), 0)))
+    ),
+    salaries: sumAmounts(
+      salaries
+        .filter((row) => ['approved', 'disbursed', 'paid', 'Approved', 'Disbursed', 'Paid'].includes(String(row.status || '')))
+        .map((row) => monetaryValue((row as unknown as { netSalary?: unknown; netPayable?: unknown }).netSalary ?? (row as unknown as { netPayable?: unknown }).netPayable))
+    ),
+    studentReceipts: sumAmounts(
+      studentReceipts
+        .filter(({ row }) => !['cancelled', 'Cancelled', 'rejected', 'Rejected', 'reversed', 'Reversed'].includes(String(row.status || '')))
+        .map(({ row }) => monetaryValue((row as { totalAmount?: unknown; amount?: unknown }).totalAmount ?? (row as { amount?: unknown }).amount))
+    ),
+    stockLedgerEntries: null,
+    fiscalBudgets: sumAmounts(
+      budgets.map((row) => monetaryValue((row as unknown as { totalAllocated?: unknown; sanctionedAmount?: unknown; totalBudget?: unknown }).totalAllocated ?? (row as unknown as { sanctionedAmount?: unknown }).sanctionedAmount ?? (row as unknown as { totalBudget?: unknown }).totalBudget))
+    ),
+  };
+
   const expenseCategories = new Map<string, { category: string; amount: number; count: number }>();
   for (const { row } of expenses) {
     if (row.status !== 'Approved') continue;
@@ -242,6 +286,7 @@ export function getBranchDashboardData(data: BranchData, period: BranchDashboard
   return {
     cards,
     count,
+    amounts,
     purchaseStages,
     expenseCategories: Array.from(expenseCategories, ([key, value]) => ({ key, ...value })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
     trend: buildTrend(period, { advances, expenses, purchaseOrders, studentReceipts, stockLedgerEntries }),

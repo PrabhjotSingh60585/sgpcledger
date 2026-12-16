@@ -38,6 +38,7 @@ import {
   selectDailyClosingCashBookReceipts,
   selectDailyClosingExpenses,
 } from '@/lib/daily-closing-source-scope';
+import { computeBranchOperationsExceptions, evaluateDailyOperationsSources } from '@/lib/branch-operations-exceptions';
 
 const INR = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -64,7 +65,24 @@ export function BranchDailyOperationsMonitor() {
     branchRecordStatuses,
   } = useData();
 
-  const todayStr = React.useMemo(() => formatLocalDateKey(), []);
+  const [todayStr, setTodayStr] = React.useState(() => formatLocalDateKey());
+  React.useEffect(() => {
+    const syncDate = () => {
+      const next = formatLocalDateKey();
+      setTodayStr((prev) => (prev === next ? prev : next));
+    };
+    const timer = setInterval(syncDate, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncDate();
+    };
+    window.addEventListener('focus', syncDate);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', syncDate);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
   const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
   const branchKeys = React.useMemo(() => {
     if (isCentralView) return 'all' as const;
@@ -77,12 +95,12 @@ export function BranchDailyOperationsMonitor() {
   }, [isCentralView, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
   const [closingWizardOpen, setClosingWizardOpen] = React.useState(false);
 
-  // Check today's closing status
+  // Check today's closing status scoped strictly to resolved branchKeys
   const todayClosing = React.useMemo(() => {
     return (dailyClosings || []).find(
-      (c) => c.closingDate === todayStr && (!currentBranchId || c.branchId === currentBranchId)
+      (c) => c.closingDate === todayStr && (branchKeys === 'all' || matchesBranchKeys(c, branchKeys))
     );
-  }, [dailyClosings, todayStr, currentBranchId]);
+  }, [dailyClosings, todayStr, branchKeys]);
 
   const isDayClosed = todayClosing?.status === 'locked';
 
@@ -137,42 +155,29 @@ export function BranchDailyOperationsMonitor() {
 
   const totalExpenseToday = todayExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  // Exception Radar: Unverified Online Fee Payments
-  const unverifiedPayments = React.useMemo(() => {
-    return (studentReceipts || []).filter(
-      (r) =>
-        r.onlinePaymentStatus === 'pending_verification' ||
-        (r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')
-    );
-  }, [studentReceipts]);
+  const {
+    unverifiedPayments,
+    missingAttachments,
+    overdueAdvances,
+    totalAttentionCount,
+  } = React.useMemo(
+    () =>
+      computeBranchOperationsExceptions({
+        studentReceipts: studentReceipts || [],
+        todayExpenses,
+        advances: advances || [],
+        branchKeys,
+      }),
+    [studentReceipts, todayExpenses, advances, branchKeys]
+  );
 
-  // Exception Radar: Missing Invoice Attachments
-  const missingAttachments = React.useMemo(() => {
-    return todayExpenses.filter((e) => !e.proofUrl && !e.receiptUrl && !(e as any).billProofUrl);
-  }, [todayExpenses]);
-
-  // Exception Radar: Advances older than 15 days without settlement
-  const overdueAdvances = React.useMemo(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 15);
-    const cutoffStr = format(cutoff, 'yyyy-MM-dd');
-
-    return (advances || []).filter((a) => {
-      const aDate = String(a.date || '').slice(0, 10);
-      const isApprovedOrCleared = ['Approved', 'Cleared'].includes(String(a.status || ''));
-      const isNotSettled = !a.settled && Number(a.balanceRemaining ?? a.amount) > 0;
-      return isApprovedOrCleared && isNotSettled && aDate < cutoffStr;
-    });
-  }, [advances]);
-
-  const totalAttentionCount =
-    unverifiedPayments.length + missingAttachments.length + overdueAdvances.length;
-
-  const financialSourceState = getFinancialSourcesState([
+  const baseSourceState = getFinancialSourcesState([
     branchRecordStatuses.studentReceipts,
     branchRecordStatuses.expenses,
     branchRecordStatuses.advances,
   ]);
+  const auxSourceState = evaluateDailyOperationsSources(branchRecordStatuses as unknown as Record<string, string | undefined>);
+  const financialSourceState = baseSourceState !== 'ready' ? baseSourceState : auxSourceState;
 
   if (financialSourceState !== 'ready') {
     return (

@@ -257,6 +257,11 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
                           <span className="text-xs leading-relaxed text-muted-foreground">{metric.unit[language]}</span>
                         </>}
                       </span>
+                      {status === 'ready' && summary.amounts?.[id] !== null && summary.amounts?.[id] !== undefined && (
+                        <span className="mt-auto border-t pt-2 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                          {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(summary.amounts[id] as number)} · {t('verified/approved total', 'ਪ੍ਰਮਾਣਿਤ/ਮਨਜ਼ੂਰ ਕੁੱਲ')}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
