@@ -44,7 +44,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { PurchaseOrder } from '@/lib/types';
-import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-security-key';
+import { validateSecurityKeyMatch } from '@/lib/purchase-security-key';
 import { generatePurchaseDossierPdf } from '@/lib/purchase-dossier-pdf';
 import { Badge } from '@/components/ui/badge';
 import { openDocument } from '@/lib/utils';
@@ -160,7 +160,7 @@ export function BranchDossierReviewDialog({
       toast({
         variant: 'destructive',
         title: 'Security Key Required',
-        description: `Please enter the matching 8-digit key (${formatSecurityKey(po.physicalVerificationKey)}) in the security field before attaching supporting documents.`,
+        description: 'Enter the matching 8-digit physical reference key printed on the approved order dossier before attaching supporting documents.',
       });
       return;
     }
@@ -217,7 +217,7 @@ export function BranchDossierReviewDialog({
       toast({
         variant: 'destructive',
         title: 'Security Key Required',
-        description: `Please enter the matching 8-digit key (${formatSecurityKey(po.physicalVerificationKey)}) in the security field before attaching the Bill Form.`,
+        description: 'Enter the matching 8-digit physical reference key printed on the approved order dossier before attaching the Bill Form.',
       });
       return;
     }
@@ -352,7 +352,6 @@ export function BranchDossierReviewDialog({
     }
   }
 
-  const expectedKey = formatSecurityKey(po.physicalVerificationKey);
   const supportingDocs = documentRecords.filter(d => d.type === 'Supporting Document');
   const billFormDoc = documentRecords.find(d => d.type === 'Final Bill Form');
 
@@ -382,7 +381,7 @@ export function BranchDossierReviewDialog({
             </div>
             <div className="text-right">
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Security Key</span>
-              <p className="font-mono font-black text-sm text-white">{expectedKey}</p>
+              <p className="font-mono font-black text-xs text-white">{po.physicalVerificationKey ? 'On Approved Dossier' : 'Not Assigned'}</p>
             </div>
           </div>
         </DialogHeader>

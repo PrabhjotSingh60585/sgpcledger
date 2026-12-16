@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Wallet, CreditCard, Send } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 import { executeVerifiedSettlement } from '@/lib/financial-settlement-service';
+import { resolveCanonicalPayableAmount, validatePoSettlementInput } from '@/lib/bill-management-controls';
 
 const paymentFormSchema = z.object({
   paidAt: z.string().min(1, 'Payment date is required.'),
@@ -49,24 +50,93 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
 
   async function onSubmit(data: FormValues) {
     try {
-      // 1. Calculate total amount
-      const totalAmount = (po.purchaseDetails?.items || []).reduce((sum, item) => sum + (item.quantity * item.rate), 0);
-      
-      // 2. Prevent duplicate expense recognition if an expense is already booked for this PO
+      // 1. Canonical payable amount (prefers tax/net payable over raw qty*rate)
+      const totalAmount = resolveCanonicalPayableAmount(po);
+      const check = validatePoSettlementInput({
+        branchId: po.branchId,
+        mode: data.mode,
+        bankAccountId: data.bankAccountId,
+        transactionRef: data.transactionRef,
+        payableAmount: totalAmount,
+      });
+      if (!check.ok) {
+        toast({
+          variant: 'destructive',
+          title: 'Payment Validation Blocked',
+          description: check.error || 'Verify branch, bank account, and payable invoice amount.',
+        });
+        return;
+      }
+
+      // 2. For Cheque mode: record cheque as Issued (awaiting clearance). Never mark cheque_cleared or Paid prematurely.
+      if (data.mode === 'Cheque') {
+        const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
+        const bankName = data.sourceBank || bank?.bankName || 'Institutional Bank';
+        await addCheque({
+          type: 'Outbound',
+          chequeNo: data.transactionRef,
+          date: new Date(data.paidAt).toISOString(),
+          amount: totalAmount,
+          partyId: po.budgetHeadId || '',
+          bankName,
+          status: 'Issued',
+          description: `Disbursement for Purchase Order: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()}) (Issued - Awaiting Bank Clearance)`,
+        } as any);
+
+        await updatePurchaseOrder(po.id, po.branchId, {
+          paymentDetails: {
+            paidBy: currentUser?.uid || '',
+            paidAt: new Date(data.paidAt).toISOString(),
+            mode: data.mode as any,
+            transactionRef: data.transactionRef,
+            bankAccountId: data.bankAccountId,
+          },
+        });
+
+        toast({
+          title: 'Cheque Issued (Awaiting Bank Clearance)',
+          description: `Cheque #${data.transactionRef} recorded as Issued. PO will only settle to Paid once bank clearance is verified.`,
+        });
+        setOpen(false);
+        return;
+      }
+
+      // 3. For Bank / Cash modes: Execute verified accounting settlement FIRST; abort if settlement fails!
+      const settlement = await executeVerifiedSettlement({
+        sourceId: po.id,
+        sourceModule: 'purchase',
+        branchId: po.branchId,
+        authorizedAmount: totalAmount,
+        settledAmount: totalAmount,
+        paymentMode: data.mode === 'Cash' ? 'CASH' : 'BANK',
+        bankAccountId: data.mode === 'Cash' ? 'cash-on-hand' : String(data.bankAccountId),
+        paymentReference: data.transactionRef,
+        evidenceType: data.mode === 'Cash' ? 'cash_custody' : 'utr_confirmed',
+        evidenceRef: data.transactionRef,
+        transactionDate: data.paidAt,
+        narration: `Verified PO Disbursement: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()})`,
+        actorUid: currentUser?.uid || '',
+        actorName: currentUserProfile?.name || 'Authorized Finance Officer',
+      });
+
+      if (!settlement?.success) {
+        throw new Error(settlement?.error || 'Verified accounting settlement failed. Purchase Order remains unpaid.');
+      }
+
+      // 4. Only AFTER verified settlement succeeds: book/update expense and mark PO Paid
       const existingExpense = (expenses || []).find(e => e.poId === po.id);
       const budgetHead = parties.find(p => p.id === po.budgetHeadId);
-      
       const billDocs = po.documents.filter(d => d.type === 'Vendor Bill');
       const billIdsForExpense = billDocs.map(d => ({
-          dataUrl: d.url,
-          fileType: 'image/jpeg',
-          fileName: d.fileName,
-          status: 'Passed' as const
+        dataUrl: d.url,
+        fileType: 'image/jpeg',
+        fileName: d.fileName,
+        status: 'Passed' as const,
       }));
 
       if (existingExpense) {
         await updateExpense(existingExpense.id, existingExpense.userId, {
-          paymentMode: data.mode === 'Cheque' ? 'Bank' : data.mode,
+          paymentMode: data.mode,
           billStatus: 'Passed Bill',
           bankAccountId: data.mode !== 'Cash' ? data.bankAccountId : null,
           transactionRef: data.transactionRef,
@@ -80,7 +150,7 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           amount: totalAmount,
           description: `Payment for PO: ${po.purpose} (Ref: ${data.transactionRef})`,
           billIds: billIdsForExpense as any,
-          paymentMode: data.mode === 'Cheque' ? 'Bank' : data.mode,
+          paymentMode: data.mode,
           billStatus: 'Passed Bill',
           bankAccountId: data.mode !== 'Cash' ? data.bankAccountId : null,
           autoAdjust: true,
@@ -89,23 +159,6 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
         } as any, budgetHead || null);
       }
 
-      // 3. Automatically synchronize to Cheque Register if mode is Cheque (Status = Issued, NOT Cleared)
-      if (data.mode === 'Cheque') {
-        const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
-        const bankName = data.sourceBank || bank?.bankName || 'Institutional Bank';
-        await addCheque({
-          type: 'Outbound',
-          chequeNo: data.transactionRef || 'N/A',
-          date: new Date(data.paidAt).toISOString(),
-          amount: totalAmount,
-          partyId: po.budgetHeadId || '',
-          bankName: bankName,
-          status: 'Issued',
-          description: `Disbursement for Purchase Order: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()}) (Issued - Awaiting Bank Clearance)`,
-        } as any);
-      }
-
-      // 4. Mark PO as Paid
       await updatePurchaseOrder(po.id, po.branchId, {
         status: 'Paid',
         paymentDetails: {
@@ -116,28 +169,6 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           bankAccountId: data.bankAccountId,
         },
       });
-
-      // 5. Central Double-Entry Verified Settlement (Phase 5: Slide 06/08 Integration)
-      try {
-        await executeVerifiedSettlement({
-          sourceId: po.id,
-          sourceModule: 'purchase',
-          branchId: po.branchId || 'main',
-          authorizedAmount: totalAmount,
-          settledAmount: totalAmount,
-          paymentMode: data.mode === 'Cash' ? 'CASH' : data.mode === 'Cheque' ? 'CHEQUE' : 'BANK',
-          bankAccountId: data.mode === 'Cash' ? 'acc-1010' : (data.bankAccountId || 'acc-1020'),
-          paymentReference: data.transactionRef || `PO-${po.id.slice(0, 8)}`,
-          evidenceType: data.mode === 'Cheque' ? 'cheque_cleared' : (data.mode === 'Cash' ? 'cash_custody' : 'utr_confirmed'),
-          evidenceRef: data.transactionRef,
-          transactionDate: data.paidAt,
-          narration: `Verified PO Disbursement: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()})`,
-          actorUid: currentUser?.uid,
-          actorName: currentUserProfile?.name || 'Authorized Finance Officer',
-        });
-      } catch (settleErr) {
-        console.warn('[RecordPaymentDialog] Settlement registry auto-sync notice:', settleErr);
-      }
 
       // Dispatch Payment Confirmation Email
       try {

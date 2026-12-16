@@ -322,7 +322,7 @@ export function BillManagementClient() {
               <SelectTrigger className="h-9 w-[260px] rounded-xl text-xs font-bold"><SelectValue placeholder="All Branches" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all-branches">All branches</SelectItem>
-                {safeNonAdminUsers.map((branch: any) => <SelectItem key={branch.uid} value={branch.uid}>{branch.displayName || branch.email} · {branch.uid}</SelectItem>)}
+                {safeNonAdminUsers.map((branch) => <SelectItem key={branch.uid} value={branch.uid}>{branch.branchName || branch.displayName || branch.email}{branch.branchCode ? ` (${branch.branchCode})` : ''}</SelectItem>)}
               </SelectContent>
             </Select>
           )}

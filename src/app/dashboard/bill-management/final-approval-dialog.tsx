@@ -15,6 +15,7 @@ import { ShieldCheck, CheckSquare, XCircle } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 import { sendPOFinalExecutiveSanctionNotificationAction } from '@/app/actions';
 import { approveRepairBillAndIssueInward } from '@/lib/asset-repair-challan';
+import { requiresFullExecutiveApproval, resolveThresholdEvaluationAmount } from '@/lib/bill-management-controls';
 
 const approvalFormSchema = z.object({
   remarks: z.string().optional(),
@@ -32,9 +33,9 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
     defaultValues: { remarks: '' },
   });
 
-  const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+  const total = resolveThresholdEvaluationAmount(po);
   const isExecutiveUser = currentUserRole === 'executive' || currentUserProfile?.role === 'executive' || isSuperAdmin;
-  const exceedsExecutiveThreshold = total > 5000;
+  const exceedsExecutiveThreshold = requiresFullExecutiveApproval(total);
 
   const handleAction = async (status: 'Approved' | 'Rejected by Branch') => {
     try {
@@ -43,7 +44,7 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
           toast({
             variant: 'destructive',
             title: 'Executive Approval Mandatory',
-            description: `Purchase Orders exceeding ₹5,000 (Total: ₹${total.toLocaleString('en-IN')}) strictly require authorization by the Executive Secretariat.`,
+            description: `Purchase Orders of ₹5,000 or above (Evaluated Total: ₹${total.toLocaleString('en-IN')}) strictly require authorization by the Executive Secretariat.`,
           });
           return;
         }
