@@ -86,9 +86,11 @@ function compiledExternals(root, nextRoot) {
       modules.add(match[1]);
     }
   }
-  const requiredFiles = new Set([launcher]);
+  // Route bundles are imported at request time rather than launcher startup.
+  // Include every installed production variant, but not development bundles.
+  const requiredFiles = new Set(runtimes);
   for (const specifier of modules) addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier);
-  return { launcher, requiredFiles, modules };
+  return { launcher, runtimes, requiredFiles, modules };
 }
 
 function appendTrace(trace, requiredFiles, root) {
@@ -102,7 +104,7 @@ function appendTrace(trace, requiredFiles, root) {
   return true;
 }
 
-function smokeLauncher(root, launcher, traces, requiredFiles) {
+function smokeLauncher(root, launcher, runtimes, traces, requiredFiles) {
   // Recreate the minimal traced function in a temporary directory OUTSIDE the
   // project. Preserve symlinks so Node cannot fall back to the full install.
   const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'sgpc-next-runtime-'));
@@ -120,9 +122,9 @@ function smokeLauncher(root, launcher, traces, requiredFiles) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.symlinkSync(file, dest, 'file');
     }
-    const runtime = path.join(staged, path.relative(root, launcher));
+    const runtimePaths = [launcher, ...runtimes.filter(file => file !== launcher)].map(file => path.join(staged, path.relative(root, file)));
     const result = spawnSync(process.execPath, [
-      '--preserve-symlinks', '--preserve-symlinks-main', '-e', 'require(process.argv[1])', runtime,
+      '--preserve-symlinks', '--preserve-symlinks-main', '-e', 'for (const file of process.argv.slice(1)) require(file)', ...runtimePaths,
     ], {
       cwd: staged, encoding: 'utf8', timeout: 20000,
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'production', NODE_PATH: '', NODE_OPTIONS: '' },
@@ -148,7 +150,7 @@ function smokeLauncher(root, launcher, traces, requiredFiles) {
 
 function ensureNextRuntimeTrace(root = process.cwd()) {
   const nextRoot = path.dirname(require.resolve('next/package.json', { paths: [root] }));
-  const { launcher, requiredFiles, modules } = compiledExternals(root, nextRoot);
+  const { launcher, runtimes, requiredFiles, modules } = compiledExternals(root, nextRoot);
   const nextDir = path.join(root, '.next');
   const serverTrace = path.join(nextDir, 'next-server.js.nft.json');
   const routeTrace = path.join(nextDir, 'server', 'app', 'api', 'runtime-check', 'route.js.nft.json');
@@ -166,7 +168,7 @@ function ensureNextRuntimeTrace(root = process.cwd()) {
   const variants = sharedTraces.map(trace => [trace, routeTrace]);
   for (const variant of variants) {
     while (true) {
-      const missing = smokeLauncher(root, launcher, variant, requiredFiles);
+      const missing = smokeLauncher(root, launcher, runtimes, variant, requiredFiles);
       if (missing === null) break;
       if (recovered >= 128 || !addRecoveredDependency(root, nextRoot, requiredFiles, modules, missing)) {
         throw new Error('[Vercel Build] Isolated launcher smoke test failed: missing ' + missing.specifier);
@@ -177,7 +179,7 @@ function ensureNextRuntimeTrace(root = process.cwd()) {
   }
   let amended = 0;
   for (const trace of traces) if (appendTrace(trace, requiredFiles, root)) amended++;
-  return { traces: traces.length, amended, files: requiredFiles.size, modules: modules.size, recovered };
+  return { traces: traces.length, amended, files: requiredFiles.size, runtimes: runtimes.length, modules: modules.size, recovered };
 }
 
 module.exports = { ensureNextRuntimeTrace };

@@ -32,6 +32,13 @@ test('package all discovered Next compiled runtime externals and launch from iso
     fs.writeFileSync(path.join(helper, 'package.json'), '{"main":"main.js"}');
     fs.writeFileSync(path.join(helper, 'main.js'), 'module.exports = {};');
     fs.writeFileSync(runtime, packages.filter(name => !name.startsWith('indirect-')).map(name => 'require("next/dist/compiled/' + name + '");').concat('require("next/dist/server/app-render/work-unit-async-storage.external.js");').join('\n'));
+    const appRouteRuntime = path.join(runtimeDir, 'app-route.runtime.prod.js');
+    const pagesRuntime = path.join(runtimeDir, 'pages.runtime.prod.js');
+    const routeOnlyDependency = path.join(internal, 'route-only.js');
+    fs.writeFileSync(routeOnlyDependency, 'module.exports = {};');
+    fs.writeFileSync(appRouteRuntime, 'require("next/dist/server/app-render/route-only.js");');
+    fs.writeFileSync(pagesRuntime, 'module.exports = {};');
+    fs.writeFileSync(path.join(runtimeDir, 'app-route.runtime.dev.js'), 'throw new Error("development bundle should not load");');
     const traces = [
       '.next/next-server.js.nft.json',
       '.next/next-minimal-server.js.nft.json',
@@ -47,7 +54,8 @@ test('package all discovered Next compiled runtime externals and launch from iso
     const first = ensureNextRuntimeTrace(root);
     assert.equal(first.traces, 5);
     assert.equal(first.amended, 5);
-    assert.equal(first.recovered, 5);
+    assert.equal(first.recovered, 6);
+    assert.equal(first.runtimes, 3);
     for (const trace of traces) {
       const file = path.join(root, trace);
       const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -56,7 +64,7 @@ test('package all discovered Next compiled runtime externals and launch from iso
       for (const name of packages) {
         assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === path.join(compiled, name, 'index.js')));
       }
-      for (const dependency of [path.join(internal, 'work-unit-async-storage.external.js'), path.join(internal, 'relative-helper.js'), path.join(helper, 'main.js'), path.join(helper, 'package.json')]) {
+      for (const dependency of [appRouteRuntime, pagesRuntime, routeOnlyDependency, path.join(internal, 'work-unit-async-storage.external.js'), path.join(internal, 'relative-helper.js'), path.join(helper, 'main.js'), path.join(helper, 'package.json')]) {
         assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === dependency));
       }
     }

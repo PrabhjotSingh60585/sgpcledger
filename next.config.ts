@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
   // trace guard also discovers other installed production runtime externals.
   outputFileTracingIncludes: {
     '/*': [
+      './node_modules/next/dist/compiled/next-server/*.runtime.prod.js',
       './node_modules/next/dist/compiled/source-map/**/*',
       './node_modules/next/dist/compiled/stacktrace-parser/**/*',
       './node_modules/next/dist/compiled/babel-code-frame/**/*',
