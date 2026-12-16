@@ -16,10 +16,13 @@ const nextConfig: NextConfig = {
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },
-  // Vercel's Node launcher requires Next's own compiled source-map before any
-  // route handler runs. Keep the exact installed package in every server trace.
+  // Vercel's Node launcher imports these before any route runs. The build
+  // trace guard also discovers other installed production runtime externals.
   outputFileTracingIncludes: {
-    '/*': ['./node_modules/next/dist/compiled/source-map/**/*'],
+    '/*': [
+      './node_modules/next/dist/compiled/source-map/**/*',
+      './node_modules/next/dist/compiled/stacktrace-parser/**/*',
+    ],
   },
   outputFileTracingExcludes: {
     '*': [

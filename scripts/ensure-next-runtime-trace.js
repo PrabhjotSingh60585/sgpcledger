@@ -1,11 +1,12 @@
 /**
- * Pin the required Next.js source-map runtime in emitted NFT manifests.
- * Vercel may package the shared server runtime separately from route traces.
- * The dependency belongs to the installed Next version, not the npm source-map
- * package. Never replace it with an unrelated version or include all node_modules.
+ * Vercel packages the shared Next server runtime separately from route traces.
+ * Preserve the external compiled packages required by the installed production
+ * runtime (including source-map and stacktrace-parser), not all of node_modules.
  */
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 function walkFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -14,40 +15,107 @@ function walkFiles(dir) {
   });
 }
 
+function compiledExternals(root, nextRoot) {
+  const runtimeDir = path.join(nextRoot, 'dist', 'compiled', 'next-server');
+  const launcher = path.join(runtimeDir, 'server.runtime.prod.js');
+  if (!fs.existsSync(launcher)) throw new Error('[Vercel Build] Next production launcher is missing.');
+  const modules = new Set(['next/dist/compiled/source-map', 'next/dist/compiled/stacktrace-parser']);
+  // Read the actual installed runtime, not a hard-coded list from a different
+  // Next release. The runtime's literal webpack external requires are omitted
+  // from some Vercel traces even though the launcher loads them at startup.
+  const runtimes = walkFiles(runtimeDir).filter(file => /\.runtime\.prod\.js$/.test(file));
+  for (const file of runtimes) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\brequire\s*\(\s*["'](next\/dist\/compiled\/[a-zA-Z0-9_@./-]+)["']\s*\)/g)) {
+      modules.add(match[1]);
+    }
+  }
+  const requiredFiles = new Set([launcher]);
+  for (const specifier of modules) {
+    const resolved = require.resolve(specifier, { paths: [root] });
+    const segments = specifier.slice('next/dist/compiled/'.length).split('/');
+    const packageName = segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+    const packageDir = path.join(nextRoot, 'dist', 'compiled', packageName);
+    // next-server contains huge development bundles, not an independent
+    // package. Keep only its specifically referenced production runtime file.
+    if (packageName === 'next-server') {
+      requiredFiles.add(resolved);
+      continue;
+    }
+    if (fs.statSync(packageDir).isDirectory()) {
+      for (const file of walkFiles(packageDir)) requiredFiles.add(file);
+    }
+    requiredFiles.add(resolved);
+  }
+  return { launcher, requiredFiles, modules };
+}
+
+function appendTrace(trace, requiredFiles, root) {
+  const manifest = JSON.parse(fs.readFileSync(trace, 'utf8'));
+  if (!Array.isArray(manifest.files)) throw new Error('[Vercel Build] Invalid NFT manifest: ' + path.relative(root, trace));
+  const files = new Set(manifest.files);
+  for (const file of requiredFiles) files.add(path.relative(path.dirname(trace), file).split(path.sep).join('/'));
+  if (files.size === manifest.files.length) return false;
+  manifest.files = [...files];
+  fs.writeFileSync(trace, JSON.stringify(manifest));
+  return true;
+}
+
+function smokeLauncher(root, launcher, traces) {
+  // Recreate the minimal traced function in a temporary directory OUTSIDE the
+  // project. Preserve symlinks so Node cannot fall back to the full install.
+  const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'sgpc-next-runtime-'));
+  try {
+    const included = new Set([launcher]);
+    for (const trace of traces) {
+      const manifest = JSON.parse(fs.readFileSync(trace, 'utf8'));
+      for (const file of manifest.files) included.add(path.resolve(path.dirname(trace), file));
+    }
+    for (const file of included) {
+      const relative = path.relative(root, file);
+      if (!relative || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) continue;
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+      const dest = path.join(staged, relative);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.symlinkSync(file, dest, 'file');
+    }
+    const runtime = path.join(staged, path.relative(root, launcher));
+    const result = spawnSync(process.execPath, [
+      '--preserve-symlinks', '--preserve-symlinks-main', '-e', 'require(process.argv[1])', runtime,
+    ], {
+      cwd: staged, encoding: 'utf8', timeout: 20000,
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'production', NODE_PATH: '', NODE_OPTIONS: '' },
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      // Only report the missing module name; never print the full runtime stack.
+      const missing = result.stderr?.match(/Cannot find module '([^']+)'/);
+      throw new Error('[Vercel Build] Isolated launcher smoke test failed' + (missing ? ': missing ' + missing[1] : '.'));
+    }
+  } finally {
+    fs.rmSync(staged, { recursive: true, force: true });
+  }
+}
+
 function ensureNextRuntimeTrace(root = process.cwd()) {
   const nextRoot = path.dirname(require.resolve('next/package.json', { paths: [root] }));
-  const packageDir = path.join(nextRoot, 'dist', 'compiled', 'source-map');
-  const entry = require.resolve('next/dist/compiled/source-map', { paths: [root] });
-  const requiredFiles = walkFiles(packageDir);
-  if (!requiredFiles.includes(entry)) {
-    throw new Error('[Vercel Build] Installed Next source-map runtime cannot be resolved.');
-  }
+  const { launcher, requiredFiles, modules } = compiledExternals(root, nextRoot);
   const nextDir = path.join(root, '.next');
   const serverTrace = path.join(nextDir, 'next-server.js.nft.json');
   const routeTrace = path.join(nextDir, 'server', 'app', 'api', 'runtime-check', 'route.js.nft.json');
   if (!fs.existsSync(serverTrace) || !fs.existsSync(routeTrace)) {
     throw new Error('[Vercel Build] Expected Next server or runtime-check trace is missing.');
   }
-  const traces = [
-    serverTrace,
-    ...['next-minimal-server.js.nft.json'].map(name => path.join(nextDir, name)).filter(file => fs.existsSync(file)),
-    ...walkFiles(path.join(nextDir, 'server')).filter(file => file.endsWith('.nft.json')),
-  ];
+  const minimalTrace = path.join(nextDir, 'next-minimal-server.js.nft.json');
+  const sharedTraces = [serverTrace, ...(fs.existsSync(minimalTrace) ? [minimalTrace] : [])];
+  const traces = [...sharedTraces, ...walkFiles(path.join(nextDir, 'server')).filter(file => file.endsWith('.nft.json'))];
   let amended = 0;
-  for (const trace of traces) {
-    const manifest = JSON.parse(fs.readFileSync(trace, 'utf8'));
-    if (!Array.isArray(manifest.files)) throw new Error('[Vercel Build] Invalid NFT manifest: ' + path.relative(root, trace));
-    const files = new Set(manifest.files);
-    for (const sourceFile of requiredFiles) {
-      files.add(path.relative(path.dirname(trace), sourceFile).split(path.sep).join('/'));
-    }
-    if (files.size !== manifest.files.length) {
-      manifest.files = [...files];
-      fs.writeFileSync(trace, JSON.stringify(manifest));
-      amended++;
-    }
-  }
-  return { traces: traces.length, amended, files: requiredFiles.length };
+  for (const trace of traces) if (appendTrace(trace, requiredFiles, root)) amended++;
+  // Verify the minimal route's production launcher can actually initialize
+  // using the traced files, not the full build machine node_modules.
+  smokeLauncher(root, launcher, [serverTrace, routeTrace]);
+  if (fs.existsSync(minimalTrace)) smokeLauncher(root, launcher, [minimalTrace, routeTrace]);
+  return { traces: traces.length, amended, files: requiredFiles.size, modules: modules.size };
 }
 
 module.exports = { ensureNextRuntimeTrace };

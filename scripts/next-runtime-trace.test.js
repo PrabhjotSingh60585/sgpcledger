@@ -5,15 +5,23 @@ const os = require('node:os');
 const path = require('node:path');
 const { ensureNextRuntimeTrace } = require('./ensure-next-runtime-trace');
 
-test('Next compiled source-map is included in shared and route manifests, idempotently', () => {
+test('package all discovered Next compiled runtime externals and launch from isolated manifests', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sgpc-runtime-'));
   try {
     const next = path.join(root, 'node_modules', 'next');
-    const sourceMap = path.join(next, 'dist', 'compiled', 'source-map');
-    fs.mkdirSync(sourceMap, { recursive: true });
+    const compiled = path.join(next, 'dist', 'compiled');
+    const packages = ['source-map', 'stacktrace-parser', 'another-runtime-package'];
+    for (const name of packages) {
+      const dir = path.join(compiled, name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), '{"main":"index.js"}');
+      fs.writeFileSync(path.join(dir, 'index.js'), 'module.exports = {};');
+    }
     fs.writeFileSync(path.join(next, 'package.json'), '{"name":"next","version":"15.0.0"}');
-    fs.writeFileSync(path.join(sourceMap, 'package.json'), '{"main":"index.js"}');
-    fs.writeFileSync(path.join(sourceMap, 'index.js'), 'module.exports = {};');
+    const runtimeDir = path.join(compiled, 'next-server');
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    const runtime = path.join(runtimeDir, 'server.runtime.prod.js');
+    fs.writeFileSync(runtime, packages.map(name => 'require("next/dist/compiled/' + name + '");').join('\n'));
     const traces = [
       '.next/next-server.js.nft.json',
       '.next/next-minimal-server.js.nft.json',
@@ -26,17 +34,19 @@ test('Next compiled source-map is included in shared and route manifests, idempo
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify({ version: 1, files: ['existing.js'] }));
     }
-    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 5, files: 2 });
+    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 5, files: 7, modules: 3 });
     for (const trace of traces) {
       const file = path.join(root, trace);
       const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
       assert.equal(manifest.version, 1);
       assert.equal(manifest.files[0], 'existing.js');
-      for (const name of ['index.js', 'package.json']) {
-        assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === path.join(sourceMap, name)));
+      for (const name of packages) {
+        assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === path.join(compiled, name, 'index.js')));
       }
     }
-    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 0, files: 2 });
+    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 0, files: 7, modules: 3 });
+    fs.writeFileSync(runtime, "require('not-in-the-trace');");
+    assert.throws(() => ensureNextRuntimeTrace(root), /isolated launcher smoke test failed: missing not-in-the-trace/i);
     fs.unlinkSync(path.join(root, traces[2]));
     assert.throws(() => ensureNextRuntimeTrace(root), /runtime-check trace is missing/);
   } finally {
