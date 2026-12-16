@@ -69,25 +69,18 @@ export async function setBranchDirectUnlockStatus(
  */
 export async function isBranchDirectlyUnlocked(branchId: string, db?: any): Promise<boolean> {
   const cleanBranchId = String(branchId || '').trim();
-  if (!cleanBranchId) return false;
+  if (!cleanBranchId || !db) return false;
 
-  if (typeof window !== 'undefined') {
-    try {
-      if (localStorage.getItem(`sgpc_branch_direct_unlock_${cleanBranchId}`) === 'true') {
-        return true;
-      }
-    } catch (_) {}
-  }
-
-  if (db) {
-    try {
-      const ref = doc(db, 'branch_unlock_keys', cleanBranchId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        const data = snap.data() as BranchUnlockKeyRecord;
-        return Boolean(data?.isUnlockedDirectly);
-      }
-    } catch (_) {}
+  // Authoritative central Firestore check only — localStorage flags never grant unlock authority
+  try {
+    const ref = doc(db, 'branch_unlock_keys', cleanBranchId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const data = snap.data() as BranchUnlockKeyRecord;
+      return Boolean(data?.isUnlockedDirectly);
+    }
+  } catch (err) {
+    console.warn('[BranchUnlockKey] Central unlock state check failed (fail-closed):', err);
   }
 
   return false;
@@ -217,32 +210,27 @@ export async function verifyBranchUnlockKey(
   }
 
   const cleanBranchId = String(branchId || '').trim();
-
-  // 0. Check if branch has been directly unlocked by central Admin
-  if (cleanBranchId) {
-    const isDirect = await isBranchDirectlyUnlocked(cleanBranchId, db);
-    if (isDirect) {
-      return { success: true, isCustomKey: true };
-    }
+  if (!cleanBranchId || !db) {
+    return { success: false, isCustomKey: false, reason: 'Central authorization service is required to verify unlock grants.' };
   }
 
-  // 1. Check branch-specific custom key
-  if (cleanBranchId) {
-    const customKey = await fetchBranchUnlockKey(cleanBranchId, db);
-    if (customKey && customKey.trim() === trimmed) {
-      return { success: true, isCustomKey: true };
-    }
+  // 0. Check if branch has been directly unlocked by central Admin in Firestore
+  const isDirect = await isBranchDirectlyUnlocked(cleanBranchId, db);
+  if (isDirect) {
+    return { success: true, isCustomKey: true };
   }
 
-  // 2. Check master recovery keys (fallback)
-  if (MASTER_FALLBACK_PASSKEYS.includes(trimmed)) {
-    return { success: true, isCustomKey: false };
+  // 1. Check branch-specific server-stored key (never fall back to static client master passkeys)
+  const snap = await getDoc(doc(db, 'branch_unlock_keys', cleanBranchId)).catch(() => null);
+  const customKey = snap && snap.exists() ? String((snap.data() as BranchUnlockKeyRecord)?.unlockKey || '').trim() : '';
+  if (customKey && customKey === trimmed) {
+    return { success: true, isCustomKey: true };
   }
 
   return {
     success: false,
     isCustomKey: false,
-    reason: 'Invalid unlock key. Ensure you are using your branch authorization key or master passkey.',
+    reason: 'Invalid or expired authorization key. Request an Admin-issued unlock grant.',
   };
 }
 

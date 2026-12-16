@@ -876,9 +876,10 @@ export function computeConsolidatedAuditSnapshot(input: {
       bankScore = Math.round((bankReconPct / 100) * 15);
       bankEvidence = `${reconciledCount}/${iBankTxs.length} statement lines reconciled (${bankReconPct}%).`;
     } else {
-      bankReconPct = 50;
-      bankScore = 7;
-      bankEvidence = `${iBanks.length} bank account(s) registered; awaiting statement transaction sync.`;
+      bankMissing = true;
+      bankReconPct = 0;
+      bankScore = 0;
+      bankEvidence = `${iBanks.length} bank account(s) registered; statement import missing (cannot certify BRS score).`;
     }
 
     // 5. Budget Discipline (15 pts)
@@ -928,8 +929,8 @@ export function computeConsolidatedAuditSnapshot(input: {
 
     const totalScore = domains.reduce((sum, d) => sum + d.score, 0);
     const verifiedExp =
-      iExpenses.filter((e: any) => ['approved', 'paid'].includes(String(e.status || '').toLowerCase())).reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0) +
-      iSalaries.filter((s: any) => ['approved', 'disbursed', 'paid'].includes(String(s.status || '').toLowerCase())).reduce((s: number, sal: any) => s + (Number(sal.netSalary) || 0), 0);
+      iExpenses.filter((e: any) => String(e.status || '').toLowerCase() === 'paid' || String(e.billStatus || '').toLowerCase() === 'passed bill').reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0) +
+      iSalaries.filter((s: any) => ['disbursed', 'paid'].includes(String(s.status || '').toLowerCase())).reduce((s: number, sal: any) => s + (Number(sal.netSalary) || 0), 0);
 
     const cashInCustody = iCash.reduce((s: number, c: any) => s + (Number(c.pending) || 0), 0);
     const pendingReqs = approvalRequests.filter((r: any) => isThisInst(r) && ['pending', 'submitted', 'under_review'].includes(String(r.status || '').toLowerCase())).length;

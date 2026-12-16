@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { arrayUnion, collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
@@ -116,7 +116,7 @@ export function AuditObjectionsDesk({
       };
       await updateDoc(doc(db, 'audit_objections', activeObjection.id), {
         status: 'Branch Responded',
-        responses: [...(activeObjection.responses || []), newResponse],
+        responses: arrayUnion(newResponse),
         updatedAt: now,
       });
       toast({
@@ -143,29 +143,38 @@ export function AuditObjectionsDesk({
         updatedAt: now,
       };
       if (nextStatus === 'Resolved') {
+        if (!resolutionRemarks.trim()) {
+          toast({ variant: 'destructive', title: 'Evidence & Remarks Required', description: 'Provide verified closing remarks before issuing a resolution certificate.' });
+          setIsUpdating(false);
+          return;
+        }
         updatePayload.resolutionCertificate = {
           certificateNo: `CERT-${activeObjection.referenceNo}`,
           resolvedBy: currentUser?.uid || currentUserProfile?.uid || 'auditor',
           resolvedByName: currentUserProfile?.displayName || currentUserProfile?.name || 'Internal Auditor',
           resolvedAt: now,
-          closingRemarks: resolutionRemarks.trim() || 'Satisfactory documentary compliance verified and accepted.',
+          closingRemarks: resolutionRemarks.trim(),
         };
       } else if (nextStatus === 'Reopened') {
+        if (activeObjection.resolutionCertificate) {
+          updatePayload.resolutionCertificateHistory = arrayUnion({
+            ...activeObjection.resolutionCertificate,
+            reopenedAt: now,
+            reopenedBy: currentUser?.uid || currentUserProfile?.uid || 'auditor',
+          });
+        }
         updatePayload.resolutionCertificate = null;
       }
 
       if (responseText.trim()) {
-        updatePayload.responses = [
-          ...(activeObjection.responses || []),
-          {
-            id: `resp_${Date.now()}`,
-            respondedBy: currentUser?.uid || currentUserProfile?.uid || 'auditor',
-            responderName: currentUserProfile?.displayName || currentUserProfile?.name || 'Internal Auditor',
-            responderRole: String(currentUserProfile?.role || currentUserRole || 'auditor'),
-            message: responseText.trim(),
-            respondedAt: now,
-          },
-        ];
+        updatePayload.responses = arrayUnion({
+          id: `resp_${Date.now()}`,
+          respondedBy: currentUser?.uid || currentUserProfile?.uid || 'auditor',
+          responderName: currentUserProfile?.displayName || currentUserProfile?.name || 'Internal Auditor',
+          responderRole: String(currentUserProfile?.role || currentUserRole || 'auditor'),
+          message: responseText.trim(),
+          respondedAt: now,
+        });
       }
 
       await updateDoc(doc(db, 'audit_objections', activeObjection.id), updatePayload);

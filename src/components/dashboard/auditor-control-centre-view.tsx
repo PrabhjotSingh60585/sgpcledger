@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 import { useFirestore } from '@/firebase';
-import { collection, onSnapshot, addDoc } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, query, where, limit } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -197,27 +197,35 @@ export function AuditorControlCentrePage() {
 
   React.useEffect(() => {
     if (!db) return;
-    const unsubEx = onSnapshot(collection(db, 'accounting_posting_exceptions'), (snap) => {
+    const scopeQuery = (colName: string, branchField = 'branchId') => {
+      const base = collection(db, colName);
+      if (selectedBranchFilter && selectedBranchFilter !== 'ALL') {
+        return query(base, where(branchField, '==', selectedBranchFilter), limit(500));
+      }
+      return query(base, limit(1000));
+    };
+
+    const unsubEx = onSnapshot(scopeQuery('accounting_posting_exceptions'), (snap) => {
       setPostingExceptions(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Exceptions listener:', err));
 
-    const unsubJ = onSnapshot(collection(db, 'accounting_journal_entries'), (snap) => {
+    const unsubJ = onSnapshot(scopeQuery('accounting_journal_entries'), (snap) => {
       setServerJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Journals listener:', err));
 
-    const unsubObj = onSnapshot(collection(db, 'audit_objections'), (snap) => {
+    const unsubObj = onSnapshot(scopeQuery('audit_objections'), (snap) => {
       setAuditObjections(snap.docs.map((d) => ({ id: d.id, ...d.data() } as AuditObjection)));
     }, (err) => console.warn('[Auditor] Objections listener:', err));
 
-    const unsubRules = onSnapshot(collection(db, 'audit_rule_configs'), (snap) => {
+    const unsubRules = onSnapshot(query(collection(db, 'audit_rule_configs'), limit(200)), (snap) => {
       setRuleConfigs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as AuditRuleConfig)));
     }, (err) => console.warn('[Auditor] Rule configs listener:', err));
 
-    const unsubCash = onSnapshot(collection(db, 'fee_cash_handovers'), (snap) => {
+    const unsubCash = onSnapshot(scopeQuery('fee_cash_handovers'), (snap) => {
       setCashCustodyRecords(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Cash custody listener:', err));
 
-    const unsubKeys = onSnapshot(collection(db, 'branch_unlock_keys'), (snap) => {
+    const unsubKeys = onSnapshot(query(collection(db, 'branch_unlock_keys'), limit(200)), (snap) => {
       const map: Record<string, BranchUnlockKeyRecord> = {};
       snap.docs.forEach((d) => {
         map[d.id] = { branchId: d.id, ...d.data() } as BranchUnlockKeyRecord;
@@ -233,7 +241,7 @@ export function AuditorControlCentrePage() {
       unsubCash();
       unsubKeys();
     };
-  }, [db]);
+  }, [db, selectedBranchFilter]);
 
   // Consolidated Deterministic Audit Snapshot (Real Data Only, Zero Demo Figures)
   const snapshot = React.useMemo(
@@ -294,10 +302,6 @@ export function AuditorControlCentrePage() {
   const branchHealthMetrics = React.useMemo(() => {
     return snapshot.institutions.map((inst) => {
       const effectiveAliases = new Set(inst.aliases);
-      if (inst.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(inst.branchName).toLowerCase().includes('ajapal')) {
-        effectiveAliases.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-        effectiveAliases.add('babaajapalsingh@gmail.com');
-      }
       const matchesBranch = (rec: any) =>
         Boolean(
           rec &&
@@ -325,9 +329,9 @@ export function AuditorControlCentrePage() {
         else missingWorkflows++;
       });
 
-      const syncPct = totalSourceRecords === 0 ? 100 : Math.round((matchedWorkflows / totalSourceRecords) * 100);
+      const syncPct = totalSourceRecords === 0 ? 0 : Math.round((matchedWorkflows / totalSourceRecords) * 100);
       const status: 'Healthy' | 'Attention' | 'Critical' =
-        missingWorkflows === 0 ? 'Healthy' : missingWorkflows > 5 ? 'Critical' : 'Attention';
+        totalSourceRecords === 0 ? 'Attention' : missingWorkflows === 0 ? 'Healthy' : missingWorkflows > 5 ? 'Critical' : 'Attention';
 
       return {
         branchId: inst.branchId,

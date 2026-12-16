@@ -171,17 +171,14 @@ export function AdminMultiBranchApprovalsHub() {
     return allRequests.filter(r => {
       const status = String(r.status || '').toLowerCase();
       const stage = String((r as any).currentStage || (r as any).approvalStage || '').toLowerCase();
-      // Admin/Auditor queue receives:
-      // - status pending_auditor or stage admin/pending_admin
-      // - pending status where stage is not awaiting Secretary
-      // - branch-submitted records directly ready for audit sanction
+      if (status !== 'pending' && status !== 'pending_auditor') return false;
+      // Exclusive Admin/Auditor stage — never overlap Principal or Secretary-stage items
       return (
         status === 'pending_auditor' ||
         stage === 'admin' ||
         stage === 'pending_admin' ||
         stage === 'auditor' ||
-        (status === 'pending' && !stage.startsWith('pending_secretary') && stage !== 'secretary_education') ||
-        (status === 'submitted')
+        stage === 'pending_auditor'
       );
     });
   }, [allRequests]);
@@ -207,7 +204,7 @@ export function AdminMultiBranchApprovalsHub() {
       const status = String(r.status || '').toLowerCase();
       const disb = String((r as any).disbursementStatus || '').toLowerCase();
       return (status === 'approved' || status === 'branch_approved') &&
-        (!disb || disb === 'unpaid' || disb === 'pending');
+        (disb === 'unpaid' || disb === 'pending' || disb === 'not started');
     });
   }, [allRequests]);
 
@@ -221,7 +218,7 @@ export function AdminMultiBranchApprovalsHub() {
   const accountingRequests = React.useMemo(() => {
     return allRequests.filter(r => {
       const acct = String((r as any).accountingStatus || '').toLowerCase();
-      return acct === 'posted' || acct === 'reconciled' || acct === 'accounting_pending' || !!(r as any).postedToTally;
+      return acct === 'posted' || acct === 'reconciled' || !!(r as any).postedToTally;
     });
   }, [allRequests]);
 
@@ -314,20 +311,9 @@ export function AdminMultiBranchApprovalsHub() {
       const bId = req.branchId;
 
       if (isSyn) {
-        // Direct operational record handling
-        if (req.module === 'Salary' && refId) {
-          const nextStatus = actionModal.action === 'Approved' ? 'approved' : actionModal.action === 'Rejected' ? 'rejected' : 'review';
-          await updateSalaryStatus(refId, nextStatus as any);
-        } else if (req.module === 'Advance' && refId && bId) {
-          const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
-          await updateAdvance(refId, bId, { status: nextStatus, remarks: actionModal.comments });
-        } else if (req.module === 'Expenditure' && refId && bId) {
-          const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
-          await updateExpenseStatus(refId, bId, nextStatus, actionModal.comments);
-        }
-      } else {
-        await processApprovalAction(req.id, actionModal.action, actionModal.comments);
+        throw new Error('Source record has no registered approval workflow. Submit it through the owning module workflow instead of direct Admin mutation.');
       }
+      await processApprovalAction(req.id, actionModal.action, actionModal.comments);
 
       toast({
         title: `Sanction Updated: ${actionModal.action}`,

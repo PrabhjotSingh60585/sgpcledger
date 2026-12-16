@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
+import { AdminPortal4Navigation, type AdminPortalGroupKey } from '@/components/dashboard/admin-portal-4-navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -148,6 +149,34 @@ export function AdminInstitutionalControlCentre() {
           <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><p className="text-xs text-slate-300">Governance model</p><p className="mt-1 text-xl font-black">Role separated</p><p className="mt-1 text-[10px] text-slate-400">Auditor review · Secretary sanction · Developer technical</p></div>
         </div>
       </div>
+
+      <AdminPortal4Navigation
+        activeGroup={
+          activeTab === 'approvals' ? 'approvals'
+          : activeTab === 'finance' ? 'finance'
+          : activeTab === 'institution' ? 'institutions'
+          : activeTab === 'people' ? 'establishment'
+          : activeTab === 'governance' || activeTab === 'auditor' ? 'audit'
+          : 'command'
+        }
+        onSelectGroup={(group: AdminPortalGroupKey) => {
+          const map: Record<AdminPortalGroupKey, string> = {
+            command: 'overview',
+            institutions: 'institution',
+            finance: 'finance',
+            approvals: 'approvals',
+            establishment: 'people',
+            audit: 'auditor',
+            reports: 'auditor',
+            security: 'governance',
+          };
+          changeTab(map[group]);
+        }}
+        institutionCount={branches.length}
+        pendingApprovalCount={pending.length}
+        openObjectionsCount={0}
+        selectedScopeLabel="All Authorized Institutions"
+      />
 
       <Tabs value={activeTab} onValueChange={changeTab} className="space-y-5">
         <div className="overflow-x-auto pb-1">
