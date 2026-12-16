@@ -448,7 +448,7 @@ export type Advance = {
   amount: number;
   approvedAmount?: number;
   adjustedAmount: number;
-  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending' | 'Returned for Correction';
+  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending' | 'Returned for Correction' | 'Disbursed' | 'Settled' | 'Returned' | 'Cancelled';
   remarks?: string;
   approvedBy?: string;
   approvedAt?: string;
@@ -475,6 +475,32 @@ export type Advance = {
   paymentMode?: 'Bank' | 'Cash' | 'Cheque' | string;
   settled?: boolean;
   balanceRemaining?: number;
+  disbursedAmount?: number;
+  cancelledAmount?: number;
+  verifiedAdjustedAmount?: number;
+  verifiedRefundAmount?: number;
+  verifiedPayrollRecoveryAmount?: number;
+  scheduledPayrollRecoveryAmount?: number;
+  dueDate?: string;
+  expectedSettlementDate?: string;
+  rejectedAt?: string;
+  rejectedBy?: string;
+  rejectionReason?: string;
+  carriedForwardFromId?: string;
+  lastSettlementRef?: string;
+  lastSettlementAt?: string;
+  lastSettlementBy?: string;
+  recoveryScheduleRef?: string;
+  recoveryScheduledAt?: string;
+  recoveryScheduledBy?: string;
+  utilizationStatus?: 'Not submitted' | 'Evidence submitted' | 'Under review' | 'Approved' | 'Returned' | 'Disputed';
+  financialYear?: string;
+  tallyReconciled?: boolean;
+  voucherNumber?: string;
+  auditObjectionStatus?: string;
+  isManualCredit?: boolean;
+  isDeleted?: boolean;
+  deleted?: boolean;
 };
 
 export type Expense = {

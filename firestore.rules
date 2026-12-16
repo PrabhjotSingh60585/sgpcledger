@@ -1278,7 +1278,7 @@ service cloud.firestore {
     // --- Subcollection Visibility (Collection Groups) ---
     match /{path=**}/advances/{id} { 
       allow get, list: if canReadBranch(resource.data.branchId);
-      allow delete: if belongsToBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId) && resource.data.status in ['Draft', 'Returned', 'Rejected'];
       allow create: if belongsToBranch(request.resource.data.branchId) &&
         (request.resource.data.status != 'Approved' || request.resource.data.type == 'manual_credit');
       allow update: if belongsToBranch(request.resource.data.branchId) &&

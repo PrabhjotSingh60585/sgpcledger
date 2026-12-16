@@ -4,7 +4,9 @@
 import * as React from 'react';
 import { useUser } from '@/firebase';
 import { AdvancesTable } from '@/components/advances/advances-table';
-import { AdvanceSummaryDualSignatoryPanel } from '@/components/budgets/advance-summary-dual-signatory-panel';
+import { AdminAdvanceTreasuryTabs } from '@/components/advances/admin-advance-treasury-tabs';
+import { getIndianFiscalYearBounds, isManualCreditOrOpeningAdvance } from '@/lib/advance-treasury-engine';
+import { getInstitutionalAdvancePayments } from '@/lib/tally-budget-control-service';
 import { userAdvanceLedgerColumns, adminLedgerColumns, adminAdvanceRequestColumns } from './columns';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Advance, UserProfile } from '@/lib/types';
@@ -21,10 +23,6 @@ import { hasPermission } from '@/lib/permission-presets';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
-import '@/lib/pdf/autotable-compat';
-import * as XLSX from 'xlsx';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -81,7 +79,16 @@ export function AdvancesClient() {
         if (isAdmin && !isBabaAjapal) setViewMode('admin');
     }, [isAdmin, isBabaAjapal]);
     const [globalFilter, setGlobalFilter] = React.useState('');
-    const [adminActiveTab, setAdminActiveTab] = React.useState('summary');
+    const [adminActiveTab, setAdminActiveTab] = React.useState('overview');
+    const [fundingPayments, setFundingPayments] = React.useState(() => getInstitutionalAdvancePayments(selectedUserIdForAdmin || undefined));
+    React.useEffect(() => {
+        const reload = () => setFundingPayments(getInstitutionalAdvancePayments(selectedUserIdForAdmin || undefined));
+        reload();
+        if (typeof window !== 'undefined') {
+            window.addEventListener('sgpc-advance-payments-updated', reload);
+            return () => window.removeEventListener('sgpc-advance-payments-updated', reload);
+        }
+    }, [selectedUserIdForAdmin]);
     const [userLedgerTab, setUserLedgerTab] = React.useState('request');
     const { toast } = useToast();
     
@@ -102,8 +109,9 @@ export function AdvancesClient() {
             setStartDate(format(subMonths(now, 3), 'yyyy-MM-dd'));
             setEndDate(format(now, 'yyyy-MM-dd'));
         } else if (preset === 'fiscal') {
-            setStartDate('2026-04-01');
-            setEndDate('2027-03-31');
+            const fy = getIndianFiscalYearBounds(now);
+            setStartDate(fy.startIso);
+            setEndDate(fy.endIso);
         }
     };
 
@@ -154,7 +162,12 @@ export function AdvancesClient() {
         })).sort((a, b) => b.period.localeCompare(a.period) || getEntityName(a.userId).localeCompare(getEntityName(b.userId)));
     }, [advances, getEntityName]);
 
-    const downloadApprovedAdvanceSummaryPdf = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+    const downloadApprovedAdvanceSummaryPdf = async (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+        const [{ default: jsPDF }] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+            import('@/lib/pdf/autotable-compat'),
+        ]);
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const title = `APPROVED ADVANCE SUMMARY — ${getEntityName(group.userId)}`;
         const monthLabel = safeFormat(`${group.period}-01T12:00:00`, 'MMMM yyyy', group.period);
@@ -198,7 +211,8 @@ export function AdvancesClient() {
         doc.save(`approved-advance-summary-${group.userId}-${group.period}.pdf`);
     };
 
-    const downloadApprovedAdvanceSummaryExcel = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+    const downloadApprovedAdvanceSummaryExcel = async (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+        const XLSX = await import('xlsx');
         const monthLabel = safeFormat(`${group.period}-01T12:00:00`, 'MMMM yyyy', group.period);
         const entity = getEntityName(group.userId);
         const headers = [
@@ -253,25 +267,6 @@ export function AdvancesClient() {
         }
     };
 
-    const handleDeleteAdvanceGroup = async (group: { items: Advance[]; period: string }) => {
-        try {
-            for (const item of group.items) {
-                await deleteAdvance(item.id, item.userId);
-            }
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('sgpc:advances-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
-            }
-            toast({
-                title: 'Summary Deleted',
-                description: `Successfully deleted ${group.items.length} approved advance record(s) for ${group.period}.`
-            });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Delete Error', description: err.message || 'Failed to delete summary records.' });
-        }
-    };
-
     const handleLockAllAdvances = async (groups: { items: Advance[] }[], isLocked: boolean) => {
         const allItems = groups.flatMap(g => g.items);
         if (!allItems.length) return;
@@ -285,27 +280,6 @@ export function AdvancesClient() {
             });
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Bulk Lock Error', description: err.message || 'Failed to update lock status.' });
-        }
-    };
-
-    const handleDeleteAllAdvances = async (groups: { items: Advance[] }[]) => {
-        const allItems = groups.flatMap(g => g.items);
-        if (!allItems.length) return;
-        try {
-            for (const item of allItems) {
-                await deleteAdvance(item.id, item.userId);
-            }
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('sgpc:advances-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
-            }
-            toast({
-                title: 'All Advances Deleted',
-                description: `Successfully deleted ${allItems.length} approved advance record(s).`
-            });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Bulk Delete Error', description: err.message || 'Failed to delete all advance records.' });
         }
     };
 
@@ -392,37 +366,6 @@ export function AdvancesClient() {
                                 >
                                     <Unlock className="h-3.5 w-3.5 text-emerald-600" /> Unlock All
                                 </Button>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button
-                                            size="sm"
-                                            variant="destructive"
-                                            className="h-8 rounded-xl font-bold text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" /> Delete All Summaries
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle className="text-xl font-black text-rose-700 flex items-center gap-2">
-                                                <Trash2 className="h-5 w-5" /> Delete All {totalRecords} Approved Advances?
-                                            </AlertDialogTitle>
-                                            <AlertDialogDescription className="font-medium text-sm text-slate-600 space-y-2">
-                                                <p>This will permanently delete all {totalRecords} approved advance records across {groups.length} cycle(s), even if locked.</p>
-                                                <p className="font-bold text-rose-800">Branch & Admin Override: Linked recovery schedules will be cleared and an audit archive maintained.</p>
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                            <AlertDialogAction
-                                                onClick={() => handleDeleteAllAdvances(groups)}
-                                                className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white"
-                                            >
-                                                Confirm Delete All
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
                             </div>
                         )}
                     </CardHeader>
@@ -496,36 +439,6 @@ export function AdvancesClient() {
                                                         {allLocked ? <Unlock className="h-3.5 w-3.5 text-amber-600" /> : <Lock className="h-3.5 w-3.5 text-amber-600" />}
                                                         {allLocked ? 'Unlock' : 'Lock'}
                                                     </Button>
-                                                    <AlertDialog>
-                                                        <AlertDialogTrigger asChild>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="destructive"
-                                                                className="h-8 rounded-xl font-bold text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
-                                                            >
-                                                                <Trash2 className="h-3.5 w-3.5" /> Delete
-                                                            </Button>
-                                                        </AlertDialogTrigger>
-                                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
-                                                            <AlertDialogHeader>
-                                                                <AlertDialogTitle className="text-xl font-black text-rose-700 flex items-center gap-2">
-                                                                    <Trash2 className="h-5 w-5" /> Delete Summary ({group.period})?
-                                                                </AlertDialogTitle>
-                                                                <AlertDialogDescription className="font-medium text-sm text-slate-600">
-                                                                    This will permanently delete all {group.items.length} approved advance records in this monthly summary ({currencyFormatter.format(group.total)}), even if locked.
-                                                                </AlertDialogDescription>
-                                                            </AlertDialogHeader>
-                                                            <AlertDialogFooter>
-                                                                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                                                <AlertDialogAction
-                                                                    onClick={() => handleDeleteAdvanceGroup(group)}
-                                                                    className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white"
-                                                                >
-                                                                    Confirm Delete Summary
-                                                                </AlertDialogAction>
-                                                            </AlertDialogFooter>
-                                                        </AlertDialogContent>
-                                                    </AlertDialog>
                                                     <Button
                                                         size="sm"
                                                         variant="ghost"
@@ -713,15 +626,19 @@ export function AdvancesClient() {
 
     const displayedLedgerItems = React.useMemo(() => {
         if (!advances) return [];
-        let items = (advances || []).filter(a => a.status === 'Approved');
+        let items = (advances || []).filter(a =>
+            ['Approved', 'Disbursed', 'Settled'].includes(a.status) &&
+            !isManualCreditOrOpeningAdvance(a) &&
+            !(a as any).isDeleted &&
+            !(a as any).deleted
+        );
         if (viewMode === 'branch') {
-            const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser?.uid);
+            const targetBranch = currentBranchId || currentUserProfile?.branchId || currentUser?.uid;
             const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
             items = items.filter(a => 
                 a.userId === currentUser?.uid || 
                 (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
-                a.branchId === targetBranch ||
-                a.branchId === 'babaajapalsingh@gmail.com'
+                (targetBranch && a.branchId === targetBranch)
             );
         }
         
@@ -729,19 +646,21 @@ export function AdvancesClient() {
             const start = startOfDay(new Date(startDate));
             const end = endOfDay(new Date(endDate));
             items = items.filter(a => {
-                const d = new Date(a.date);
+                const d = parseSafeDate(a.approvedAt || a.date) || new Date(a.date);
                 return isWithinInterval(d, { start, end });
             });
         }
 
         return items.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [advances, viewMode, currentUser, currentBranchId, currentUserProfile, isBabaAjapal, startDate, endDate]);
+    }, [advances, viewMode, currentUser, currentBranchId, currentUserProfile, startDate, endDate]);
 
     const approvedTotals = React.useMemo(() => {
         const approved = displayedLedgerItems.reduce((acc, item) => {
-            acc.amount += item.approvedAmount || item.amount;
-            acc.adjusted += item.adjustedAmount || 0;
-            acc.balance += (item.approvedAmount || item.amount) - (item.adjustedAmount || 0);
+            const sanctioned = Number(item.approvedAmount ?? item.amount) || 0;
+            const adjusted = Number(item.adjustedAmount) || 0;
+            acc.amount += sanctioned;
+            acc.adjusted += adjusted;
+            acc.balance += sanctioned - adjusted;
             return acc;
         }, { amount: 0, adjusted: 0, balance: 0 });
         
@@ -993,7 +912,7 @@ export function AdvancesClient() {
                             <button type="button" onClick={() => setDatePreset('thisMonth')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">This Month</button>
                             <button type="button" onClick={() => setDatePreset('prevMonth')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Last Month</button>
                             <button type="button" onClick={() => setDatePreset('quarter')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Quarter</button>
-                            <button type="button" onClick={() => setDatePreset('fiscal')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">FY 26-27</button>
+                            <button type="button" onClick={() => setDatePreset('fiscal')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">{getIndianFiscalYearBounds().label}</button>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1006,108 +925,23 @@ export function AdvancesClient() {
             </div>
             
             {viewMode === 'admin' ? (
-                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="w-full space-y-5">
-                    <div className="w-full overflow-x-auto no-scrollbar py-1">
-                        <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 backdrop-blur-md shadow-sm">
-                            <TabsTrigger value="summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
-                                <Layers className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">Monthly Summaries</span>
-                                <Badge variant="secondary" className="ml-1 bg-indigo-100 text-indigo-800 border-none text-[10px] font-black">{totalSummaries}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="approved-summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
-                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">Previous Approved</span>
-                                <Badge variant="secondary" className="ml-1 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{approvedSummaryGroups.length}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="requests" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
-                                <Clock className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">Individual Requests</span>
-                                <Badge variant="secondary" className="ml-1 bg-amber-100 text-amber-800 border-none text-[10px] font-black">{pendingAdminAdvances.length}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="dual-signatory" className="h-10 px-3 rounded-xl text-xs font-extrabold text-emerald-700 hover:text-emerald-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-teal-600 data-[state=active]:to-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
-                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">Dual-Signatory Funding</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="ledger" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-slate-800 data-[state=active]:to-slate-950 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
-                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">Audit Ledger</span>
-                            </TabsTrigger>
-                        </TabsList>
-                    </div>
-
-                    <TabsContent value="summary" className="m-0 focus-visible:ring-0">
-                        {isLoading ? (
-                            <div className='p-12 text-center text-muted-foreground font-medium italic animate-pulse'>Fetching multi-month summaries...</div>
-                        ) : usersWithAdvanceActivity.length > 0 ? (
-                            <div className="grid grid-cols-1 gap-6">
-                                {usersWithAdvanceActivity.map(({ userId, periods }) => (
-                                    <Card key={userId} className="border-none shadow-none bg-transparent">
-                                        <CardHeader className="px-0">
-                                            <CardTitle className="text-lg font-bold flex items-center gap-2">
-                                                <div className="h-2 w-2 rounded-full bg-primary" />
-                                                {getEntityName(userId)}
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <div className="grid gap-4">
-                                            {Array.from(periods).sort().reverse().map(period => (
-                                                <MonthlySummaryReport key={`${userId}-${period}`} userId={userId} targetDate={new Date(`${period}-02`)} isEmbedded={true} />
-                                            ))}
-                                        </div>
-                                    </Card>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="p-20 text-center text-muted-foreground border-2 border-dashed rounded-3xl">
-                                <LayoutGrid className="h-12 w-12 mx-auto opacity-10 mb-4" />
-                                <p className="text-xl font-bold">Queue Empty</p>
-                                <p className="text-sm">All branch summaries have been reviewed.</p>
-                            </div>
-                        )}
-                    </TabsContent>
-
-                    <TabsContent value="approved-summary" className="m-0 focus-visible:ring-0">
-                        {renderPreviousApprovedSummaryContent(approvedSummaryGroups, 'Institutional Approved Advance Summary Archive')}
-                    </TabsContent>
-
-                    <TabsContent value="requests" className="m-0 focus-visible:ring-0">
-                        <Card className="rounded-3xl shadow-xl overflow-hidden border-none">
-                            <CardContent className="p-0">
-                                <AdvancesTable 
-                                    columns={adminAdvanceRequestColumns} 
-                                    data={pendingAdminAdvances} 
-                                    isLoading={manualAdvancesLoading}
-                                    globalFilter={globalFilter}
-                                />
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    <TabsContent value="dual-signatory" className="m-0 focus-visible:ring-0 space-y-6">
-                        <AdvanceSummaryDualSignatoryPanel />
-                    </TabsContent>
-
-                    <TabsContent value="ledger" className="m-0 focus-visible:ring-0 space-y-6">
-                        <Card className="rounded-3xl shadow-xl overflow-hidden border-none bg-white">
-                            <AdvancesTable 
-                                columns={adminLedgerColumns} 
-                                data={displayedLedgerItems} 
-                                isLoading={manualAdvancesLoading} 
-                                globalFilter={globalFilter}
-                                footer={(
-                                    <TableRow className="font-bold text-base bg-muted/50 border-t-2 text-slate-900">
-                                        <TableCell colSpan={3} className="text-right">Period Total</TableCell>
-                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.amount)}</TableCell>
-                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.adjusted)}</TableCell>
-                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.balance)}</TableCell>
-                                        <TableCell colSpan={1}></TableCell>
-                                    </TableRow>
-                                )}
-                            />
-                        </Card>
-                    </TabsContent>
-
-
-                </Tabs>
+                <AdminAdvanceTreasuryTabs
+                    activeTab={adminActiveTab}
+                    onTabChange={setAdminActiveTab}
+                    advances={advances as any}
+                    expenses={expenses as any}
+                    fundingPayments={fundingPayments}
+                    getEntityName={getEntityName}
+                    globalFilter={globalFilter}
+                    pendingAdminAdvances={pendingAdminAdvances}
+                    adminAdvanceRequestColumns={adminAdvanceRequestColumns}
+                    manualAdvancesLoading={manualAdvancesLoading}
+                    usersWithAdvanceActivity={usersWithAdvanceActivity}
+                    MonthlySummaryReportComponent={MonthlySummaryReport}
+                    approvedSummaryArchiveContent={renderPreviousApprovedSummaryContent(approvedSummaryGroups, 'Institutional Approved Advance Summary Archive')}
+                    approvedSummaryCount={approvedSummaryGroups.length}
+                    selectedBranchScope={selectedUserIdForAdmin}
+                />
             ) : (
                 <Card className="border-none shadow-none bg-transparent">
                     <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="w-full space-y-5">

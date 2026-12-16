@@ -1175,55 +1175,38 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 return;
             }
 
-            const batch = writeBatch(db);
-            approvedDrafts.forEach(d => {
-                batch.update(doc(db, 'users', reportOwnerId, 'advances', d.id), { status: 'Approved', approvedAmount: d.amount });
-            });
-            await batch.commit();
-
-            // Phase 2: Auto-update budget data on approval
-            try {
-                const budgetHeadUpdates = new Map<string, number>();
-                approvedDrafts.forEach(d => {
-                    const headId = d.budgetHeadId || d.partyId;
-                    if (headId) {
-                        budgetHeadUpdates.set(headId, (budgetHeadUpdates.get(headId) || 0) + (Number(d.amount) || 0));
-                    }
-                });
-
-                const budgetBatch = writeBatch(db);
-                let budgetHeadsUpdated = 0;
-                for (const [headId, addedAmount] of budgetHeadUpdates.entries()) {
-                    const party = (parties || []).find(p => p.id === headId);
-                    if (party) {
-                        const currentUtilized = party.utilizedAmount || 0;
-                        budgetBatch.update(doc(db, 'users', reportOwnerId, 'parties', headId), {
-                            utilizedAmount: currentUtilized + addedAmount,
-                        });
-                        budgetHeadsUpdated++;
-                    }
+            let approvedCount = 0;
+            let failedCount = 0;
+            let totalSanctioned = 0;
+            for (const d of approvedDrafts) {
+                try {
+                    await updateAdvance(d.id, reportOwnerId, { status: 'Approved', approvedAmount: d.amount });
+                    approvedCount++;
+                    totalSanctioned += Number(d.amount) || 0;
+                } catch (itemErr) {
+                    failedCount++;
+                    console.warn('[Advance Summary Item Approval Failed]:', d.id, itemErr);
                 }
-                if (budgetHeadsUpdated > 0) {
-                    await budgetBatch.commit();
-                }
-                toast({
-                    title: "Budget Data Auto-Updated",
-                    description: `${budgetHeadsUpdated} budget head(s) synchronized with approved amounts.`
-                });
-            } catch (budgetErr) {
-                console.warn('[Budget Auto-Sync]:', budgetErr);
             }
 
-            const totalSanctioned = approvedDrafts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+            if (approvedCount === 0) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Approval Blocked',
+                    description: 'No items could be approved via the institutional approval workflow. Ensure requests are submitted and you have authority.',
+                });
+                return;
+            }
+
             sendAdvanceSummarySanctionNotificationAction({
                 periodName: format(parseISO(startDate), 'MMMM yyyy'),
-                totalRequisitions: approvedDrafts.length,
+                totalRequisitions: approvedCount,
                 totalSanctionedAmount: totalSanctioned,
                 sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Executive Administration',
             }).catch(err => console.warn('[Advance Summary Sanction Notice]:', err));
             toast({ 
-                title: "Batch Approval Success", 
-                description: `Summary of ${approvedDrafts.length} items approved.${salaryDrafts.length > 0 && !auth.allowed ? ` (${salaryDrafts.length} salary advances pending Admin)` : ''}` 
+                title: failedCount > 0 ? "Partial Batch Approval" : "Batch Approval Success", 
+                description: `${approvedCount} item(s) approved through workflow${failedCount > 0 ? `, ${failedCount} failed/blocked` : ''}.${salaryDrafts.length > 0 && !auth.allowed ? ` (${salaryDrafts.length} salary advances pending Admin)` : ''}` 
             });
         } catch (e) {
             toast({ variant: 'destructive', title: "Approval Error" });

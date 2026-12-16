@@ -2367,60 +2367,25 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addAdvance = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { ...d, id, branchId: branchRootId, adjustedAmount: 0, status: 'Draft' }); } }, [user, db, branchRootId]);
   const deleteAdvance = React.useCallback(async (id: string, userId: string) => { 
     const advance = (advances || []).find((item) => item.id === id);
-    const ownerBranchId = advance?.branchId || userId || branchRootId;
-    if (db) {
-      // Delete across all candidate collection paths to guarantee complete removal from Firestore
-      const candidatePaths = new Set<string>();
-      if (ownerBranchId) candidatePaths.add(ownerBranchId);
-      if (advance?.branchId) candidatePaths.add(advance.branchId);
-      if (advance?.userId) candidatePaths.add(advance.userId);
-      if (userId) candidatePaths.add(userId);
-      if (branchRootId) candidatePaths.add(branchRootId);
-      if (user?.uid) candidatePaths.add(user.uid);
-      if (currentUserProfile?.branchId) candidatePaths.add(currentUserProfile.branchId);
-      candidatePaths.add('babaajapalsingh@gmail.com');
-
-      for (const p of candidatePaths) {
-        try {
-          await deleteDoc(doc(db, 'users', p, 'advances', id));
-        } catch (_) {}
-      }
-      try {
-        await deleteDoc(doc(db, 'advances', id));
-      } catch (_) {}
-    }
-
-    // Clean up any linked or auto-generated expenses (e.g., exp_tally_${id} or expenses with adjustments referencing id)
     const linkedExpenses = (expenses || []).filter(e => e.id === `exp_tally_${id}` || e.id === `exp-tally-${id}` || (e.adjustments && e.adjustments.some((adj: any) => adj.advanceId === id)));
-    for (const exp of linkedExpenses) {
-      if (db && ownerBranchId) {
-        try { await deleteDoc(doc(db, 'users', ownerBranchId, 'expenses', exp.id)); } catch (_) {}
-      }
-      await purgeLinkedAccountingAndBrsEntries({ targetId: exp.id, targetType: 'expense', branchId: ownerBranchId, db });
+    const status = String(advance?.status || 'Draft').trim();
+    if (advance && status !== 'Draft' && status !== 'Returned' && status !== 'Rejected') {
+      throw new Error(`Approved, submitted, or settled advances (${status}) cannot be deleted. Use rejection, cancellation, or compensating reversal instead.`);
     }
-
-    // Decrement utilizedAmount from budgetHead if applicable
-    if (advance && advance.budgetHeadId && db && ownerBranchId) {
-      try {
-        const bhRef = doc(db, 'users', ownerBranchId, 'parties', advance.budgetHeadId);
-        const bhSnap = await getDoc(bhRef);
-        if (bhSnap.exists()) {
-          const curUtil = Number(bhSnap.data().utilizedAmount || 0);
-          const advAmt = Number(advance.approvedAmount || advance.amount || 0);
-          await updateDoc(bhRef, { utilizedAmount: Math.max(0, curUtil - advAmt) });
-        }
-      } catch (_) {}
+    if (linkedExpenses.length > 0 || Number(advance?.disbursedAmount || 0) > 0 || Number(advance?.adjustedAmount || 0) > 0) {
+      throw new Error('Advance has linked expenses, disbursements, or adjustments and cannot be deleted.');
     }
-
-    // Cascade purge across DayBook, Unified Transactions, JVs, Server Journals, BRS
-    await purgeLinkedAccountingAndBrsEntries({ targetId: id, targetType: 'advance', branchId: ownerBranchId, db });
+    const ownerBranchId = advance?.branchId || userId || branchRootId;
+    if (db && ownerBranchId) {
+      await deleteDoc(doc(db, 'users', ownerBranchId, 'advances', id));
+    }
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('sgpc:advances-updated', { detail: { advanceId: id } }));
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
     }
-  }, [db, branchRootId, advances, expenses, user, currentUserProfile]);
+  }, [db, branchRootId, advances, expenses]);
   const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
     if (!db) return;
     const existingAdvance = (advances || []).find((item) => item.id === id);

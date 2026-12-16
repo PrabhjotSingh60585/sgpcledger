@@ -1109,7 +1109,11 @@ export function getInstitutionalAdvancePayments(branchId?: string): Institutiona
     const raw = localStorage.getItem(INSTITUTIONAL_ADVANCE_PAYMENTS_KEY);
     if (!raw) return [];
     const parsed: InstitutionalAdvancePayment[] = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    if (branchId) {
+      return parsed.filter((p) => p.branchId === branchId);
+    }
+    return parsed;
   } catch (err) {
     console.error('[Tally Budget Service]: Error loading advance payments', err);
     return [];
@@ -1149,9 +1153,17 @@ export function prepareAdvancePayment(params: {
     advanceLedgerId,
     expenseLedgerId,
     preparedBy,
-    branchId = 'main-campus',
+    branchId,
     narration,
   } = params;
+
+  if (!branchId || !branchId.trim()) {
+    return { success: false, error: 'Canonical institutional branchId is required to prepare advance funding.' };
+  }
+
+  if (!advanceSummaryId || !advanceSummaryId.trim() || !recipientId || recipientId === 'recipient-direct') {
+    return { success: false, error: 'Advance funding must reference a valid sanctioned advance/summary ID and verified recipient.' };
+  }
 
   if (amount <= 0) {
     return { success: false, error: 'Advance amount must be strictly greater than zero.' };
@@ -1163,34 +1175,53 @@ export function prepareAdvancePayment(params: {
     return { success: false, error: 'Selected institutional funding bank account not found.' };
   }
 
-  // Ensure funding bank is a Management Account (FDR and Daily Expenses excluded by default)
+  // Ensure funding bank is a Management Account (FDR and non-operational accounts excluded by category/type/name)
   const bankSub = String(bankAcc.subCategory || '').toLowerCase();
+  const bankCat = String((bankAcc as any).category || '').toLowerCase();
   const bankLower = bankAcc.name.toLowerCase();
-  const isBank = bankSub.includes('bank') || /\b(bank|sbi|pnb|psb|hdfc|axis)\b/i.test(bankAcc.name);
+  const isBank = bankSub.includes('bank') || bankCat.includes('bank') || /\b(bank|sbi|pnb|psb|hdfc|axis)\b/i.test(bankAcc.name);
 
   if (!isBank) {
     return { success: false, error: `Account "${bankAcc.name}" is not an institutional bank account.` };
   }
 
-  if (bankLower.includes('fdr') || bankLower.includes('fixed deposit')) {
+  if (bankSub.includes('fdr') || bankSub.includes('fixed deposit') || bankLower.includes('fdr') || bankLower.includes('fixed deposit')) {
     return { success: false, error: 'FDR accounts are non-operational and cannot fund employee advances.' };
   }
 
-  // Verify available balance
+  // Verify available balance atomically against in-flight reservations (never fall back to opening balance)
   const bankMovement = calculateBankMovementData({ branchId }).find(b => b.id === fundingBankId);
-  const closing = bankMovement ? bankMovement.closingBalance : 0;
-  const availableBal = closing > 0 ? closing : Number(bankAcc.currentBalance || bankAcc.openingBalance || 0);
-
-  if (availableBal > 0 && amount > availableBal) {
+  if (!bankMovement) {
     return {
       success: false,
-      error: `Insufficient available funds in ${bankAcc.name}! Available: ₹${availableBal.toLocaleString('en-IN')}, Requested: ₹${amount.toLocaleString('en-IN')}.`,
+      error: `Verified bank balance is unavailable for ${bankAcc.name} in branch ${branchId}. Sync bank ledger before preparing payment.`,
+    };
+  }
+  const closing = Number(bankMovement.closingBalance || 0);
+  const existingPaymentsAll = getInstitutionalAdvancePayments();
+  const reservedOnBank = existingPaymentsAll
+    .filter(
+      (p) =>
+        p.branchId === branchId &&
+        p.fundingBankId === fundingBankId &&
+        ['Prepared', 'Signed_First', 'Approved'].includes(p.status)
+    )
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const availableBal = Math.round((closing - reservedOnBank) * 100) / 100;
+
+  if (availableBal <= 0 || amount > availableBal) {
+    return {
+      success: false,
+      error: `Insufficient spendable funds in ${bankAcc.name}! Verified available (net of reservations): ₹${availableBal.toLocaleString('en-IN')}, Requested: ₹${amount.toLocaleString('en-IN')}.`,
     };
   }
 
   // 2. Validate Advance Ledger
   const advAcc = getMasterAccountById(advanceLedgerId);
-  const advLedgerName = advAcc ? advAcc.name : 'Staff Advance Ledger';
+  if (!advAcc) {
+    return { success: false, error: 'Selected advance ledger account was not found in chart of accounts.' };
+  }
+  const advLedgerName = advAcc.name;
 
   // 3. Generate double-entry voucher preview (Dr. Advance / Cr. Bank)
   const defaultNarration = narration?.trim() ||
@@ -1229,9 +1260,9 @@ export function prepareAdvancePayment(params: {
     notes: `Prepared by ${preparedBy.name} (${preparedBy.role})`,
   };
 
-  const payments = getInstitutionalAdvancePayments(branchId);
-  payments.unshift(payment);
-  saveInstitutionalAdvancePayments(payments);
+  const allPayments = getInstitutionalAdvancePayments();
+  allPayments.unshift(payment);
+  saveInstitutionalAdvancePayments(allPayments);
 
   return { success: true, payment };
 }
@@ -1331,9 +1362,9 @@ export async function finalizeAndPostAdvancePayment(
     };
   }
 
-  const voucherNumber = `ADV-VCH-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const voucherNumber = `ADV-VCH-${payment.id}`;
 
-  // Record double-entry unified accounting transaction
+  // Record double-entry unified accounting transaction (fail closed if posting fails)
   try {
     await recordUnifiedTransaction({
       sourceModule: 'advance_disbursement',
@@ -1346,7 +1377,9 @@ export async function finalizeAndPostAdvancePayment(
       branchId: payment.branchId,
       user: user.name,
       metadata: {
+        operationId: `OP-${payment.id}`,
         paymentId: payment.id,
+        advanceSummaryId: payment.advanceSummaryId,
         recipientId: payment.recipientId,
         recipientName: payment.recipientName,
         firstSignatory: payment.firstSignatory,
@@ -1354,13 +1387,20 @@ export async function finalizeAndPostAdvancePayment(
       },
     });
   } catch (err: any) {
-    console.warn('[Tally Budget Service]: Unified transaction notice', err);
+    payment.status = 'Posting_Failed' as any;
+    payment.tallyReconciled = false;
+    payment.updatedAt = new Date().toISOString();
+    saveInstitutionalAdvancePayments(payments);
+    return {
+      success: false,
+      error: err?.message || 'Unified accounting voucher posting failed. Payment was NOT marked finalized or reconciled.',
+    };
   }
 
   payment.status = 'Finalized';
   payment.voucherNumber = voucherNumber;
-  payment.tallyVoucherReference = voucherNumber;
-  payment.tallyReconciled = true;
+  payment.tallyVoucherReference = undefined;
+  payment.tallyReconciled = false;
   payment.updatedAt = new Date().toISOString();
 
   saveInstitutionalAdvancePayments(payments);

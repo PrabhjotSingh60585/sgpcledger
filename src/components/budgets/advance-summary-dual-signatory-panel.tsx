@@ -158,19 +158,19 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
 
   const handlePrepareSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recipientName.trim() || numAmount <= 0 || !selectedFundingBankId || !selectedAdvanceLedgerId) {
+    if (!recipientName.trim() || !selectedRecipientId || numAmount <= 0 || !selectedFundingBankId || !selectedAdvanceLedgerId) {
       toast({
         variant: 'destructive',
         title: 'Validation Error',
-        description: 'Please select recipient, valid advance amount, and funding management bank.',
+        description: 'Please select a verified recipient, valid advance amount, funding bank, and advance ledger.',
       });
       return;
     }
 
     const res = prepareAdvancePayment({
-      advanceSummaryId: `SUMM-${new Date().toISOString().slice(0, 7)}`,
+      advanceSummaryId: summaryTitle.trim() ? `SUMM-${branchId}-${new Date().toISOString().slice(0, 7)}` : `SUMM-${branchId}-${new Date().toISOString().slice(0, 7)}`,
       summaryTitle: summaryTitle.trim() || 'Institutional Advance Summary',
-      recipientId: selectedRecipientId || 'recipient-direct',
+      recipientId: selectedRecipientId,
       recipientName: recipientName.trim(),
       amount: numAmount,
       fundingBankId: selectedFundingBankId,
@@ -249,8 +249,8 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
 
     if (res.success) {
       toast({
-        title: 'Voucher Finalized & Reconciled 🟢',
-        description: `Tally voucher ${res.voucherNumber} posted. Double-entry transaction recorded.`,
+        title: 'Voucher Posted (Pending Tally & Bank Verification)',
+        description: `Voucher ${res.voucherNumber} posted to ledger. Tally & bank clearing remain pending until verified.`,
       });
       loadData();
     } else {
@@ -569,11 +569,10 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
                             size="sm"
                             onClick={() => handleSignSecond(p.id)}
                             disabled={!canSignSecond}
-                            className={`h-7 text-[10px] font-black rounded-lg ${
-                              p.status === 'Signed_First' && p.firstSignatory?.uid === currentUserId
+                            className={`h-7 text-[10px] font-black rounded-lg ${p.status === 'Signed_First' && p.firstSignatory?.uid === currentUserId
                                 ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
                                 : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                            }`}
+                              }`}
                             title={
                               p.status === 'Signed_First' && p.firstSignatory?.uid === currentUserId
                                 ? 'Independent signatory required: You cannot sign both signatures'
@@ -592,18 +591,18 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
                             p.status === 'Finalized'
                               ? 'default'
                               : p.status === 'Approved'
-                              ? 'secondary'
-                              : 'outline'
+                                ? 'secondary'
+                                : 'outline'
                           }
                           className="text-[10px] font-bold"
                         >
                           {p.status === 'Finalized'
                             ? 'Reconciled'
                             : p.status === 'Approved'
-                            ? 'Dual Approved'
-                            : p.status === 'Signed_First'
-                            ? '1 of 2 Signed'
-                            : 'Prepared'}
+                              ? 'Dual Approved'
+                              : p.status === 'Signed_First'
+                                ? '1 of 2 Signed'
+                                : 'Prepared'}
                         </Badge>
                       </TableCell>
 

@@ -321,10 +321,19 @@ const AdvanceRequestActions = React.memo(({ row }: { row: { original: Advance }}
         });
     }, [advance, updateAdvance, isSalAdv, auth, toast]);
 
-    const handleReject = React.useCallback(() => {
-        deleteAdvance(advance.id, advance.userId);
-        toast({ variant: 'destructive', title: 'Rejected', description: 'Advance request has been rejected and deleted.' });
-    }, [advance, deleteAdvance, toast]);
+    const handleReject = React.useCallback(async () => {
+        try {
+            await updateAdvance(advance.id, advance.userId, {
+                status: 'Rejected',
+                rejectedAt: new Date().toISOString(),
+                rejectedBy: currentUser?.uid || '',
+                rejectionReason: 'Rejected by Auditor/Admin during review.',
+            });
+            toast({ variant: 'destructive', title: 'Rejected', description: 'Advance request marked Rejected; audit history preserved.' });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Rejection Failed', description: err?.message || 'Could not reject advance request.' });
+        }
+    }, [advance, updateAdvance, currentUser?.uid, toast]);
 
     return (
         <div className="flex items-center justify-end gap-2">
