@@ -15,11 +15,32 @@ function walkFiles(dir) {
   });
 }
 
+const compiledSpecifier = /^next\/dist\/compiled\/[a-zA-Z0-9_@.-]+(?:\/[a-zA-Z0-9_@.-]+)*$/;
+
+function addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier) {
+  if (!compiledSpecifier.test(specifier) || specifier.split('/').some(part => part === '.' || part === '..')) return false;
+  const resolved = require.resolve(specifier, { paths: [root] });
+  const segments = specifier.slice('next/dist/compiled/'.length).split('/');
+  const packageName = segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+  const compiledRoot = path.join(nextRoot, 'dist', 'compiled');
+  const packageDir = path.join(compiledRoot, packageName);
+  if (!resolved.startsWith(compiledRoot + path.sep)) return false;
+  const previous = requiredFiles.size;
+  // Production Next runtime files are individual bundles; do not add the
+  // enormous development bundles under next-server.
+  if (packageName !== 'next-server' && fs.statSync(packageDir).isDirectory()) {
+    for (const file of walkFiles(packageDir)) requiredFiles.add(file);
+  }
+  requiredFiles.add(resolved);
+  modules.add(specifier);
+  return requiredFiles.size > previous;
+}
+
 function compiledExternals(root, nextRoot) {
   const runtimeDir = path.join(nextRoot, 'dist', 'compiled', 'next-server');
   const launcher = path.join(runtimeDir, 'server.runtime.prod.js');
   if (!fs.existsSync(launcher)) throw new Error('[Vercel Build] Next production launcher is missing.');
-  const modules = new Set(['next/dist/compiled/source-map', 'next/dist/compiled/stacktrace-parser']);
+  const modules = new Set(['next/dist/compiled/source-map', 'next/dist/compiled/stacktrace-parser', 'next/dist/compiled/babel-code-frame']);
   // Read the actual installed runtime, not a hard-coded list from a different
   // Next release. The runtime's literal webpack external requires are omitted
   // from some Vercel traces even though the launcher loads them at startup.
@@ -31,22 +52,7 @@ function compiledExternals(root, nextRoot) {
     }
   }
   const requiredFiles = new Set([launcher]);
-  for (const specifier of modules) {
-    const resolved = require.resolve(specifier, { paths: [root] });
-    const segments = specifier.slice('next/dist/compiled/'.length).split('/');
-    const packageName = segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
-    const packageDir = path.join(nextRoot, 'dist', 'compiled', packageName);
-    // next-server contains huge development bundles, not an independent
-    // package. Keep only its specifically referenced production runtime file.
-    if (packageName === 'next-server') {
-      requiredFiles.add(resolved);
-      continue;
-    }
-    if (fs.statSync(packageDir).isDirectory()) {
-      for (const file of walkFiles(packageDir)) requiredFiles.add(file);
-    }
-    requiredFiles.add(resolved);
-  }
+  for (const specifier of modules) addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier);
   return { launcher, requiredFiles, modules };
 }
 
@@ -61,12 +67,12 @@ function appendTrace(trace, requiredFiles, root) {
   return true;
 }
 
-function smokeLauncher(root, launcher, traces) {
+function smokeLauncher(root, launcher, traces, requiredFiles) {
   // Recreate the minimal traced function in a temporary directory OUTSIDE the
   // project. Preserve symlinks so Node cannot fall back to the full install.
   const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'sgpc-next-runtime-'));
   try {
-    const included = new Set([launcher]);
+    const included = new Set([launcher, ...requiredFiles]);
     for (const trace of traces) {
       const manifest = JSON.parse(fs.readFileSync(trace, 'utf8'));
       for (const file of manifest.files) included.add(path.resolve(path.dirname(trace), file));
@@ -90,8 +96,10 @@ function smokeLauncher(root, launcher, traces) {
     if (result.status !== 0) {
       // Only report the missing module name; never print the full runtime stack.
       const missing = result.stderr?.match(/Cannot find module '([^']+)'/);
-      throw new Error('[Vercel Build] Isolated launcher smoke test failed' + (missing ? ': missing ' + missing[1] : '.'));
+      if (missing) return missing[1];
+      throw new Error('[Vercel Build] Isolated launcher smoke test failed.');
     }
+    return null;
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }
@@ -109,13 +117,26 @@ function ensureNextRuntimeTrace(root = process.cwd()) {
   const minimalTrace = path.join(nextDir, 'next-minimal-server.js.nft.json');
   const sharedTraces = [serverTrace, ...(fs.existsSync(minimalTrace) ? [minimalTrace] : [])];
   const traces = [...sharedTraces, ...walkFiles(path.join(nextDir, 'server')).filter(file => file.endsWith('.nft.json'))];
+  // Some compiled dependencies are loaded indirectly by another package.
+  // Reproduce startup in isolation, add only the exact missing installed Next
+  // package, then retry until the launcher initializes in both trace variants.
+  // Never mark an unverifiable build successful or add arbitrary modules.
+  let recovered = 0;
+  const variants = sharedTraces.map(trace => [trace, routeTrace]);
+  for (const variant of variants) {
+    while (true) {
+      const missing = smokeLauncher(root, launcher, variant, requiredFiles);
+      if (missing === null) break;
+      if (recovered >= 64 || !addCompiledExternal(root, nextRoot, requiredFiles, modules, missing)) {
+        throw new Error('[Vercel Build] Isolated launcher smoke test failed: missing ' + missing);
+      }
+      recovered++;
+      console.log('[Vercel Build] Recovered missing compiled runtime dependency: ' + missing);
+    }
+  }
   let amended = 0;
   for (const trace of traces) if (appendTrace(trace, requiredFiles, root)) amended++;
-  // Verify the minimal route's production launcher can actually initialize
-  // using the traced files, not the full build machine node_modules.
-  smokeLauncher(root, launcher, [serverTrace, routeTrace]);
-  if (fs.existsSync(minimalTrace)) smokeLauncher(root, launcher, [minimalTrace, routeTrace]);
-  return { traces: traces.length, amended, files: requiredFiles.size, modules: modules.size };
+  return { traces: traces.length, amended, files: requiredFiles.size, modules: modules.size, recovered };
 }
 
 module.exports = { ensureNextRuntimeTrace };
