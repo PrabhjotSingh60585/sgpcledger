@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { encryptToken, decryptToken, type EncryptedPayload } from '@/lib/gmail/gmail-crypto';
-import { customBaseUrl, getAiProviderDiagnostics, validateNimBaseUrl, type Provider, type AiCompletionResult, type CompletionInput } from './provider-router';
+import { VERCEL_GATEWAY_BASE_URL, gatewayModel, validGatewayModel, isVercelGatewayMode, customBaseUrl, getAiProviderDiagnostics, validateNimBaseUrl, type Provider, type AiCompletionResult, type CompletionInput } from './provider-router';
 
-export const provider = z.enum(['nvidia_nim','openai','groq','mistral','gemini','ollama','deepseek','huggingface','custom']);
+export const provider = z.enum(['vercel_gateway','nvidia_nim','openai','groq','mistral','gemini','ollama','deepseek','huggingface','custom']);
 export const settings = z.object({
   paused: z.boolean().default(false),
   dailyUsd: z.number().finite().min(0).nullable().default(null),
@@ -21,7 +21,7 @@ function db() {
   if (!db) throw new Error('Database unavailable');
   return db;
 }
-const envKeys = { nvidia_nim:'NVIDIA_API_KEY',openai:'OPENAI_API_KEY',groq:'GROQ_API_KEY',mistral:'MISTRAL_API_KEY',gemini:'GEMINI_API_KEY',deepseek:'DEEPSEEK_API_KEY',huggingface:'HF_TOKEN',custom:'SGPC_AI_CUSTOM_KEY',ollama:'' };
+const envKeys = { vercel_gateway:'AI_GATEWAY_API_KEY',nvidia_nim:'NVIDIA_API_KEY',openai:'OPENAI_API_KEY',groq:'GROQ_API_KEY',mistral:'MISTRAL_API_KEY',gemini:'GEMINI_API_KEY',deepseek:'DEEPSEEK_API_KEY',huggingface:'HF_TOKEN',custom:'SGPC_AI_CUSTOM_KEY',ollama:'' };
 export async function loadPolicy(institution?:string): Promise<Policy & {localOnly?:boolean}> {
   const snapshot = await db().collection('ai_private').doc('policy').get();
   const raw = snapshot.data() || {};
@@ -32,10 +32,28 @@ export async function loadPolicy(institution?:string): Promise<Policy & {localOn
   const global = settings.parse({ primary: primary && primary !== 'auto' ? primary : fallback, backup:null,
     nimEndpoint: process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1',
     daily:500, monthly:10000, disabled:[], rates:{}, ...raw, models:{...Object.fromEntries(diagnostics.map(p=>[p.provider,p.model])), ...raw.models} });
+  // Legacy provider selections must not override gateway-only transport.
+  if (isVercelGatewayMode()) {
+    if (!global.privacy.vercel_gateway) {
+      const legacyRules = [global.primary, global.backup].flatMap(id => id && global.privacy[id] ? [global.privacy[id]!] : []);
+      if (legacyRules.length) global.privacy.vercel_gateway = legacyRules.reduce((allowed, rule) => allowed.filter(module => rule.includes(module)));
+    }
+    global.primary = 'vercel_gateway';
+    global.backup = null;
+    global.models.vercel_gateway = gatewayModel();
+  }
   return {...global, paused: global.paused || Boolean(scoped?.paused),localOnly:scoped?.localOnly,
     secrets:raw.secrets || {}, keyEndpoint:raw.keyEndpoint };
 }
 export function credentials(id: Provider, policy:Policy, vision:boolean) {
+  if (isVercelGatewayMode()) {
+    if (id !== 'vercel_gateway') return null;
+    const key = process.env.AI_GATEWAY_API_KEY?.trim();
+    const model = gatewayModel(vision);
+    if (!key || !validGatewayModel(model)) return null;
+    return {label:'Vercel AI Gateway', model, url:VERCEL_GATEWAY_BASE_URL, key};
+  }
+  if (id === 'vercel_gateway') return null;
   const endpoints = { openai:'https://api.openai.com/v1',groq:'https://api.groq.com/openai/v1',mistral:'https://api.mistral.ai/v1',gemini:'https://generativelanguage.googleapis.com/v1beta/openai',nvidia_nim:policy.nimEndpoint };
   const diagnostic = getAiProviderDiagnostics().find(p=>p.provider===id)!;
   if (vision && !diagnostic.supportsVision) return null;
@@ -74,8 +92,10 @@ export async function availableModels(id:Provider) {
   return (Array.isArray(data.data)?data.data:[]).map((m:{id?:string})=>m.id).filter((id:unknown)=>typeof id==='string' && id.length<=160).slice(0,500);
 }
 export async function savePolicy(policy:z.infer<typeof settings>, actor:string, key?:{provider:Provider,value:string}) {
-  if (key && ['ollama','custom'].includes(key.provider)) throw new Error('Deployment-managed provider');
-  const endpoint = validateNimBaseUrl(policy.nimEndpoint);
+  if (isVercelGatewayMode() && (key || policy.primary !== 'vercel_gateway' || policy.backup !== null)) throw new Error('Gateway credentials and routing are deployment-managed');
+  if (key && ['vercel_gateway','ollama','custom'].includes(key.provider)) throw new Error('Deployment-managed provider');
+  // Unused legacy NIM configuration must not prevent gateway policy updates.
+  const endpoint = validateNimBaseUrl(isVercelGatewayMode() ? undefined : policy.nimEndpoint);
   if (!endpoint.valid) throw new Error('Use an approved HTTPS NIM endpoint.');
   const batch = db().batch();
   const update = { ...policy, nimEndpoint:endpoint.baseUrl, ...(key ? { secrets:{[key.provider]:encryptToken(key.value)}, ...(key.provider==='nvidia_nim'?{keyEndpoint:endpoint.baseUrl}:{}) } : {}) };

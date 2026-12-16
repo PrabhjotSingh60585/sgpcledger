@@ -44,17 +44,24 @@ function within(directory, file) {
 
 function addRecoveredDependency(root, nextRoot, requiredFiles, modules, missing) {
   try {
-    const { specifier, importer } = missing;
-    if (compiledSpecifier.test(specifier) && !specifier.split('/').some(part => part === '.' || part === '..')) {
+    const { specifier, importer, installedFile } = missing;
+    if (!installedFile && compiledSpecifier.test(specifier) && !specifier.split('/').some(part => part === '.' || part === '..')) {
       return addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier);
     }
     // Resolve exactly the missing dependency relative to its original importer.
     // Only allow the already installed node_modules tree; never install or
     // download modules, and never copy application data or environment files.
     const dependencyRoot = path.join(root, 'node_modules');
-    if (!importer || !within(dependencyRoot, importer) || !fs.existsSync(importer)) return false;
-    const resolved = createRequire(importer).resolve(specifier);
+    // A package exports/main lookup may report an absolute filename in the
+    // temporary staged tree and omit its importer (React's index.js does this).
+    // smokeLauncher maps that specific path back to the installed tree before
+    // removing the temporary directory. Never resolve an arbitrary external file.
+    if (!installedFile && (!importer || !within(dependencyRoot, importer) || !fs.existsSync(importer))) return false;
+    const resolved = installedFile
+      ? require.resolve(installedFile) // Also handles a missing package directory/main entry.
+      : createRequire(importer).resolve(specifier);
     if (!path.isAbsolute(resolved) || !within(dependencyRoot, resolved) || !fs.statSync(resolved).isFile()) return false;
+    if (!within(fs.realpathSync(dependencyRoot), fs.realpathSync(resolved))) return false;
     const previous = requiredFiles.size;
     requiredFiles.add(resolved);
     // Node resolution uses package.json for exports, main and module type.
@@ -123,8 +130,14 @@ function smokeLauncher(root, launcher, runtimes, traces, requiredFiles) {
       fs.symlinkSync(file, dest, 'file');
     }
     const runtimePaths = [launcher, ...runtimes.filter(file => file !== launcher)].map(file => path.join(staged, path.relative(root, file)));
+    // Some production bundles start recurring background timers when loaded.
+    // This is an import/packaging check, not a long-running server. Exit only
+    // after every synchronous require returns and a completion marker is flushed.
+    const marker = 'SGPC_NEXT_RUNTIME_IMPORT_OK';
+    const probe = 'for (const file of process.argv.slice(1)) require(file); process.stdout.write('
+      + JSON.stringify(marker + '\n') + ', () => process.exit(0));';
     const result = spawnSync(process.execPath, [
-      '--preserve-symlinks', '--preserve-symlinks-main', '-e', 'for (const file of process.argv.slice(1)) require(file)', ...runtimePaths,
+      '--preserve-symlinks', '--preserve-symlinks-main', '-e', probe, ...runtimePaths,
     ], {
       cwd: staged, encoding: 'utf8', timeout: 20000,
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'production', NODE_PATH: '', NODE_OPTIONS: '' },
@@ -138,9 +151,22 @@ function smokeLauncher(root, launcher, runtimes, traces, requiredFiles) {
           || result.stderr?.match(/imported from ([^\r\n]+)/)?.[1];
         const importer = firstImporter && path.isAbsolute(firstImporter) && within(staged, firstImporter)
           ? path.join(root, path.relative(staged, firstImporter)) : undefined;
-        return { specifier: missing[1], importer };
+        const requested = missing[1];
+        const stagedDependencies = path.join(staged, 'node_modules');
+        if (path.isAbsolute(requested) && within(stagedDependencies, requested)) {
+          const relative = path.relative(staged, requested);
+          return {
+            specifier: relative.split(path.sep).join('/'),
+            importer,
+            installedFile: path.join(root, relative),
+          };
+        }
+        return { specifier: requested, importer };
       }
       throw new Error('[Vercel Build] Isolated launcher smoke test failed.');
+    }
+    if (!result.stdout?.split(/\r?\n/).includes(marker)) {
+      throw new Error('[Vercel Build] Isolated launcher exited before completing all runtime imports.');
     }
     return null;
   } finally {

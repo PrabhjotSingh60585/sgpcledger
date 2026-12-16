@@ -7,12 +7,12 @@ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.Comm
 function gateway(overrides={}) {
   const calls=[],events=[];
   const policy={primary:'nvidia_nim',backup:'groq',disabled:[],privacy:{},...overrides.policy};
-  const deps={loadPolicy:async()=>policy,credentials:id=>({key:id==='ollama'?undefined:'test',label:id,model:id,url:'https://'+id}),
+  const deps={loadPolicy:async()=>policy,credentials:overrides.credentials || (id=>({key:id==='ollama'?undefined:'test',label:id,model:id,url:'https://'+id})),
     reserve:overrides.reserve || (async()=>{}),logAttempt:async(_input,result)=>events.push(result.status)};
   const fakeFetch=async(url,options)=>{
     calls.push({url,options});
     if(url.endsWith('/api/show'))return Response.json(overrides.modelInfo || {model_info:{'general.architecture':'qwen'}});
-    if(url.includes('nvidia_nim'))return new Response('',{status:503});
+    if(url.includes('nvidia_nim') || (overrides.gatewayFailure && url.includes('ai-gateway.vercel.sh')))return new Response('',{status:503});
     return Response.json({choices:[{message:{content:'Advice'}}],usage:{total_tokens:10}});
   };
   const mod={exports:{}};
@@ -282,7 +282,7 @@ test('bad stored credential does not cause the entire settings service to fail',
     if(name==='zod')return require(name);
     if(name==='@/lib/firebase-admin')return {};
     if(name==='@/lib/gmail/gmail-crypto')return {decryptToken:()=>{throw Error('Invalid cipher');}};
-    if(name==='./provider-router')return {getAiProviderDiagnostics:()=>[
+    if(name==='./provider-router')return {isVercelGatewayMode:()=>false,getAiProviderDiagnostics:()=>[
       {provider:'openai',label:'OpenAI',model:'test'},
       {provider:'groq',label:'Groq',model:'test'}
     ],customBaseUrl:()=>undefined,validateNimBaseUrl:()=>({valid:true,baseUrl:'https://integrate.api.nvidia.com/v1'})};
@@ -323,8 +323,8 @@ test('AI connect rejects unknown provider probes and reports effective credentia
 
 test('provider catalogue is complete and contains no saved credential or health information',()=>{
   const {AI_PROVIDER_CATALOGUE}=loadAiTestModule('src/lib/ai/provider-catalog.ts');
-  assert.equal(AI_PROVIDER_CATALOGUE.length,9);
-  assert.equal(new Set(AI_PROVIDER_CATALOGUE.map(p=>p.provider)).size,9);
+  assert.equal(AI_PROVIDER_CATALOGUE.length,10);
+  assert.equal(new Set(AI_PROVIDER_CATALOGUE.map(p=>p.provider)).size,10);
   for (const p of AI_PROVIDER_CATALOGUE) {
     assert.ok(p.label && p.model);
     assert.ok(!('configured' in p) && !('key' in p) && !('status' in p));
@@ -424,4 +424,106 @@ test('settings survive optional activity or registry failure without returning A
   assert.deepEqual(data.activity,[]);
   assert.ok(data.functions.some(fn=>fn.id==='getFeeOutstanding'));
   assert.doesNotMatch(JSON.stringify(data),/DO_NOT_RETURN/);
+});
+
+async function withGatewayEnv(values, work) {
+  const keys = ['AI_GATEWAY_API_KEY','SGPC_AI_MODE','SGPC_AI_PROVIDER','SGPC_AI_GATEWAY_MODEL','SGPC_AI_GATEWAY_VISION_MODEL'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    for (const key of keys) delete process.env[key];
+    Object.assign(process.env, values);
+    await work();
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+}
+function gatewayPolicyFixture(raw = {}) {
+  const catalogue = loadAiTestModule('src/lib/ai/provider-catalog.ts');
+  const router = loadAiTestModule('src/lib/ai/provider-router.ts', name => {
+    assert.equal(name, './provider-catalog');
+    return catalogue;
+  });
+  const policy = loadAiTestModule('src/lib/ai/server-policy.ts', name => {
+    if(name==='zod') return require(name);
+    if(name==='@/lib/firebase-admin') return {getAdminDb:()=>({collection:()=>({doc:()=>({get:async()=>({data:()=>raw})})})})};
+    if(name==='@/lib/gmail/gmail-crypto') return {decryptToken:()=>{throw Error('Legacy credentials must never be read');}};
+    if(name==='./provider-router') return router;
+    throw Error('Unexpected dependency: '+name);
+  });
+  return {router,policy};
+}
+test('Vercel single-key mode overrides saved providers, preserves restrictions, and fixes origin and model IDs', async()=>{
+  await withGatewayEnv({AI_GATEWAY_API_KEY:'fixture-only',SGPC_AI_GATEWAY_MODEL:'google/gemini-2.5-flash'},async()=>{
+    const {router,policy} = gatewayPolicyFixture({primary:'nvidia_nim',backup:'groq',models:{nvidia_nim:'legacy'},
+      secrets:{nvidia_nim:{cipher:'legacy'}},privacy:{nvidia_nim:['documents','ocr'],groq:['documents']},daily:23});
+    const effective=await policy.loadPolicy();
+    assert.equal(effective.primary,'vercel_gateway');
+    assert.equal(effective.backup,null);
+    assert.equal(effective.daily,23);
+    assert.deepEqual(effective.privacy.vercel_gateway,['documents']);
+    assert.equal(policy.credentials('nvidia_nim',effective,false),null);
+    assert.equal(policy.credentials('groq',effective,false),null);
+    const target=policy.credentials('vercel_gateway',effective,false);
+    assert.deepEqual(target,{label:'Vercel AI Gateway',model:'google/gemini-2.5-flash',url:'https://ai-gateway.vercel.sh/v1',key:'fixture-only'});
+    assert.equal(policy.credentials('vercel_gateway',effective,true).model,'openai/gpt-4o-mini');
+    assert.equal(router.getAiProviderDiagnostics().length,1);
+    assert.equal(router.getAiProviderDiagnostics()[0].configured,true);
+    assert.doesNotMatch(JSON.stringify(router.getAiProviderDiagnostics()),/fixture-only/);
+    await assert.rejects(policy.savePolicy(effective,'u',{provider:'vercel_gateway',value:'bad'}),/deployment-managed/);
+    const g=gateway({policy:effective,credentials:(id,_p,vision)=>policy.credentials(id,effective,vision)});
+    const result=await g.complete({module:'documents'});
+    assert.equal(result.provider,'vercel_gateway');
+    assert.equal(g.calls.length,1);
+    assert.equal(g.calls[0].url,'https://ai-gateway.vercel.sh/v1/chat/completions');
+    assert.equal(g.calls[0].options.headers.Authorization,'Bearer fixture-only');
+    assert.equal(JSON.parse(g.calls[0].options.body).model,'google/gemini-2.5-flash');
+    assert.equal((await g.complete({module:'ocr'})).ok,false);
+    assert.equal((await g.complete({module:'documents',localOnly:true})).ok,false);
+    assert.equal((await g.complete({module:'diagnostics',testProvider:'groq'})).ok,false);
+    assert.equal(g.calls.length,1);
+  });
+});
+test('explicit gateway mode with missing credentials never contacts legacy providers',async()=>{
+  await withGatewayEnv({SGPC_AI_MODE:'single_gateway'}, async()=>{
+    const {router,policy}=gatewayPolicyFixture({primary:'groq'});
+    const effective=await policy.loadPolicy();
+    assert.equal(effective.primary,'vercel_gateway');
+    assert.equal(router.getAiProviderDiagnostics()[0].configured,false);
+    assert.equal(policy.credentials('vercel_gateway',effective,false),null);
+    const g=gateway({policy:effective});
+    const result=await g.complete();
+    assert.equal(result.ok,false);
+    assert.match(result.fallbackReason,/AI_GATEWAY_API_KEY/);
+    assert.equal(g.calls.length,0);
+  });
+});
+test('Vercel gateway vision transport uses the same key and preserves JSON extraction',async()=>{
+  await withGatewayEnv({AI_GATEWAY_API_KEY:'fixture-only'}, async()=>{
+    const {policy}=gatewayPolicyFixture({primary:'groq'});
+    const effective=await policy.loadPolicy();
+    const g=gateway({policy:effective,credentials:(id,_p,vision)=>policy.credentials(id,effective,vision)});
+    const result=await g.complete({module:'ocr',imageUrl:'data:image/png;base64,AA',jsonResponse:true,temperature:0});
+    assert.equal(result.ok,true);
+    assert.equal(g.calls.length,1);
+    const body=JSON.parse(g.calls[0].options.body);
+    assert.equal(body.model,'openai/gpt-4o-mini');
+    assert.equal(body.temperature,0);
+    assert.deepEqual(body.response_format,{type:'json_object'});
+    assert.equal(body.messages[1].content[1].type,'image_url');
+  });
+});
+
+test('gateway outage does not retry an old direct provider', async()=>{
+  await withGatewayEnv({AI_GATEWAY_API_KEY:'fixture-only'},async()=>{
+    const {policy}=gatewayPolicyFixture({primary:'groq',backup:'openai'});
+    const effective=await policy.loadPolicy();
+    const g=gateway({policy:effective,gatewayFailure:true,credentials:(id,_p,vision)=>policy.credentials(id,effective,vision)});
+    const result=await g.complete();
+    assert.equal(result.ok,false);
+    assert.equal(g.calls.length,1);
+    assert.match(result.fallbackReason,/Vercel AI Gateway returned HTTP 503/);
+  });
 });

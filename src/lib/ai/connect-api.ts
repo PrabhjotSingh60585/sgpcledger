@@ -6,6 +6,7 @@ import { resolvePortalId } from '@/lib/portal-registry';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 const VALID_PROVIDERS = new Set<Provider>([
+  'vercel_gateway',
   'nvidia_nim',
   'openai',
   'groq',
@@ -28,7 +29,7 @@ async function resolveConfiguredProviders() {
       return {
         ...item,
         configured: Boolean(savedCreds),
-        model: savedModel || item.model,
+        model: item.provider === 'vercel_gateway' ? item.model : savedModel || item.model,
       };
     }) };
   } catch (error) {

@@ -164,6 +164,7 @@ export function routeTaskToEngine(
     if (has('ollama')) return 'ollama';
     return 'deterministic';
   }
+  if (has('vercel_gateway')) return 'vercel_gateway';
   if (task.preferredEngine === 'nvidia_nim' && has('nvidia_nim')) return 'nvidia_nim';
   if (task.preferredEngine === 'deepseek' && has('deepseek')) return 'deepseek';
   if (has('nvidia_nim')) return 'nvidia_nim';

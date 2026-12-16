@@ -79,3 +79,51 @@ test('package all discovered Next compiled runtime externals and launch from iso
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('recovers an absolute package entry path reported from the isolated React exports lookup', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sgpc-runtime-react-'));
+  try {
+    const write = (relative, contents) => {
+      const filename = path.join(root, relative);
+      fs.mkdirSync(path.dirname(filename), { recursive: true });
+      fs.writeFileSync(filename, contents);
+      return filename;
+    };
+    write('node_modules/next/package.json', '{"name":"next","version":"15.5.29"}');
+    for (const name of ['source-map', 'stacktrace-parser', 'babel-code-frame']) {
+      write('node_modules/next/dist/compiled/' + name + '/package.json', '{"main":"index.js"}');
+      write('node_modules/next/dist/compiled/' + name + '/index.js', 'module.exports = {};');
+    }
+    const runtime = write('node_modules/next/dist/compiled/next-server/server.runtime.prod.js',
+      'require("react/jsx-runtime"); require("react"); require("runtime-main/subpath"); require("runtime-main"); setInterval(() => {}, 1000);');
+    write('node_modules/runtime-main/package.json','{"name":"runtime-main","main":"index.js"}');
+    write('node_modules/runtime-main/subpath.js','module.exports = {};');
+    const packageEntry = write('node_modules/runtime-main/index.js','module.exports = {};');
+    write('node_modules/react/package.json', JSON.stringify({
+      name:'react', version:'19.2.3', main:'index.js',
+      exports:{'.':{default:'./index.js'},'./jsx-runtime':'./jsx-runtime.js'},
+    }));
+    write('node_modules/react/jsx-runtime.js','require("./cjs/react-jsx-runtime.production.js");');
+    write('node_modules/react/cjs/react-jsx-runtime.production.js','module.exports = {};');
+    const reactIndex = write('node_modules/react/index.js','require("./cjs/react.production.js");');
+    const reactCjs = write('node_modules/react/cjs/react.production.js','module.exports = {};');
+    const traces = ['.next/next-server.js.nft.json', '.next/next-minimal-server.js.nft.json',
+      '.next/server/app/api/runtime-check/route.js.nft.json', '.next/server/app/api/ai-connect/route.js.nft.json'];
+    for (const trace of traces) write(trace, JSON.stringify({version:1,files:[]}));
+    const result = ensureNextRuntimeTrace(root);
+    assert.equal(result.traces,4);
+    assert.equal(result.recovered,6);
+    for (const trace of traces) {
+      const filename = path.join(root, trace);
+      const files = JSON.parse(fs.readFileSync(filename)).files.map(f => path.resolve(path.dirname(filename), f));
+      for (const expected of [reactIndex, reactCjs, packageEntry, path.join(root,'node_modules/react/package.json')]) assert.ok(files.includes(expected));
+      assert.ok(files.every(file => !file.includes('sgpc-next-runtime-')));
+    }
+    assert.equal(ensureNextRuntimeTrace(root).amended,0);
+    // An early successful exit is not proof that all runtime imports finished.
+    fs.writeFileSync(runtime,'process.exit(0);');
+    assert.throws(() => ensureNextRuntimeTrace(root), /exited before completing all runtime imports/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
