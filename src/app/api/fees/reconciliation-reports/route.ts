@@ -112,9 +112,13 @@ export async function GET(request: Request) {
       : requestedBranchRaw
     : ownBranchId;
 
+  const now = new Date();
+  const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const defaultSession = `${fyStartYear}-${fyStartYear + 1}`;
+
   const filters: ReconciliationFilters = {
     branchId: effectiveBranchId,
-    session: clean(searchParams.get('session'), 30) || '2026-2027',
+    session: clean(searchParams.get('session'), 30) || defaultSession,
     periodMode: (clean(searchParams.get('periodMode'), 20) || 'monthly') as any,
     month: clean(searchParams.get('month'), 30) || 'ALL',
     quarter: (clean(searchParams.get('quarter'), 10) || 'ALL') as any,
@@ -143,16 +147,39 @@ export async function GET(request: Request) {
   const pageSize = Math.min(500, Math.max(10, Number(searchParams.get('pageSize') || 100)));
 
   try {
-    const scopeQuery = <T>(collectionName: string, limitCount = 5000): Promise<T[]> => {
-      let q: FirebaseFirestore.Query = db.collection(collectionName);
-      if (effectiveBranchId !== 'ALL') {
-        q = q.where('branchId', '==', effectiveBranchId);
+    const missingSources: string[] = [];
+    const truncatedSources: string[] = [];
+
+    const scopeQuery = async <T>(collectionName: string, maxDocs = 50000): Promise<T[]> => {
+      try {
+        const results: T[] = [];
+        const batchSize = 2500;
+        let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+        while (results.length < maxDocs) {
+          let q: FirebaseFirestore.Query = db.collection(collectionName).orderBy('__name__');
+          if (effectiveBranchId !== 'ALL') {
+            q = q.where('branchId', '==', effectiveBranchId);
+          }
+          if (lastDoc) {
+            q = q.startAfter(lastDoc);
+          }
+          const snap = await q.limit(batchSize).get();
+          if (snap.empty) break;
+          for (const d of snap.docs) {
+            results.push({ id: d.id, ...d.data() } as T);
+          }
+          lastDoc = snap.docs[snap.docs.length - 1];
+          if (snap.docs.length < batchSize) break;
+        }
+        if (results.length >= maxDocs) {
+          truncatedSources.push(collectionName);
+        }
+        return results;
+      } catch (err) {
+        console.warn(`[reconciliation-reports] source ${collectionName} failed:`, err);
+        missingSources.push(collectionName);
+        return [];
       }
-      return q
-        .limit(limitCount)
-        .get()
-        .then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() } as T)))
-        .catch(() => []);
     };
 
     const [
@@ -169,14 +196,17 @@ export async function GET(request: Request) {
         .collection('branches')
         .get()
         .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() } as Branch)))
-        .catch(() => [] as Branch[]),
-      scopeQuery<Student>('students', 8000),
-      scopeQuery<StudentReceipt>('student_receipts', 12000),
-      scopeQuery<ClassFee>('class_fees', 2000),
-      scopeQuery<FeeStructure>('fee_structures', 1000),
-      scopeQuery<OnlineFeePayment>('online_fee_payments', 5000),
-      scopeQuery<FeeBankDepositInput>('cash_bank_deposits', 3000),
-      scopeQuery<ReconciliationJournalInput>('accounting_journal_entries', 5000),
+        .catch(() => {
+          missingSources.push('branches');
+          return [] as Branch[];
+        }),
+      scopeQuery<Student>('students'),
+      scopeQuery<StudentReceipt>('student_receipts'),
+      scopeQuery<ClassFee>('class_fees'),
+      scopeQuery<FeeStructure>('fee_structures'),
+      scopeQuery<OnlineFeePayment>('online_fee_payments'),
+      scopeQuery<FeeBankDepositInput>('cash_bank_deposits'),
+      scopeQuery<ReconciliationJournalInput>('accounting_journal_entries'),
     ]);
 
     let handovers: FeeHandoverInput[] = [];
@@ -185,32 +215,71 @@ export async function GET(request: Request) {
 
     if (effectiveBranchId !== 'ALL') {
       const [custodyHandovers, bDetails, bTxs] = await Promise.all([
-        readBranchCashCustody(db, effectiveBranchId).catch(() => [] as any[]),
+        readBranchCashCustody(db, effectiveBranchId).catch(() => {
+          missingSources.push('cash_custody');
+          return [] as any[];
+        }),
         db
           .collection('users')
           .doc(effectiveBranchId)
           .collection('bank_details')
           .get()
           .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() } as BankDetail)))
-          .catch(() => [] as BankDetail[]),
+          .catch(() => {
+            missingSources.push('bank_details');
+            return [] as BankDetail[];
+          }),
         db
           .collection('users')
           .doc(effectiveBranchId)
           .collection('bankStatementTransactions')
-          .limit(3000)
+          .limit(5000)
           .get()
           .then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() } as ReconciliationBankTxInput)))
-          .catch(() => [] as ReconciliationBankTxInput[]),
+          .catch(() => {
+            missingSources.push('bankStatementTransactions');
+            return [] as ReconciliationBankTxInput[];
+          }),
       ]);
       handovers = custodyHandovers as FeeHandoverInput[];
       bankDetails = bDetails;
       bankTransactions = bTxs;
     } else {
       const [handoversA, handoversB] = await Promise.all([
-        scopeQuery<FeeHandoverInput>('cash_in_hand_handovers', 4000),
-        scopeQuery<FeeHandoverInput>('fee_cash_handovers', 4000),
+        scopeQuery<FeeHandoverInput>('cash_in_hand_handovers'),
+        scopeQuery<FeeHandoverInput>('fee_cash_handovers'),
       ]);
       handovers = [...handoversA, ...handoversB];
+      const allBranchIds = Array.from(
+        new Set<string>([
+          ...branchesSnap.map((b: any) => String(b.id || b.branchId || '')).filter(Boolean),
+          ...studentReceipts.map((r: any) => String(r.branchId || '')).filter(Boolean),
+        ])
+      );
+      const perBranchBankResults = await Promise.all(
+        allBranchIds.map(async (bId) => {
+          const [bDetails, bTxs] = await Promise.all([
+            db
+              .collection('users')
+              .doc(bId)
+              .collection('bank_details')
+              .get()
+              .then((s) => s.docs.map((d) => ({ id: d.id, branchId: bId, ...d.data() } as BankDetail)))
+              .catch(() => [] as BankDetail[]),
+            db
+              .collection('users')
+              .doc(bId)
+              .collection('bankStatementTransactions')
+              .limit(2000)
+              .get()
+              .then((s) => s.docs.map((d) => ({ id: d.id, branchId: bId, ...d.data() } as ReconciliationBankTxInput)))
+              .catch(() => [] as ReconciliationBankTxInput[]),
+          ]);
+          return { bDetails, bTxs };
+        })
+      );
+      bankDetails = perBranchBankResults.flatMap((r) => r.bDetails);
+      bankTransactions = perBranchBankResults.flatMap((r) => r.bTxs);
     }
 
     const activeBranchObj =
@@ -320,6 +389,12 @@ export async function GET(request: Request) {
           totalPages,
         },
         branchSummaries,
+        completeness: {
+          complete: missingSources.length === 0 && truncatedSources.length === 0,
+          certified: missingSources.length === 0 && truncatedSources.length === 0,
+          missingSources,
+          truncatedSources,
+        },
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );

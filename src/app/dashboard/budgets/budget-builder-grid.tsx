@@ -211,6 +211,9 @@ export function BudgetBuilderGrid({
   const [newHeadNotes, setNewHeadNotes] = React.useState('');
 
   const handleOpenAddHeadModal = (category: BudgetCategory = 'expense') => {
+    if (!canManageLocks) {
+      return;
+    }
     setNewHeadCategory(category);
     setNewHeadPunjabi('');
     setNewHeadEnglish('');
@@ -231,18 +234,24 @@ export function BudgetBuilderGrid({
 
   const handleSaveManualHead = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageLocks) {
+      return;
+    }
     if (!newHeadPunjabi.trim() && !newHeadEnglish.trim()) {
       return;
     }
     const cleanId = `head_manual_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const q1Val = Number(newHeadQ1) || 0;
-    const q2Val = Number(newHeadQ2) || 0;
-    const q3Val = Number(newHeadQ3) || 0;
-    const q4Val = Number(newHeadQ4) || 0;
+    const hasExplicitQuarters = newHeadQ1 !== '' || newHeadQ2 !== '' || newHeadQ3 !== '' || newHeadQ4 !== '';
+    const q1Val = newHeadQ1 === '' ? 0 : Number(newHeadQ1);
+    const q2Val = newHeadQ2 === '' ? 0 : Number(newHeadQ2);
+    const q3Val = newHeadQ3 === '' ? 0 : Number(newHeadQ3);
+    const q4Val = newHeadQ4 === '' ? 0 : Number(newHeadQ4);
     const sumQuarters = q1Val + q2Val + q3Val + q4Val;
-    const proposedVal = Number(newHeadProposed) || sumQuarters || 0;
-    const approvedVal = Number(newHeadApproved) || proposedVal;
+    const proposedVal = newHeadProposed === '' ? sumQuarters : Number(newHeadProposed);
+    // Demand must never auto-populate approvedAmount unless Admin explicitly enters it
+    const approvedVal = newHeadApproved === '' ? 0 : Number(newHeadApproved);
 
+    const quarterSplitBase = Math.floor(proposedVal / 4);
     const newRow: BudgetHeadRow = {
       headId: cleanId,
       headCode: newHeadCode.trim() || `MAN-${budget.heads.length + 1}`,
@@ -255,10 +264,10 @@ export function BudgetBuilderGrid({
         [historicalHeaders[1]]: Number(newHeadY2) || 0,
         [historicalHeaders[2]]: Number(newHeadY3) || 0,
       },
-      q1: q1Val || Math.round(proposedVal / 4),
-      q2: q2Val || Math.round(proposedVal / 4),
-      q3: q3Val || Math.round(proposedVal / 4),
-      q4: q4Val || (proposedVal - Math.round(proposedVal / 4) * 3),
+      q1: hasExplicitQuarters ? q1Val : quarterSplitBase,
+      q2: hasExplicitQuarters ? q2Val : quarterSplitBase,
+      q3: hasExplicitQuarters ? q3Val : quarterSplitBase,
+      q4: hasExplicitQuarters ? q4Val : proposedVal - quarterSplitBase * 3,
       openingAmount: 0,
       proposedAmount: proposedVal,
       approvedAmount: approvedVal,
@@ -275,7 +284,7 @@ export function BudgetBuilderGrid({
   };
 
   const handleDeleteHead = (headId: string) => {
-    if (isReadOnly || isHeadLocked(headId)) return;
+    if (!canManageLocks || isReadOnly || isHeadLocked(headId)) return;
     onUpdateBudget({
       ...budget,
       heads: budget.heads.filter(h => h.headId !== headId),

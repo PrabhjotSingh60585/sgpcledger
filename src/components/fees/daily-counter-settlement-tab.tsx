@@ -268,7 +268,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   const depositedCashToday = React.useMemo(() => {
     return cashDeposits
-      .filter(d => d.accountingDate === settlementDate && (d.status === 'TRANSFER_POSTED' || d.status === 'SLIP_UPLOADED'))
+      .filter(d => d.accountingDate === settlementDate && (d.status === 'TRANSFER_POSTED' || d.status === 'BANK_CLEARED'))
       .reduce((sum, d) => sum + Number(d.amount || 0), 0);
   }, [cashDeposits, settlementDate]);
 
@@ -301,6 +301,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
       for (const r of combined) {
         if (!r || !r.id || seenIds.has(r.id)) continue;
+        if (r.branchId && r.branchId !== settlementBranchId) continue;
         seenIds.add(r.id);
         const dueMs = new Date(r.dueDate || r.depositDeadline || '').getTime();
         const remPending = Number(r.pending !== undefined ? r.pending : r.amount || 0);
@@ -513,7 +514,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
     }
   };
 
-  const handleCloseCounterAndPost = () => {
+  const handleCloseCounterAndPost = async () => {
     if (receiptSourceState !== 'ready') {
       toast({ variant: 'destructive', title: 'Receipt data unavailable', description: 'Wait for fee receipt records to load successfully before closing or posting the counter.' });
       return;
@@ -706,19 +707,22 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
       }));
       setCounterClosedState(true);
 
-      // Lock all receipts collected on this settlement date automatically
-      try {
-        dayReceipts.forEach((r) => {
-          if (!r.isLocked) {
+      // Lock all receipts collected on this settlement date (await & verify before marking closed)
+      const unlockedReceipts = dayReceipts.filter((r) => !r.isLocked);
+      if (unlockedReceipts.length > 0) {
+        const lockResults = await Promise.allSettled(
+          unlockedReceipts.map((r) =>
             updateStudentReceipt(r.id, {
               isLocked: true,
               lockedAt: new Date().toISOString(),
               lockedBy: cashierName || currentUserProfile?.displayName || 'Counter Settlement Closure',
-            }).catch(() => { });
-          }
-        });
-      } catch (lockErr) {
-        console.warn('Auto-locking counter receipts notice:', lockErr);
+            })
+          )
+        );
+        const failedLocks = lockResults.filter((res) => res.status === 'rejected');
+        if (failedLocks.length > 0) {
+          throw new Error(`Counter vouchers posted, but ${failedLocks.length} receipt(s) failed to lock. Retry closure to complete lock.`);
+        }
       }
 
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
@@ -742,33 +746,44 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
     }
   };
 
-  const handleReopenCounter = () => {
-    localStorage.removeItem(counterStorageKey);
-    setCounterClosedState(false);
-
-    // Unlock today's receipts when reopening counter on the same day
+  const handleReopenCounter = async () => {
+    if (!settlementBranchId) return;
     try {
-      dayReceipts.forEach((r) => {
-        if (r.isLocked) {
-          updateStudentReceipt(r.id, {
-            isLocked: false,
-            lockedAt: '',
-            lockedBy: '',
-          }).catch(() => { });
+      const lockedReceipts = dayReceipts.filter((r) => r.isLocked);
+      if (lockedReceipts.length > 0) {
+        const unlockResults = await Promise.allSettled(
+          lockedReceipts.map((r) =>
+            updateStudentReceipt(r.id, {
+              isLocked: false,
+              lockedAt: '',
+              lockedBy: '',
+            })
+          )
+        );
+        const failedUnlocks = unlockResults.filter((res) => res.status === 'rejected');
+        if (failedUnlocks.length > 0) {
+          throw new Error(`Could not unlock ${failedUnlocks.length} receipt(s). Counter remains closed until unlock succeeds.`);
         }
+      }
+
+      localStorage.removeItem(counterStorageKey);
+      setCounterClosedState(false);
+
+      window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
+        detail: { date: settlementDate, closed: false, branchId: settlementBranchId, reopenedBy: currentUserProfile?.uid || '' }
+      }));
+
+      toast({
+        title: 'Counter Reopened',
+        description: `Fee counter for ${settlementDate} has been reopened and ${lockedReceipts.length} receipt(s) unlocked.`,
       });
-    } catch (unlockErr) {
-      console.warn('Auto-unlocking counter receipts notice:', unlockErr);
+    } catch (unlockErr: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Counter Reopen Blocked',
+        description: unlockErr?.message || 'Failed to unlock counter receipts.',
+      });
     }
-
-    window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
-      detail: { date: settlementDate, closed: false, branchId: settlementBranchId }
-    }));
-
-    toast({
-      title: 'Counter Reopened',
-      description: `Fee counter for ${settlementDate} has been reopened and today's receipts unlocked for adjustments.`,
-    });
   };
 
   const handleDepositCashInBank = async () => {

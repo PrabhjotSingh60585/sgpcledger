@@ -411,10 +411,10 @@ export async function updateBudgetStatus(
     target.approvedAt = new Date().toISOString();
     if (!target.registeredAt) target.registeredAt = new Date().toISOString();
 
-    // Auto-populate approvedAmount if not set
+    // Populate approvedAmount only when explicitly undefined/null (preserve explicit 0 sanction)
     target.heads.forEach(h => {
-      if (!h.approvedAmount || h.approvedAmount === 0) {
-        h.approvedAmount = h.proposedAmount || (h.q1 + h.q2 + h.q3 + h.q4) || 0;
+      if (h.approvedAmount === undefined || h.approvedAmount === null) {
+        h.approvedAmount = 0;
       }
     });
 
@@ -606,25 +606,30 @@ export function calculateBudgetActualsFromLedger(
     const headCodeLower = head.headCode.toLowerCase();
 
     transactions.forEach(tx => {
-      // Check branch / institution match if provided
-      if (budget.institutionId && tx.branchId && tx.branchId !== budget.institutionId && tx.branchId !== budget.branchId) {
+      // Strict branch match: never allocate missing-branch transactions into a branch head
+      const expectedBranch = budget.branchId || budget.institutionId;
+      if (expectedBranch && (!tx.branchId || (tx.branchId !== budget.branchId && tx.branchId !== budget.institutionId))) {
+        return;
+      }
+      const rawTxDate = tx.date || tx.createdAt;
+      if (!rawTxDate) {
         return;
       }
 
-      // Check category match
-      const txCategory = tx.category || tx.type || '';
+      // Check exact mapped head ID/code first; fallback to exact headCode match only (no substring category duplication)
       const txDesc = (tx.description || tx.head || tx.title || tx.budgetHeadName || '').toLowerCase();
       const txHead = (tx.budgetHeadId || tx.headId || tx.accountHead || '').toLowerCase();
 
       const matchesHead =
-        txHead.includes(headCodeLower) ||
-        txDesc.includes(headNameLower) ||
-        txDesc.includes(englishNameLower) ||
-        (head.subCategory && txCategory.toLowerCase().includes(head.subCategory.toLowerCase()));
+        txHead === head.headId.toLowerCase() ||
+        txHead === headCodeLower ||
+        txDesc.includes(headCodeLower) ||
+        txDesc === englishNameLower ||
+        txDesc === headNameLower;
 
       if (matchesHead) {
         const txAmount = Number(tx.amount || tx.debit || tx.credit || 0);
-        const q = getQuarterFromDate(tx.date || tx.createdAt || new Date());
+        const q = getQuarterFromDate(rawTxDate);
         if (q === 1) actualQ1 += txAmount;
         else if (q === 2) actualQ2 += txAmount;
         else if (q === 3) actualQ3 += txAmount;
@@ -635,10 +640,10 @@ export function calculateBudgetActualsFromLedger(
     return {
       ...head,
       actualOpening: head.openingAmount || 0,
-      actualQ1: actualQ1 || head.actualQ1 || 0,
-      actualQ2: actualQ2 || head.actualQ2 || 0,
-      actualQ3: actualQ3 || head.actualQ3 || 0,
-      actualQ4: actualQ4 || head.actualQ4 || 0
+      actualQ1,
+      actualQ2,
+      actualQ3,
+      actualQ4
     };
   });
 

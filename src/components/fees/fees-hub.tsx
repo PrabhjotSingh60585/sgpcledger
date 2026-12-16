@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { AdminFeeAuditTabs, type AdminFeeAuditSavedView } from '@/components/fees/admin-fee-audit-tabs';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { useFirestore } from '@/firebase/provider';
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
@@ -177,6 +178,7 @@ export function FeesHub() {
     const [feeClassFilter, setFeeClassFilter] = React.useState('all');
     const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
     const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
+    const [adminSavedView, setAdminSavedView] = React.useState<AdminFeeAuditSavedView>('all');
     const [settlementSubTab, setSettlementSubTab] = React.useState<'daily_settlement' | 'cash_in_hand'>('daily_settlement');
     const openCashInHand = React.useCallback(() => {
         setActiveTab('settlement');
@@ -372,7 +374,7 @@ export function FeesHub() {
             .slice(0, 6);
 
         return {
-            totalStudents: students?.length || 0,
+            totalStudents: (students || []).filter((s) => !['inactive', 'withdrawn', 'left', 'tc'].includes(String((s as any).status || 'active').toLowerCase())).length,
             regularStudents,
             newStudents,
             transportStudents,
@@ -388,6 +390,27 @@ export function FeesHub() {
             activeStructures: feeStructures?.length || 0
         };
     }, [students, receipts, feeStructures, classFees]);
+
+    const adminAuditMetrics = React.useMemo(() => {
+        if (!isAdmin) return { demand: 0, outstanding: 0, concessions: 0, inactiveWithDues: 0 };
+        const now = new Date();
+        const elapsed = now.getMonth() >= 3 ? now.getMonth() - 2 : now.getMonth() + 10;
+        let demand = 0;
+        let outstanding = 0;
+        let concessions = 0;
+        let inactiveWithDues = 0;
+        for (const s of students || []) {
+            const p = resolveStudentFeePosition({ student: s, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: elapsed });
+            demand += p.demand;
+            outstanding += p.outstanding;
+            concessions += p.concession || 0;
+            const st = String((s as any).status || 'active').toLowerCase();
+            if (['inactive', 'withdrawn', 'left', 'tc'].includes(st) && p.outstanding > 0) {
+                inactiveWithDues += 1;
+            }
+        }
+        return { demand, outstanding, concessions, inactiveWithDues };
+    }, [isAdmin, students, receipts, classFees, feeStructures, feeDiscounts]);
 
     const filteredStudents = React.useMemo(() => {
         let list = [...(students || [])];
@@ -558,6 +581,25 @@ export function FeesHub() {
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-16">
+            {isAdmin && (
+                <AdminFeeAuditTabs
+                    activeTab={activeTab}
+                    onSelectTab={setActiveTab}
+                    activeStudentCount={stats.totalStudents}
+                    inactiveOutstandingCount={adminAuditMetrics.inactiveWithDues}
+                    netAccruedDemand={adminAuditMetrics.demand}
+                    realizedCollection={stats.totalCollected}
+                    totalOutstanding={adminAuditMetrics.outstanding}
+                    approvedConcessions={adminAuditMetrics.concessions}
+                    pendingUtrCount={pendingOnlineCount}
+                    unclosedCountersCount={isCounterClosedToday ? 0 : 1}
+                    selectedBranchLabel={selectedUserIdForAdmin || branchId || 'All Authorized Branches'}
+                    selectedSession={(() => { const n = new Date(); const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1; return `${y}-${y + 1}`; })()}
+                    isCompleteCoverage={!paymentSyncError}
+                    savedView={adminSavedView}
+                    onSavedViewChange={setAdminSavedView}
+                />
+            )}
             {/* Top Navigation Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-50">

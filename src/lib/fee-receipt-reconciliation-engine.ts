@@ -16,7 +16,7 @@ import type {
   BankDetail,
   Branch,
 } from '@/lib/types';
-import { isCountableReceipt } from '@/lib/fee-calculation';
+import { isCountableReceipt, isRealizedFeeReceipt } from '@/lib/fee-calculation';
 import { normalizeReceiptDateKey } from '@/lib/fee-counter-receipt-summary';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
@@ -359,12 +359,13 @@ export function normalizeFeeReceipts(
 
     const statusLower = String(r.status || 'Paid').trim().toLowerCase();
     const onlineLower = String(r.onlinePaymentStatus || '').trim().toLowerCase();
+    const isRealized = isRealizedFeeReceipt(r);
     const isCancelledOrReversed =
       !isCountableReceipt(r) ||
       statusLower.includes('cancel') ||
       statusLower.includes('reverse') ||
       statusLower.includes('refund');
-    const isPendingVerification = !isCancelledOrReversed && onlineLower === 'pending_verification';
+    const isPendingVerification = !isCancelledOrReversed && (!isRealized || onlineLower === 'pending_verification');
 
     const modeRaw = String(r.mode || r.paymentMode || '').trim();
     const explicitCash = Number((r as any).cashAmount);
@@ -376,31 +377,40 @@ export function normalizeFeeReceipts(
     let onlineAmount = 0;
     let isSplit = false;
 
-    if (Number.isFinite(explicitCash) && explicitCash >= 0 && Number.isFinite(explicitOnline) && explicitOnline >= 0 && (explicitCash > 0 || explicitOnline > 0)) {
+    if (!isRealized) {
+      // Unrealized (pending, failed, void, uncleared cheque, unverified online) receipts never inflate cash/online totals
+      cashAmount = 0;
+      onlineAmount = 0;
+    } else if (Number.isFinite(explicitCash) && explicitCash >= 0 && Number.isFinite(explicitOnline) && explicitOnline >= 0 && (explicitCash > 0 || explicitOnline > 0)) {
       cashAmount = explicitCash;
       onlineAmount = explicitOnline;
       isSplit = cashAmount > 0 && onlineAmount > 0;
     } else if (/split/i.test(modeRaw)) {
       isSplit = true;
-      cashAmount = Number((r as any).splitCashAmount || totalAmt / 2) || 0;
-      onlineAmount = Math.max(0, totalAmt - cashAmount);
+      const explicitSplitCash = Number((r as any).splitCashAmount);
+      if (Number.isFinite(explicitSplitCash) && explicitSplitCash >= 0 && explicitSplitCash <= totalAmt) {
+        cashAmount = explicitSplitCash;
+        onlineAmount = Math.max(0, totalAmt - cashAmount);
+      } else {
+        // Never fabricate 50/50 split without source evidence
+        cashAmount = 0;
+        onlineAmount = 0;
+      }
     } else if (isCashLikeMode(modeRaw) && !isOnlineLikeMode(modeRaw)) {
       cashAmount = totalAmt;
     } else if (isOnlineLikeMode(modeRaw)) {
       onlineAmount = totalAmt;
     } else if (totalAmt > 0) {
-      // Unlabeled counter receipts default to Cash only when online ref/utr is absent
+      // Only classify online when explicit verified online reference exists; never guess cash for unlabeled modes
       if (r.utrNumber || r.transactionId || r.source === 'online_upi' || r.source === 'parent_portal') {
         onlineAmount = totalAmt;
-      } else {
-        cashAmount = totalAmt;
       }
     }
 
     const headSplits: Record<string, { cash: number; online: number; total: number }> = {};
     const items = Array.isArray(r.items) ? r.items : [];
     const itemsSum = items.reduce((s, it) => s + Math.max(0, Number(it.paidAmount ?? (it as any).amount ?? 0) || 0), 0);
-    const effectiveTotal = Math.max(totalAmt, cashAmount + onlineAmount);
+    const effectiveTotal = isRealized ? totalAmt : 0;
     const cashRatio = effectiveTotal > 0 ? cashAmount / effectiveTotal : 0;
 
     if (items.length > 0 && itemsSum > 0) {
@@ -421,8 +431,8 @@ export function normalizeFeeReceipts(
         headSplits[headName] = existing;
       });
     } else if (effectiveTotal > 0) {
-      const fallbackHead = canonicalFeeHeadName((r as any).feeType || 'Tuition Fee');
-      headSplits[fallbackHead] = {
+      const explicitHead = (r as any).feeType ? canonicalFeeHeadName((r as any).feeType) : 'Unclassified Fee Head';
+      headSplits[explicitHead] = {
         cash: cashAmount,
         online: onlineAmount,
         total: effectiveTotal,

@@ -132,6 +132,14 @@ export function OfficialBudgetProformaPreparation({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleAddCustomHead = () => {
+    if (!isReadOnly) {
+      toast({
+        variant: 'destructive',
+        title: 'Central Head Allocation Required',
+        description: 'Branches cannot add unallocated budget heads directly. Submit a Missing Head Request to Admin.',
+      });
+      return;
+    }
     if (!newHeadEnglish.trim()) {
       toast({ variant: 'destructive', title: 'Head Name Required', description: 'Please provide a Budget Head title.' });
       return;
@@ -153,7 +161,7 @@ export function OfficialBudgetProformaPreparation({
       q3: 0,
       q4: 0,
       proposedAmount: Number(newHeadProposed) || 0,
-      approvedAmount: Number(newHeadPrevActual) || 0,
+      approvedAmount: 0,
       demandNextYear: 0,
       actualOpening: Number(newHeadPrevActual) || 0,
       notes: newHeadNotes.trim(),
@@ -176,9 +184,12 @@ export function OfficialBudgetProformaPreparation({
   };
 
   const handleDeleteHead = (headId: string) => {
-    if (isReadOnly) return;
-    setHeads(prev => prev.filter(h => h.headId !== headId));
-    toast({ title: 'Head Removed', description: 'The custom budget head was removed from Schedule A.' });
+    toast({
+      variant: 'destructive',
+      title: 'Allocation Protected',
+      description: 'Allocated budget heads cannot be deleted by a branch. Set demand to ₹0 with justification or request Admin deallocation.',
+    });
+    void headId;
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

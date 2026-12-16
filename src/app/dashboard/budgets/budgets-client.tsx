@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { AdminBudgetControlPanel } from '@/components/budgets/admin-budget-control-panel';
 import { firestore } from '@/firebase/firebase';
 import {
   loadBudgetPeriodLocks,
@@ -253,10 +254,11 @@ export function BudgetsClient() {
   const [editRemarks, setEditRemarks] = React.useState<string>('');
   const [isSavingDetails, setIsSavingDetails] = React.useState<boolean>(false);
 
-  // Load budgets & registries on mount
+  // Load budgets & registries on mount (branch-scoped unless Central Oversight role)
   React.useEffect(() => {
     setIsLoading(true);
-    fetchAllBudgets()
+    const branchScope = isCentralRole ? undefined : (currentBranchId || currentUserProfile?.branchId || currentUser?.uid || undefined);
+    fetchAllBudgets(branchScope)
       .then(list => {
         if (list && list.length > 0) {
           setBudgets(list);
@@ -1111,7 +1113,22 @@ export function BudgetsClient() {
         </TabsList>
 
         {/* TAB 1: OVERVIEW */}
-        <TabsContent value="overview" className="m-0">
+        <TabsContent value="overview" className="m-0 space-y-6">
+          {isCentralRole && (
+            <AdminBudgetControlPanel
+              allBudgets={budgets}
+              branches={Array.from(
+                new Map(
+                  budgets
+                    .filter((b) => Boolean(b.branchId || b.institutionId))
+                    .map((b) => [String(b.branchId || b.institutionId), String(b.institutionName || b.branchId || b.institutionId)])
+                ).entries()
+              ).map(([branchId, branchName]) => ({ branchId, branchName }))}
+              financialYear={activeBudget?.financialYear || (() => { const n = new Date(); const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1; return `${y}-${String((y + 1) % 100).padStart(2, '0')}`; })()}
+              onNavigateTab={setActiveTab}
+              currentUserId={currentUser?.uid || ''}
+            />
+          )}
           <BudgetOverviewDashboard
             activeBudget={activeBudget}
             allBudgets={budgets}

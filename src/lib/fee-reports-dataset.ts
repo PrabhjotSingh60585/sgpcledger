@@ -629,13 +629,15 @@ export function generateLiveDatabaseReport(
         .map(student => {
           const summary = getSummary(student);
           const gross = summary.grossDues > 0 ? summary.grossDues : legacyGross(student);
-          const concession = summary.approvedDiscount > 0 ? summary.approvedDiscount : legacyDiscount(student);
+          const concession = (summary.approvedDiscount !== undefined && summary.approvedDiscount !== null)
+            ? summary.approvedDiscount
+            : legacyDiscount(student);
           return { student, summary, gross, concession };
         })
         .filter(({ concession }) => concession > 0);
       rows = discounted.map(({ student, summary, gross, concession }, index) => {
         const netPayable = Math.max(0, gross - concession + summary.effectiveFine);
-        totalDemand += gross; totalCollected += concession; totalOutstanding += netPayable;
+        totalDemand += gross; totalOutstanding += netPayable;
         const type = summary.tuitionDiscount >= summary.transportDiscount
           ? (student.discountType || 'Fixed')
           : (student.transportDiscountType || 'Fixed');
@@ -825,9 +827,21 @@ export function generateLiveDatabaseReport(
           classTotalPending += balance;
 
           if (balance > 0) {
-            const monthlyShare = Math.round(balance / 12);
-            for (let m = 0; m < 12; m++) {
-              monthlyPending[m] += monthlyShare;
+            const monthWise = (summary as any).monthlyBalances as number[] | undefined;
+            if (Array.isArray(monthWise) && monthWise.length === 12) {
+              for (let m = 0; m < 12; m++) {
+                monthlyPending[m] += Math.max(0, Number(monthWise[m] || 0));
+              }
+            } else {
+              // Deterministic paise-safe remainder allocation across 12 months so sum equals exact balance
+              const totalPaise = Math.round(balance * 100);
+              const basePaise = Math.floor(totalPaise / 12);
+              let remainderPaise = totalPaise - basePaise * 12;
+              for (let m = 0; m < 12; m++) {
+                const extra = remainderPaise > 0 ? 1 : 0;
+                if (remainderPaise > 0) remainderPaise -= 1;
+                monthlyPending[m] += (basePaise + extra) / 100;
+              }
             }
           }
         });

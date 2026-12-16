@@ -63,7 +63,10 @@ export function BudgetOverviewDashboard({
   const institutionalComparison = React.useMemo(() => {
     const byInst = new Map<string, BudgetDocument>();
     allBudgets.forEach((b) => {
-      const key = b.institutionName || b.budgetHead || b.budgetId;
+      if (b.status === 'VOIDED') return;
+      const canonicalBranch = String(b.branchId || b.institutionId || b.budgetId || '').trim();
+      if (!canonicalBranch) return;
+      const key = `${canonicalBranch}__${b.financialYear || 'unknown'}`;
       const prev = byInst.get(key);
       if (!prev || (b.version || 0) >= (prev.version || 0)) {
         byInst.set(key, b);
@@ -72,15 +75,15 @@ export function BudgetOverviewDashboard({
     return Array.from(byInst.values()).map((b) => {
       const sanctioned = b.heads
         .filter((h) => h.category === 'expense')
-        .reduce((s, h) => s + (Number(h.approvedAmount || h.proposedAmount) || 0), 0);
+        .reduce((s, h) => s + (Number(h.approvedAmount) || 0), 0);
       const actual = b.heads
         .filter((h) => h.category === 'expense')
-        .reduce((s, h) => s + ((Number(h.actualQ1 ?? h.q1) || 0) + (Number(h.actualQ2 ?? h.q2) || 0) + (Number(h.actualQ3 ?? h.q3) || 0) + (Number(h.actualQ4 ?? h.q4) || 0)), 0);
+        .reduce((s, h) => s + ((Number(h.actualQ1 ?? 0) || 0) + (Number(h.actualQ2 ?? 0) || 0) + (Number(h.actualQ3 ?? 0) || 0) + (Number(h.actualQ4 ?? 0) || 0)), 0);
       const available = sanctioned - actual;
       const pct = sanctioned > 0 ? Math.round((actual / sanctioned) * 100) : 0;
       const salaryExp = b.heads
         .filter((h) => h.category === 'expense' && /salary|salaries|ਤਨਖ਼ਾਹ/i.test(`${h.englishName} ${h.punjabiName}`))
-        .reduce((s, h) => s + (Number(h.approvedAmount || h.proposedAmount) || 0), 0);
+        .reduce((s, h) => s + (Number(h.approvedAmount) || 0), 0);
       const salaryRatio = sanctioned > 0 ? Math.round((salaryExp / sanctioned) * 100) : 0;
       return {
         budgetId: b.budgetId,
