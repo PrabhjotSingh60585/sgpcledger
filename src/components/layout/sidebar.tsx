@@ -871,7 +871,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ' : 'Examination Centre',
           icon: ClipboardCheck,
           color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['branch', 'staff', 'principal', 'admin', 'auditor', 'executive', 'assistant_director', 'head_office', 'student'],
+          roles: ['branch', 'staff', 'principal', 'executive', 'assistant_director', 'head_office', 'student'],
           featureId: 'examinations',
           subItems: [
             { href: '/dashboard/examinations?tab=overview', label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Examination Dashboard', icon: LayoutDashboard },

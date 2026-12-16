@@ -4,6 +4,7 @@ import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { TimetableHub } from "@/components/academics/timetable-hub";
 import { DigitalDiaryHub } from "@/components/academics/digital-diary-hub";
+import { AcademicPortalGuard } from "@/components/academics/academic-portal-guard";
 import { Loader2, CalendarDays, BookOpen } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -13,6 +14,7 @@ function TimetablePageContent() {
   const isDiary = tab === "diary";
 
   return (
+    <AcademicPortalGuard>
     <div className="mx-auto w-full max-w-[1800px] space-y-5 p-4 pb-10 md:p-8">
       <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl md:p-8">
         <div className="flex items-center gap-3 text-indigo-200">
@@ -31,6 +33,7 @@ function TimetablePageContent() {
         <TabsContent value="diary" className="mt-0"><DigitalDiaryHub /></TabsContent>
       </Tabs>
     </div>
+    </AcademicPortalGuard>
   );
 }
 

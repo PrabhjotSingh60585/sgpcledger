@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { AcademicCommandCentre } from '@/components/academics/academic-command-centre';
+import { AcademicPortalGuard } from '@/components/academics/academic-portal-guard';
 import { Loader2 } from 'lucide-react';
 
 export const metadata = {
@@ -16,7 +17,9 @@ export default function AcademicManagementPage() {
         </div>
       }
     >
-      <AcademicCommandCentre />
+      <AcademicPortalGuard>
+        <AcademicCommandCentre />
+      </AcademicPortalGuard>
     </Suspense>
   );
 }

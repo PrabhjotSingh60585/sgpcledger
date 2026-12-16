@@ -403,7 +403,7 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         punjabiSubtext="ਸਕੂਲ ਰਜਿਸਟਰ" 
         icon={BookOpen} 
         color="bg-sky-600 text-white" 
-        footerLabel="Academics"
+        footerLabel="Student Strength"
         footerValue="REGISTERED"
       />
 

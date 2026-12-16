@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { AcademicPlannerHub } from "@/components/academics/academic-planner-hub";
 import { ELearningChapterHub } from "@/components/academics/e-learning-hub";
 import { LiveZoomClassroomHub } from "@/components/academics/live-zoom-classroom-hub";
+import { AcademicPortalGuard } from "@/components/academics/academic-portal-guard";
 import { Loader2, BookOpen, Sparkles, Video } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -17,6 +18,7 @@ function AcademicLearningPageContent() {
   const defaultTab = isZoom ? "zoom" : isLearning ? "learning" : "planner";
 
   return (
+    <AcademicPortalGuard>
     <div className="mx-auto w-full max-w-[1800px] space-y-5 p-4 pb-10 md:p-8">
       <div className="rounded-3xl bg-gradient-to-r from-white via-indigo-50 to-slate-100 p-6 text-slate-900 shadow-xl md:p-8">
         <div className="flex items-center gap-3 text-indigo-700">
@@ -37,6 +39,7 @@ function AcademicLearningPageContent() {
         <TabsContent value="zoom" className="mt-0"><LiveZoomClassroomHub /></TabsContent>
       </Tabs>
     </div>
+    </AcademicPortalGuard>
   );
 }
 

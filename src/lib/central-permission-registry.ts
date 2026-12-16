@@ -185,7 +185,7 @@ export const CENTRAL_SLIDE_REGISTRY: SlideDefinition[] = [
     category: 'ACADEMICS',
     description: 'Class timetables, teacher substitution, digital diary, homework, and certificates',
     primaryRoute: '/dashboard/timetable',
-    defaultRoles: ['admin', 'branch', 'staff'],
+    defaultRoles: ['branch', 'staff'],
     features: [
       { id: 'timetable', label: 'Master Class Timetables', description: 'Class period allocations and weekly schedules', route: '/dashboard/timetable', supportsSubmit: false, supportsPrint: true },
       { id: 'substitution', label: "Teacher's Substitution", description: 'Proxy teacher assignments for absent staff', route: '/dashboard/timetable?tab=substitution', supportsSubmit: true, supportsPrint: true },
@@ -201,7 +201,7 @@ export const CENTRAL_SLIDE_REGISTRY: SlideDefinition[] = [
     category: 'ACADEMICS',
     description: 'Examination planning, schedules, student registration, marks entry, result verification, report cards, performance analytics, invigilation and archives',
     primaryRoute: '/dashboard/examinations',
-    defaultRoles: ['admin', 'branch', 'staff'],
+    defaultRoles: ['branch', 'staff'],
     features: [
       { id: 'exam_dashboard', label: 'Examination Dashboard', description: 'Live examination pipeline and academic status', route: '/dashboard/examinations?tab=overview', supportsPrint: true },
       { id: 'exam_planning', label: 'Examination Planning & Configuration', description: 'Create examinations, assessment rules, marks and dates', route: '/dashboard/examinations?tab=planning', supportsSubmit: true, supportsPrint: true, supportsApprove: true },

@@ -77,6 +77,15 @@ export async function GET(request: Request) {
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
+    if (
+      (authContext.canonicalRole === 'auditor' || authContext.profile.role === 'admin') &&
+      authContext.profile.assignedDuties?.canManageTimetable !== true
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Academic management mutations are separated from the Admin/Auditor portal.' },
+        { status: 403 }
+      );
+    }
 
     const { searchParams } = new URL(request.url);
     const moduleName = searchParams.get('module'); // 'timetable' | 'diary' | 'id_cards' | 'bus_pass' | 'certificates'
@@ -136,6 +145,15 @@ export async function POST(request: Request) {
     const authContext = await getAcademicRecordsContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
+    }
+    if (
+      (authContext.canonicalRole === 'auditor' || authContext.profile.role === 'admin') &&
+      authContext.profile.assignedDuties?.canManageTimetable !== true
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Academic management mutations are separated from the Admin/Auditor portal.' },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

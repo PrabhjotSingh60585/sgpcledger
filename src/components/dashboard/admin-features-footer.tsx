@@ -6,7 +6,6 @@ import { useData } from '@/context/data-context';
 import {
   ShieldCheck,
   Users,
-  GraduationCap,
   Wallet,
   BarChart3,
   Settings,
@@ -29,11 +28,6 @@ const adminFeatures = [
     title: 'Finance & Accounts',
     description: 'Chart of accounts, day book, journal vouchers, budgets and bank reconciliation.',
     icon: Wallet,
-  },
-  {
-    title: 'Academics',
-    description: 'Student admissions, classes, fees, examinations, timetables and academic planner.',
-    icon: GraduationCap,
   },
   {
     title: 'Reports & Audit',
@@ -64,7 +58,7 @@ export function AdminFeaturesFooter() {
           <CardTitle className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">Admin Features — Portal Overview</CardTitle>
         </div>
         <p className="text-[10px] md:text-sm text-muted-foreground mt-1 md:mt-2">
-          Available to administrators. Use the header shortcuts (Help F1, New Ctrl+N, Edit Alt+E) and the module quick keys to navigate HR, Finance, Academics and other slides.
+          Available to administrators. Use the header shortcuts (Help F1, New Ctrl+N, Edit Alt+E) and the module quick keys to navigate HR, Finance, Audit and other governance slides.
         </p>
       </CardHeader>
       <CardContent className="p-5 md:p-8">
