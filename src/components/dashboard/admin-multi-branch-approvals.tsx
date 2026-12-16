@@ -46,7 +46,7 @@ import { isBranchAccountUser } from '@/lib/admin-branches-workflows';
 import { ApprovalRequest, WorkflowDefinition, UserProfile, Branch } from '@/lib/types';
 import Link from 'next/link';
 
-type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Inventory' | 'Transport' | 'Grant';
 
 export function AdminMultiBranchApprovalsHub() {
   const {
@@ -237,7 +237,15 @@ export function AdminMultiBranchApprovalsHub() {
   // Generic filter for request lists
   const filterRequestList = React.useCallback((items: ApprovalRequest[]) => {
     return items.filter(req => {
-      const matchMod = selectedModule === 'All' || req.module === selectedModule;
+      const reqMod = String(req.module || '');
+      const reqMeta = req as unknown as Record<string, unknown>;
+      const reqText = `${reqMod} ${String(reqMeta.title || reqMeta.summary || reqMeta.purpose || '')} ${String(reqMeta.description || '')}`.toLowerCase();
+      const matchMod =
+        selectedModule === 'All' ||
+        reqMod === selectedModule ||
+        (selectedModule === 'Inventory' && (reqText.includes('inventory') || reqText.includes('stock') || reqText.includes('asset') || reqText.includes('disposal'))) ||
+        (selectedModule === 'Transport' && (reqText.includes('transport') || reqText.includes('fleet') || reqText.includes('vehicle'))) ||
+        (selectedModule === 'Grant' && (reqText.includes('grant') || reqText.includes('sanction') || reqText.includes('utilization certificate')));
       const selectedBranchKeys = resolveBranchKeys(branchFilter, { allUsers: branchAccounts, branches });
       const matchBranch = branchFilter === 'all' || matchesBranchKeys(req, selectedBranchKeys);
       const q = searchQuery.toLowerCase();
@@ -547,7 +555,7 @@ export function AdminMultiBranchApprovalsHub() {
           const filterToolbar = (
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border shadow-sm">
               <div className="flex items-center gap-1.5 flex-wrap">
-                {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave'] as ModuleFilter[]).map((mod) => {
+                {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave', 'Inventory', 'Transport', 'Grant'] as ModuleFilter[]).map((mod) => {
                   const count = mod === 'All' ? allRequests.length : (allRequests.filter(r => r.module === mod).length);
                   const isSelected = selectedModule === mod;
                   return (

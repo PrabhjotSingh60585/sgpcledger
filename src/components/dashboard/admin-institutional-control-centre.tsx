@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
+import { AdminItgControlCentres } from '@/components/dashboard/admin-itg-control-centres';
 import { AdminPortal4Navigation, type AdminPortalGroupKey } from '@/components/dashboard/admin-portal-4-navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AuditorControlCentreView } from '@/components/dashboard/auditor-control-centre-view';
 import {
-  Activity, ArrowUpRight, Building2, ChartNoAxesCombined, ClipboardCheck,
+  Activity, ArrowUpRight, Award, Building2, Bus, ChartNoAxesCombined, ClipboardCheck,
   FileBarChart, GraduationCap, Landmark, LockKeyhole, MessageSquare,
   Package, ShieldCheck, Users, Wallet, Banknote, CalendarDays, BookOpen, AlertTriangle,
 } from 'lucide-react';
@@ -114,6 +115,7 @@ export function AdminInstitutionalControlCentre() {
   const pending = requests.filter((r: any) => String(r.status || '').toLowerCase() === 'pending');
   const activeBranchCount = branches.filter((b: any) => b.status !== 'inactive' && b.isActive !== false).length;
   const [activeTab, setActiveTab] = React.useState<AdminTab>('overview');
+  const [itgDomain, setItgDomain] = React.useState<'inventory' | 'transport' | 'grant'>('inventory');
   React.useEffect(() => {
     const requested = searchParams.get('tab');
     const tab = requested === 'data-access' ? 'records' : requested;
@@ -140,6 +142,9 @@ export function AdminInstitutionalControlCentre() {
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="secondary" className="rounded-xl"><Link href="/dashboard?tab=approvals"><ClipboardCheck className="mr-2 h-4 w-4" />Open approval queue</Link></Button>
             <Button asChild variant="outline" className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Link href="/dashboard?tab=data-access"><Activity className="mr-2 h-4 w-4" />Inspect branch records</Link></Button>
+            <Button type="button" variant="outline" onClick={() => { setItgDomain('inventory'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Package className="mr-2 h-4 w-4" />Inventory Control</Button>
+            <Button type="button" variant="outline" onClick={() => { setItgDomain('transport'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Bus className="mr-2 h-4 w-4" />Transport Control</Button>
+            <Button type="button" variant="outline" onClick={() => { setItgDomain('grant'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Award className="mr-2 h-4 w-4" />Grant Control</Button>
           </div>
         </div>
         <div className="relative mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -154,6 +159,7 @@ export function AdminInstitutionalControlCentre() {
         activeGroup={
           activeTab === 'approvals' ? 'approvals'
           : activeTab === 'finance' ? 'finance'
+          : activeTab === 'operations' ? 'assets_transport'
           : activeTab === 'institution' ? 'institutions'
           : activeTab === 'people' ? 'establishment'
           : activeTab === 'governance' || activeTab === 'auditor' ? 'audit'
@@ -164,6 +170,7 @@ export function AdminInstitutionalControlCentre() {
             command: 'overview',
             institutions: 'institution',
             finance: 'finance',
+            assets_transport: 'operations',
             approvals: 'approvals',
             establishment: 'people',
             audit: 'auditor',
@@ -207,7 +214,16 @@ export function AdminInstitutionalControlCentre() {
           <ModuleGrid items={groups.flatMap(g => g.items).slice(0, 8)} />
         </TabsContent>
 
-        {groups.map(group => <TabsContent key={group.id} value={group.id} className="mt-0 space-y-4"><div><h2 className="text-xl font-black">{group.title}</h2><p className="text-sm text-muted-foreground">{group.description}</p></div><ModuleGrid items={group.items} /></TabsContent>)}
+        {groups.map(group => (
+          <TabsContent key={group.id} value={group.id} className="mt-0 space-y-4">
+            <div>
+              <h2 className="text-xl font-black">{group.title}</h2>
+              <p className="text-sm text-muted-foreground">{group.description}</p>
+            </div>
+            {group.id === 'operations' && <AdminItgControlCentres initialDomain={itgDomain} />}
+            <ModuleGrid items={group.items} />
+          </TabsContent>
+        ))}
         <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>
         <TabsContent value="auditor" className="mt-0"><AuditorControlCentreView /></TabsContent>
         <TabsContent value="records" className="mt-0"><AdminInstitutionalReadDesk /></TabsContent>

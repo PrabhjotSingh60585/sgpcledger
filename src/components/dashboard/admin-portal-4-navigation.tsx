@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Landmark,
   LayoutGrid,
+  Package,
   ShieldAlert,
   ShieldCheck,
   Users,
@@ -21,6 +22,7 @@ export type AdminPortalGroupKey =
   | 'command'
   | 'institutions'
   | 'finance'
+  | 'assets_transport'
   | 'approvals'
   | 'establishment'
   | 'audit'
@@ -45,11 +47,12 @@ const ADMIN_EIGHT_GROUPS: Array<{
   { key: 'command', label: '1. Command Centre', href: '/dashboard', icon: LayoutGrid },
   { key: 'institutions', label: '2. Institutions', href: '/dashboard?tab=overview', icon: Building2 },
   { key: 'finance', label: '3. Finance & Accounts', href: '/dashboard/accounts', icon: Landmark },
-  { key: 'approvals', label: '4. Approvals', href: '/dashboard?tab=approvals', icon: CheckCircle2 },
-  { key: 'establishment', label: '5. Establishment & HR', href: '/dashboard/salary', icon: Users },
-  { key: 'audit', label: '6. Audit & Compliance', href: '/dashboard?tab=audit', icon: ShieldAlert },
-  { key: 'reports', label: '7. Consolidated Reports', href: '/dashboard/reports', icon: FileSpreadsheet },
-  { key: 'security', label: '8. Policies & Security', href: '/dashboard/settings', icon: ShieldCheck },
+  { key: 'assets_transport', label: '4. Assets & Transport', href: '/dashboard?tab=operations', icon: Package },
+  { key: 'approvals', label: '5. Approvals', href: '/dashboard?tab=approvals', icon: CheckCircle2 },
+  { key: 'establishment', label: '6. Establishment & HR', href: '/dashboard/salary', icon: Users },
+  { key: 'audit', label: '7. Audit & Compliance', href: '/dashboard?tab=audit', icon: ShieldAlert },
+  { key: 'reports', label: '8. Consolidated Reports', href: '/dashboard/reports', icon: FileSpreadsheet },
+  { key: 'security', label: '9. Policies & Security', href: '/dashboard/settings', icon: ShieldCheck },
 ];
 
 export function AdminPortal4Navigation({
@@ -81,7 +84,7 @@ export function AdminPortal4Navigation({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-9 gap-1.5">
           {ADMIN_EIGHT_GROUPS.map((g) => {
             const Icon = g.icon;
             const isActive = activeGroup === g.key;

@@ -39,21 +39,41 @@ export function isDateInGrantPeriod(
 function isAdvanceVerifiedCash(a: Advance): boolean {
   if (!a) return false;
   const st = String(a.status || '');
-  if (st === 'Draft' || st === 'Rejected' || st === 'Pending' || st === 'Returned for Correction') {
+  if (!['Approved', 'Disbursed', 'Settled'].includes(st)) {
     return false;
   }
-  const vst = String(a.bankVerificationStatus || '');
-  if (vst === 'Pending Verification' || vst === 'Disputed' || vst === 'Reversed') {
-    return false;
-  }
-  return true;
+  return String(a.bankVerificationStatus || '') === 'Verified';
 }
 
 function isAdvancePendingVerification(a: Advance): boolean {
   if (!a) return false;
   const st = String(a.status || '');
   if (st === 'Draft' || st === 'Rejected' || st === 'Returned for Correction') return false;
-  return st === 'Pending' || a.bankVerificationStatus === 'Pending Verification';
+  return st === 'Pending' || String(a.bankVerificationStatus || '') !== 'Verified';
+}
+
+export function matchesGrantCanonicalId(
+  grant: Party,
+  candidateGrantId?: string | null,
+  candidatePartyId?: string | null,
+  candidateBudgetHeadId?: string | null
+): boolean {
+  if (candidateGrantId && candidateGrantId === grant.id) return true;
+  if (candidatePartyId && candidatePartyId === grant.id) return true;
+  if (candidateBudgetHeadId && candidateBudgetHeadId === grant.id) return true;
+  return false;
+}
+
+export function isGrantLegacyNameCandidate(
+  grant: Party,
+  candidateBudgetName?: string | null,
+  candidateDescription?: string | null
+): boolean {
+  if (candidateBudgetName && candidateBudgetName === grant.name) return true;
+  if (candidateDescription && grant.name && candidateDescription.toLowerCase().includes(grant.name.toLowerCase())) {
+    return true;
+  }
+  return false;
 }
 
 function matchesGrantParty(
@@ -64,12 +84,13 @@ function matchesGrantParty(
   candidateBudgetName?: string | null,
   candidateDescription?: string | null
 ): boolean {
-  if (candidateGrantId && candidateGrantId === grant.id) return true;
-  if (candidatePartyId && candidatePartyId === grant.id) return true;
-  if (candidateBudgetHeadId && candidateBudgetHeadId === grant.id) return true;
-  if (candidateBudgetName && candidateBudgetName === grant.name) return true;
-  if (candidateDescription && grant.name && candidateDescription.toLowerCase().includes(grant.name.toLowerCase())) {
+  if (matchesGrantCanonicalId(grant, candidateGrantId, candidatePartyId, candidateBudgetHeadId)) {
     return true;
+  }
+  // Name/substring fallback is retained only when canonical IDs are absent;
+  // Admin Grant Control Centre uses matchesGrantCanonicalId for certified rollups.
+  if (!candidateGrantId && !candidatePartyId && !candidateBudgetHeadId) {
+    return isGrantLegacyNameCandidate(grant, candidateBudgetName, candidateDescription);
   }
   return false;
 }
