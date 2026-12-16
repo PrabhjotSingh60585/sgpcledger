@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { createRequire } = require('node:module');
 
 function walkFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -34,6 +35,40 @@ function addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier) 
   requiredFiles.add(resolved);
   modules.add(specifier);
   return requiredFiles.size > previous;
+}
+
+function within(directory, file) {
+  const relative = path.relative(directory, file);
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
+function addRecoveredDependency(root, nextRoot, requiredFiles, modules, missing) {
+  try {
+    const { specifier, importer } = missing;
+    if (compiledSpecifier.test(specifier) && !specifier.split('/').some(part => part === '.' || part === '..')) {
+      return addCompiledExternal(root, nextRoot, requiredFiles, modules, specifier);
+    }
+    // Resolve exactly the missing dependency relative to its original importer.
+    // Only allow the already installed node_modules tree; never install or
+    // download modules, and never copy application data or environment files.
+    const dependencyRoot = path.join(root, 'node_modules');
+    if (!importer || !within(dependencyRoot, importer) || !fs.existsSync(importer)) return false;
+    const resolved = createRequire(importer).resolve(specifier);
+    if (!path.isAbsolute(resolved) || !within(dependencyRoot, resolved) || !fs.statSync(resolved).isFile()) return false;
+    const previous = requiredFiles.size;
+    requiredFiles.add(resolved);
+    // Node resolution uses package.json for exports, main and module type.
+    // Preserve package metadata along the installed module's ancestor chain,
+    // while avoiding entire large npm/Next development packages.
+    for (let dir = path.dirname(resolved); within(dependencyRoot, dir) && dir !== dependencyRoot; dir = path.dirname(dir)) {
+      const metadata = path.join(dir, 'package.json');
+      if (fs.existsSync(metadata) && fs.statSync(metadata).isFile()) requiredFiles.add(metadata);
+    }
+    modules.add(specifier);
+    return requiredFiles.size > previous;
+  } catch {
+    return false; // The build gate remains closed for unavailable dependencies.
+  }
 }
 
 function compiledExternals(root, nextRoot) {
@@ -95,8 +130,14 @@ function smokeLauncher(root, launcher, traces, requiredFiles) {
     if (result.error) throw result.error;
     if (result.status !== 0) {
       // Only report the missing module name; never print the full runtime stack.
-      const missing = result.stderr?.match(/Cannot find module '([^']+)'/);
-      if (missing) return missing[1];
+      const missing = result.stderr?.match(/Cannot find (?:module|package) '([^']+)'/);
+      if (missing) {
+        const firstImporter = result.stderr?.match(/Require stack:\s*\r?\n\s*- ([^\r\n]+)/)?.[1]
+          || result.stderr?.match(/imported from ([^\r\n]+)/)?.[1];
+        const importer = firstImporter && path.isAbsolute(firstImporter) && within(staged, firstImporter)
+          ? path.join(root, path.relative(staged, firstImporter)) : undefined;
+        return { specifier: missing[1], importer };
+      }
       throw new Error('[Vercel Build] Isolated launcher smoke test failed.');
     }
     return null;
@@ -117,21 +158,21 @@ function ensureNextRuntimeTrace(root = process.cwd()) {
   const minimalTrace = path.join(nextDir, 'next-minimal-server.js.nft.json');
   const sharedTraces = [serverTrace, ...(fs.existsSync(minimalTrace) ? [minimalTrace] : [])];
   const traces = [...sharedTraces, ...walkFiles(path.join(nextDir, 'server')).filter(file => file.endsWith('.nft.json'))];
-  // Some compiled dependencies are loaded indirectly by another package.
-  // Reproduce startup in isolation, add only the exact missing installed Next
-  // package, then retry until the launcher initializes in both trace variants.
-  // Never mark an unverifiable build successful or add arbitrary modules.
+  // Some Next internal files and npm dependencies are loaded indirectly by another package.
+  // Reproduce startup in isolation, add only the exact missing installed
+  // dependency, then retry until the launcher initializes in both trace variants.
+  // Never mark an unverifiable build successful or fetch arbitrary modules.
   let recovered = 0;
   const variants = sharedTraces.map(trace => [trace, routeTrace]);
   for (const variant of variants) {
     while (true) {
       const missing = smokeLauncher(root, launcher, variant, requiredFiles);
       if (missing === null) break;
-      if (recovered >= 64 || !addCompiledExternal(root, nextRoot, requiredFiles, modules, missing)) {
-        throw new Error('[Vercel Build] Isolated launcher smoke test failed: missing ' + missing);
+      if (recovered >= 128 || !addRecoveredDependency(root, nextRoot, requiredFiles, modules, missing)) {
+        throw new Error('[Vercel Build] Isolated launcher smoke test failed: missing ' + missing.specifier);
       }
       recovered++;
-      console.log('[Vercel Build] Recovered missing compiled runtime dependency: ' + missing);
+      console.log('[Vercel Build] Recovered missing installed runtime dependency: ' + missing.specifier);
     }
   }
   let amended = 0;

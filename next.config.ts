@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       './node_modules/next/dist/compiled/source-map/**/*',
       './node_modules/next/dist/compiled/stacktrace-parser/**/*',
       './node_modules/next/dist/compiled/babel-code-frame/**/*',
+      './node_modules/next/dist/server/app-render/work-unit-async-storage.external.js',
     ],
   },
   outputFileTracingExcludes: {

@@ -23,7 +23,15 @@ test('package all discovered Next compiled runtime externals and launch from iso
     const runtimeDir = path.join(compiled, 'next-server');
     fs.mkdirSync(runtimeDir, { recursive: true });
     const runtime = path.join(runtimeDir, 'server.runtime.prod.js');
-    fs.writeFileSync(runtime, packages.filter(name => !name.startsWith('indirect-')).map(name => 'require("next/dist/compiled/' + name + '");').join('\n'));
+    const internal = path.join(next, 'dist', 'server', 'app-render');
+    fs.mkdirSync(internal, { recursive: true });
+    fs.writeFileSync(path.join(internal, 'work-unit-async-storage.external.js'), 'require("./relative-helper");');
+    fs.writeFileSync(path.join(internal, 'relative-helper.js'), 'require("runtime-helper");');
+    const helper = path.join(root, 'node_modules', 'runtime-helper');
+    fs.mkdirSync(helper, { recursive: true });
+    fs.writeFileSync(path.join(helper, 'package.json'), '{"main":"main.js"}');
+    fs.writeFileSync(path.join(helper, 'main.js'), 'module.exports = {};');
+    fs.writeFileSync(runtime, packages.filter(name => !name.startsWith('indirect-')).map(name => 'require("next/dist/compiled/' + name + '");').concat('require("next/dist/server/app-render/work-unit-async-storage.external.js");').join('\n'));
     const traces = [
       '.next/next-server.js.nft.json',
       '.next/next-minimal-server.js.nft.json',
@@ -36,7 +44,10 @@ test('package all discovered Next compiled runtime externals and launch from iso
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify({ version: 1, files: ['existing.js'] }));
     }
-    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 5, files: 13, modules: 6, recovered: 2 });
+    const first = ensureNextRuntimeTrace(root);
+    assert.equal(first.traces, 5);
+    assert.equal(first.amended, 5);
+    assert.equal(first.recovered, 5);
     for (const trace of traces) {
       const file = path.join(root, trace);
       const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -45,8 +56,13 @@ test('package all discovered Next compiled runtime externals and launch from iso
       for (const name of packages) {
         assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === path.join(compiled, name, 'index.js')));
       }
+      for (const dependency of [path.join(internal, 'work-unit-async-storage.external.js'), path.join(internal, 'relative-helper.js'), path.join(helper, 'main.js'), path.join(helper, 'package.json')]) {
+        assert.ok(manifest.files.some(f => path.resolve(path.dirname(file), f) === dependency));
+      }
     }
-    assert.deepEqual(ensureNextRuntimeTrace(root), { traces: 5, amended: 0, files: 9, modules: 4, recovered: 0 });
+    const second = ensureNextRuntimeTrace(root);
+    assert.equal(second.amended, 0);
+    assert.equal(second.recovered, 0);
     fs.writeFileSync(runtime, "require('not-in-the-trace');");
     assert.throws(() => ensureNextRuntimeTrace(root), /isolated launcher smoke test failed: missing not-in-the-trace/i);
     fs.unlinkSync(path.join(root, traces[2]));

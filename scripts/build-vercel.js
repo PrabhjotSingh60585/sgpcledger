@@ -142,7 +142,7 @@ if (result.status === 0) {
   // Fail the release if the required launcher runtime cannot be packaged.
   const { ensureNextRuntimeTrace } = require('./ensure-next-runtime-trace');
   const runtimeTrace = ensureNextRuntimeTrace();
-  console.log(`[Vercel Build] Verified Next production launcher with ${runtimeTrace.modules} compiled externals in ${runtimeTrace.traces} traces (${runtimeTrace.amended} amended, ${runtimeTrace.files} files, ${runtimeTrace.recovered} indirect dependencies recovered); isolated launch passed.`);
+  console.log(`[Vercel Build] Verified Next production launcher with ${runtimeTrace.modules} runtime dependencies in ${runtimeTrace.traces} traces (${runtimeTrace.amended} amended, ${runtimeTrace.files} files, ${runtimeTrace.recovered} indirect dependencies recovered); isolated launch passed.`);
   const durationSec = Math.round((Date.now() - startTime) / 1000);
   console.log(`[Vercel Build] 🚀 Build completed successfully in ${durationSec}s!`);
   
