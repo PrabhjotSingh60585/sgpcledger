@@ -65,12 +65,28 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const [{getRequestPrincipal},{hasCompletedAccountingTwoFactor}] = await Promise.all([
+      import('@/lib/api-auth'), import('@/lib/accounting-auth'),
+    ]);
+    const principal = await getRequestPrincipal(request);
+    if (!principal || principal.uid !== actor || !await hasCompletedAccountingTwoFactor(request,principal)) {
+      return NextResponse.json({ result: local, routedBy: 'local' });
+    }
+    if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+      const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+      const remote = await forwardDesktopAiRequest(new Request(request.url, {
+        method:'POST',headers:{Authorization:header,'Content-Type':'application/json'},
+        body:JSON.stringify({transcript,language,pathname}),
+      }), '/api/ai/voice', true);
+      if (remote) return remote;
+    }
     const { requestAdvisoryChatCompletion } = await import('@/lib/ai/provider-router');
     const completion = await requestAdvisoryChatCompletion({
       systemPrompt: `${VOICE_ROUTER_SYSTEM_PROMPT}\n\nAllowed ids:\n${voiceIntentMenu()}`,
       userPayload: JSON.stringify({ command: transcript, language }),
       module: 'copilot',
-      actor: actor || 'voice',
+      actor: principal.uid,
+      institution: principal.branchId || (principal.isBranch ? principal.uid : undefined),
       jsonResponse: true,
       temperature: 0,
     });

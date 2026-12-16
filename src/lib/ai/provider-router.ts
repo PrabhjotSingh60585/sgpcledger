@@ -1,89 +1,46 @@
-/**
- * Centralized Server-Side AI Provider Router & Diagnostics
- * Supports OpenAI, NVIDIA NIM (hosted or allowlisted self-hosted), Groq, and Mistral.
- * Never logs or exposes API keys, and never silently hops to unapproved keyless services.
- */
+/** One server-side AI connection. Model developers are not separate ERP providers. */
+import { AI_PROVIDER_CATALOGUE, DEFAULT_GATEWAY_MODEL, GATEWAY_BASE_URL, GATEWAY_PROVIDER, inspectGatewayDefaultEnv, isGatewayModelId } from './provider-catalog';
 
-import { AI_PROVIDER_CATALOGUE } from './provider-catalog';
-
-export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'ollama' | 'huggingface' | 'deepseek' | 'custom' | 'deterministic';
+export type AiProviderId = 'vercel_gateway' | 'deterministic';
+export type Provider = Exclude<AiProviderId, 'deterministic'>;
 
 export interface AiProviderDiagnostic {
-  provider: Exclude<AiProviderId, 'deterministic'>;
+  provider: Provider;
   label: string;
   configured: boolean;
   model: string;
   endpointHost: string;
   supportsVision: boolean;
   supportsAdvisoryChat: boolean;
+  invalidEnvKeys?: string[];
 }
-
 export interface AiCompletionResult {
   ok: boolean;
   provider: AiProviderId;
   model: string;
   tokens?: number;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  upstreamProvider?: string | null;
+  requestId?: string | null;
+  correlationId?: string;
   text?: string;
   fallbackReason?: string;
   latencyMs: number;
   status: 'healthy' | 'degraded' | 'unavailable';
 }
 
-const DEFAULT_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
-
-export function validateNimBaseUrl(rawUrl?: string): { valid: boolean; baseUrl: string; host: string; error?: string } {
-  const candidate = (rawUrl || DEFAULT_NIM_BASE_URL).trim().replace(/\/+$/, '');
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
-      return { valid: false, baseUrl: candidate, host: parsed.host, error: 'Non-HTTPS NIM endpoint rejected' };
-    }
-    const allowedHosts = new Set([
-      'integrate.api.nvidia.com',
-      ...(process.env.NVIDIA_NIM_ALLOWED_HOSTS || '')
-        .split(',')
-        .map((h) => h.trim().toLowerCase())
-        .filter(Boolean),
-    ]);
-    if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
-      return { valid: false, baseUrl: candidate, host: parsed.host, error: `Host ${parsed.hostname} not in NVIDIA_NIM_ALLOWED_HOSTS` };
-    }
-    return { valid: true, baseUrl: candidate, host: parsed.host };
-  } catch {
-    return { valid: false, baseUrl: candidate, host: 'invalid', error: 'Invalid NVIDIA_NIM_BASE_URL' };
-  }
-}
-
-export function customBaseUrl() {
-  try {
-    const url = new URL(process.env.SGPC_AI_CUSTOM_BASE_URL || '');
-    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
-      return url.href.replace(/\/+$/, '');
-    }
-  } catch { /* Unconfigured deployment. */ }
-}
-
 export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
-  const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
-  const customUrl = customBaseUrl();
-  const configuration: Record<Exclude<AiProviderId, 'deterministic'>, { configured: boolean; model?: string; endpointHost?: string; supportsVision?: boolean }> = {
-    nvidia_nim: { configured: Boolean((process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY) && nimUrl.valid), model: process.env.NVIDIA_NIM_MODEL, endpointHost: nimUrl.host },
-    openai: { configured: Boolean(process.env.OPENAI_API_KEY), model: process.env.OPENAI_MODEL },
-    groq: { configured: Boolean(process.env.GROQ_API_KEY), model: process.env.GROQ_MODEL, supportsVision: Boolean(process.env.GROQ_VISION_MODEL) },
-    mistral: { configured: Boolean(process.env.MISTRAL_API_KEY), model: process.env.MISTRAL_MODEL },
-    gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL },
-    ollama: { configured: process.env.SGPC_OLLAMA_ENABLED === 'true', model: process.env.OLLAMA_MODEL },
-    huggingface: { configured: Boolean(process.env.HF_TOKEN), model: process.env.HF_MODEL },
-    deepseek: { configured: Boolean(process.env.DEEPSEEK_API_KEY), model: process.env.DEEPSEEK_MODEL },
-    custom: { configured: Boolean(customUrl && process.env.SGPC_AI_CUSTOM_KEY), model: process.env.SGPC_AI_CUSTOM_MODEL, endpointHost: customUrl ? new URL(customUrl).host : 'unconfigured' },
-  };
-  return AI_PROVIDER_CATALOGUE.map(item => {
-    const config = configuration[item.provider];
-    return { ...item, configured: config.configured, model: config.model || item.model, endpointHost: config.endpointHost || item.endpointHost, supportsVision: config.supportsVision ?? item.supportsVision };
-  });
+  const envInfo = inspectGatewayDefaultEnv();
+  const isDesktop = process.env.VERCEL !== '1' && Boolean(process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT);
+  const configured = Boolean(process.env.AI_GATEWAY_API_KEY?.trim()) && !isDesktop && envInfo.invalidEnvKeys.length === 0;
+  return AI_PROVIDER_CATALOGUE.map(item => ({
+    ...item,
+    configured,
+    model: envInfo.primary || DEFAULT_GATEWAY_MODEL,
+    ...(envInfo.invalidEnvKeys.length ? { invalidEnvKeys: envInfo.invalidEnvKeys } : {}),
+  }));
 }
-
-export type Provider = Exclude<AiProviderId, 'deterministic'>;
 export type AiModule = 'copilot' | 'examinations' | 'ocr' | 'documents' | 'diagnostics';
 export interface CompletionInput {
   systemPrompt: string;
@@ -94,74 +51,113 @@ export interface CompletionInput {
   localOnly?: boolean;
   institution?: string;
   playground?: boolean;
-  /** Ask the provider for a JSON object body. Used by OCR field mapping. */
   jsonResponse?: boolean;
-  /** Use 0 for extraction tasks that must not paraphrase. */
   temperature?: number;
   testProvider?: Provider;
+  /** Only administrator-approved saved models are eligible for diagnostics. */
+  testModel?: string;
+  correlationId?: string;
+}
+
+function makeCorrelationId(provided?: string): string {
+  if (typeof provided === 'string' && /^[a-zA-Z0-9_-]{4,64}$/.test(provided)) return provided;
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return `ai_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export async function requestAdvisoryChatCompletion(input: CompletionInput): Promise<AiCompletionResult> {
   const start = Date.now();
-  let reason = 'No approved provider is configured for this request.';
+  const correlationId = makeCorrelationId(input.correlationId);
+  let reason = 'Configure AI_GATEWAY_API_KEY in the Vercel deployment.';
   try {
     const { loadPolicy, credentials, reserve, logAttempt } = await import('./server-policy');
     const policy = await loadPolicy(input.institution);
     if (policy.paused) throw new Error('AI paused');
     if (input.module !== 'diagnostics' && policy.disabled.includes(input.module)) throw new Error('Module disabled');
-    const order = input.testProvider ? [input.testProvider] : [policy.primary, policy.backup];
+    // Removing the local provider must never change permission to send restricted data externally.
     const restricted = input.localOnly || policy.localOnly ||
       (input.module !== 'diagnostics' && /\b(payroll|payslip|salary|student (?:id|name|records?)|admission (?:no|number)|aadhaar)\b/i.test(input.userPayload));
-    for (const id of new Set(order)) {
-      if (!id || (restricted && id !== 'ollama')) continue;
-      if (input.module !== 'diagnostics' && policy.privacy[id] && !policy.privacy[id]!.includes(input.module)) continue;
-      const target = credentials(id, policy, Boolean(input.imageUrl));
-      if (!target) continue;
-      const maxTokens = input.testProvider && !input.playground ? 16 : 2000;
-      const reservation = await reserve(policy, input, id, maxTokens);
+    if (restricted) throw new Error('Restricted data requires deterministic processing');
+    if (input.module !== 'diagnostics' && policy.privacy.vercel_gateway &&
+        !policy.privacy.vercel_gateway.includes(input.module)) throw new Error('Module disabled');
+    if (input.testProvider && input.testProvider !== GATEWAY_PROVIDER) throw new Error('Unsupported AI provider');
+    const target = credentials(GATEWAY_PROVIDER, policy, Boolean(input.imageUrl));
+    if (!target) throw new Error(reason);
+    const primary = input.imageUrl ? policy.visionModel : policy.models.vercel_gateway;
+    const backup = input.imageUrl ? policy.visionBackupModel : policy.backupModel;
+    const approved = [policy.models.vercel_gateway, policy.backupModel, policy.visionModel, policy.visionBackupModel];
+    if (input.testModel && (!input.testProvider || !approved.includes(input.testModel))) throw new Error('Select a saved gateway model');
+    const order = input.testProvider ? [input.testModel || primary] : [primary, backup];
+    const redact = (s: string) => s
+      .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[email removed]')
+      .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g,'[PAN removed]')
+      .replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g,'[identifier removed]');
+    const payload = redact(input.userPayload);
+    const content = input.imageUrl ? [{ type: 'text', text: payload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : payload;
+    const maxTokens = input.testProvider && !input.playground ? 16 : 2000;
+    for (const model of new Set(order)) {
+      if (!isGatewayModelId(model)) continue;
+      const reservation = await reserve(policy, input, GATEWAY_PROVIDER, maxTokens);
       const started = Date.now();
-      let result: AiCompletionResult = { ok: false, provider: id, model: target.model, status: 'unavailable', latencyMs: 0 };
+      let retry = false;
+      let result: AiCompletionResult = { ok: false, provider: GATEWAY_PROVIDER, model, status: 'unavailable', latencyMs: 0, correlationId };
       try {
-        if (id === 'ollama') {
-          // Inspect the installed weights before disclosing any prompt. Ollama
-          // can also expose remote models (including locally renamed aliases).
-          const info = await fetch('http://127.0.0.1:11434/api/show', {
-            method:'POST', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(5000),
-            headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:target.model}),
-          });
-          const model = info.ok ? await info.json() : null;
-          if (!model?.model_info?.['general.architecture'] || model.remote_model || model.remote_host) {
-            throw new Error('Local weights required');
-          }
-        }
-        const payload = id === 'ollama' ? input.userPayload : input.userPayload
-          .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[email removed]')
-          .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g,'[PAN removed]')
-          .replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g,'[identifier removed]');
-        const content = input.imageUrl ? [{ type: 'text', text: payload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : payload;
-        const response = await fetch(target.url + '/chat/completions', {
+        const response = await fetch(GATEWAY_BASE_URL + '/chat/completions', {
           method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000),
-          headers: { ...(target.key ? {Authorization: 'Bearer ' + target.key} : {}), 'Content-Type': 'application/json' },
-          // Undefined options are dropped by JSON.stringify, so plain chat is unchanged.
-          body: JSON.stringify({ model: target.model, max_tokens: maxTokens,
-            temperature: input.temperature,
+          headers: { Authorization: 'Bearer ' + target.key, 'Content-Type': 'application/json', 'x-correlation-id': correlationId },
+          body: JSON.stringify({ model, max_tokens: maxTokens, temperature: input.temperature,
             response_format: input.jsonResponse ? { type: 'json_object' } : undefined,
-            messages: [{role: 'system', content: input.systemPrompt}, {role: 'user', content}] }),
+            messages: [{role: 'system', content: redact(input.systemPrompt)}, {role: 'user', content}] }),
         });
+        const headerReqId = response.headers.get('x-request-id') || response.headers.get('x-vercel-id') || null;
         if (response.ok) {
           const data = await response.json();
           const text = data.choices?.[0]?.message?.content;
-          if (typeof text === 'string' && text.trim()) result = { ...result, ok: true, status: 'healthy', text: text.trim(), tokens: data.usage?.total_tokens };
-          else reason = target.label + ' returned no completion.';
-        } else reason = target.label + ' returned HTTP ' + response.status;
-      } catch { reason = target.label + ' could not be reached.'; }
+          const promptTokens = typeof data.usage?.prompt_tokens === 'number' ? data.usage.prompt_tokens : null;
+          const completionTokens = typeof data.usage?.completion_tokens === 'number' ? data.usage.completion_tokens : null;
+          const upstreamProvider = typeof data.provider === 'string' && data.provider.trim()
+            ? data.provider.trim()
+            : (response.headers.get('x-vercel-ai-provider') || null);
+          const requestId = (typeof data.id === 'string' && data.id.trim() ? data.id.trim() : headerReqId);
+          if (typeof text === 'string' && text.trim()) {
+            result = {
+              ...result,
+              ok: true,
+              status: 'healthy',
+              text: text.trim(),
+              tokens: data.usage?.total_tokens,
+              promptTokens,
+              completionTokens,
+              upstreamProvider,
+              requestId,
+            };
+          } else {
+            result.requestId = headerReqId;
+            reason = 'Vercel AI Gateway returned no completion.';
+          }
+        } else {
+          result.requestId = headerReqId;
+          reason = `Vercel AI Gateway returned HTTP ${response.status} [${correlationId}]`;
+          // Retry only an explicit unavailable/rate-limited response, not auth failures or ambiguous timeouts.
+          retry = response.status === 404 || response.status === 429 || response.status >= 500;
+        }
+      } catch {
+        reason = `Vercel AI Gateway could not be reached or returned an invalid response [${correlationId}].`;
+      }
       result.latencyMs = Date.now() - started;
       await logAttempt(input, result, reservation);
       if (result.ok) return result;
+      if (!retry) break;
     }
   } catch (error) {
-    reason = error instanceof Error && ['Usage limit reached', 'Module disabled', 'AI paused', 'Spending limit reached', 'Configure provider pricing for spending limits'].includes(error.message)
+    reason = error instanceof Error && (
+      ['Usage limit reached', 'Module disabled', 'AI paused', 'Spending limit reached',
+      'Configure provider pricing for spending limits', 'Restricted data requires deterministic processing',
+      'Configure AI_GATEWAY_API_KEY in the Vercel deployment.', 'Select a saved gateway model', 'Unsupported AI provider'].includes(error.message) ||
+      error.message.startsWith('Invalid AI_GATEWAY_') ||
+      error.message.startsWith('Invalid SGPC_AI_GATEWAY_')
+    )
       ? error.message : 'AI settings or usage tracking unavailable.';
   }
-  return { ok: false, provider: 'deterministic', model: 'rule-based', status: 'unavailable', latencyMs: Date.now()-start, fallbackReason: reason };
+  return { ok: false, provider: 'deterministic', model: 'rule-based', status: 'unavailable', latencyMs: Date.now()-start, fallbackReason: reason, correlationId };
 }

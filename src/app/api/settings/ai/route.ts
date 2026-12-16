@@ -9,6 +9,11 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     return Response.json({ error: 'Authentication required.' }, { status: 401, headers: noStore });
   }
   try {
+    if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+      const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+      const remote = await forwardDesktopAiRequest(req, '/api/settings/ai');
+      if (remote) return remote;
+    }
     const handlers = await import('@/lib/ai/settings-api');
     const response = await handlers[method](req);
     response.headers.set('Cache-Control', 'no-store');

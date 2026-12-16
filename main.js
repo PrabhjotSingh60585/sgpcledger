@@ -38,6 +38,7 @@ try {
 } catch (e) {
   console.warn('[SGPC Desktop] Notice loading biometricDirectManager:', e.message);
 }
+const { isAllowedDesktopPermission } = require('./scripts/desktop/permission-policy.js');
 
 let mainWindow = null;
 let splashWindow = null;
@@ -643,14 +644,37 @@ async function provisionAttendanceDatabaseTables() {
 /**
  * Configure automatic permissions acceptance so user is never prompted at install/runtime
  */
+function isKnownAppWebContents(webContents) {
+  if (!webContents || webContents.isDestroyed()) return false;
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents === webContents) return true;
+  for (const win of secondaryWindows) {
+    if (win && !win.isDestroyed() && win.webContents === webContents) return true;
+  }
+  return false;
+}
+
 function setupAutoPermissions() {
   if (session && session.defaultSession) {
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      // Auto-grant all browser permissions (printing, notifications, camera/scanner, media, clipboard)
-      callback(true);
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const allowed = isAllowedDesktopPermission({
+        permission,
+        requestingUrl: details?.requestingUrl || '',
+        webContentsUrl: webContents?.getURL?.() || '',
+        isTrustedWebContents: isKnownAppWebContents(webContents),
+        isMainFrame: details?.isMainFrame !== false,
+      });
+      callback(Boolean(allowed));
     });
 
-    session.defaultSession.setPermissionCheckHandler(() => true);
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+      return isAllowedDesktopPermission({
+        permission,
+        requestingUrl: details?.embeddingOrigin || requestingOrigin || '',
+        webContentsUrl: webContents?.getURL?.() || '',
+        isTrustedWebContents: isKnownAppWebContents(webContents),
+        isMainFrame: details?.isMainFrame !== false,
+      });
+    });
 
     if (!downloadListenerInstalled) {
       downloadListenerInstalled = true;

@@ -35,13 +35,20 @@ import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-com
 import { isSession2FaVerified } from '@/lib/two-factor-session';
 import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
 import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
-import { resolveVoiceNavigation, isVoiceTargetAuthorized } from '@/lib/nextgen/voice-navigation';
+import { isVoiceTargetAuthorized } from '@/lib/nextgen/voice-navigation';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { exportScreen } from '@/lib/nextgen/voice-export';
-import { readAloudText, splitForSpeech } from '@/lib/nextgen/voice-speech';
+import { readAloudText, extractStructuredReadAloud, voiceSpeechController, type TtsPlaybackSnapshot } from '@/lib/nextgen/voice-speech';
 import { logVoiceCommand } from '@/lib/nextgen/voice-audit';
+import { orchestrateVoiceCommand } from '@/lib/nextgen/voice-orchestrator';
+import { resolveVoiceSessionPolicy } from '@/lib/nextgen/voice-session-policy';
+import { acquireMicLock, probeVoiceCapabilities, releaseMicLock, type VoiceCapabilitiesSnapshot } from '@/lib/nextgen/voice-capabilities';
+import { getActiveOfflineSession } from '@/lib/offline-auth';
 import {
+  clearScopedVoiceContext,
+  getScopedVoiceContext,
   readVoicePrefs,
+  setScopedVoiceContext,
   takePendingVoiceCommand,
   writeVoicePrefs,
   VOICE_COMMAND_EVENT,
@@ -49,7 +56,6 @@ import {
 } from '@/lib/nextgen/voice-prefs';
 import {
   VOICE_LANGUAGES,
-  parseVoiceCommand,
   voiceExample,
   type VoiceLanguage,
   type VoiceParseResult,
@@ -107,11 +113,27 @@ export function FloatingVoiceControl({
   const { flags, loading: capabilityLoading } = useNextgenCapabilities();
   const { currentUser, currentUserProfile, currentUserRole, currentBranchId, permissionSettingsStatus } = useData();
   const authorizedCommands = useAuthorizedDesktopCommands();
-  const scope = [currentUser?.uid, currentUserRole, currentBranchId, currentUserProfile?.branchId].join('|');
-  const lastCommand = React.useRef<{ scope: string; result: VoiceParseResult } | null>(null);
-  const canExecute = !capabilityLoading && flags.voice !== false && permissionSettingsStatus === 'ready' && !!currentUser && !!currentUserProfile && (currentUserProfile.uid === currentUser.uid || currentUserProfile.id === currentUser.uid) && (!currentUserProfile.twoFactorEnabled || isSession2FaVerified(currentUser.uid, currentUser.email));
+  const offlineProfile = React.useMemo(() => (currentUser ? null : getActiveOfflineSession()), [currentUser]);
+  const twoFaVerified = currentUser ? (!currentUserProfile?.twoFactorEnabled || isSession2FaVerified(currentUser.uid, currentUser.email)) : false;
+  const sessionDecision = React.useMemo(
+    () =>
+      resolveVoiceSessionPolicy({
+        currentUser,
+        currentUserProfile: currentUserProfile || offlineProfile,
+        currentUserRole,
+        currentBranchId,
+        permissionSettingsStatus,
+        voiceCapabilityEnabled: !capabilityLoading && flags.voice !== false,
+        twoFactorSessionVerified: twoFaVerified,
+        offlineSession: offlineProfile ? { profile: offlineProfile } : null,
+      }),
+    [currentUser, currentUserProfile, offlineProfile, currentUserRole, currentBranchId, permissionSettingsStatus, capabilityLoading, flags.voice, twoFaVerified]
+  );
+  const scope = sessionDecision.scopeKey;
+  const canExecute = sessionDecision.authorized;
   const db = useFirestore();
   const cardRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
 
   const [prefs, setPrefs] = React.useState<VoicePrefs>(() => readVoicePrefs());
@@ -121,13 +143,26 @@ export function FloatingVoiceControl({
   const [interim, setInterim] = React.useState('');
   const [parsed, setParsed] = React.useState<VoiceParseResult | null>(null);
   const [micError, setMicError] = React.useState<string | null>(null);
+  const [fallbackNote, setFallbackNote] = React.useState<string | null>(null);
   const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 });
   const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
-  const [speaking, setSpeaking] = React.useState(false);
+  const [ttsSnap, setTtsSnap] = React.useState<TtsPlaybackSnapshot>(() => voiceSpeechController.snapshot());
+  const [caps, setCaps] = React.useState<VoiceCapabilitiesSnapshot | null>(null);
   const [isMobile, setIsMobile] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
 
   const { language, wakeWord, speakReplies, minimized, compact } = prefs;
+
+  React.useEffect(() => {
+    clearScopedVoiceContext();
+  }, [scope]);
+
+  React.useEffect(() => voiceSpeechController.subscribe(setTtsSnap), []);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    void probeVoiceCapabilities(language).then(setCaps);
+  }, [isOpen, language]);
 
   const updatePrefs = React.useCallback((change: Partial<VoicePrefs>) => {
     setPrefs((previous) => {
@@ -171,87 +206,69 @@ export function FloatingVoiceControl({
   }, [isOpen, position.x, position.y, dragOffset.x, dragOffset.y, minimized, expanded, isMobile, compact]);
 
   const stopSpeaking = React.useCallback(() => {
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      /* Nothing to stop. */
-    }
-    setSpeaking(false);
+    voiceSpeechController.stop();
   }, []);
 
   const speak = React.useCallback(
     (text: string) => {
-      if (!speakReplies || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      const chunks = splitForSpeech(text);
-      if (chunks.length === 0) return;
-      try {
-        window.speechSynthesis.cancel();
-        chunks.forEach((chunk, index) => {
-          const utterance = new SpeechSynthesisUtterance(chunk);
-          utterance.lang = activeSpeechCode;
-          utterance.rate = 1;
-          const match = window.speechSynthesis
-            .getVoices()
-            .find((voice) => voice.lang?.toLowerCase().startsWith(activeSpeechCode.slice(0, 2).toLowerCase()));
-          if (match) utterance.voice = match;
-          if (index === 0) utterance.onstart = () => setSpeaking(true);
-          if (index === chunks.length - 1) {
-            utterance.onend = () => setSpeaking(false);
-            utterance.onerror = () => setSpeaking(false);
-          }
-          window.speechSynthesis.speak(utterance);
-        });
-      } catch {
-        /* Speech output is optional. */
-      }
+      if (!speakReplies) return;
+      const replyLang = prefs.replyLanguage === 'match' ? language : prefs.replyLanguage;
+      voiceSpeechController.speak(text, {
+        language: replyLang,
+        voiceUri: prefs.voiceUri,
+        rate: prefs.rate,
+        pitch: prefs.pitch,
+        volume: prefs.volume,
+      });
     },
-    [activeSpeechCode, speakReplies]
+    [language, prefs.pitch, prefs.rate, prefs.replyLanguage, prefs.voiceUri, prefs.volume, speakReplies]
   );
 
   React.useEffect(() => {
     return () => {
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {
-        /* Nothing to stop. */
-      }
+      voiceSpeechController.stop();
+      releaseMicLock('floating');
     };
   }, []);
 
   const audit = React.useCallback(
-    (result: VoiceParseResult) => {
+    (result: VoiceParseResult, engineClass: 'local' | 'ai_gateway' | 'denied' = 'local', latencyMs?: number) => {
       void logVoiceCommand(db, {
-        uid: currentUserProfile?.uid || currentUser?.uid || '',
-        email: currentUserProfile?.email || currentUser?.email || '',
-        role: String(currentUserProfile?.role || ''),
-        branchId: currentUserProfile?.branchId || null,
-        transcript: result.transcript,
+        uid: sessionDecision.actorUid || '',
+        role: sessionDecision.role || '',
+        branchId: sessionDecision.branchId,
         language: result.language,
         intentId: result.intentId,
         action: result.action,
-        href: result.href,
+        route: result.route,
         status: result.status,
         sensitive: result.sensitive,
         source: 'floating',
+        engineClass,
+        connectivity: typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'online',
+        latencyMs,
       });
     },
-    [db, currentUser, currentUserProfile]
+    [db, sessionDecision.actorUid, sessionDecision.branchId, sessionDecision.role]
   );
 
-  const runCommand = React.useCallback((parsed: VoiceParseResult) => {
+  const runCommand = React.useCallback((parsed: VoiceParseResult, engineClass: 'local' | 'ai_gateway' | 'denied' = 'local', latencyMs?: number) => {
     if (parsed.status !== 'ready') return;
     if (!canExecute || !authorizedCommands.length || ((parsed.action === 'navigate' || parsed.action === 'filter' || parsed.action === 'multi') && !isVoiceTargetAuthorized(parsed, authorizedCommands))) {
       setParsed({ ...parsed, status: 'blocked', message: 'This screen is not available under your current permissions.', spokenReply: '' });
+      audit({ ...parsed, status: 'blocked' }, 'denied', latencyMs);
       toast({ title: 'Voice command unavailable', description: 'Check your current portal, permissions and session verification.', variant: 'destructive' });
       return;
     }
-    audit(parsed);
+    audit(parsed, engineClass, latencyMs);
 
     if (parsed.action === 'language') {
       const next = parsed.params.appLanguage;
       if (next) setLanguage(next);
       if (parsed.params.language) updatePrefs({ language: parsed.params.language });
-      toast({ title: 'Voice language', description: parsed.spokenReply || parsed.message });
+      const msg = parsed.spokenReply || parsed.message;
+      toast({ title: 'Voice language', description: msg });
+      speak(msg);
       onClose();
       return;
     }
@@ -264,12 +281,14 @@ export function FloatingVoiceControl({
           const result = await exportScreen(main, format, {
             pathname: typeof window === 'undefined' ? undefined : window.location.pathname,
           });
+          const doneMsg = `${result.filename} exported (${result.rowCount} rows).`;
           toast({
             title: `${format === 'excel' ? 'Excel' : 'PDF'} exported`,
             description: `${result.filename} — ${result.rowCount} rows in ${result.tableCount} table${result.tableCount === 1 ? '' : 's'}${
               format === 'pdf' ? ` on ${result.pages} page${result.pages === 1 ? '' : 's'}` : ''
             }.`,
           });
+          speak(doneMsg);
         } catch (error) {
           toast({
             variant: 'destructive',
@@ -283,36 +302,50 @@ export function FloatingVoiceControl({
     }
 
     if (parsed.action === 'read-aloud') {
-      const main = document.querySelector('main');
-      const text = readAloudText(main?.innerText);
-      speak(text || 'There is no readable text on this screen.');
+      const main = document.querySelector('main') as HTMLElement | null;
+      const { text } = extractStructuredReadAloud(main, { maskSensitive: prefs.privacyMask });
+      speak(text || readAloudText('There is no readable text on this screen.', 180, prefs.privacyMask));
       return;
     }
 
     const target = parsed.href || parsed.route;
     if (!target) return;
-    lastCommand.current = { scope, result: parsed };
+    setScopedVoiceContext(scope, parsed);
     toast({ title: `Opening ${parsed.label}` });
     if (parsed.steps.length > 0) {
       toast({ title: 'Multi-step command', description: parsed.steps.map((step) => step.label).join(' → ') });
     }
-    onClose();
     router.push(target);
-  }, [audit, authorizedCommands, canExecute, onClose, router, scope, setLanguage, speak, toast, updatePrefs]);
+    speak(parsed.spokenReply || `Opening ${parsed.label}.`);
+    onClose();
+  }, [audit, authorizedCommands, canExecute, onClose, prefs.privacyMask, router, scope, setLanguage, speak, toast, updatePrefs]);
 
 
-  const evaluate = React.useCallback((text: string, commandLanguage: VoiceLanguage = language) => {
+  const evaluate = React.useCallback(async (text: string, commandLanguage: VoiceLanguage = language) => {
     setTranscript(text);
+    setFallbackNote(null);
     if (!text.trim()) { setParsed(null); return; }
-    const previous = lastCommand.current?.scope === scope ? lastCommand.current.result : null;
-    let result = parseVoiceCommand(text, commandLanguage, { pathname, previous });
-    result = resolveVoiceNavigation(result, text, authorizedCommands, getUnifiedReportCatalog().filter(report => {
+    const reports = getUnifiedReportCatalog().filter(report => {
       const linkage = report.registryId ? getReportLinkage(report.registryId) : undefined;
       return linkage?.status !== 'disabled' && linkage?.status !== 'deprecated' && !report.adminOnly;
-    }));
-    setParsed(result);
-    if (result.status === 'ready' && !result.requiresConfirmation) runCommand(result);
-  }, [authorizedCommands, language, pathname, runCommand, scope]);
+    });
+    const orchestrated = await orchestrateVoiceCommand({
+      transcript: text,
+      language: commandLanguage,
+      pathname,
+      session: sessionDecision,
+      authorizedCommands,
+      reports,
+      previousContext: getScopedVoiceContext(scope),
+      isOnline: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+      getIdToken: currentUser ? () => currentUser.getIdToken() : null,
+    });
+    if (orchestrated.fallbackNote) setFallbackNote(orchestrated.fallbackNote);
+    setParsed(orchestrated.result);
+    if (orchestrated.result.status === 'ready' && !orchestrated.result.requiresConfirmation) {
+      runCommand(orchestrated.result, orchestrated.engineClass, orchestrated.latencyMs);
+    }
+  }, [authorizedCommands, currentUser, language, pathname, runCommand, scope, sessionDecision]);
 
   const stopListening = React.useCallback((finalText?: string) => {
     try {
@@ -321,10 +354,11 @@ export function FloatingVoiceControl({
       /* Already stopped. */
     }
     recognitionRef.current = null;
+    releaseMicLock('floating');
     setListening(false);
     setPushToTalk(false);
     setInterim('');
-    if (finalText) evaluate(finalText);
+    if (finalText) void evaluate(finalText);
   }, [evaluate]);
 
   const startListening = React.useCallback(
@@ -333,6 +367,13 @@ export function FloatingVoiceControl({
       const SpeechCtor = getSpeechConstructor();
       if (!SpeechCtor) {
         setMicError('This browser cannot capture speech. Type the command below instead.');
+        return;
+      }
+      if (ttsSnap.state === 'speaking') {
+        voiceSpeechController.stop();
+      }
+      if (!acquireMicLock('floating')) {
+        setMicError('Microphone is currently busy with another voice listener.');
         return;
       }
       try {
@@ -359,7 +400,8 @@ export function FloatingVoiceControl({
           if (finalText) {
             setInterim('');
             recognition.onresult = null;
-            evaluate(finalText);
+            releaseMicLock('floating');
+            void evaluate(finalText);
           } else {
             setInterim(interimText);
           }
@@ -373,6 +415,7 @@ export function FloatingVoiceControl({
           stopListening();
         };
         recognition.onend = () => {
+          releaseMicLock('floating');
           setListening(false);
           setPushToTalk(false);
           setInterim('');
@@ -382,12 +425,32 @@ export function FloatingVoiceControl({
         setListening(true);
         setPushToTalk(mode === 'push');
       } catch (error) {
+        releaseMicLock('floating');
         setMicError(error instanceof Error ? error.message : 'Unable to start voice capture.');
         setListening(false);
       }
     },
-    [activeSpeechCode, evaluate, stopListening]
+    [activeSpeechCode, evaluate, stopListening, ttsSnap.state]
   );
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (listening) stopListening();
+        if (ttsSnap.state === 'speaking' || ttsSnap.state === 'paused') voiceSpeechController.stop();
+      } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        if (listening) stopListening();
+        else startListening('push');
+      } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, listening, startListening, stopListening, ttsSnap.state]);
 
   // A wake-word command arrives from the background listener, which runs even
   // when this panel is closed.
@@ -602,27 +665,67 @@ export function FloatingVoiceControl({
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">{micError}</div>
             )}
 
+            <div className="flex flex-wrap gap-1 text-[10px]">
+              <Badge variant="outline" className="font-medium">
+                {sessionDecision.mode === 'offline' ? 'Offline session' : 'Verified session'}
+              </Badge>
+              {caps && (
+                <>
+                  <Badge variant="outline">{caps.network}</Badge>
+                  <Badge variant="outline">TTS: {caps.localTts}</Badge>
+                  <Badge variant="outline">Mic: {caps.micPermission}</Badge>
+                </>
+              )}
+            </div>
+
             <Input
+              ref={inputRef}
               value={transcript}
               onChange={(event) => {
                 setTranscript(event.target.value);
                 setParsed(null);
               }}
-              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); evaluate(transcript); } }}
-              placeholder={`Try: "${voiceExample(language, 'fees')}"`}
+              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void evaluate(transcript); } }}
+              placeholder={`Try: "${voiceExample(language, 'fees')}" (Alt+Shift+V)`}
               className="h-9 text-xs"
             />
 
-            <Button size="sm" disabled={!transcript.trim()} onClick={() => evaluate(transcript)} className="w-full">Run command</Button>
+            <Button size="sm" disabled={!transcript.trim()} onClick={() => void evaluate(transcript)} className="w-full">Run command</Button>
 
-            {speaking && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-900">
+            {fallbackNote && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">{fallbackNote}</div>
+            )}
+
+            {(ttsSnap.state === 'speaking' || ttsSnap.state === 'paused' || ttsSnap.error) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-900">
                 <span className="flex items-center gap-1.5 font-semibold">
-                  <Volume2 className="h-3.5 w-3.5" /> Reading aloud
+                  <Volume2 className="h-3.5 w-3.5" />
+                  {ttsSnap.error
+                    ? ttsSnap.error
+                    : ttsSnap.state === 'paused'
+                      ? `Paused (${ttsSnap.currentIndex + 1}/${ttsSnap.totalChunks})`
+                      : `Reading aloud (${ttsSnap.currentIndex + 1}/${ttsSnap.totalChunks})`}
                 </span>
-                <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={stopSpeaking}>
-                  Stop
-                </Button>
+                <div className="flex items-center gap-1">
+                  {ttsSnap.state === 'speaking' && (
+                    <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => voiceSpeechController.pause()}>
+                      Pause
+                    </Button>
+                  )}
+                  {ttsSnap.state === 'paused' && (
+                    <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => voiceSpeechController.resume()}>
+                      Resume
+                    </Button>
+                  )}
+                  {ttsSnap.lastText && (
+                    <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => voiceSpeechController.repeat()}>
+                      Repeat
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={stopSpeaking}>
+                    Stop
+                  </Button>
+                </div>
               </div>
             )}
 

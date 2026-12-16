@@ -244,6 +244,12 @@ function parseDocumentType(value: unknown): DocumentType {
 }
 
 export async function POST(req: Request) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(req, '/api/scan-bill');
+    if (remote) return remote;
+  }
+
   try {
     const p=await getRequestPrincipal(req);
     if (!p || (!p.isStaff && !p.isManagement) || !await hasCompletedAccountingTwoFactor(req,p)) return NextResponse.json({error:'Institutional sign-in required.'},{status:403});

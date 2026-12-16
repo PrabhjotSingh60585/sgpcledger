@@ -15,7 +15,7 @@
     "start": "node scripts/start-prod.js",
     "lint": "eslint .",
     "typecheck": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit",
-    "test:6-0": "node scripts/desktop-6-0-stabilization.test.js && node --test scripts/hr-record-integrity.test.js scripts/ai-routing.test.js scripts/transaction-trace.test.js scripts/figure-breakdown.test.js scripts/record-dependency.test.js scripts/fund-availability.test.js scripts/report-completeness.test.js scripts/report-centre-6-snapshot.test.js scripts/timetable-pro-autonomous-substitution.test.js scripts/nextgen-foundation.test.js scripts/accounting-2-0.test.js scripts/voice-commands-3.test.js scripts/voice-assistant-followups.test.js",
+    "test:6-0": "node scripts/desktop-6-0-stabilization.test.js && node --test scripts/hr-record-integrity.test.js scripts/ai-routing.test.js scripts/ai-gateway-only.test.js scripts/transaction-trace.test.js scripts/figure-breakdown.test.js scripts/record-dependency.test.js scripts/fund-availability.test.js scripts/report-completeness.test.js scripts/report-centre-6-snapshot.test.js scripts/timetable-pro-autonomous-substitution.test.js scripts/nextgen-foundation.test.js scripts/accounting-2-0.test.js scripts/voice-commands-3.test.js scripts/voice-assistant-followups.test.js",
     "test:accounting-2-0": "node --test scripts/accounting-2-0.test.js",
     "test:portal-integrity": "node --test scripts/portal-data-integrity.test.js",
     "test:release": "npm run typecheck && npm run lint && npm run test:release-validation && npm run test:release-additional",

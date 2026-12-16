@@ -17,7 +17,7 @@ export interface ErpAiFunctionDef {
   readOnly: boolean;
   requiresApprovalForWrite: boolean;
   sensitivity: AiTaskSensitivity;
-  preferredEngine: 'local_ollama' | 'nvidia_nim' | 'deepseek' | 'deterministic';
+  preferredEngine: 'vercel_gateway' | 'deterministic';
   allowedPortals: string[];
   targetRoute: string;
 }
@@ -34,7 +34,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: false,
     sensitivity: 'routine',
-    preferredEngine: 'nvidia_nim',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: ACCOUNTING_PORTALS,
     targetRoute: '/dashboard/fee-management',
   },
@@ -46,7 +46,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: true,
     sensitivity: 'sensitive_local',
-    preferredEngine: 'local_ollama',
+    preferredEngine: 'deterministic',
     allowedPortals: ACCOUNTING_PORTALS,
     targetRoute: '/dashboard/salary',
   },
@@ -58,7 +58,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: true,
     sensitivity: 'sensitive_local',
-    preferredEngine: 'local_ollama',
+    preferredEngine: 'deterministic',
     allowedPortals: OPERATIONAL_PORTALS,
     targetRoute: '/dashboard/attendance',
   },
@@ -70,7 +70,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: false,
     sensitivity: 'routine',
-    preferredEngine: 'nvidia_nim',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: OPERATIONAL_PORTALS,
     targetRoute: '/dashboard/reports',
   },
@@ -82,7 +82,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: true,
     sensitivity: 'reasoning',
-    preferredEngine: 'deepseek',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: ACCOUNTING_PORTALS,
     targetRoute: '/dashboard/bill-management',
   },
@@ -94,7 +94,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: false,
     sensitivity: 'reasoning',
-    preferredEngine: 'nvidia_nim',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: ACCOUNTING_PORTALS,
     targetRoute: '/dashboard/budgets',
   },
@@ -106,7 +106,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: true,
     sensitivity: 'reasoning',
-    preferredEngine: 'nvidia_nim',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: ACCOUNTING_PORTALS,
     targetRoute: '/dashboard/accounting-integration',
   },
@@ -118,7 +118,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: true,
     sensitivity: 'sensitive_local',
-    preferredEngine: 'local_ollama',
+    preferredEngine: 'deterministic',
     allowedPortals: [...OPERATIONAL_PORTALS],
     targetRoute: '/dashboard/examinations',
   },
@@ -142,7 +142,7 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
     readOnly: true,
     requiresApprovalForWrite: false,
     sensitivity: 'reasoning',
-    preferredEngine: 'deepseek',
+    preferredEngine: 'vercel_gateway',
     allowedPortals: ['auditor', 'principal', 'secretary_education', 'head_office'],
     targetRoute: '/dashboard/auditor',
   },
@@ -158,16 +158,6 @@ export function routeTaskToEngine(
   task: ErpAiFunctionDef,
   opts: { internetAvailable: boolean; configuredProviders: AiProviderId[] }
 ): AiProviderId {
-  const has = (p: AiProviderId) => opts.configuredProviders.includes(p);
-  if (task.preferredEngine === 'deterministic') return 'deterministic';
-  if (!opts.internetAvailable || task.sensitivity === 'sensitive_local') {
-    if (has('ollama')) return 'ollama';
-    return 'deterministic';
-  }
-  if (task.preferredEngine === 'nvidia_nim' && has('nvidia_nim')) return 'nvidia_nim';
-  if (task.preferredEngine === 'deepseek' && has('deepseek')) return 'deepseek';
-  if (has('nvidia_nim')) return 'nvidia_nim';
-  if (has('openai')) return 'openai';
-  if (has('ollama')) return 'ollama';
-  return 'deterministic';
+  if (task.preferredEngine === 'deterministic' || !opts.internetAvailable || task.sensitivity === 'sensitive_local') return 'deterministic';
+  return opts.configuredProviders.includes('vercel_gateway') ? 'vercel_gateway' : 'deterministic';
 }

@@ -141,6 +141,12 @@ function suggestBudgetHead(text: string | null, vendor: string | null): string |
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(request, '/api/bill-ocr/extract');
+    if (remote) return remote;
+  }
+
   try {
     const context = await getAdminRequestContext(request);
     if (!context) return NextResponse.json({ error: 'Please sign in again before reading a bill form.' }, { status: 401 });

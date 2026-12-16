@@ -239,6 +239,20 @@ export const VOICE_INTENTS: VoiceIntent[] = [
     },
   },
   {
+    id: 'employees',
+    label: 'Staff directory',
+    route: '/dashboard/staff',
+    action: 'navigate',
+    readOnly: true,
+    sensitive: false,
+    keywords: {
+      en: ['staff directory', 'staff', 'employees'],
+      hi: ['स्टाफ', 'कर्मचारी'],
+      pa: ['ਸਟਾਫ', 'ਕਰਮਚਾਰੀ'],
+    },
+    buildQuery: (params) => (params.search ? `?tab=directory&search=${encodeURIComponent(params.search)}` : '?tab=directory'),
+  },
+  {
     id: 'donations',
     label: 'Donations',
     route: '/dashboard/donations',

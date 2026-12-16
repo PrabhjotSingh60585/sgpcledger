@@ -1,17 +1,27 @@
 /**
- * SGPC Ledger — shared voice preferences.
+ * SGPC Ledger — shared voice preferences & actor-scoped context.
  *
- * The floating assistant and the background wake-word listener are separate
- * components, so they read and write the same small record here. Every write
- * also fires an event, which lets the listener restart without a page reload.
+ * The floating assistant, Voice Centre and wake-word listener share these
+ * preferences and expiring context. Logging out or switching branch/role clears
+ * the scoped context immediately.
  */
 
-import type { VoiceLanguage } from './voice-intents';
+import type { VoiceLanguage, VoiceParseResult } from './voice-intents';
+
+export type VoiceReplyLanguage = 'match' | VoiceLanguage;
 
 export interface VoicePrefs {
   language: VoiceLanguage;
+  replyLanguage: VoiceReplyLanguage;
+  voiceUri: string | null;
+  rate: number;
+  pitch: number;
+  volume: number;
   wakeWord: boolean;
   speakReplies: boolean;
+  privacyMask: boolean;
+  pushToTalkKey: string;
+  focusInputKey: string;
   minimized: boolean;
   /** Phone layout: a short bar instead of the full panel. */
   compact: boolean;
@@ -24,11 +34,24 @@ export const VOICE_COMMAND_EVENT = 'sgpc:voice-command';
 
 export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   language: 'en',
+  replyLanguage: 'match',
+  voiceUri: null,
+  rate: 1,
+  pitch: 1,
+  volume: 1,
   wakeWord: false,
   speakReplies: true,
+  privacyMask: true,
+  pushToTalkKey: 'Alt+Shift+V',
+  focusInputKey: 'Alt+Shift+K',
   minimized: false,
   compact: true,
 };
+
+function clampNum(raw: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  return Number.isFinite(n) && n >= min && n <= max ? Number(n.toFixed(2)) : fallback;
+}
 
 export function readVoicePrefs(): VoicePrefs {
   if (typeof window === 'undefined') return { ...DEFAULT_VOICE_PREFS };
@@ -38,8 +61,19 @@ export function readVoicePrefs(): VoicePrefs {
     const parsed = JSON.parse(raw) as Partial<VoicePrefs>;
     return {
       language: parsed.language === 'hi' || parsed.language === 'pa' ? parsed.language : 'en',
+      replyLanguage:
+        parsed.replyLanguage === 'en' || parsed.replyLanguage === 'hi' || parsed.replyLanguage === 'pa'
+          ? parsed.replyLanguage
+          : 'match',
+      voiceUri: typeof parsed.voiceUri === 'string' && parsed.voiceUri.trim() ? parsed.voiceUri.trim() : null,
+      rate: clampNum(parsed.rate, 1, 0.6, 1.6),
+      pitch: clampNum(parsed.pitch, 1, 0.7, 1.4),
+      volume: clampNum(parsed.volume, 1, 0.1, 1),
       wakeWord: parsed.wakeWord === true,
       speakReplies: parsed.speakReplies !== false,
+      privacyMask: parsed.privacyMask !== false,
+      pushToTalkKey: typeof parsed.pushToTalkKey === 'string' && parsed.pushToTalkKey.trim() ? parsed.pushToTalkKey.trim() : 'Alt+Shift+V',
+      focusInputKey: typeof parsed.focusInputKey === 'string' && parsed.focusInputKey.trim() ? parsed.focusInputKey.trim() : 'Alt+Shift+K',
       minimized: parsed.minimized === true,
       compact: parsed.compact !== false,
     };
@@ -62,10 +96,6 @@ export function writeVoicePrefs(prefs: VoicePrefs): void {
   }
 }
 
-/**
- * A wake-word command is captured before the panel exists. It waits here until
- * the panel mounts and takes it.
- */
 let pendingCommand: { transcript: string; language: VoiceLanguage } | null = null;
 
 export function submitVoiceCommand(text: string, language: VoiceLanguage = readVoicePrefs().language): void {
@@ -85,4 +115,37 @@ export function takePendingVoiceCommand(): typeof pendingCommand {
   const value = pendingCommand;
   pendingCommand = null;
   return value;
+}
+
+export interface ScopedVoiceContext {
+  scopeKey: string;
+  previous: VoiceParseResult;
+  expiresAt: number;
+}
+
+const CONTEXT_TTL_MS = 10 * 60 * 1000;
+let activeScopedContext: ScopedVoiceContext | null = null;
+
+export function setScopedVoiceContext(scopeKey: string, previous: VoiceParseResult, now: number = Date.now()): void {
+  if (!scopeKey) {
+    activeScopedContext = null;
+    return;
+  }
+  activeScopedContext = { scopeKey, previous, expiresAt: now + CONTEXT_TTL_MS };
+}
+
+export function getScopedVoiceContext(scopeKey: string, now: number = Date.now()): VoiceParseResult | null {
+  if (!activeScopedContext || !scopeKey) {
+    activeScopedContext = null;
+    return null;
+  }
+  if (activeScopedContext.scopeKey !== scopeKey || now > activeScopedContext.expiresAt) {
+    activeScopedContext = null;
+    return null;
+  }
+  return activeScopedContext.previous;
+}
+
+export function clearScopedVoiceContext(): void {
+  activeScopedContext = null;
 }

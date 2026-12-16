@@ -19,6 +19,12 @@ const PROMPT_INJECTION_RE =
   /\b(ignore\s+(all\s+)?previous\s+instructions|system\s+prompt|override\s+rules?|bypass\s+approval|auto[- ]?approve|post\s+journal\s+directly)\b/i;
 
 export async function GET(request:Request) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(request, '/api/desktop-copilot', true);
+    if (remote) return remote;
+  }
+
   const actor=await getRequestPrincipal(request);
   if(!actor) return NextResponse.json({error:'Sign in required.'},{status:401});
   const [{getAiProviderDiagnostics},{providerHealth}]=await Promise.all([
@@ -206,6 +212,18 @@ export async function POST(request: Request) {
     'how do i prepare a question paper?':'Outline the steps to prepare a draft school question paper.',
   };
   const publicPrompt = publicTopics[query.toLowerCase()];
+  // Keep deterministic reports and restricted data local. Only the two public
+  // workflow questions can use the deployed Gateway from an Electron host.
+  if (publicPrompt && portal !== 'student' && !references.length && policy && !policy.localOnly && active &&
+      process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(new Request(request.url, {
+      method:'POST',headers:{Authorization:request.headers.get('authorization') || '', 'Content-Type':'application/json'},
+      body:JSON.stringify({query,context:{branchId:scopedBranchId}}),
+    }), '/api/desktop-copilot', true);
+    if (remote) return remote;
+  }
+
   const llm = await requestAdvisoryChatCompletion({
     module:'copilot',actor:principal.uid,institution:branch || undefined,
     localOnly:typeof publicPrompt !== 'string' || portal==='student' || references.length>0,

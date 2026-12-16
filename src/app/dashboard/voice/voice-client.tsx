@@ -1,7 +1,21 @@
 'use client';
 
 import * as React from 'react';
-import { submitVoiceCommand } from '@/lib/nextgen/voice-prefs';
+import {
+  readVoicePrefs,
+  submitVoiceCommand,
+  writeVoicePrefs,
+  VOICE_PREFS_EVENT,
+  type VoicePrefs,
+} from '@/lib/nextgen/voice-prefs';
+import {
+  acquireMicLock,
+  listLocalTtsVoices,
+  probeVoiceCapabilities,
+  releaseMicLock,
+  type VoiceCapabilitiesSnapshot,
+} from '@/lib/nextgen/voice-capabilities';
+import { voiceSpeechController } from '@/lib/nextgen/voice-speech';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +29,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
 import { CapabilityOffCard } from '@/components/nextgen/capability-off-card';
-import { ArrowRight, Mic, Square } from 'lucide-react';
+import { ArrowRight, Mic, ShieldCheck, Square, Volume2 } from 'lucide-react';
 import {
   VOICE_INTENTS,
   VOICE_LANGUAGES,
@@ -58,10 +72,39 @@ export function VoiceClient() {
   const { toast } = useToast();
   const { flags, loading: capabilityLoading, error: capabilityError } = useNextgenCapabilities();
 
-  const [language, setLanguage] = React.useState<VoiceLanguage>('en');
+  const [prefs, setPrefs] = React.useState<VoicePrefs>(() => readVoicePrefs());
   const [transcript, setTranscript] = React.useState('');
   const [listening, setListening] = React.useState(false);
+  const [caps, setCaps] = React.useState<VoiceCapabilitiesSnapshot | null>(null);
+  const [localVoices, setLocalVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
+  const language = prefs.language;
+
+  const updatePrefs = React.useCallback((changes: Partial<VoicePrefs>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...changes };
+      writeVoicePrefs(next);
+      return next;
+    });
+  }, []);
+
+  React.useEffect(() => {
+    const sync = () => setPrefs(readVoicePrefs());
+    window.addEventListener(VOICE_PREFS_EVENT, sync);
+    return () => window.removeEventListener(VOICE_PREFS_EVENT, sync);
+  }, []);
+
+  React.useEffect(() => {
+    const refresh = () => {
+      void probeVoiceCapabilities(language).then(setCaps);
+      setLocalVoices(listLocalTtsVoices(language).matching);
+    };
+    refresh();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', refresh);
+      return () => window.speechSynthesis.removeEventListener?.('voiceschanged', refresh);
+    }
+  }, [language]);
 
   const speechSupported = React.useMemo(() => Boolean(getSpeechConstructor()), []);
 
@@ -71,6 +114,7 @@ export function VoiceClient() {
     } catch {
       // The browser may already have stopped the recogniser.
     }
+    releaseMicLock('console');
     setListening(false);
   }, []);
 
@@ -88,6 +132,10 @@ export function VoiceClient() {
       return;
     }
     stopListening();
+    if (!acquireMicLock('console')) {
+      toast({ variant: 'destructive', title: 'Microphone busy', description: 'Stop active speech or another mic listener first.' });
+      return;
+    }
     const recognition = new Recognition();
     recognition.lang = VOICE_LANGUAGES.find((item) => item.id === language)?.speechCode || 'en-IN';
     recognition.interimResults = false;
@@ -105,7 +153,10 @@ export function VoiceClient() {
         description: event.error ? `Speech capture reported: ${event.error}.` : 'Try again or type the command.',
       });
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      releaseMicLock('console');
+      setListening(false);
+    };
     recognitionRef.current = recognition;
     try {
       recognition.start();
@@ -170,7 +221,7 @@ export function VoiceClient() {
               <Select
                 value={language}
                 onValueChange={(value) => {
-                  setLanguage(value as VoiceLanguage);
+                  updatePrefs({ language: value as VoiceLanguage });
                 }}
               >
                 <SelectTrigger id="voice-language" className="h-9 text-xs">
@@ -228,6 +279,75 @@ export function VoiceClient() {
           <Button type="button" size="sm" disabled={!transcript.trim()} onClick={readCommand}>
             <ArrowRight className="mr-1.5 h-3.5 w-3.5" /> Run command
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border border-slate-200 shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-bold">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            2. Speech Capabilities, Local Voices &amp; Privacy
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Independent readiness checks. Typed commands always work offline for authorized sessions; spoken replies use verified local OS voices only.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          {caps && (
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant="outline">Network: {caps.network}</Badge>
+              <Badge variant="outline">Mic: {caps.micPermission}</Badge>
+              <Badge variant="outline">Local STT: {caps.localStt}</Badge>
+              <Badge variant="outline">Local TTS ({language.toUpperCase()}): {caps.localTts} ({caps.matchingLocaleVoiceCount})</Badge>
+            </div>
+          )}
+          {caps?.localSttNote && <p className="text-[11px] text-slate-600">{caps.localSttNote}</p>}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1">
+              <span className="font-semibold">Installed local voice</span>
+              <select
+                className="block h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                value={prefs.voiceUri || ''}
+                onChange={(e) => updatePrefs({ voiceUri: e.target.value || null })}
+              >
+                <option value="">Auto-select local ({language.toUpperCase()})</option>
+                {localVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold">Speech rate ({prefs.rate.toFixed(2)}x)</span>
+              <input
+                type="range"
+                min="0.6"
+                max="1.6"
+                step="0.05"
+                value={prefs.rate}
+                onChange={(e) => updatePrefs({ rate: Number(e.target.value) })}
+                className="w-full"
+              />
+            </label>
+            <div className="flex flex-col justify-end gap-1.5">
+              <label className="flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={prefs.privacyMask}
+                  onChange={(e) => updatePrefs({ privacyMask: e.target.checked })}
+                />
+                Mask IDs &amp; bank numbers aloud
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5"
+                onClick={() => voiceSpeechController.speak(voiceExample(language, 'fees'), { language, voiceUri: prefs.voiceUri, rate: prefs.rate, pitch: prefs.pitch, volume: prefs.volume })}
+              >
+                <Volume2 className="h-3.5 w-3.5" /> Test local voice
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

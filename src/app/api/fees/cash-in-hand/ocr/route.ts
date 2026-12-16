@@ -13,6 +13,12 @@ const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 export async function POST(request: Request) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(request, '/api/fees/cash-in-hand/ocr');
+    if (remote) return remote;
+  }
+
   const principal = await getRequestPrincipal(request);
   if (!principal) return fail('Authentication required.', 401);
   if (!(await hasCompletedAccountingTwoFactor(request, principal))) return fail('Complete two-factor verification.', 403);
