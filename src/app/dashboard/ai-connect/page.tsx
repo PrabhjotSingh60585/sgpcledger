@@ -105,6 +105,7 @@ export default function AiConnectCentrePage() {
 
   const displayedProviders = live ? providers : currentUser ? AI_PROVIDER_CATALOGUE.map(item => ({ ...item, configured: null })) : [];
   const displayedFunctions = live ? functions : fallbackFunctions;
+  const gatewayOnly = live && providers.length === 1 && providers[0].provider === 'vercel_gateway';
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
@@ -118,7 +119,7 @@ export default function AiConnectCentrePage() {
             AI Connect Centre
           </h1>
           <p className="text-xs text-[#52657C]">
-            Centralized, permission-aware AI gateway across NVIDIA NIM, Ollama Local, DeepSeek, Hugging Face, and OpenAI-compatible endpoints.
+            Centralized, permission-aware AI routing through Vercel AI Gateway and supported legacy deployments.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -253,7 +254,7 @@ export default function AiConnectCentrePage() {
                 </CardHeader>
                 <CardContent className="flex items-center justify-between text-[11px]">
                   <span className="inline-flex items-center gap-1 text-[#52657C]">
-                    <Cpu className="h-3 w-3" /> Preferred: <strong>{fn.preferredEngine}</strong>
+                    <Cpu className="h-3 w-3" /> Preferred: <strong>{gatewayOnly ? (fn.sensitivity === 'sensitive_local' || fn.preferredEngine === 'deterministic' ? 'deterministic' : 'vercel_gateway') : fn.preferredEngine}</strong>
                   </span>
                   {canOpen(fn.targetRoute) && <Link href={fn.targetRoute} className="font-semibold text-[#0E7490] hover:underline">
                     Open Module →
@@ -274,7 +275,7 @@ export default function AiConnectCentrePage() {
             </CardHeader>
             <CardContent className="space-y-1.5 text-xs text-[#172B45]">
               <p>• Server-side API key isolation only; zero keys in client bundles or MSI packages.</p>
-              <p>• Sensitive salary and student tasks route to local Ollama or deterministic fallback.</p>
+              <p>• Sensitive salary and student tasks use {gatewayOnly ? 'deterministic fallback in hosted gateway mode' : 'local Ollama or deterministic fallback'}.</p>
               <p>• Zero autonomous financial transactions; all writes require existing ERP approval chains.</p>
               <p>• Existing ERP modules continue operating normally when all AI providers are disabled.</p>
             </CardContent>

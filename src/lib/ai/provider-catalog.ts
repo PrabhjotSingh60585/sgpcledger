@@ -2,6 +2,7 @@
 import type { AiProviderDiagnostic } from './provider-router';
 export type ProviderCatalogueItem = Omit<AiProviderDiagnostic, 'configured'>;
 export const AI_PROVIDER_CATALOGUE: readonly ProviderCatalogueItem[] = [
+  { provider: 'vercel_gateway', label: 'Vercel AI Gateway', model: 'openai/gpt-4o-mini', endpointHost: 'ai-gateway.vercel.sh', supportsVision: true, supportsAdvisoryChat: true },
   { provider: 'nvidia_nim', label: 'NVIDIA NIM', model: 'meta/llama-3.1-70b-instruct', endpointHost: 'integrate.api.nvidia.com', supportsVision: false, supportsAdvisoryChat: true },
   { provider: 'openai', label: 'OpenAI', model: 'gpt-4o-mini', endpointHost: 'api.openai.com', supportsVision: true, supportsAdvisoryChat: true },
   { provider: 'groq', label: 'GroqCloud', model: 'llama-3.3-70b-versatile', endpointHost: 'api.groq.com', supportsVision: false, supportsAdvisoryChat: true },

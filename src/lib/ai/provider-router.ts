@@ -1,12 +1,12 @@
 /**
  * Centralized Server-Side AI Provider Router & Diagnostics
- * Supports OpenAI, NVIDIA NIM (hosted or allowlisted self-hosted), Groq, and Mistral.
+ * Supports Vercel AI Gateway single-key mode and legacy deployments.
  * Never logs or exposes API keys, and never silently hops to unapproved keyless services.
  */
 
 import { AI_PROVIDER_CATALOGUE } from './provider-catalog';
 
-export type AiProviderId = 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'ollama' | 'huggingface' | 'deepseek' | 'custom' | 'deterministic';
+export type AiProviderId = 'vercel_gateway' | 'nvidia_nim' | 'openai' | 'groq' | 'mistral' | 'gemini' | 'ollama' | 'huggingface' | 'deepseek' | 'custom' | 'deterministic';
 
 export interface AiProviderDiagnostic {
   provider: Exclude<AiProviderId, 'deterministic'>;
@@ -27,6 +27,21 @@ export interface AiCompletionResult {
   fallbackReason?: string;
   latencyMs: number;
   status: 'healthy' | 'degraded' | 'unavailable';
+}
+
+// Deployment mode is server-side. Explicit mode fails closed without a key.
+export const VERCEL_GATEWAY_BASE_URL = 'https://ai-gateway.vercel.sh/v1';
+export const DEFAULT_GATEWAY_MODEL = 'openai/gpt-4o-mini';
+export function isVercelGatewayMode(): boolean {
+  return process.env.SGPC_AI_MODE === 'single_gateway' ||
+    process.env.SGPC_AI_PROVIDER === 'vercel_gateway' ||
+    Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
+}
+export function gatewayModel(vision = false): string {
+  return (vision ? process.env.SGPC_AI_GATEWAY_VISION_MODEL : process.env.SGPC_AI_GATEWAY_MODEL)?.trim() || DEFAULT_GATEWAY_MODEL;
+}
+export function validGatewayModel(model: string): boolean {
+  return /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.:-]+$/.test(model) && model.length <= 160;
 }
 
 const DEFAULT_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
@@ -64,9 +79,15 @@ export function customBaseUrl() {
 }
 
 export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
+  if (isVercelGatewayMode()) {
+    const model = gatewayModel();
+    return [{ provider:'vercel_gateway', label:'Vercel AI Gateway', configured:Boolean(process.env.AI_GATEWAY_API_KEY?.trim()) && validGatewayModel(model),
+      model, endpointHost:'ai-gateway.vercel.sh', supportsVision:validGatewayModel(gatewayModel(true)), supportsAdvisoryChat:true }];
+  }
   const nimUrl = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL);
   const customUrl = customBaseUrl();
   const configuration: Record<Exclude<AiProviderId, 'deterministic'>, { configured: boolean; model?: string; endpointHost?: string; supportsVision?: boolean }> = {
+    vercel_gateway: { configured: false },
     nvidia_nim: { configured: Boolean((process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY) && nimUrl.valid), model: process.env.NVIDIA_NIM_MODEL, endpointHost: nimUrl.host },
     openai: { configured: Boolean(process.env.OPENAI_API_KEY), model: process.env.OPENAI_MODEL },
     groq: { configured: Boolean(process.env.GROQ_API_KEY), model: process.env.GROQ_MODEL, supportsVision: Boolean(process.env.GROQ_VISION_MODEL) },
@@ -109,14 +130,20 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
     const policy = await loadPolicy(input.institution);
     if (policy.paused) throw new Error('AI paused');
     if (input.module !== 'diagnostics' && policy.disabled.includes(input.module)) throw new Error('Module disabled');
-    const order = input.testProvider ? [input.testProvider] : [policy.primary, policy.backup];
+    const gatewayOnly = isVercelGatewayMode();
+    if (gatewayOnly && input.testProvider && input.testProvider !== 'vercel_gateway') throw new Error('Only Vercel AI Gateway is enabled');
+    if (gatewayOnly && !process.env.AI_GATEWAY_API_KEY?.trim()) throw new Error('Set AI_GATEWAY_API_KEY in Vercel project environment variables');
+    const order: Array<Provider | null> = gatewayOnly ? ['vercel_gateway'] : input.testProvider ? [input.testProvider] : [policy.primary, policy.backup];
     const restricted = input.localOnly || policy.localOnly ||
       (input.module !== 'diagnostics' && /\b(payroll|payslip|salary|student (?:id|name|records?)|admission (?:no|number)|aadhaar)\b/i.test(input.userPayload));
     for (const id of new Set(order)) {
       if (!id || (restricted && id !== 'ollama')) continue;
       if (input.module !== 'diagnostics' && policy.privacy[id] && !policy.privacy[id]!.includes(input.module)) continue;
       const target = credentials(id, policy, Boolean(input.imageUrl));
-      if (!target) continue;
+      if (!target) {
+        if (id === 'vercel_gateway') reason = 'Gateway model or credential is not configured.';
+        continue;
+      }
       const maxTokens = input.testProvider && !input.playground ? 16 : 2000;
       const reservation = await reserve(policy, input, id, maxTokens);
       const started = Date.now();
@@ -160,7 +187,7 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
       if (result.ok) return result;
     }
   } catch (error) {
-    reason = error instanceof Error && ['Usage limit reached', 'Module disabled', 'AI paused', 'Spending limit reached', 'Configure provider pricing for spending limits'].includes(error.message)
+    reason = error instanceof Error && ['Usage limit reached', 'Module disabled', 'AI paused', 'Spending limit reached', 'Configure provider pricing for spending limits', 'Only Vercel AI Gateway is enabled', 'Set AI_GATEWAY_API_KEY in Vercel project environment variables'].includes(error.message)
       ? error.message : 'AI settings or usage tracking unavailable.';
   }
   return { ok: false, provider: 'deterministic', model: 'rule-based', status: 'unavailable', latencyMs: Date.now()-start, fallbackReason: reason };

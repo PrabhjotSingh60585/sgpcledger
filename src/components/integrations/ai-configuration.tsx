@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const labels = {
+  vercel_gateway: 'Vercel AI Gateway',
   nvidia_nim: 'NVIDIA NIM', ollama: 'Ollama Local', huggingface: 'Hugging Face',
   deepseek: 'DeepSeek', custom: 'Custom OpenAI-compatible', openai: 'OpenAI',
   groq: 'GroqCloud', mistral: 'Mistral AI', gemini: 'Google Gemini',
@@ -31,7 +32,7 @@ type Snapshot = {
   hardware?: {architecture:string;cpuThreads:number;memoryGiB:number};
   settings: Settings; configured: ProviderMap<boolean>;
   health: ProviderMap<{ status: string; at: string; latencyMs: number | null }>;
-  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string; partial?: boolean;
+  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string; partial?: boolean; gatewayOnly?: boolean;
 };
 const ids = Object.keys(labels) as Provider[];
 const selectStyle = 'mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -76,6 +77,7 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
       throw new Error('AI configuration response is incomplete. Please retry.');
     }
     setSnapshot(data);
+    if (data.gatewayOnly) { setSelected('vercel_gateway'); setKey(''); }
     setVerified(true);
     if (replaceDraft) setDraft(data.settings);
   }, [call]);
@@ -123,7 +125,8 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
     } finally { setBusy(false); }
   }
 
-  const options = ids.map(id => <option key={id} value={id}>{labels[id]}</option>);
+  const visibleIds = snapshot?.gatewayOnly ? ids.filter(id => id === 'vercel_gateway') : ids;
+  const options = visibleIds.map(id => <option key={id} value={id}>{labels[id]}</option>);
   const registry = (snapshot?.functions || []).filter(f => (f.id + ' ' + f.label).toLowerCase().includes(search.trim().toLowerCase()));
   const allowed = draft?.privacy[selected] ?? modules;
   const dirty = !!key || JSON.stringify(draft) !== JSON.stringify(snapshot?.settings);
@@ -154,26 +157,30 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
             <h3 className={legendStyle}>Provider configuration</h3>
             <div className={rowStyle}>
               {providerSelect}
-              <label>Model ID<Input className="mt-1 font-mono" list="ai-models" value={draft.models[selected] ?? ''} onChange={e => patch({ models: { ...draft.models, [selected]: e.target.value } })} /></label>
+              <label>Model ID<Input className="mt-1 font-mono" list="ai-models" value={draft.models[selected] ?? ''} readOnly={selected === 'vercel_gateway'} onChange={e => patch({ models: { ...draft.models, [selected]: e.target.value } })} /></label>
               <datalist id="ai-models">{models.map(model => <option key={model} value={model} />)}</datalist>
             </div>
-            {selected === 'ollama' ? <p className="rounded-md bg-muted p-3 text-muted-foreground">Connects to Ollama on the ERP server. Install compatible model weights such as Llama, Qwen or Gemma and disable cloud inference in the Ollama daemon.</p>
+            {selected === 'vercel_gateway' ? <div className="rounded-md bg-muted p-3 text-muted-foreground">
+                <p className="font-medium">One server-side key · {snapshot.configured.vercel_gateway ? 'Configured (test to verify)' : 'Missing or invalid model configuration'}</p>
+                <p className="mt-1">Vercel project → Settings → Environment Variables → AI_GATEWAY_API_KEY. Redeploy after updating. Models are deployment-managed.</p>
+              </div> : selected === 'ollama' ? <p className="rounded-md bg-muted p-3 text-muted-foreground">Connects to Ollama on the ERP server. Install compatible model weights such as Llama, Qwen or Gemma and disable cloud inference in the Ollama daemon.</p>
               : selected === 'custom' ? <p className="break-all rounded-md bg-muted p-3 text-muted-foreground">Deployment endpoint · {snapshot.customEndpoint || 'Unconfigured'}. The server manages this credential.</p>
               : <label className="block">API key <span className="text-xs text-muted-foreground">({snapshot.configured[selected] ? 'configured' : 'missing'})</span>
                 <Input className="mt-1" type="password" autoComplete="new-password" placeholder="Enter a replacement key" value={key} onChange={e => setKey(e.target.value)} /></label>}
             {selected === 'ollama' && snapshot.hardware && <p className="text-xs text-muted-foreground">ERP host · {snapshot.hardware.architecture} · {snapshot.hardware.cpuThreads} CPU threads · {snapshot.hardware.memoryGiB} GiB RAM</p>}
-            {selected === 'nvidia_nim' && <label className="block">NIM endpoint<Input className="mt-1" value={draft.nimEndpoint} onChange={e => patch({ nimEndpoint: e.target.value })} /></label>}
+            {!snapshot.gatewayOnly && selected === 'nvidia_nim' && <label className="block">NIM endpoint<Input className="mt-1" value={draft.nimEndpoint} onChange={e => patch({ nimEndpoint: e.target.value })} /></label>}
             <label className="block">Estimated USD per million tokens<Input className="mt-1" type="number" min="0" step="any" value={draft.rates[selected] ?? ''} onChange={e => patch({ rates: { ...draft.rates, [selected]: e.target.value === '' ? undefined : Number(e.target.value) } })} /></label>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => run('models')}>Load available models</Button>
               <Button type="button" variant="outline" onClick={() => run('test')}>Test saved connection</Button>
             </div>
-            <div className={groupStyle}><h3 className={legendStyle}>Model routing</h3>
+            {selected === 'vercel_gateway' && models.length > 0 && <details className="rounded-md border p-3"><summary className="cursor-pointer">Available Gateway models ({models.length})</summary><ul className="mt-2 max-h-48 overflow-y-auto text-xs font-mono">{models.map(model => <li key={model}>{model}</li>)}</ul></details>}
+            {snapshot.gatewayOnly ? <p className="rounded-md border p-3 text-xs">All cloud AI requests use Vercel AI Gateway. Restricted tasks remain deterministic; separate provider keys and direct-provider backups are disabled.</p> : <div className={groupStyle}><h3 className={legendStyle}>Model routing</h3>
               <div className={rowStyle}>
                 <label>Primary provider<select className={selectStyle} value={draft.primary} onChange={e => patch({ primary: e.target.value as Provider })}>{options}</select></label>
                 <label>Approved backup<select className={selectStyle} value={draft.backup || ''} onChange={e => patch({ backup: (e.target.value || null) as Provider | null })}><option value="">Rules only</option>{options}</select></label>
               </div>
-            </div>
+            </div>}
           </TabsContent>
           <TabsContent value="policies" className="space-y-5 pt-3">
             <div className="rounded-md border p-3"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={!!draft.paused} onChange={e => patch({ paused: e.target.checked })} />Pause AI gateway</label>
@@ -209,7 +216,7 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
           </TabsContent>
           <TabsContent value="activity" className="space-y-4 pt-3">
             <h3 className={legendStyle}>Connection health</h3>
-            <ul className="divide-y">{ids.map(id => {
+            <ul className="divide-y">{visibleIds.map(id => {
               const probe = snapshot.health[id];
               return <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
                 <span className="font-medium">{labels[id]}</span><span className="text-xs text-muted-foreground">{snapshot.configured[id] ? 'Configured' : 'Unconfigured'} · {probe ? probe.status + ' · ' + new Date(probe.at).toLocaleString() + (probe.latencyMs != null ? ' · ' + probe.latencyMs + ' ms' : '') : 'Untested'}</span>

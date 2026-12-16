@@ -29,7 +29,7 @@ export async function GET(req:Request) {
       if (result.status === 'fulfilled') for (const fn of result.value) functions.set(fn.id, {id:fn.id,label:fn.label});
     }
     const partial = [registers,reports,audits,health,activity].some(result => result.status === 'rejected');
-    return NextResponse.json({settings:settings.parse(policy), functions:[...functions.values()],
+    return NextResponse.json({settings:settings.parse(policy), gatewayOnly:policy.primary === 'vercel_gateway', functions:[...functions.values()],
       hardware:{architecture:arch(),cpuThreads:availableParallelism(),memoryGiB:Math.round(totalmem()/2**30)},
       customEndpoint:customBaseUrl(), configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
       health:health.status === 'fulfilled' ? health.value : {},
@@ -80,5 +80,5 @@ export async function POST(req:Request) {
     return NextResponse.json({message:result.ok ? result.model+' responded in '+result.latencyMs+' ms.' : result.fallbackReason},{status:result.ok?200:503});
   }
   try { await savePolicy(data.settings,p.uid,data.key); return NextResponse.json({message:'Configuration saved.'}); }
-  catch { return NextResponse.json({error:'Save failed. Check the approved NIM host and server encryption configuration.'},{status:400}); }
+  catch { return NextResponse.json({error:'Save failed. Gateway credentials and routing are deployment-managed; for legacy providers, check the approved endpoint and encryption configuration.'},{status:400}); }
 }
