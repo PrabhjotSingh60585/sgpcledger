@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { buildSalaryHoldPatch, validateScopedBulkApproval } from '@/lib/salary-admin-controls';
 import type { Salary, UserProfile, Employee, AdvanceProof, EmployeeGroup } from '@/lib/types';
 import {
     Card,
@@ -1050,7 +1051,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             else if (action === 'lock') await lockSalary(salaryId, true);
             else if (action === 'unlock') await lockSalary(salaryId, false);
             else if (action === 'retract') await updateSalaryStatus(salaryId, 'draft');
-            else if (action === 'hold' && reason) { const salary = salaries.find(s => s.id === salaryId); if (salary) await updateSalaryStatus(salaryId, 'pending', { pendingReason: reason, lwp: salary.totalDays }); }
+            else if (action === 'hold' && reason) {
+                const salary = salaries.find(s => s.id === salaryId);
+                if (salary) await updateSalaryStatus(salaryId, 'pending', buildSalaryHoldPatch(reason));
+            }
             else if (action === 'approve') {
                 if (!isCentralAdmin) throw new Error("Administrative clearance required to authorize salary.");
                 await updateSalaryStatus(salaryId, 'approved');
@@ -1085,32 +1089,11 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     };
 
     const handleDeleteAllApproved = async () => {
-        if (!approvedSalaries.length) return;
-        setIsProcessingBulkApproved(true);
-        try {
-            let count = 0;
-            for (const sal of approvedSalaries) {
-                await deleteSalary(sal.id);
-                count++;
-            }
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('sgpc:salary-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
-                window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
-            }
-            toast({
-                title: 'All Approved Salaries Deleted',
-                description: `Successfully deleted ${count} approved salary record(s).`,
-            });
-        } catch (err: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Bulk Delete Error',
-                description: err.message || 'Failed to delete all approved salary records.',
-            });
-        } finally {
-            setIsProcessingBulkApproved(false);
-        }
+        toast({
+            variant: 'destructive',
+            title: 'Bulk Delete Disabled',
+            description: 'Approved or disbursed payroll records cannot be bulk deleted. Use the audited return/reversal workflow.',
+        });
     };
 
     const handleSubmitAllDrafts = async () => {
@@ -1130,15 +1113,21 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             toast({ variant: 'destructive', title: 'Unauthorized', description: 'Only administrators can batch authorize payroll.' });
             return;
         }
+        const scopeCheck = validateScopedBulkApproval(submittedSalaries);
+        if (!scopeCheck.ok) {
+            toast({ variant: 'destructive', title: 'Scoped Batch Required', description: scopeCheck.error || 'Filter to a single branch and payroll month.' });
+            return;
+        }
         try {
-            if (!submittedSalaries.length) return;
-            const month = submittedSalaries[0].month;
-            const year = submittedSalaries[0].year;
-            const totalRecords = submittedSalaries.length;
+            const month = scopeCheck.month!;
+            const year = scopeCheck.year!;
+            const totalRecords = scopeCheck.ids.length;
             const totalNetSalary = submittedSalaries.reduce((sum, s) => sum + (s.netSalary || 0), 0);
 
-            await approveAllSalaries();
-            toast({ title: "Batch Approved", description: `Successfully processed ${submittedSalaries.length} records.` });
+            for (const id of scopeCheck.ids) {
+                await updateSalaryStatus(id, 'approved');
+            }
+            toast({ title: "Batch Approved", description: `Successfully processed ${totalRecords} scoped record(s) for ${year}-${String(month).padStart(2, '0')}.` });
 
             const targetBranchId = submittedSalaries[0].branchId;
             const branchManager = allUsers?.find(u =>

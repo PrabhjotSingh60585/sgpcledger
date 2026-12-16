@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { executeVerifiedSettlement } from '@/lib/financial-settlement-service';
+import { resolveSafeNetSalary, validateSettlementPrerequisites } from '@/lib/salary-admin-controls';
 import {
   registerFinancialEvidence,
   matchStaffSalaryEvidence,
@@ -57,33 +58,39 @@ export function SalaryDisbursementDesk() {
 
   const isCentralAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
-  // Filter approved salaries for current month/branch (resolving branch aliases)
+  const now = useMemo(() => new Date(), []);
+  const [filterMonth, setFilterMonth] = useState<number>(now.getMonth() + 1);
+  const [filterYear, setFilterYear] = useState<number>(now.getFullYear());
+
+  // Filter approved salaries for selected month/year and single branch (resolving branch aliases)
   const approvedSalaries = useMemo(() => {
     const scopeTarget = isCentralAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId);
+    if (isCentralAdmin && !scopeTarget) return [];
     const branchKeys = scopeTarget
       ? resolveBranchKeys(scopeTarget, { allUsers, branches, currentUserProfile, currentUser })
       : null;
 
     return (salaries || []).filter((s) => {
       const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
-      const isApproved = st === 'approved';
-      if (!isApproved) return false;
-      if (!branchKeys || branchKeys.size === 0) return true;
+      if (st !== 'approved') return false;
+      if (Number(s.month) !== filterMonth || Number(s.year) !== filterYear) return false;
+      if (!branchKeys || branchKeys.size === 0) return false;
       const emp = (employees || []).find((e) => e.id === s.employeeId);
       return matchesBranchKeys(s, branchKeys, emp?.branchId);
     });
-  }, [salaries, employees, branches, allUsers, currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, isCentralAdmin]);
+  }, [salaries, employees, branches, allUsers, currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, isCentralAdmin, filterMonth, filterYear]);
 
-  // Prepared staff data for matching
+  // Prepared staff data for matching (never falls back to grossSalary for 0 net or fabricates bank accounts)
   const staffToMatch = useMemo(() => {
     return approvedSalaries.map((sal) => {
       const emp = (employees || []).find((e) => e.id === sal.employeeId);
+      const acct = String((emp as any)?.bankAccountNo || (sal as any).bankAccountNo || '').trim();
       return {
         id: sal.id,
         employeeId: sal.employeeId,
-        netSalary: Number(sal.netSalary || sal.grossSalary || 0),
+        netSalary: resolveSafeNetSalary(sal),
         employeeName: emp?.name || `Staff ${sal.employeeId}`,
-        bankAccountNo: (emp as any)?.bankAccountNo || (sal as any).bankAccountNo || 'XXXX4582',
+        bankAccountNo: acct,
       };
     });
   }, [approvedSalaries, employees]);
@@ -98,16 +105,16 @@ export function SalaryDisbursementDesk() {
     if (extractedTransfers.length === 0) {
       // Default initial state: all pending verification
       const results: StaffDisbursementMatchResult[] = staffToMatch.map((sal) => {
-        const last4 = String(sal.bankAccountNo).slice(-4) || 'XXXX';
+        const last4 = sal.bankAccountNo ? String(sal.bankAccountNo).slice(-4) : 'MISSING';
         return {
           salaryId: sal.id,
           staffName: sal.employeeName,
           employeeId: sal.employeeId,
-          maskedAccount: `••${last4}`,
+          maskedAccount: sal.bankAccountNo ? `••${last4}` : 'Missing Bank A/C',
           approvedNetSalary: sal.netSalary,
           actualTransferredAmount: 0,
           status: 'Pending',
-          remarks: 'Awaiting bank execution evidence upload',
+          remarks: sal.netSalary === 0 ? 'Zero net payable (non-payable)' : 'Awaiting verified bank statement / UTR evidence',
         };
       });
       const totalApprovedAmount = staffToMatch.reduce((sum, s) => sum + s.netSalary, 0);
@@ -126,75 +133,69 @@ export function SalaryDisbursementDesk() {
     return matchStaffSalaryEvidence(staffToMatch, extractedTransfers);
   }, [staffToMatch, extractedTransfers]);
 
-  // Handle Evidence File Upload & Simulation
+  // Register actual bank evidence without fabricating simulated UTRs or transfers
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const resolvedBranch = isCentralAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId);
+    if (!resolvedBranch) {
+      toast({
+        variant: 'destructive',
+        title: 'Branch Selection Required',
+        description: 'Select one specific branch and payroll month before staging bank evidence.',
+      });
+      return;
+    }
+
     setIsVerifying(true);
     setEvidenceFileName(file.name);
 
-    setTimeout(() => {
-      // Register evidence in Central Evidence Service
-      const regRes = registerFinancialEvidence({
-        fileName: file.name,
-        fileSize: file.size,
-        mimeType: file.type || 'application/pdf',
-        branchId: currentBranchId || 'main',
-        financialYear: '2026-2027',
-        sourceModule: 'salary',
-        evidenceType: activeEvidenceType === 'letter' ? 'bank_stamped_letter' : 'bank_statement',
-        uploadedBy: currentUserProfile?.name || 'Payroll Officer',
-        notes: `Salary disbursement evidence for ${approvedSalaries.length} staff records`,
-      });
+    const fyLabel = filterMonth >= 4 ? `${filterYear}-${filterYear + 1}` : `${filterYear - 1}-${filterYear}`;
+    registerFinancialEvidence({
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || 'application/pdf',
+      branchId: resolvedBranch,
+      financialYear: fyLabel,
+      sourceModule: 'salary',
+      evidenceType: activeEvidenceType === 'letter' ? 'bank_stamped_letter' : 'bank_statement',
+      uploadedBy: currentUserProfile?.name || currentUserProfile?.uid || 'Payroll Officer',
+      notes: `Uploaded bank evidence for ${filterYear}-${String(filterMonth).padStart(2, '0')} (${approvedSalaries.length} approved records). Simulated transfer matching is disabled in production.`,
+    });
 
-      // Simulate parsed bank execution items (90% match, 1-2 discrepancies)
-      const simulatedTransfers = staffToMatch.map((staff, idx) => {
-        const last4 = String(staff.bankAccountNo).slice(-4);
-        if (idx === 2) {
-          // Intentional discrepancy for review demonstration
-          return {
-            accountNo: last4,
-            amount: Math.round(staff.netSalary * 0.9), // slight variance
-            utr: `UTR-INB-${1000 + idx}`,
-            beneficiaryName: staff.employeeName,
-          };
-        }
-        if (idx === staffToMatch.length - 1 && staffToMatch.length > 3) {
-          // One pending transfer (not yet debited)
-          return {
-            accountNo: '9999',
-            amount: 0,
-            utr: '',
-            beneficiaryName: '',
-          };
-        }
-        return {
-          accountNo: last4,
-          amount: staff.netSalary,
-          utr: `UTR-INB-${1000 + idx}`,
-          beneficiaryName: staff.employeeName,
-        };
-      });
+    // Clear any prior transfers; simulated UTR fabrication is disabled.
+    setExtractedTransfers([]);
+    setIsVerifying(false);
 
-      setExtractedTransfers(simulatedTransfers);
-      setIsVerifying(false);
-
-      toast({
-        title: 'Document OCR & Data Extraction Complete 🟢',
-        description: `Extracted ${simulatedTransfers.length} beneficiary transfers from "${file.name}". Matching completed.`,
-      });
-    }, 1200);
+    toast({
+      title: 'Bank Evidence Staged for Review',
+      description: `"${file.name}" recorded. Independent bank statement line parsing or manual UTR verification is required before settlement posting.`,
+    });
   };
 
   // Post Verified Salary Settlement to Accounting Engine
   const handlePostVerifiedSalary = async () => {
     const matchedItems = matchData.results.filter((r) => r.status === 'Matched');
-    if (matchedItems.length === 0) {
+    const resolvedBranch = isCentralAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId);
+    const accounts = getStoredAccounts();
+    const bankAcc = accounts.find((a) => a.category === 'Asset' && /bank/i.test(a.subCategory));
+    const payableAcc = accounts.find((a) => a.category === 'Liability' && /salary payable/i.test(a.name));
+
+    const precheck = validateSettlementPrerequisites({
+      branchId: resolvedBranch,
+      month: filterMonth,
+      year: filterYear,
+      bankAccountId: bankAcc?.id,
+      payableAccountId: payableAcc?.id,
+      verifiedCount: matchedItems.length,
+    });
+
+    if (!precheck.ok || !bankAcc || !payableAcc || !resolvedBranch) {
       toast({
         variant: 'destructive',
-        title: 'No Verified Records',
-        description: 'Only bank-matched staff disbursements can be posted to accounting.',
+        title: 'Settlement Blocked',
+        description: precheck.error || 'Only verified bank-matched transfers with configured ledger accounts can be posted.',
       });
       return;
     }
@@ -202,17 +203,14 @@ export function SalaryDisbursementDesk() {
     setIsPostingSettlement(true);
     try {
       const verifiedAmount = matchedItems.reduce((sum, item) => sum + item.actualTransferredAmount, 0);
-      const accounts = getStoredAccounts();
-      const bankAcc = accounts.find((a) => a.category === 'Asset' && /bank/i.test(a.subCategory)) || { id: 'acc-1020', name: 'State Bank of India' };
-      const payableAcc = accounts.find((a) => a.category === 'Liability' && /salary payable/i.test(a.name)) || { id: 'acc-2050', name: 'Salary Payable Liability' };
-
-      const batchRef = `SAL-DISB-${new Date().toISOString().slice(0, 7)}-${Date.now().toString().slice(-4)}`;
+      const cycleKey = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
+      const batchRef = `SAL-DISB-${cycleKey}-${resolvedBranch.slice(0, 12)}`;
 
       // Execute verified settlement via central settlement engine
       const res = await executeVerifiedSettlement({
-        sourceId: `BATCH-${new Date().toISOString().slice(0, 7)}`,
+        sourceId: `BATCH-${cycleKey}-${resolvedBranch}`,
         sourceModule: 'salary',
-        branchId: currentBranchId || 'main',
+        branchId: resolvedBranch,
         authorizedAmount: matchData.summary.totalApprovedAmount,
         settledAmount: verifiedAmount,
         paymentMode: 'BANK',
@@ -221,8 +219,8 @@ export function SalaryDisbursementDesk() {
         paymentReference: batchRef,
         evidenceType: 'bank_statement',
         evidenceRef: evidenceFileName || 'Bank Stamped Salary Letter',
-        narration: `Verified Salary Settlement: Disbursed to ${matchedItems.length} matched staff members via ${bankAcc.name}. (Unverified pending: ${inr(matchData.summary.pendingAmount)})`,
-        actorUid: currentUserProfile?.uid || 'payroll-officer',
+        narration: `Verified Salary Settlement (${cycleKey}): Disbursed to ${matchedItems.length} matched staff members via ${bankAcc.name}. (Unverified pending: ${inr(matchData.summary.pendingAmount)})`,
+        actorUid: currentUserProfile?.uid || currentUser?.uid || '',
         actorName: currentUserProfile?.name || 'Payroll Disburser',
       });
 

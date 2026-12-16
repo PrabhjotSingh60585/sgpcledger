@@ -111,15 +111,16 @@ export function ClaimsLoansDesk({ advances = [], employees = [], currentUserProf
     setClaimDesc('');
   };
 
-  // Handle approve claim
+  // Handle approve claim (marks under review for selected current month, never hardcoded 2026-05)
   const handleApproveClaim = (id: string) => {
+    const cycle = new Date().toISOString().slice(0, 7);
     const updated = claims.map(c => {
       if (c.id === id) {
         return {
           ...c,
           status: 'APPROVED' as const,
-          approvedBy: currentUserProfile?.displayName || 'Principal & Manager',
-          payrollCycle: '2026-05',
+          approvedBy: currentUserProfile?.displayName || currentUserProfile?.name || 'Authorized Reviewer',
+          payrollCycle: cycle,
         };
       }
       return c;

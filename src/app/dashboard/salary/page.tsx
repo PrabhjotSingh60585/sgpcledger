@@ -89,12 +89,13 @@ export default function SalaryManagementPage() {
   const isSuperAdmin = currentUserRole === 'superadmin';
   const isAuditor = currentUserRole === 'admin' || (currentUserProfile?.role as any) === 'auditor';
   const isExecutive = currentUserRole === 'executive' || currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
-  const isCentralOversight = isSuperAdmin || isAuditor || isExecutive || currentUserProfile?.role === 'head_office' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+  const isCentralOversight = isSuperAdmin || isAuditor || isExecutive || currentUserProfile?.role === 'head_office';
   const isAdmin = isCentralOversight;
   const canScopeBranch = isCentralOversight;
   const isBranch = currentUserRole === 'branch';
 
   const initialTabFromUrl = searchParams?.get('tab');
+  const defaultTab = isAdmin && !isBranch ? 'overview' : 'setup';
   const [activeTab, setActiveTab] = React.useState(
     (['setup', 'config', 'apply'].includes(initialTabFromUrl || '')
       ? 'setup'
@@ -104,7 +105,7 @@ export default function SalaryManagementPage() {
           ? 'setup'
           : initialTabFromUrl === 'attendance-spreadsheet'
             ? 'attendance'
-            : initialTabFromUrl) || 'setup'
+            : initialTabFromUrl) || defaultTab
   );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
@@ -172,37 +173,21 @@ export default function SalaryManagementPage() {
     return null;
   }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
 
-  const isBabaAjapalUser =
-    currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com' ||
-    currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com';
-
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Logical payroll lifecycle sequence:
-    // 1. Setup & Configuration (Salary Structures, Shifts, Groups, Master Setup)
-    // 2. Staff Data (Employee directory, bank accounts, designations)
-    // 3. Attendance (Biometric logs, daily attendance register)
-    // 4. Calculator (Monthly payroll calculation, earnings, deductions)
-    // 5. My Drafts (Saved batch drafts pending review)
-    // 6. Salary Audit (Historical payroll audit & analysis)
-    // 7. Final Review & Approvals (Audit checks, principal & auditor approvals)
-    // 8. Salary Disbursement (Bank evidence matching, UTRs, verified payment posting)
-    // 9. Revisions & Claims (Arrears, loan recovery, claims)
-    if (isAdmin) {
+    if (isAdmin && !isBranch) {
+      // 7-tab Admin / Auditor oversight workspace (cross-branch monitoring, audit, approvals & reconciliation)
       return [
-        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'attendance', label: 'Attendance', icon: Clock },
-        { value: 'process', label: 'Calculator', icon: Calculator },
-        { value: 'drafts', label: 'My Drafts', icon: FileText },
-
-        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
-        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
+        { value: 'overview', label: 'Payroll Overview', icon: BarChart3 },
+        { value: 'drafts', label: 'Submission Queue', icon: FileText },
+        { value: 'audit', label: 'Attendance & Payroll Audit', icon: Clock },
+        { value: 'review', label: 'Final Review & Approvals', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Disbursement & Reconciliation', icon: Landmark },
+        { value: 'revisions_claims', label: 'Revisions, Holds & Settlements', icon: TrendingUp },
+        { value: 'reports', label: 'Reports & Audit Trail', icon: Settings2 },
       ];
-    } else if (isBranch || isBabaAjapalUser) {
+    } else if (isBranch) {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
@@ -229,7 +214,7 @@ export default function SalaryManagementPage() {
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
-  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
+  }, [isAdmin, isBranch, currentUserRole, currentUserProfile]);
 
   if (isLoading) {
     return (
@@ -385,6 +370,35 @@ export default function SalaryManagementPage() {
         </div>
 
         <div className="pt-2">
+          <TabsContent value="overview" className="m-0 focus-visible:ring-0">
+            <div className="space-y-4">
+              <div className="rounded-2xl border bg-card p-4 shadow-sm">
+                <h2 className="text-base font-bold">Cross-Institution Payroll Oversight</h2>
+                <p className="text-xs text-muted-foreground">
+                  Review submitted batches, audit exceptions, scoped approvals, and verified bank disbursements. Select a specific institution above before executing approvals or settlement.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('drafts')}>Open Submission Queue</Button>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('audit')}>Open Payroll Audit</Button>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('review')}>Open Final Review</Button>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('disbursement')}>Open Disbursement</Button>
+                </div>
+              </div>
+              <SalaryAuditTab />
+            </div>
+          </TabsContent>
+          <TabsContent value="reports" className="m-0 focus-visible:ring-0">
+            <div className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
+              <h2 className="text-base font-bold">Payroll Reports & Audit Trail</h2>
+              <p className="text-xs text-muted-foreground">
+                Consolidated salary registers, pending salaries, and audit trails are generated from canonical verified payroll records.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => router.push('/dashboard/reports/pending-salaries')}>Pending Salaries Report</Button>
+                <Button size="sm" variant="outline" onClick={() => router.push('/dashboard/reports')}>Open Report Centre</Button>
+              </div>
+            </div>
+          </TabsContent>
           <TabsContent value="employees" className="m-0 focus-visible:ring-0">
             <EmployeesTab />
           </TabsContent>

@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { getBranchDisplayName } from '@/lib/branch-display';
+import { SmartNavigationLauncher } from './smart-navigation-launcher';
 import { getBranchDashboardData, getBranchDashboardJournal, getBranchDashboardSlidePath, type BranchDashboardAccess, type BranchDashboardPeriod, type BranchDashboardSlide, type PurchaseStage } from './branch-dashboard-data';
 
 const metrics = {
@@ -233,6 +234,8 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
       {period && !scope && <p role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">{t('Branch records are unavailable because this session has no branch assigned.', 'ਇਸ ਸੈਸ਼ਨ ਨਾਲ ਕੋਈ ਸ਼ਾਖਾ ਜੁੜੀ ਨਾ ਹੋਣ ਕਾਰਨ ਸ਼ਾਖਾ ਦੇ ਰਿਕਾਰਡ ਉਪਲਬਧ ਨਹੀਂ ਹਨ।')}</p>}
       {period && scope && access === 'loading' && <p role="status" className="flex items-center gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t('Checking branch access…', 'ਸ਼ਾਖਾ ਦੀ ਪਹੁੰਚ ਦੀ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…')}</p>}
       {period && scope && access === 'error' && <p role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">{t('Branch records are unavailable. The dashboard could not verify your access.', 'ਸ਼ਾਖਾ ਦੇ ਰਿਕਾਰਡ ਉਪਲਬਧ ਨਹੀਂ ਹਨ। ਡੈਸ਼ਬੋਰਡ ਤੁਹਾਡੀ ਪਹੁੰਚ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕਰ ਸਕਿਆ।')}</p>}
+
+      {period && scope && access === 'ready' && <SmartNavigationLauncher />}
 
       {period && scope && summary && (
         <section aria-labelledby="branch-records" className="space-y-3">
