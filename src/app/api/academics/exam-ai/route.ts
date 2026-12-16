@@ -160,6 +160,12 @@ function deterministicCorrectionCheck(
 }
 
 export async function POST(request: Request) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(request, '/api/academics/exam-ai');
+    if (remote) return remote;
+  }
+
   const principal = await getRequestPrincipal(request);
   if (!principal) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });

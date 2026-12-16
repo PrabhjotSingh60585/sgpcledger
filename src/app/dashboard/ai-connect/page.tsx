@@ -77,7 +77,7 @@ export default function AiConnectCentrePage() {
 
   const handleTestProvider = async (provider: string) => {
     if (!currentUser || !live || policyWarning) {
-      setTestResult('Sign in is required to test AI providers.');
+      setTestResult('Sign in is required to test AI Gateway.');
       return;
     }
     setTestResult(`Testing ${provider}...`);
@@ -118,7 +118,7 @@ export default function AiConnectCentrePage() {
             AI Connect Centre
           </h1>
           <p className="text-xs text-[#52657C]">
-            Centralized, permission-aware AI gateway across NVIDIA NIM, Ollama Local, DeepSeek, Hugging Face, and OpenAI-compatible endpoints.
+            Vercel AI Gateway · one server-side connection for all approved models.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +129,7 @@ export default function AiConnectCentrePage() {
             onClick={() => setActiveTab('settings')}
             className="h-8 gap-1.5 text-xs font-semibold"
           >
-            <Settings2 className="h-3.5 w-3.5" /> Provider Settings
+            <Settings2 className="h-3.5 w-3.5" /> Gateway Settings
           </Button>
           <Button
             type="button"
@@ -148,7 +148,7 @@ export default function AiConnectCentrePage() {
 
       {loadError && (
         <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-          {loadError}<p className="mt-1 font-normal">The built-in catalogue remains available. Saved settings, live connection tests and provider keys are not available until the server responds.</p>
+          {loadError}<p className="mt-1 font-normal">The built-in catalogue remains available. Saved settings and live connection tests are not available until the server responds.</p>
         </div>
       )}
 
@@ -175,8 +175,8 @@ export default function AiConnectCentrePage() {
         className="space-y-3"
       >
         <TabsList className="sgpc-desktop-tabs-list">
-          <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Providers ({displayedProviders.length})</TabsTrigger>
-          <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Provider Settings &amp; Keys</TabsTrigger>
+          <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Gateway ({displayedProviders.length})</TabsTrigger>
+          <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Gateway Settings</TabsTrigger>
           <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({displayedFunctions.length})</TabsTrigger>
           <TabsTrigger value="security" className="sgpc-desktop-tabs-trigger">Security &amp; Routing Policy</TabsTrigger>
         </TabsList>
@@ -274,9 +274,9 @@ export default function AiConnectCentrePage() {
             </CardHeader>
             <CardContent className="space-y-1.5 text-xs text-[#172B45]">
               <p>• Server-side API key isolation only; zero keys in client bundles or MSI packages.</p>
-              <p>• Sensitive salary and student tasks route to local Ollama or deterministic fallback.</p>
+              <p>• Sensitive salary, student and local-only tasks use deterministic processing; no cloud fallback.</p>
               <p>• Zero autonomous financial transactions; all writes require existing ERP approval chains.</p>
-              <p>• Existing ERP modules continue operating normally when all AI providers are disabled.</p>
+              <p>• Existing ERP modules continue operating normally when the gateway is disabled.</p>
             </CardContent>
           </Card>
         </TabsContent>

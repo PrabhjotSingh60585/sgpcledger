@@ -12,6 +12,11 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     return Response.json({ error: 'Select diagnostics or settings.' }, { status: 400, headers });
   }
   try {
+    if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+      const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+      const remote = await forwardDesktopAiRequest(req, '/api/ai-centre');
+      if (remote) return remote;
+    }
     const api = section === 'diagnostics' ? await import('@/lib/ai/connect-api') : await import('@/lib/ai/settings-api');
     const response = await api[method](req);
     for (const [name,value] of Object.entries(headers)) response.headers.set(name,value);

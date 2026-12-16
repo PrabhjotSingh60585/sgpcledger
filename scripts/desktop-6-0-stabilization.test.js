@@ -12,7 +12,7 @@ function loadTsModule(relPath) {
   });
   const mod = { exports: {} };
   const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', transpiled.outputText);
-  fn(require, mod, mod.exports, fullPath, path.dirname(fullPath));
+  fn(id => id === './provider-catalog' ? loadTsModule('src/lib/ai/provider-catalog.ts') : require(id), mod, mod.exports, fullPath, path.dirname(fullPath));
   return mod.exports;
 }
 
@@ -53,12 +53,11 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   assert.ok(regSrc.includes('(Preview)'), 'INF command must transparently label prototype as Preview');
 }
 
-// 4. AI-01, AI-02, AI-03: NVIDIA NIM router, SSRF guard, Copilot grounding, keyless fallback disabled
+// 4. AI-01, AI-02, AI-03: Vercel AI Gateway router, fixed endpoint, Copilot grounding, keyless fallback disabled
 {
   const router = loadTsModule('src/lib/ai/provider-router.ts');
   const diags = router.getAiProviderDiagnostics();
-  assert.ok(diags.some((d) => d.provider === 'nvidia_nim'), 'provider-router must expose nvidia_nim diagnostics');
-  assert.ok(diags.some((d) => d.provider === 'openai'), 'provider-router must expose openai diagnostics');
+  assert.deepEqual(diags.map(d => d.provider), ['vercel_gateway'], 'provider-router exposes only Vercel AI Gateway');
 
   const copilotSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/api/desktop-copilot/route.ts'), 'utf8');
   assert.equal(copilotSrc.includes('sanitizeNumber(rawContext.bankPct, 100)'), false, 'Copilot must not fabricate 100% bankPct');
@@ -267,11 +266,11 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
   for (const fnName of requiredFns) {
     assert.ok(registrySrc.includes(fnName), `14.4: AI_FUNCTION_REGISTRY must include ${fnName}`);
   }
-  assert.ok(registrySrc.includes("sensitivity === 'sensitive_local'") && registrySrc.includes("'ollama'"), '14.5: routeTaskToEngine must route sensitive tasks to local ollama/deterministic');
+  assert.ok(registrySrc.includes("sensitivity === 'sensitive_local'") && registrySrc.includes("'deterministic'"), '14.5: routeTaskToEngine must route sensitive tasks to deterministic processing');
 
   const apiPath = path.resolve(process.cwd(), 'src/app/api/ai-connect/route.ts');
   assert.ok(fs.existsSync(apiPath), '14.6: src/app/api/ai-connect/route.ts must exist');
-  const apiSrc = fs.readFileSync(apiPath, 'utf8');
+  const apiSrc = fs.readFileSync('src/lib/ai/connect-api.ts', 'utf8');
   assert.ok(apiSrc.includes('getAiProviderDiagnostics'), '14.7: ai-connect API must use getAiProviderDiagnostics');
   assert.ok(apiSrc.includes('test_provider') && apiSrc.includes('route_command'), '14.8: ai-connect API must support test_provider and route_command');
 
@@ -306,7 +305,7 @@ console.log('Running Desktop 6.0 Stabilization & Regression Closure tests...');
 // ---------------------------------------------------------------------------
 {
   const aiPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/ai-connect/page.tsx'), 'utf8');
-  assert.ok(aiPageSrc.includes('<AiConfiguration />'), '16.1: AI Connect Centre must mount AiConfiguration settings UI');
+  assert.ok(aiPageSrc.includes('<AiConfiguration '), '16.1: AI Connect Centre must mount AiConfiguration settings UI');
   assert.ok(aiPageSrc.includes('Authorization: `Bearer ${token}`'), '16.2: AI Connect Centre must send Bearer auth token');
 
   const commPageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/dashboard/communication/page.tsx'), 'utf8');

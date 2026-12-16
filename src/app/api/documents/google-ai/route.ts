@@ -13,6 +13,12 @@ type Paragraph={elements?:{startIndex:number;textRun?:{content:string}}[]};
 type Sheet={properties:{sheetId:number;title:string};protectedRanges?:unknown[];data?:{rowData?:{values?:{userEnteredValue?:{formulaValue?:string}}[]}[]}[]};
 const fail=(error:string,status:number)=>NextResponse.json({error},{status});
 export async function POST(req:Request) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(req, '/api/documents/google-ai');
+    if (remote) return remote;
+  }
+
   const caller=await getAdminRequestContext(req);
   const parsed=input.safeParse(await req.json().catch(()=>null));
   if (!parsed.success) return fail('Select an existing file and text or formula.',400);

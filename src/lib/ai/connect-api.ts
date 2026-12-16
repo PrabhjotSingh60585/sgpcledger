@@ -5,17 +5,7 @@ import { getRequestPrincipal } from '@/lib/api-auth';
 import { resolvePortalId } from '@/lib/portal-registry';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
-const VALID_PROVIDERS = new Set<Provider>([
-  'nvidia_nim',
-  'openai',
-  'groq',
-  'mistral',
-  'gemini',
-  'ollama',
-  'huggingface',
-  'deepseek',
-  'custom',
-]);
+const VALID_PROVIDERS = new Set<Provider>(['vercel_gateway']);
 
 async function resolveConfiguredProviders() {
   const base = getAiProviderDiagnostics();
@@ -87,7 +77,6 @@ export async function POST(req: Request) {
     const result = await requestAdvisoryChatCompletion({
       module: 'diagnostics',
       actor: principal.uid || 'user',
-      localOnly: requestedProvider === 'ollama',
       testProvider: requestedProvider,
       systemPrompt: 'Respond with OK for synthetic AI Connect Centre connectivity verification.',
       userPayload: 'Synthetic health check: reply OK.',

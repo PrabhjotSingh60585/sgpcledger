@@ -57,6 +57,12 @@ Respond ONLY with a valid JSON object matching this exact schema:
 `;
 
 export async function POST(req: NextRequest) {
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(req, '/api/requisition-ocr');
+    if (remote) return remote;
+  }
+
   try {
     const p=await getRequestPrincipal(req);
     if (!p || (!p.isStaff && !p.isManagement) || !await hasCompletedAccountingTwoFactor(req,p)) return NextResponse.json({error:'Institutional sign-in required.'},{status:403});

@@ -11,27 +11,24 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-const labels = {
-  nvidia_nim: 'NVIDIA NIM', ollama: 'Ollama Local', huggingface: 'Hugging Face',
-  deepseek: 'DeepSeek', custom: 'Custom OpenAI-compatible', openai: 'OpenAI',
-  groq: 'GroqCloud', mistral: 'Mistral AI', gemini: 'Google Gemini',
-};
+const labels = { vercel_gateway: 'Vercel AI Gateway' };
 const modules = ['copilot', 'ocr', 'examinations', 'documents'];
 const samples = { summary: 'Summarize a notice', translation: 'Translate a sample', classification: 'Classify a document' };
 type Provider = keyof typeof labels;
 type Sample = keyof typeof samples;
 type ProviderMap<T> = Partial<Record<Provider, T>>;
 type Settings = {
-  primary: Provider; backup: Provider | null; models: ProviderMap<string>; rates: ProviderMap<number>;
+  models: ProviderMap<string>; rates: ProviderMap<number>;
+  backupModel: string | null; visionModel: string; visionBackupModel: string | null;
   daily: number; monthly: number; dailyUsd: number | null; monthlyUsd: number | null;
-  paused: boolean; nimEndpoint: string; disabled: string[]; privacy: ProviderMap<string[]>;
+  paused: boolean; disabled: string[]; privacy: ProviderMap<string[]>;
 };
 type Entry = { at: string; module: string; provider?: Provider; status: string; tokens?: number; estimatedUsd?: number };
 type Snapshot = {
   hardware?: {architecture:string;cpuThreads:number;memoryGiB:number};
   settings: Settings; configured: ProviderMap<boolean>;
   health: ProviderMap<{ status: string; at: string; latencyMs: number | null }>;
-  activity: Entry[]; functions: { id: string; label: string }[]; customEndpoint?: string; partial?: boolean;
+  activity: Entry[]; functions: { id: string; label: string }[]; partial?: boolean;
 };
 const ids = Object.keys(labels) as Provider[];
 const selectStyle = 'mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -48,8 +45,8 @@ export function AiConfiguration({ refreshRevision = 0 }: { refreshRevision?: num
 function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision: number }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [draft, setDraft] = useState<Settings>();
-  const [selected, setSelected] = useState<Provider>('nvidia_nim');
-  const [key, setKey] = useState('');
+  const selected: Provider = 'vercel_gateway';
+  const [testModel, setTestModel] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const [sample, setSample] = useState<Sample>('summary');
   const [answer, setAnswer] = useState('');
@@ -84,14 +81,6 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
   function patch(changes: Partial<Settings>) {
     setDraft(value => value && { ...value, ...changes });
   }
-  function chooseProvider(id: Provider) {
-    setSelected(id);
-    setKey('');
-    setModels([]);
-    setAnswer('');
-    setNotice('');
-    setError('');
-  }
   async function run(action: 'save' | 'test' | 'models' | 'playground' | 'reload') {
     setBusy(true);
     setError('');
@@ -101,13 +90,13 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
       if (action === 'reload') { await reload(true); return; }
       if (!verified) throw new Error('Reload verified server settings before making changes.');
       const result = await call(action === 'save'
-        ? { action, settings: draft, ...(key ? { key: { provider: selected, value: key } } : {}) }
-        : { action, provider: selected, ...(action === 'playground' ? { sample } : {}) });
+        ? { action, settings: draft }
+        : { action, provider: selected, ...(action === 'playground' ? { sample } : {}), ...(action === 'test' && testModel ? {model:testModel} : {}) });
       if (action === 'models') {
         setModels(result.models);
         setNotice(result.models.length + ' available models for ' + labels[selected] + '.');
       } else if (action === 'save') {
-        setKey('');
+        setTestModel('');
         setNotice(result.message);
         await reload(true);
       } else if (action === 'test') {
@@ -123,11 +112,11 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
     } finally { setBusy(false); }
   }
 
-  const options = ids.map(id => <option key={id} value={id}>{labels[id]}</option>);
   const registry = (snapshot?.functions || []).filter(f => (f.id + ' ' + f.label).toLowerCase().includes(search.trim().toLowerCase()));
   const allowed = draft?.privacy[selected] ?? modules;
-  const dirty = !!key || JSON.stringify(draft) !== JSON.stringify(snapshot?.settings);
-  const providerSelect = <label>Provider<select className={selectStyle} value={selected} onChange={e => chooseProvider(e.target.value as Provider)}>{options}</select></label>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot?.settings);
+  const savedModels = [...new Set([snapshot?.settings.models.vercel_gateway, snapshot?.settings.backupModel,
+    snapshot?.settings.visionModel, snapshot?.settings.visionBackupModel].filter((m):m is string => Boolean(m)))];
 
   return <section id="ai-configuration" aria-labelledby="connect-centre-title" className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
     <header className="flex items-center gap-3 border-b p-5">
@@ -136,48 +125,46 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
         <h2 id="connect-centre-title" className="text-xl font-semibold tracking-tight">AI Connect Centre</h2></div>
     </header>
     <div className="space-y-4 p-4 sm:p-5">
-      {!draft && !error && <p role="status" className="text-sm text-muted-foreground">Loading provider settings…</p>}
+      {!draft && !error && <p role="status" className="text-sm text-muted-foreground">Loading gateway settings…</p>}
       {!verified && error && <div className="rounded-md border bg-muted/40 p-3 space-y-2 text-sm">
-        <p className="font-semibold">Provider catalogue · read-only</p>
-        <p className="text-muted-foreground">Saved settings could not be verified. Key entry, saving and connection tests are disabled until the server responds.</p>
+        <p className="font-semibold">Gateway catalogue · read-only</p>
+        <p className="text-muted-foreground">Saved settings could not be verified. Saving and connection tests are disabled until the server responds.</p>
         <ul className="grid gap-2 sm:grid-cols-2">{AI_PROVIDER_CATALOGUE.map(item => <li key={item.provider} className="rounded border bg-background p-2"><p className="font-medium">{item.label}</p><p className="text-xs text-muted-foreground">Connection status unavailable</p></li>)}</ul>
       </div>}
       {snapshot?.partial && verified && <p className="rounded-md border border-amber-300 p-3 text-xs text-amber-900">Provider settings loaded. Some registry or activity entries could not be retrieved; their absence is not a health result.</p>}
       {draft && snapshot && <fieldset disabled={busy || !verified} className="min-w-0 text-sm">
         <legend className="sr-only">AI Connect Centre settings and diagnostics</legend>
-        <Tabs defaultValue="providers">
+        <Tabs defaultValue="gateway">
           <TabsList aria-label="Connect Centre sections" className="flex w-full flex-wrap justify-start">
-            {['Providers', 'Policies', 'Institution', 'Playground', 'Registry', 'Activity'].map(name =>
+            {['Gateway', 'Policies', 'Institution', 'Playground', 'Registry', 'Activity'].map(name =>
               <TabsTrigger key={name} value={name.toLowerCase()}>{name}</TabsTrigger>)}
           </TabsList>
-          <TabsContent value="providers" className="space-y-5 pt-3">
-            <h3 className={legendStyle}>Provider configuration</h3>
+          <TabsContent value="gateway" className="space-y-5 pt-3">
+            <h3 className={legendStyle}>Vercel AI Gateway</h3>
+            <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+              <p className="font-medium">{snapshot.configured.vercel_gateway ? 'Server credential configured' : 'Server credential missing'}</p>
+              <p className="text-xs text-muted-foreground">One server-only AI_GATEWAY_API_KEY. Set it in Vercel Project Settings → Environment Variables. Manage other provider credentials using Vercel BYOK; no keys are entered or stored in SGPC Ledger.</p>
+              <a href="https://vercel.com/docs/ai-gateway/authentication-and-byok/byok" target="_blank" rel="noopener noreferrer" className="text-sm underline">Manage provider credentials in Vercel</a>
+            </div>
             <div className={rowStyle}>
-              {providerSelect}
-              <label>Model ID<Input className="mt-1 font-mono" list="ai-models" value={draft.models[selected] ?? ''} onChange={e => patch({ models: { ...draft.models, [selected]: e.target.value } })} /></label>
+              <label>Primary text model<Input className="mt-1 font-mono" list="ai-models" value={draft.models.vercel_gateway ?? ''} onChange={e => patch({ models: { vercel_gateway: e.target.value } })} /></label>
+              <label>Backup text model<Input className="mt-1 font-mono" list="ai-models" placeholder="No backup" value={draft.backupModel ?? ''} onChange={e => patch({backupModel:e.target.value || null})} /></label>
+              <label>Vision / OCR model<Input className="mt-1 font-mono" list="ai-models" value={draft.visionModel} onChange={e => patch({visionModel:e.target.value})} /></label>
+              <label>Backup vision model<Input className="mt-1 font-mono" list="ai-models" placeholder="No backup" value={draft.visionBackupModel ?? ''} onChange={e => patch({visionBackupModel:e.target.value || null})} /></label>
               <datalist id="ai-models">{models.map(model => <option key={model} value={model} />)}</datalist>
             </div>
-            {selected === 'ollama' ? <p className="rounded-md bg-muted p-3 text-muted-foreground">Connects to Ollama on the ERP server. Install compatible model weights such as Llama, Qwen or Gemma and disable cloud inference in the Ollama daemon.</p>
-              : selected === 'custom' ? <p className="break-all rounded-md bg-muted p-3 text-muted-foreground">Deployment endpoint · {snapshot.customEndpoint || 'Unconfigured'}. The server manages this credential.</p>
-              : <label className="block">API key <span className="text-xs text-muted-foreground">({snapshot.configured[selected] ? 'configured' : 'missing'})</span>
-                <Input className="mt-1" type="password" autoComplete="new-password" placeholder="Enter a replacement key" value={key} onChange={e => setKey(e.target.value)} /></label>}
-            {selected === 'ollama' && snapshot.hardware && <p className="text-xs text-muted-foreground">ERP host · {snapshot.hardware.architecture} · {snapshot.hardware.cpuThreads} CPU threads · {snapshot.hardware.memoryGiB} GiB RAM</p>}
-            {selected === 'nvidia_nim' && <label className="block">NIM endpoint<Input className="mt-1" value={draft.nimEndpoint} onChange={e => patch({ nimEndpoint: e.target.value })} /></label>}
-            <label className="block">Estimated USD per million tokens<Input className="mt-1" type="number" min="0" step="any" value={draft.rates[selected] ?? ''} onChange={e => patch({ rates: { ...draft.rates, [selected]: e.target.value === '' ? undefined : Number(e.target.value) } })} /></label>
+            <p className="text-xs text-muted-foreground">Select creator/model IDs from the Gateway catalogue. Choose image-input capable models for vision and OCR. Backup attempts use the same Gateway key and count against usage limits.</p>
+            <label className="block">Conservative estimated USD per million tokens (all approved models)<Input className="mt-1" type="number" min="0" step="any" value={draft.rates[selected] ?? ''} onChange={e => patch({ rates: { ...draft.rates, [selected]: e.target.value === '' ? undefined : Number(e.target.value) } })} /></label>
+            <p className="text-xs text-muted-foreground">Use an upper-bound input/output rate across your selected models. Estimates are not invoices; review actual charges in Vercel.</p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => run('models')}>Load available models</Button>
+              <label className="min-w-0">Test saved model<select className={selectStyle} value={testModel} onChange={e=>setTestModel(e.target.value)}><option value="">Primary text model</option>{savedModels.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
               <Button type="button" variant="outline" onClick={() => run('test')}>Test saved connection</Button>
-            </div>
-            <div className={groupStyle}><h3 className={legendStyle}>Model routing</h3>
-              <div className={rowStyle}>
-                <label>Primary provider<select className={selectStyle} value={draft.primary} onChange={e => patch({ primary: e.target.value as Provider })}>{options}</select></label>
-                <label>Approved backup<select className={selectStyle} value={draft.backup || ''} onChange={e => patch({ backup: (e.target.value || null) as Provider | null })}><option value="">Rules only</option>{options}</select></label>
-              </div>
             </div>
           </TabsContent>
           <TabsContent value="policies" className="space-y-5 pt-3">
             <div className="rounded-md border p-3"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={!!draft.paused} onChange={e => patch({ paused: e.target.checked })} />Pause AI gateway</label>
-              <p className="mt-1 text-xs text-muted-foreground">Save to apply this switch across gateway providers.</p></div>
+              <p className="mt-1 text-xs text-muted-foreground">Save to pause every Gateway model.</p></div>
             <h3 className={legendStyle}>Usage limits · UTC</h3>
             <div className={rowStyle}>{(['daily', 'monthly'] as const).map(period =>
               <label key={period}><span className="capitalize">{period}</span> request limit<Input type="number" min="0" value={draft[period]} onChange={e => patch({ [period]: Number(e.target.value) })} /></label>)}
@@ -187,15 +174,14 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
             <fieldset className={groupStyle}><legend className={legendStyle}>Modules allowed to use AI</legend>
               <div className="flex flex-wrap gap-4">{modules.map(m => <label key={m} className="capitalize"><input type="checkbox" checked={!draft.disabled.includes(m)} onChange={e => patch({ disabled: e.target.checked ? draft.disabled.filter(x => x !== m) : [...draft.disabled, m] })} /> {m}</label>)}</div>
             </fieldset>
-            <fieldset className={groupStyle}><legend className={legendStyle}>Provider data permissions</legend>
-              {providerSelect}
+            <fieldset className={groupStyle}><legend className={legendStyle}>Gateway data permissions</legend>
               <div className="flex flex-wrap gap-4">{modules.map(m => <label key={m} className="capitalize"><input type="checkbox" checked={allowed.includes(m)} onChange={e => patch({ privacy: { ...draft.privacy, [selected]: e.target.checked ? [...allowed, m] : allowed.filter(x => x !== m) } })} /> {m}</label>)}</div>
             </fieldset>
           </TabsContent>
           <TabsContent value="institution" className="pt-3"><AiInstitutionSettings call={call} /></TabsContent>
           <TabsContent value="playground" className="space-y-4 pt-3"><h3 className={legendStyle}>Model playground</h3>
-            <p className="text-muted-foreground">Run a sample using the saved provider configuration.</p>
-            <div className={rowStyle}>{providerSelect}
+            <p className="text-muted-foreground">Run a sample using the saved primary Gateway model.</p>
+            <div className={rowStyle}>
               <label>Sample task<select className={selectStyle} value={sample} onChange={e => { setSample(e.target.value as Sample); setAnswer(''); }}>
                 {Object.entries(samples).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
             </div>

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { availableModels, credentials, loadPolicy, provider, providerHealth, recentActivity, savePolicy, settings } from '@/lib/ai/server-policy';
-import { customBaseUrl, requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
+import { requestAdvisoryChatCompletion } from '@/lib/ai/provider-router';
 import { functionsForPortal } from '@/lib/ai/function-registry';
 import { branch, institutionPolicy, institutionSettings, knowledgeDocument, updateInstitution } from '@/lib/ai/institution';
 async function developer(req:Request) {
@@ -31,7 +31,7 @@ export async function GET(req:Request) {
     const partial = [registers,reports,audits,health,activity].some(result => result.status === 'rejected');
     return NextResponse.json({settings:settings.parse(policy), functions:[...functions.values()],
       hardware:{architecture:arch(),cpuThreads:availableParallelism(),memoryGiB:Math.round(totalmem()/2**30)},
-      customEndpoint:customBaseUrl(), configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
+      configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
       health:health.status === 'fulfilled' ? health.value : {},
       activity:activity.status === 'fulfilled' ? activity.value : [], partial,
       checkedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}});
@@ -47,8 +47,8 @@ const action=z.discriminatedUnion('action',[
   z.object({action:z.literal('publish'),branch,document:knowledgeDocument}),
   z.object({action:z.literal('playground'),provider,sample:z.enum(['summary','translation','classification'])}),
   z.object({action:z.literal('models'),provider}),
-  z.object({action:z.literal('test'),provider}),
-  z.object({action:z.literal('save'),settings,key:z.object({provider,value:z.string().trim().min(1).max(4096)}).optional()})
+  z.object({action:z.literal('test'),provider,model:z.string().max(160).optional()}),
+  z.object({action:z.literal('save'),settings}).strict()
 ]);
 export async function POST(req:Request) {
   const p=await developer(req);
@@ -73,12 +73,12 @@ export async function POST(req:Request) {
   }
   if(data.action==='models') {
     try{return NextResponse.json({models:await availableModels(data.provider)});}
-    catch{return NextResponse.json({error:'Model discovery failed. Check the saved endpoint and credential.'},{status:503});}
+    catch{return NextResponse.json({error:'Model discovery failed. Check AI_GATEWAY_API_KEY in Vercel.'},{status:503});}
   }
   if (data.action==='test') {
-    const result=await requestAdvisoryChatCompletion({module:'diagnostics',actor:p.uid,testProvider:data.provider,systemPrompt:'Connection test.',userPayload:'Reply OK.'});
+    const result=await requestAdvisoryChatCompletion({module:'diagnostics',actor:p.uid,testProvider:data.provider,testModel:data.model,systemPrompt:'Connection test.',userPayload:'Reply OK.'});
     return NextResponse.json({message:result.ok ? result.model+' responded in '+result.latencyMs+' ms.' : result.fallbackReason},{status:result.ok?200:503});
   }
-  try { await savePolicy(data.settings,p.uid,data.key); return NextResponse.json({message:'Configuration saved.'}); }
-  catch { return NextResponse.json({error:'Save failed. Check the approved NIM host and server encryption configuration.'},{status:400}); }
+  try { await savePolicy(data.settings,p.uid); return NextResponse.json({message:'Configuration saved.'}); }
+  catch { return NextResponse.json({error:'Save failed. Check the saved model IDs, policy and server configuration.'},{status:400}); }
 }

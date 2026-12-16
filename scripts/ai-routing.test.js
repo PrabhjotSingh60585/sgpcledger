@@ -6,73 +6,62 @@ const source=fs.readFileSync('src/lib/ai/provider-router.ts','utf8');
 const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 function gateway(overrides={}) {
   const calls=[],events=[];
-  const policy={primary:'nvidia_nim',backup:'groq',disabled:[],privacy:{},...overrides.policy};
-  const deps={loadPolicy:async()=>policy,credentials:id=>({key:id==='ollama'?undefined:'test',label:id,model:id,url:'https://'+id}),
+  const catalog=loadAiTestModule('src/lib/ai/provider-catalog.ts');
+  const policy={models:{vercel_gateway:'openai/primary'},backupModel:'google/backup',visionModel:'openai/vision',
+    visionBackupModel:'google/vision',disabled:[],privacy:{},...overrides.policy};
+  const deps={loadPolicy:async()=>policy,credentials:()=>overrides.noKey?null:{key:'test'},
     reserve:overrides.reserve || (async()=>{}),logAttempt:async(_input,result)=>events.push(result.status)};
   const fakeFetch=async(url,options)=>{
     calls.push({url,options});
-    if(url.endsWith('/api/show'))return Response.json(overrides.modelInfo || {model_info:{'general.architecture':'qwen'}});
-    if(url.includes('nvidia_nim'))return new Response('',{status:503});
+    const model=JSON.parse(options.body).model;
+    if(overrides.status || model==='openai/primary'||model==='openai/vision')return new Response('',{status:overrides.status||503});
     return Response.json({choices:[{message:{content:'Advice'}}],usage:{total_tokens:10}});
   };
   const mod={exports:{}};
-  new Function('module','exports','require','fetch',code)(mod,mod.exports,()=>deps,fakeFetch);
-  return {complete:args=>mod.exports.requestAdvisoryChatCompletion({module:'copilot',actor:'u',systemPrompt:'test',userPayload:'test',...args}),calls,events,validate:mod.exports.validateNimBaseUrl};
+  new Function('module','exports','require','fetch',code)(mod,mod.exports,id=>id==='./provider-catalog'?catalog:deps,fakeFetch);
+  return {complete:args=>mod.exports.requestAdvisoryChatCompletion({module:'copilot',actor:'u',systemPrompt:'test',userPayload:'test',...args}),calls,events};
 }
-test('approved backup serves a failed primary and both attempts are logged',async()=>{
-  const g=gateway();const result=await g.complete();assert.equal(result.provider,'groq');assert.equal(result.tokens,10);assert.deepEqual(g.events,['unavailable','healthy']);assert.equal(g.calls[0].options.redirect,'error');
+test('approved backup model serves a failed primary on the same Gateway and both attempts are logged',async()=>{
+  const g=gateway();const result=await g.complete();assert.equal(result.provider,'vercel_gateway');assert.equal(result.model,'google/backup');
+  assert.equal(result.tokens,10);assert.deepEqual(g.events,['unavailable','healthy']);
+  for(const call of g.calls){assert.equal(call.url,'https://ai-gateway.vercel.sh/v1/chat/completions');assert.equal(call.options.headers.Authorization,'Bearer test');assert.equal(call.options.redirect,'error');}
 });
-test('provider privacy, module and quota restrictions prevent external processing',async()=>{
-  for(const options of [{policy:{disabled:['copilot']}},{policy:{privacy:{groq:[],nvidia_nim:[]}}},{reserve:async()=>{throw Error('Usage limit reached');}}]){
+test('privacy, module and quota restrictions prevent external processing',async()=>{
+  for(const options of [{policy:{disabled:['copilot']}},{policy:{privacy:{vercel_gateway:[]}}},{reserve:async()=>{throw Error('Usage limit reached');}}]){
     const g=gateway(options);assert.equal((await g.complete()).ok,false);assert.equal(g.calls.length,0);
   }
 });
-test('health probe tests only the selected provider',async()=>{
-  const g=gateway();assert.equal((await g.complete({module:'diagnostics',testProvider:'nvidia_nim'})).ok,false);assert.equal(g.calls.length,1);
+test('health probe tests only the selected approved model',async()=>{
+  const g=gateway();assert.equal((await g.complete({module:'diagnostics',testProvider:'vercel_gateway'})).ok,false);assert.equal(g.calls.length,1);
+  const other=gateway();assert.equal((await other.complete({module:'diagnostics',testProvider:'vercel_gateway',testModel:'google/backup'})).ok,true);assert.equal(other.calls.length,1);
+  const denied=gateway();assert.equal((await denied.complete({module:'diagnostics',testProvider:'vercel_gateway',testModel:'other/not-saved'})).ok,false);assert.equal(denied.calls.length,0);
 });
-test('institution local-only and salary data skip cloud even when it is primary',async()=>{
-  for(const [policy,input] of [[{localOnly:true},{}],[{},{userPayload:'salary records'}]]) {
-    const g=gateway({policy:{primary:'deepseek',backup:'ollama',...policy}});
-    const result=await g.complete(input);
-    assert.equal(result.provider,'ollama');
-    assert.equal(g.calls.length,2);
-    assert.ok(g.calls[0].url.endsWith('/api/show'));
-    assert.equal(g.calls[1].options.headers.Authorization,undefined);
+test('local-only and salary data never reach the Gateway',async()=>{
+  for(const [policy,input] of [[{localOnly:true},{}],[{},{localOnly:true}],[{},{userPayload:'salary records'}]]) {
+    const g=gateway({policy});const result=await g.complete(input);assert.equal(result.provider,'deterministic');assert.equal(g.calls.length,0);
   }
 });
-test('remote Ollama aliases and paused diagnostics never receive a payload',async()=>{
-  const g=gateway({policy:{primary:'ollama',backup:'deepseek'},modelInfo:{remote_model:'remote'}});
-  assert.equal((await g.complete({localOnly:true})).ok,false);
-  assert.equal(g.calls.length,1);
-  assert.deepEqual(JSON.parse(g.calls[0].options.body),{model:'ollama'});
-  const paused=gateway({policy:{paused:true}});
-  assert.equal((await paused.complete({module:'diagnostics',testProvider:'groq'})).ok,false);
-  assert.equal(paused.calls.length,0);
+test('paused or missing-key diagnostics never send a payload; invalid key does not trigger backup',async()=>{
+  for(const options of [{policy:{paused:true}},{noKey:true}]) {
+    const g=gateway(options);assert.equal((await g.complete({module:'diagnostics',testProvider:'vercel_gateway'})).ok,false);assert.equal(g.calls.length,0);
+  }
+  const g=gateway({status:401});assert.equal((await g.complete()).ok,false);assert.equal(g.calls.length,1);
 });
-test('cloud completions receive redacted text and fixed playground tasks get the normal output allowance',async()=>{
+test('gateway completions redact text and playground tasks receive the normal output allowance',async()=>{
   const g=gateway();
-  await g.complete({module:'diagnostics',testProvider:'huggingface',playground:true,userPayload:'Write to person@example.org'});
+  await g.complete({module:'diagnostics',testProvider:'vercel_gateway',testModel:'google/backup',playground:true,userPayload:'Write to person@example.org'});
   const body=JSON.parse(g.calls[0].options.body);
-  assert.equal(body.max_tokens,2000);
-  assert.equal(body.messages[1].content,'Write to [email removed]');
+  assert.equal(body.max_tokens,2000);assert.equal(body.messages[1].content,'Write to [email removed]');
 });
-test('bill form OCR asks for JSON output at zero temperature and sends the image',async()=>{
-  const g=gateway();
-  const result=await g.complete({module:'ocr',imageUrl:'data:image/png;base64,AA',jsonResponse:true,temperature:0});
-  assert.equal(result.ok,true);
-  const body=JSON.parse(g.calls[1].options.body);
-  assert.equal(body.temperature,0);
-  assert.deepEqual(body.response_format,{type:'json_object'});
-  assert.ok(Array.isArray(body.messages[1].content));
+test('bill form OCR uses vision model pair and asks for JSON output at zero temperature',async()=>{
+  const g=gateway();const result=await g.complete({module:'ocr',imageUrl:'data:image/png;base64,AA',jsonResponse:true,temperature:0});
+  assert.equal(result.ok,true);assert.deepEqual(g.calls.map(c=>JSON.parse(c.options.body).model),['openai/vision','google/vision']);
+  const body=JSON.parse(g.calls[1].options.body);assert.equal(body.temperature,0);assert.deepEqual(body.response_format,{type:'json_object'});
   assert.equal(body.messages[1].content[1].type,'image_url');
 });
 test('standard advisory chat sends no extraction options',async()=>{
-  const g=gateway();
-  await g.complete();
-  const body=JSON.parse(g.calls[1].options.body);
-  assert.equal('temperature' in body,false);
-  assert.equal('response_format' in body,false);
-  assert.equal(typeof body.messages[1].content,'string');
+  const g=gateway();await g.complete();const body=JSON.parse(g.calls[1].options.body);
+  assert.equal('temperature' in body,false);assert.equal('response_format' in body,false);assert.equal(typeof body.messages[1].content,'string');
 });
 test('bill form OCR uses the central gateway instead of a direct OpenAI client',()=>{
   const src=fs.readFileSync('src/app/api/bill-ocr/extract/route.ts','utf8');
@@ -85,10 +74,6 @@ test('desktop diagnostics report the last recorded live probe, not only configur
   assert.ok(src.includes('providerHealth'));
   assert.ok(src.includes('lastProbe'));
 });
-test('custom NIM endpoint must be approved and use HTTPS without URL credentials',()=>{
-  const g=gateway();for(const url of ['https://unapproved.invalid/v1','http://integrate.api.nvidia.com','https://user@integrate.api.nvidia.com/v1'])assert.equal(g.validate(url).valid,false);
-});
-
 function accountingFixture() {
   const rows=new Map();
   const usage={doc:key=>key};
@@ -105,25 +90,25 @@ function accountingFixture() {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   const mod={exports:{}};
   new Function('module','exports','require',policyCode)(mod,mod.exports,id=>
-    id==='zod'?require(id):id.includes('firebase-admin')?{getAdminDb:()=>db}:{});
+    id==='zod'?require(id):id.includes('firebase-admin')?{getAdminDb:()=>db}:id==='./provider-catalog'?loadAiTestModule('src/lib/ai/provider-catalog.ts'):{});
   return {rows,...mod.exports};
 }
 test('both UTC budgets reserve before dispatch and settle using reported usage',async()=>{
   const a=accountingFixture();
-  const policy={daily:5,monthly:10,dailyUsd:1,monthlyUsd:0.025,rates:{deepseek:100}};
+  const policy={daily:5,monthly:10,dailyUsd:1,monthlyUsd:0.025,rates:{vercel_gateway:100}};
   const input={module:'documents',actor:'sample',systemPrompt:'test',userPayload:'test'};
-  await assert.rejects(a.reserve(policy,input,'deepseek',16),/Spending limit/);
+  await assert.rejects(a.reserve(policy,input,'vercel_gateway',16),/Spending limit/);
   assert.equal(a.rows.size,0);
   policy.monthlyUsd=1;
-  const hold=await a.reserve(policy,input,'deepseek',16);
-  await a.logAttempt(input,{provider:'deepseek',model:'sample',tokens:10,status:'healthy',latencyMs:3},hold);
+  const hold=await a.reserve(policy,input,'vercel_gateway',16);
+  await a.logAttempt(input,{provider:'vercel_gateway',model:'sample',tokens:10,status:'healthy',latencyMs:3},hold);
   assert.equal(a.rows.size,2);
   for(const row of a.rows.values())assert.deepEqual(row,{attempts:1,usd:0.001});
-  await assert.rejects(a.reserve({...policy,rates:{}},input,'deepseek',16),/pricing/);
+  await assert.rejects(a.reserve({...policy,rates:{}},input,'vercel_gateway',16),/pricing/);
 });
 test('pre-upgrade settings retain the previous request quota and unrestricted budget defaults',()=>{
   const a=accountingFixture();
-  const policy=a.settings.parse({primary:'nvidia_nim',backup:null,nimEndpoint:'https://integrate.api.nvidia.com/v1',
+  const policy=a.migratePolicy({primary:'nvidia_nim',backup:null,nimEndpoint:'https://integrate.api.nvidia.com/v1',
     daily:25,monthly:500,disabled:[],models:{},rates:{}});
   assert.equal(policy.daily,25);
   assert.equal(policy.paused,false);
@@ -260,7 +245,7 @@ test('AI Connect delegates authenticated requests and preserves handler status',
   }
 });
 test('AI Connect still shows deployment diagnostics if the saved policy fails to load',async()=>{
-  const providers=[{provider:'nvidia_nim',configured:true,model:'deployment'}];
+  const providers=[{provider:'vercel_gateway',configured:true,model:'deployment'}];
   const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
     if(name==='next/server')return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
     if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
@@ -277,31 +262,28 @@ test('AI Connect still shows deployment diagnostics if the saved policy fails to
   assert.equal(body.policyAvailable,false);
   assert.deepEqual(body.providers,providers);
 });
-test('bad stored credential does not cause the entire settings service to fail',()=>{
-  const policy=loadAiTestModule('src/lib/ai/server-policy.ts',name=>{
-    if(name==='zod')return require(name);
-    if(name==='@/lib/firebase-admin')return {};
-    if(name==='@/lib/gmail/gmail-crypto')return {decryptToken:()=>{throw Error('Invalid cipher');}};
-    if(name==='./provider-router')return {getAiProviderDiagnostics:()=>[
-      {provider:'openai',label:'OpenAI',model:'test'},
-      {provider:'groq',label:'Groq',model:'test'}
-    ],customBaseUrl:()=>undefined,validateNimBaseUrl:()=>({valid:true,baseUrl:'https://integrate.api.nvidia.com/v1'})};
-    throw Error('Unexpected dependency: '+name);
-  });
-  const base={models:{},secrets:{openai:{iv:'bad',data:'bad',tag:'bad'}}};
-  assert.equal(policy.credentials('openai',base,false),null);
-  const previous=process.env.GROQ_API_KEY;
+test('legacy direct keys are ignored and local-only/privacy restrictions survive migration',()=>{
+  const api=accountingFixture();
+  const prior=process.env.AI_GATEWAY_API_KEY; const old=process.env.OPENAI_API_KEY;
   try {
-    process.env.GROQ_API_KEY='fixture-only';
-    assert.equal(policy.credentials('groq',base,false).key,'fixture-only');
+    delete process.env.AI_GATEWAY_API_KEY;process.env.OPENAI_API_KEY='old-key';
+    const base=api.migratePolicy({primary:'openai',daily:25,privacy:{openai:['copilot','ocr'],groq:['ocr']},secrets:{openai:{data:'never-read'}},rates:{openai:100}});
+    assert.equal(base.daily,25);assert.deepEqual(base.privacy.vercel_gateway,['ocr']);assert.deepEqual(base.rates,{});
+    assert.equal(api.credentials('vercel_gateway',base,false),null);assert.equal(api.credentials('openai',base,false),null);
+    process.env.AI_GATEWAY_API_KEY='gateway-only';
+    assert.equal(api.credentials('vercel_gateway',base,false).key,'gateway-only');
+    assert.equal(api.credentials('vercel_gateway',base,false).url,'https://ai-gateway.vercel.sh/v1');
+    assert.deepEqual(api.migratePolicy({primary:'ollama'}).privacy.vercel_gateway,[]);
+    assert.ok(!('secrets' in base));
   } finally {
-    if(previous===undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY=previous;
+    if(prior===undefined)delete process.env.AI_GATEWAY_API_KEY;else process.env.AI_GATEWAY_API_KEY=prior;
+    if(old===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=old;
   }
 });
 
 test('AI connect rejects unknown provider probes and reports effective credential state',async()=>{
   let sent=0;
-  const providers=[{provider:'openai',configured:true,model:'deployment'},{provider:'groq',configured:false,model:'deployment'}];
+  const providers=[{provider:'vercel_gateway',configured:false,model:'deployment'}];
   const connect=loadAiTestModule('src/lib/ai/connect-api.ts',name=>{
     if(name==='next/server') return {NextResponse:{json:(body,init)=>Response.json(body,init)}};
     if(name==='@/lib/api-auth') return {getRequestPrincipal:async()=>({role:'branch',uid:'u'})};
@@ -309,13 +291,13 @@ test('AI connect rejects unknown provider probes and reports effective credentia
     if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>true};
     if(name==='@/lib/ai/function-registry') return {functionsForPortal:()=>[]};
     if(name==='@/lib/ai/provider-router') return {getAiProviderDiagnostics:()=>providers,requestAdvisoryChatCompletion:async()=>{sent++;}};
-    if(name==='@/lib/ai/server-policy') return {loadPolicy:async()=>({models:{groq:'saved'}}),credentials:id=>id==='groq'?{key:'fixture'}:null};
+    if(name==='@/lib/ai/server-policy') return {loadPolicy:async()=>({models:{vercel_gateway:'saved'}}),credentials:id=>id==='vercel_gateway'?{key:'fixture'}:null};
     throw Error('Unexpected dependency: '+name);
   });
   const url='https://ledger.invalid/api/ai-connect';
   const data=await (await connect.GET(new Request(url))).json();
   assert.equal(data.policyAvailable,true);
-  assert.deepEqual(data.providers.map(p=>[p.provider,p.configured,p.model]),[['openai',false,'deployment'],['groq',true,'saved']]);
+  assert.deepEqual(data.providers.map(p=>[p.provider,p.configured,p.model]),[['vercel_gateway',true,'saved']]);
   const res=await connect.POST(new Request(url,{method:'POST',body:JSON.stringify({action:'test_provider',provider:'bad'})}));
   assert.equal(res.status,400);
   assert.equal(sent,0);
@@ -323,8 +305,8 @@ test('AI connect rejects unknown provider probes and reports effective credentia
 
 test('provider catalogue is complete and contains no saved credential or health information',()=>{
   const {AI_PROVIDER_CATALOGUE}=loadAiTestModule('src/lib/ai/provider-catalog.ts');
-  assert.equal(AI_PROVIDER_CATALOGUE.length,9);
-  assert.equal(new Set(AI_PROVIDER_CATALOGUE.map(p=>p.provider)).size,9);
+  assert.equal(AI_PROVIDER_CATALOGUE.length,1);
+  assert.equal(new Set(AI_PROVIDER_CATALOGUE.map(p=>p.provider)).size,1);
   for (const p of AI_PROVIDER_CATALOGUE) {
     assert.ok(p.label && p.model);
     assert.ok(!('configured' in p) && !('key' in p) && !('status' in p));
@@ -371,7 +353,7 @@ test('ERP metadata respects portal roles and deterministic functions stay determ
   assert.ok(functionsForPortal('auditor').some(x=>x.id==='getFeeOutstanding'));
   assert.ok(!functionsForPortal('staff').some(x=>x.id==='analysePayroll'));
   const task=functionsForPortal('staff').find(x=>x.id==='suggestSubstitution');
-  assert.equal(routeTaskToEngine(task,{internetAvailable:true,configuredProviders:['nvidia_nim']}),'deterministic');
+  assert.equal(routeTaskToEngine(task,{internetAvailable:true,configuredProviders:['vercel_gateway']}),'deterministic');
 });
 test('diagnostic route refuses unauthorized function requests and second-factor failures',async()=>{
   const functions=loadAiTestModule('src/lib/ai/function-registry.ts');
@@ -398,17 +380,17 @@ test('diagnostic route refuses unauthorized function requests and second-factor 
 test('settings survive optional activity or registry failure without returning API keys',async()=>{
   const functions=loadAiTestModule('src/lib/ai/function-registry.ts');
   const z=require('zod').z;
-  const policy={primary:'openai',models:{openai:'model'}};
+  const policy={models:{vercel_gateway:'model'}};
   const branch=z.string();
   const serverPolicy={availableModels:()=>[],credentials:()=>({key:'DO_NOT_RETURN'}),loadPolicy:async()=>policy,
-    provider:z.enum(['openai']),providerHealth:async()=>({}),recentActivity:async()=>{throw Error('history unavailable')},savePolicy:()=>{},settings:z.object({primary:z.string(),models:z.record(z.string())})};
+    provider:z.enum(['vercel_gateway']),providerHealth:async()=>({}),recentActivity:async()=>{throw Error('history unavailable')},savePolicy:()=>{},settings:z.object({models:z.record(z.string())})};
   const api=loadAiTestModule('src/lib/ai/settings-api.ts',name=>{
     if(name==='next/server')return {NextResponse:Response};
     if(name==='node:os'||name==='zod')return require(name);
     if(name==='@/lib/api-auth')return {getRequestPrincipal:async()=>({role:'developer',uid:'u'})};
     if(name==='@/lib/accounting-auth')return {hasCompletedAccountingTwoFactor:async()=>true};
     if(name==='@/lib/ai/server-policy')return serverPolicy;
-    if(name==='@/lib/ai/provider-router')return {customBaseUrl:()=>undefined};
+    if(name==='@/lib/ai/provider-router')return {};
     if(name==='@/lib/ai/function-registry')return functions;
     if(name==='@/lib/ai/institution')return {branch,institutionPolicy:z.object({}),knowledgeDocument:z.object({})};
     if(name==='@/lib/ai/register-context')return {registeredFunctions:[]};
@@ -420,7 +402,7 @@ test('settings survive optional activity or registry failure without returning A
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.partial,true);
-  assert.equal(data.configured.openai,true);
+  assert.equal(data.configured.vercel_gateway,true);
   assert.deepEqual(data.activity,[]);
   assert.ok(data.functions.some(fn=>fn.id==='getFeeOutstanding'));
   assert.doesNotMatch(JSON.stringify(data),/DO_NOT_RETURN/);

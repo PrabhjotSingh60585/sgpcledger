@@ -7,6 +7,12 @@ import { resolvePortalId } from '@/lib/portal-registry';
 const requestSchema=z.object({kind:z.enum(['formula','layout','analysis']),current:z.string().max(8200),instruction:z.string().trim().min(1).max(1000)});
 const layout=z.enum(['portrait','landscape']);
 export async function POST(req:Request){
+  if (process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT) {
+    const {forwardDesktopAiRequest} = await import('@/lib/ai/desktop-gateway');
+    const remote = await forwardDesktopAiRequest(req, '/api/documents/ai');
+    if (remote) return remote;
+  }
+
   const actor=await getRequestPrincipal(req);
   if(!actor) return NextResponse.json({error:'Sign in to Ledger.'},{status:401});
   const portal=resolvePortalId(actor.role,actor.profile.role);

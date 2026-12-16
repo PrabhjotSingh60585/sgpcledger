@@ -1,88 +1,101 @@
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { encryptToken, decryptToken, type EncryptedPayload } from '@/lib/gmail/gmail-crypto';
-import { customBaseUrl, getAiProviderDiagnostics, validateNimBaseUrl, type Provider, type AiCompletionResult, type CompletionInput } from './provider-router';
+import { DEFAULT_GATEWAY_MODEL, DEFAULT_GATEWAY_BACKUP_MODEL, GATEWAY_BASE_URL, GATEWAY_PROVIDER, isGatewayModelId } from './provider-catalog';
+import type { Provider, AiCompletionResult, CompletionInput } from './provider-router';
 
-export const provider = z.enum(['nvidia_nim','openai','groq','mistral','gemini','ollama','deepseek','huggingface','custom']);
+export const provider = z.enum(['vercel_gateway']);
+const modelId = z.string().trim().refine(isGatewayModelId, 'Use a Vercel Gateway creator/model ID');
+const moduleName = z.enum(['copilot','examinations','ocr','documents']);
+const modules = moduleName.options;
 export const settings = z.object({
   paused: z.boolean().default(false),
   dailyUsd: z.number().finite().min(0).nullable().default(null),
   monthlyUsd: z.number().finite().min(0).nullable().default(null),
-  primary: provider, backup: provider.nullable(), nimEndpoint: z.string().url().max(500),
-  daily: z.number().int().min(0).max(1000000), monthly: z.number().int().min(0).max(10000000),
-  disabled: z.array(z.enum(['copilot','examinations','ocr','documents'])).max(4),
-  models: z.record(provider,z.string().trim().min(1).max(160)),
-  privacy: z.record(provider,z.array(z.enum(['copilot','ocr','examinations','documents']))).default({}),
-  rates: z.record(provider,z.number().min(0).max(10000)),
+  models: z.object({ vercel_gateway: modelId }),
+  backupModel: modelId.nullable(),
+  visionModel: modelId,
+  visionBackupModel: modelId.nullable(),
+  daily: z.number().int().min(0).max(1000000),
+  monthly: z.number().int().min(0).max(10000000),
+  disabled: z.array(moduleName).max(4),
+  privacy: z.object({vercel_gateway:z.array(moduleName).max(4).optional()}).default({}),
+  // Conservative upper-bound blended estimate across all approved models; not an invoice.
+  rates: z.object({vercel_gateway:z.number().finite().min(0).max(10000).optional()}).default({}),
 });
-type Policy = z.infer<typeof settings> & { secrets: Partial<Record<Provider,EncryptedPayload>>, keyEndpoint?: string };
+type Policy = z.infer<typeof settings>;
 function db() {
-  const db = getAdminDb();
-  if (!db) throw new Error('Database unavailable');
-  return db;
+  const database = getAdminDb();
+  if (!database) throw new Error('Database unavailable');
+  return database;
 }
-const envKeys = { nvidia_nim:'NVIDIA_API_KEY',openai:'OPENAI_API_KEY',groq:'GROQ_API_KEY',mistral:'MISTRAL_API_KEY',gemini:'GEMINI_API_KEY',deepseek:'DEEPSEEK_API_KEY',huggingface:'HF_TOKEN',custom:'SGPC_AI_CUSTOM_KEY',ollama:'' };
+function envModel(value: unknown, fallback: string) {
+  return isGatewayModelId(value) ? value : fallback;
+}
+/** Ignore all former provider credentials/endpoints and preserve restrictions and quotas.
+ * Legacy per-provider privacy is intersected, not broadened by the migration.
+ * Legacy rates do not price Gateway calls. A configured spending cap remains fail-closed.
+ */
+type LegacyPolicy = {
+  primary?: unknown; paused?: unknown; dailyUsd?: unknown; monthlyUsd?: unknown;
+  daily?: unknown; monthly?: unknown; disabled?: unknown;
+  models?: Record<string, unknown>; backupModel?: unknown; visionModel?: unknown; visionBackupModel?: unknown;
+  privacy?: Record<string, unknown>; rates?: Record<string, unknown>;
+};
+export function migratePolicy(raw: LegacyPolicy): Policy {
+  const primary = envModel(process.env.AI_GATEWAY_MODEL, DEFAULT_GATEWAY_MODEL);
+  const backup = envModel(process.env.AI_GATEWAY_BACKUP_MODEL, DEFAULT_GATEWAY_BACKUP_MODEL);
+  const vision = envModel(process.env.AI_GATEWAY_VISION_MODEL, DEFAULT_GATEWAY_MODEL);
+  const visionBackup = envModel(process.env.AI_GATEWAY_VISION_BACKUP_MODEL, DEFAULT_GATEWAY_BACKUP_MODEL);
+  const legacyPrivacy = Object.entries(raw.privacy || {})
+    .filter(([id]) => id !== GATEWAY_PROVIDER)
+    .map(([,value]) => z.array(moduleName).max(4).parse(value));
+  const allowed = raw.primary === 'ollama' ? [] : modules.filter(m => legacyPrivacy.every(r => r.includes(m)));
+  const result = {
+    paused: raw.paused, dailyUsd: raw.dailyUsd, monthlyUsd: raw.monthlyUsd,
+    daily: raw.daily ?? 500, monthly: raw.monthly ?? 10000, disabled: raw.disabled ?? [],
+    models: {vercel_gateway: raw.models?.vercel_gateway ?? primary},
+    backupModel: raw.backupModel === undefined ? backup : raw.backupModel,
+    visionModel: raw.visionModel ?? vision,
+    visionBackupModel: raw.visionBackupModel === undefined ? visionBackup : raw.visionBackupModel,
+    privacy: {vercel_gateway: raw.privacy?.vercel_gateway ?? allowed},
+    rates: {vercel_gateway: raw.rates?.vercel_gateway},
+  };
+  // Undefined optional rates are omitted so Firestore never receives undefined fields.
+  if (result.rates.vercel_gateway === undefined) delete result.rates.vercel_gateway;
+  return settings.parse(result);
+}
 export async function loadPolicy(institution?:string): Promise<Policy & {localOnly?:boolean}> {
   const snapshot = await db().collection('ai_private').doc('policy').get();
-  const raw = snapshot.data() || {};
-  const diagnostics = getAiProviderDiagnostics();
-  const primary = process.env.SGPC_AI_PROVIDER;
-  const fallback = diagnostics.find(p=>p.configured)?.provider || 'nvidia_nim';
+  const global = migratePolicy(snapshot.data() || {});
   const scoped = institution ? await (await import('./institution')).loadInstitutionPolicy(institution) : undefined;
-  const global = settings.parse({ primary: primary && primary !== 'auto' ? primary : fallback, backup:null,
-    nimEndpoint: process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1',
-    daily:500, monthly:10000, disabled:[], rates:{}, ...raw, models:{...Object.fromEntries(diagnostics.map(p=>[p.provider,p.model])), ...raw.models} });
-  return {...global, paused: global.paused || Boolean(scoped?.paused),localOnly:scoped?.localOnly,
-    secrets:raw.secrets || {}, keyEndpoint:raw.keyEndpoint };
+  return {...global, paused: global.paused || Boolean(scoped?.paused), localOnly:scoped?.localOnly};
 }
 export function credentials(id: Provider, policy:Policy, vision:boolean) {
-  const endpoints = { openai:'https://api.openai.com/v1',groq:'https://api.groq.com/openai/v1',mistral:'https://api.mistral.ai/v1',gemini:'https://generativelanguage.googleapis.com/v1beta/openai',nvidia_nim:policy.nimEndpoint };
-  const diagnostic = getAiProviderDiagnostics().find(p=>p.provider===id)!;
-  if (vision && !diagnostic.supportsVision) return null;
-  if (id==='nvidia_nim' && !validateNimBaseUrl(policy.nimEndpoint).valid) return null;
-  const additional = {ollama:'http://127.0.0.1:11434/v1',deepseek:'https://api.deepseek.com',huggingface:'https://router.huggingface.co/v1',custom:customBaseUrl()};
-  const url = {...endpoints,...additional}[id];
-  if (!url) return null;
-  if (id === 'ollama') {
-    const model = policy.models.ollama || diagnostic.model;
-    if (!diagnostic.configured || /cloud/i.test(model)) return null;
-    return {label:diagnostic.label, model, url, key:undefined};
-  }
-  const stored = id === 'custom' ? undefined : policy.secrets[id];
-  const envEndpoint = validateNimBaseUrl(process.env.NVIDIA_NIM_BASE_URL).baseUrl;
-  if (id==='nvidia_nim' && (stored ? policy.keyEndpoint : envEndpoint) !== policy.nimEndpoint) return null;
-  let key: string | undefined;
-  try {
-    key = stored ? decryptToken(stored) : process.env[envKeys[id]] || (id==='nvidia_nim' ? process.env.NIM_API_KEY : undefined);
-  } catch {
-    // A stale encryption key or corrupt saved credential must not disable other providers.
-    // Do not silently fall back to a different credential for this provider.
-    console.warn('[AI policy] Saved credential could not be decrypted:', id);
-    return null;
-  }
-  if (!key) return null;
-  return { label:diagnostic.label, key, model: vision && id==='groq' ? process.env.GROQ_VISION_MODEL! : policy.models[id] || diagnostic.model, url };
+  if (id !== GATEWAY_PROVIDER || (process.env.VERCEL !== '1' && process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT)) return null;
+  const key = process.env.AI_GATEWAY_API_KEY?.trim();
+  const model = vision ? policy.visionModel : policy.models.vercel_gateway;
+  if (!key || !isGatewayModelId(model)) return null;
+  return {label:'Vercel AI Gateway', model, url:GATEWAY_BASE_URL, key};
 }
 export async function availableModels(id:Provider) {
   const policy = await loadPolicy();
   if (policy.paused) throw new Error('AI paused');
   const target=credentials(id,policy,false);
-  if(!target) throw new Error('Configure a credential first.');
-  const res=await fetch(target.url+'/models',{headers:target.key ? {Authorization:'Bearer '+target.key} : {},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+  if (!target) throw new Error('Configure AI_GATEWAY_API_KEY first.');
+  const res=await fetch(GATEWAY_BASE_URL+'/models',{headers:{Authorization:'Bearer '+target.key},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!res.ok) throw new Error('Model discovery unavailable.');
   const data=await res.json();
-  return (Array.isArray(data.data)?data.data:[]).map((m:{id?:string})=>m.id).filter((id:unknown)=>typeof id==='string' && id.length<=160).slice(0,500);
+  return [...new Set<string>((Array.isArray(data.data)?data.data:[])
+    .filter((m: {type?:string}) => !m.type || ['language','text','chat'].includes(m.type))
+    .map((m:{id?:string})=>m.id).filter(isGatewayModelId))].sort().slice(0,1000);
 }
-export async function savePolicy(policy:z.infer<typeof settings>, actor:string, key?:{provider:Provider,value:string}) {
-  if (key && ['ollama','custom'].includes(key.provider)) throw new Error('Deployment-managed provider');
-  const endpoint = validateNimBaseUrl(policy.nimEndpoint);
-  if (!endpoint.valid) throw new Error('Use an approved HTTPS NIM endpoint.');
+export async function savePolicy(policy:Policy, actor:string) {
   const batch = db().batch();
-  const update = { ...policy, nimEndpoint:endpoint.baseUrl, ...(key ? { secrets:{[key.provider]:encryptToken(key.value)}, ...(key.provider==='nvidia_nim'?{keyEndpoint:endpoint.baseUrl}:{}) } : {}) };
-  batch.set(db().doc('ai_private/policy'),update,{mergeFields:[
-    ...Object.keys(policy), ...(key ? ['secrets.'+key.provider] : []),
-    ...(key?.provider==='nvidia_nim' ? ['keyEndpoint'] : []),
-  ]});
+  // The application no longer stores model-provider keys. Clear retired fields only
+  // when an administrator explicitly saves the new configuration.
+  const update = {...policy, primary:GATEWAY_PROVIDER, backup:null, nimEndpoint:null,
+    secrets:{}, keyEndpoint:null };
+  batch.set(db().doc('ai_private/policy'),update,{mergeFields:Object.keys(update)});
   batch.create(activity().doc(), {actor,module:'settings',status:'saved',at:new Date().toISOString()});
   await batch.commit();
 }
@@ -102,9 +115,9 @@ export async function providerHealth(): Promise<Partial<Record<Provider,Provider
     const recent = await activity().orderBy('at','desc').limit(100).get();
     for (const doc of recent.docs) {
       const row = doc.data();
-      if (row.module !== 'diagnostics' || !row.provider || health[row.provider as Provider]) continue;
+      if (row.module !== 'diagnostics' || row.provider !== GATEWAY_PROVIDER || health[GATEWAY_PROVIDER]) continue;
       if (!['healthy','degraded','unavailable'].includes(row.status)) continue;
-      health[row.provider as Provider] = { status: row.status, at: String(row.at || ''),
+      health[GATEWAY_PROVIDER] = { status: row.status, at: String(row.at || ''),
         latencyMs: typeof row.latencyMs === 'number' ? row.latencyMs : null };
     }
   } catch { /* No live result is shown. */ }
@@ -115,7 +128,7 @@ export async function reserve(policy: Policy, input: CompletionInput, id: Provid
   const usage = db().doc('ai_private/policy').collection('usage');
   const refs = [usage.doc(date.slice(0,10)),usage.doc(date.slice(0,7))];
   const capped = policy.dailyUsd !== null || policy.monthlyUsd !== null;
-  const rate = id === 'ollama' ? 0 : policy.rates[id];
+  const rate = policy.rates[id];
   if (capped && rate == null) throw new Error('Configure provider pricing for spending limits');
   // Image tokenization depends on vendor and resolution.
   if (capped && input.imageUrl) throw new Error('Spending limit reached');
@@ -165,7 +178,7 @@ export async function logAttempt(input:CompletionInput, result:AiCompletionResul
       functionId: input.playground ? 'playground' : input.module,
       entrypoint: 'api',
       provider: result.provider,
-      upstreamProvider: null,
+      upstreamProvider: null, // The model creator is not necessarily the upstream serving provider.
       modelId: result.model,
       modelVersion: null,
       deployment: null,
