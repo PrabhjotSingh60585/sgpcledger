@@ -139,6 +139,10 @@ if (result.status === null) {
 // STEP 4: Post-build cleanup of intermediate trace & cache artifacts
 // -------------------------------------------------------------
 if (result.status === 0) {
+  // Fail the release if the required launcher runtime cannot be packaged.
+  const { ensureNextRuntimeTrace } = require('./ensure-next-runtime-trace');
+  const runtimeTrace = ensureNextRuntimeTrace();
+  console.log(`[Vercel Build] Verified Next source-map runtime in ${runtimeTrace.traces} traces (${runtimeTrace.amended} amended, ${runtimeTrace.files} files).`);
   const durationSec = Math.round((Date.now() - startTime) / 1000);
   console.log(`[Vercel Build] 🚀 Build completed successfully in ${durationSec}s!`);
   
