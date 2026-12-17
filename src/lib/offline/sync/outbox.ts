@@ -1,10 +1,13 @@
 /**
  * SGPC Ledger 2.0 - Durable Sync Outbox Queue
- * Guarantees crash-resilient persistence, deterministic idempotency, and branch isolation.
+ * Guarantees crash-resilient persistence, deterministic idempotency,
+ * concurrent worker lease safety, quarantine on retry exhaustion, and branch isolation.
  */
 
 import { StorageAdapter, STORES, getStorageAdapter } from '../storage/adapter';
 import { SyncOperation, SyncAction } from '../types';
+
+export const MAX_OUTBOX_RETRIES = 5;
 
 async function sha256(message: string): Promise<string> {
   const enc = new TextEncoder();
@@ -14,7 +17,6 @@ async function sha256(message: string): Promise<string> {
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
-  // Fallback for simple hashing if subtle unavailable
   let hash = 0;
   for (let i = 0; i < message.length; i++) {
     hash = (hash << 5) - hash + message.charCodeAt(i);
@@ -34,30 +36,39 @@ export function generateUUID(): string {
   });
 }
 
+export class OutboxConflictError extends Error {
+  code = 'OUTBOX_IDEMPOTENCY_CONFLICT';
+  constructor(message: string) {
+    super(message);
+  }
+}
+
 export class SyncOutbox {
   private adapter: StorageAdapter;
+  private static enqueueLocks = new Map<string, Promise<unknown>>();
 
   constructor(customAdapter?: StorageAdapter) {
     this.adapter = getStorageAdapter(customAdapter);
   }
 
   /**
-   * Generates a deterministic idempotency key for safe retries without double-execution
+   * Generates a deterministic idempotency key scoped by branch + module + entity + action + revision.
    */
   async generateIdempotencyKey(
     branchId: string,
     entityType: string,
     entityId: string,
     action: SyncAction,
-    clientRev: number
+    clientRev: number,
+    module = 'default'
   ): Promise<string> {
-    const raw = `${branchId}:${entityType}:${entityId}:${action}:rev_${clientRev}`;
+    const raw = `${branchId}:${module}:${entityType}:${entityId}:${action}:rev_${clientRev}`;
     return sha256(raw);
   }
 
   /**
-   * Enqueues an operation into the durable outbox.
-   * If an operation with identical idempotencyKey already exists, returns existing operation.
+   * Atomically enqueues an operation into the durable outbox using O(1) deterministic key lookup
+   * and per-key serialization to prevent concurrent duplicate enqueues.
    */
   async enqueue<T>(params: {
     branchId: string;
@@ -70,77 +81,139 @@ export class SyncOutbox {
     serverRev?: number;
     payload: T;
   }): Promise<SyncOperation<T>> {
+    if (!String(params.branchId || '').trim()) {
+      throw new Error('Outbox enqueue requires an explicit branchId.');
+    }
+
     const idempotencyKey = await this.generateIdempotencyKey(
       params.branchId,
       params.entityType,
       params.entityId,
       params.action,
-      params.clientRev
+      params.clientRev,
+      params.module
     );
+    const payloadHash = await sha256(JSON.stringify(params.payload ?? null));
 
-    // Check for existing operation with the same idempotency key (deduplication)
-    const allOps = await this.adapter.getAll<SyncOperation<T>>(STORES.OUTBOX);
-    const existing = allOps.find(op => op.idempotencyKey === idempotencyKey);
-    if (existing) {
-      return existing;
-    }
+    const prevLock = SyncOutbox.enqueueLocks.get(idempotencyKey) || Promise.resolve();
+    const run = prevLock.then(async (): Promise<SyncOperation<T>> => {
+      // O(1) primary key lookup by idempotencyKey
+      const directExisting = await this.adapter.get<SyncOperation<T>>(STORES.OUTBOX, idempotencyKey);
+      if (directExisting) {
+        if (directExisting.payloadHash && directExisting.payloadHash !== payloadHash) {
+          throw new OutboxConflictError(
+            `Outbox idempotency key ${idempotencyKey} already exists with a different payload.`
+          );
+        }
+        return directExisting;
+      }
 
-    const op: SyncOperation<T> = {
-      id: generateUUID(),
+      const op: SyncOperation<T> = {
+        id: idempotencyKey,
+        idempotencyKey,
+        branchId: params.branchId,
+        module: params.module,
+        entityType: params.entityType,
+        entityId: params.entityId,
+        action: params.action,
+        schemaVersion: params.schemaVersion || 1,
+        clientRev: params.clientRev,
+        serverRev: params.serverRev,
+        payload: params.payload,
+        payloadHash,
+        clientTimestamp: new Date().toISOString(),
+        status: 'pending',
+        retryCount: 0,
+      };
+
+      await this.adapter.set(STORES.OUTBOX, op.id, op);
+      return op;
+    });
+
+    SyncOutbox.enqueueLocks.set(
       idempotencyKey,
-      branchId: params.branchId,
-      module: params.module,
-      entityType: params.entityType,
-      entityId: params.entityId,
-      action: params.action,
-      schemaVersion: params.schemaVersion || 1,
-      clientRev: params.clientRev,
-      serverRev: params.serverRev,
-      payload: params.payload,
-      clientTimestamp: new Date().toISOString(),
-      status: 'pending',
-      retryCount: 0,
-    };
-
-    await this.adapter.set(STORES.OUTBOX, op.id, op);
-    return op;
+      run.catch(() => undefined)
+    );
+    try {
+      return await run;
+    } finally {
+      if (SyncOutbox.enqueueLocks.get(idempotencyKey) === run) {
+        SyncOutbox.enqueueLocks.delete(idempotencyKey);
+      }
+    }
   }
 
   /**
-   * Retrieves pending or in-flight operations, optionally scoped to a branch
+   * Retrieves pending or expired-lease in-flight operations scoped to a branch.
+   * Requires explicit branchId unless allowAllBranches is set for diagnostics.
    */
-  async getPendingOperations(branchId?: string): Promise<SyncOperation[]> {
+  async getPendingOperations(
+    branchId?: string,
+    options?: { allowAllBranches?: boolean }
+  ): Promise<SyncOperation[]> {
+    if (!branchId && !options?.allowAllBranches) {
+      throw new Error('getPendingOperations requires a branchId unless allowAllBranches is explicitly enabled.');
+    }
     const all = await this.adapter.getAll<SyncOperation>(STORES.OUTBOX);
+    const nowMs = Date.now();
     return all
       .filter(op => {
-        const matchesStatus = op.status === 'pending' || op.status === 'in_flight';
+        const isPending = op.status === 'pending';
+        const isExpiredLease =
+          op.status === 'in_flight' &&
+          (!op.leaseExpiresAt || new Date(op.leaseExpiresAt).getTime() <= nowMs);
         const matchesBranch = branchId ? op.branchId === branchId : true;
-        return matchesStatus && matchesBranch;
+        return (isPending || isExpiredLease) && matchesBranch;
       })
       .sort((a, b) => new Date(a.clientTimestamp).getTime() - new Date(b.clientTimestamp).getTime());
   }
 
   /**
-   * Retrieves all operations in the outbox (including synced and conflicts)
+   * Retrieves all operations in the outbox scoped to a branch (or all if explicitly allowed).
    */
-  async getAllOperations(branchId?: string): Promise<SyncOperation[]> {
+  async getAllOperations(
+    branchId?: string,
+    options?: { allowAllBranches?: boolean }
+  ): Promise<SyncOperation[]> {
+    if (!branchId && !options?.allowAllBranches) {
+      throw new Error('getAllOperations requires a branchId unless allowAllBranches is explicitly enabled.');
+    }
     const all = await this.adapter.getAll<SyncOperation>(STORES.OUTBOX);
     if (!branchId) return all;
     return all.filter(op => op.branchId === branchId);
   }
 
-  async markInFlight(opId: string): Promise<void> {
+  /**
+   * Claims an operation with a worker lease so concurrent workers cannot double-execute.
+   */
+  async claimOperation(opId: string, workerId: string, leaseMs = 30000): Promise<SyncOperation | null> {
     const op = await this.adapter.get<SyncOperation>(STORES.OUTBOX, opId);
-    if (!op) return;
+    if (!op) return null;
+    const now = Date.now();
+    if (op.status === 'synced' || op.status === 'conflict' || op.status === 'quarantined') {
+      return null;
+    }
+    if (op.status === 'in_flight' && op.leaseExpiresAt && new Date(op.leaseExpiresAt).getTime() > now && op.workerId !== workerId) {
+      return null;
+    }
     op.status = 'in_flight';
-    op.lastAttemptAt = new Date().toISOString();
+    op.workerId = workerId;
+    op.leaseExpiresAt = new Date(now + leaseMs).toISOString();
+    op.lastAttemptAt = new Date(now).toISOString();
     await this.adapter.set(STORES.OUTBOX, opId, op);
+    return op;
+  }
+
+  async markInFlight(opId: string): Promise<void> {
+    await this.claimOperation(opId, 'default_worker', 30000);
   }
 
   async markSynced(opId: string): Promise<void> {
     const op = await this.adapter.get<SyncOperation>(STORES.OUTBOX, opId);
     if (!op) return;
     op.status = 'synced';
+    op.workerId = undefined;
+    op.leaseExpiresAt = undefined;
     op.lastAttemptAt = new Date().toISOString();
     await this.adapter.set(STORES.OUTBOX, opId, op);
   }
@@ -149,6 +222,8 @@ export class SyncOutbox {
     const op = await this.adapter.get<SyncOperation>(STORES.OUTBOX, opId);
     if (!op) return;
     op.status = 'conflict';
+    op.workerId = undefined;
+    op.leaseExpiresAt = undefined;
     op.lastError = error;
     op.lastAttemptAt = new Date().toISOString();
     await this.adapter.set(STORES.OUTBOX, opId, op);
@@ -157,15 +232,22 @@ export class SyncOutbox {
   async markFailed(opId: string, error: string): Promise<void> {
     const op = await this.adapter.get<SyncOperation>(STORES.OUTBOX, opId);
     if (!op) return;
-    op.status = 'failed';
     op.retryCount += 1;
+    op.workerId = undefined;
+    op.leaseExpiresAt = undefined;
     op.lastError = error;
     op.lastAttemptAt = new Date().toISOString();
+    if (op.retryCount >= MAX_OUTBOX_RETRIES) {
+      op.status = 'quarantined';
+      op.quarantinedAt = op.lastAttemptAt;
+    } else {
+      op.status = 'failed';
+    }
     await this.adapter.set(STORES.OUTBOX, opId, op);
   }
 
   /**
-   * Prunes synced operations older than maxAgeMs
+   * Prunes synced operations older than maxAgeMs. Quarantined/failed/conflict items are never pruned.
    */
   async pruneSynced(maxAgeMs = 7 * 24 * 60 * 60 * 1000): Promise<number> {
     const all = await this.adapter.getAll<SyncOperation>(STORES.OUTBOX);
@@ -184,4 +266,3 @@ export class SyncOutbox {
     return prunedCount;
   }
 }
-

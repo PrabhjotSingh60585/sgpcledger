@@ -2,35 +2,45 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminRequestContext, getRequestPrincipal } from '@/lib/api-auth';
 import { BranchSubmissionService } from '@/lib/branch-submission-service';
-import { requiresLargeAmountApproval, resolvePortalId } from '@/lib/portal-registry';
+import { resolvePortalId } from '@/lib/portal-registry';
 import type { UserProfile } from '@/lib/types';
-import { getApprovalPolicy } from '@/lib/approval-policy';
 import { createHash } from 'crypto';
+import {
+  computeNextWorkflowTransition,
+  computeWorkflowPayloadHash,
+  deriveWorkflowState,
+  normalizeLegacyWorkflowStatus,
+  validateCanonicalAmount,
+  validateSourceRecordPathScope,
+  type WorkflowReviewAction,
+} from '@/lib/canonical-workflow-engine';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Staff-to-Branch & Central Approval Workflow Engine API
- * 
+ * Staff-to-Branch & Central Approval Workflow Engine API (Canonical: `approval_requests`)
+ *
  * Enforces:
  * 1. Strict bearer token verification via Firebase Admin.
- * 2. Spoofing prevention: staffUid and reviewerUid are bound to the caller's verified token.
- * 3. Developer isolation: Developer has ZERO operational approval authority.
- * 4. Academic vs Executive segregation: Assistant Director has academic oversight only;
- *    Secretary Education executes executive sanctions (>= ₹5,000).
- * 5. Institutional scoping: Principal/Branch only see and approve own branch submissions;
- *    Auditor, Secretary Education, and Head Office have cross-branch visibility.
- * 6. Self-approval prevention: Creators cannot approve their own submissions.
- * 7. State-machine integrity: No stage skipping. Approvals follow
- *    pending_branch_review -> pending_principal -> pending_auditor -> (pending_secretary if >= 5000) -> approved.
+ * 2. Spoofing prevention & cross-branch staff-on-behalf guard.
+ * 3. Developer (0 operational authority) and Assistant Director (academic oversight only) isolation.
+ * 4. Canonical `approval_requests` persistence with legacy `workflow_submissions` read fallback.
+ * 5. Mandatory amount validation (integer paise threshold >= 500000 for ₹5,000.00).
+ * 6. Idempotency key & payloadHash replay / 409 conflict detection + compare-and-set version checks.
  */
 
+class ConflictError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 async function getCallerContext(req: NextRequest) {
-  // Try getAdminRequestContext first (handles management/admins)
   const adminCtx = await getAdminRequestContext(req);
   if (adminCtx) return adminCtx;
 
-  // Fallback to getRequestPrincipal (handles teaching/staff)
   const principal = await getRequestPrincipal(req);
   if (principal) {
     const rawRole = String(principal.profile?.role || principal.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -67,17 +77,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 500 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request payload' }, { status: 400 });
+    }
     const { module, featureId, title, data, amount } = body;
     let staffUid = body.staffUid;
 
-    // Enforce anti-spoofing: Caller must be the submitter unless caller is branch admin submitting for staff
     if (!staffUid || staffUid !== caller.uid) {
       if (caller.isBranch || caller.isPrincipal || caller.isSuperAdmin || caller.isAdmin) {
-        // Authorized manager submitting on behalf, keep provided staffUid or default to caller.uid
         staffUid = staffUid || caller.uid;
       } else {
-        // Staff cannot spoof another staff member's UID
         staffUid = caller.uid;
       }
     }
@@ -86,8 +96,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Missing required submission fields' }, { status: 400 });
     }
 
-    // Fetch authoritative staff user profile from Firestore
-    let staffProfile: UserProfile = caller.profile;
+    const amountCheck = validateCanonicalAmount(amount);
+    if (!amountCheck.valid) {
+      return NextResponse.json({ success: false, error: amountCheck.error }, { status: 400 });
+    }
+
+    let staffProfile: UserProfile = { ...caller.profile };
     if (staffUid !== caller.uid) {
       const userDoc = await db.collection('users').doc(staffUid).get();
       if (!userDoc.exists) {
@@ -96,84 +110,147 @@ export async function POST(req: NextRequest) {
       staffProfile = userDoc.data() as UserProfile;
     }
 
-    // Enforce institutional binding from profile
-    const branchId = caller.profile.branchId || caller.profile.branchCode || staffProfile.branchId;
+    const callerBranchId = caller.profile.branchId || caller.profile.branchCode;
+    const staffBranchId = staffProfile.branchId || staffProfile.branchCode;
+    if (staffUid !== caller.uid && callerBranchId && staffBranchId && staffBranchId !== callerBranchId) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Cannot submit on behalf of staff in another institution.' },
+        { status: 403 }
+      );
+    }
+
+    const branchId = callerBranchId || staffBranchId;
     if (!branchId) {
       return NextResponse.json({ success: false, error: 'User is not assigned to an active institution/branch' }, { status: 400 });
     }
     staffProfile.branchId = branchId;
 
-    // Validate permission and prerequisites
+    const sourceRecordPath = String(body.sourceRecordPath || '').trim();
+    if (!validateSourceRecordPathScope(sourceRecordPath, branchId)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid or cross-institution sourceRecordPath.' },
+        { status: 403 }
+      );
+    }
+
     const validation = BranchSubmissionService.validateSubmission(staffProfile, module, featureId, data);
     if (!validation.valid) {
       return NextResponse.json({ success: false, error: validation.error }, { status: 403 });
     }
 
-    // Build submission record with immutable branch binding
-    const parsedAmount = typeof amount === 'number' ? amount : Number(amount) || 0;
     const submissionRecord = BranchSubmissionService.createSubmissionRecord(
       staffProfile,
       module,
       featureId,
       title,
       data,
-      parsedAmount
+      amountCheck.amount
     );
     const sourceRecordId = String(body.sourceRecordId || data?.sourceRecordId || data?.recordId || data?.id || '').trim();
-    if (sourceRecordId) {
+    const idempotencyKey = String(body.idempotencyKey || req.headers.get('x-idempotency-key') || '').trim();
+
+    if (idempotencyKey) {
+      submissionRecord.submissionId = `approval_${createHash('sha256').update(`${branchId}:${caller.uid}:${idempotencyKey}`).digest('hex').slice(0, 32)}`;
+    } else if (sourceRecordId) {
       submissionRecord.submissionId = `approval_${createHash('sha256').update(`${branchId}:${module}:${featureId}:${sourceRecordId}`).digest('hex').slice(0, 32)}`;
     }
 
-    // Initial stage is pending_branch_review
-    submissionRecord.status = 'pending_branch_review';
+    const payloadHash = computeWorkflowPayloadHash({
+      branchId,
+      module: String(module),
+      featureId: String(featureId),
+      title: String(title),
+      amountPaise: amountCheck.paise,
+      sourceRecordId,
+      data,
+    });
+
+    // Initial canonical stage is pending_branch_review (derived consistently across status/stage/role)
+    const derived = deriveWorkflowState(module, amountCheck.amount, 'pending_branch_review');
+    const now = new Date().toISOString();
+
+    const persistedRecord = {
+      ...submissionRecord,
+      id: submissionRecord.submissionId,
+      approvalId: submissionRecord.submissionId,
+      workflowId: `${String(module).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}_v1`,
+      workflowVersion: 1,
+      requiredApprovalStages: derived.requiredApprovalStages,
+      canonicalWorkflow: true,
+      isWorkflowSubmission: true,
+      sourceCollection: String(body.sourceCollection || ''),
+      sourceRecordId,
+      sourceRecordPath,
+      financialYear: String(body.financialYear || ''),
+      referenceId: sourceRecordId || submissionRecord.submissionId,
+      referenceTitle: title,
+      requestedBy: staffProfile.uid,
+      requestedByName: staffProfile.displayName || staffProfile.name || staffProfile.email || 'Branch Staff',
+      amount: amountCheck.amount,
+      amountPaise: amountCheck.paise,
+      idempotencyKey: idempotencyKey || submissionRecord.submissionId,
+      payloadHash,
+      currentStepIndex: derived.currentStepIndex,
+      status: derived.status,
+      currentStage: derived.currentStage,
+      approvalStage: derived.currentStage,
+      currentApproverRole: derived.currentApproverRole,
+      approvalStatus: derived.approvalStatus,
+      disbursementStatus: 'Not Started',
+      accountingStatus: 'Not Posted',
+      version: 1,
+      createdAt: submissionRecord.createdAt || now,
+      updatedAt: now,
+    };
 
     const submissionRef = db.collection('approval_requests').doc(submissionRecord.submissionId);
     const auditRef = db.collection('workflow_audit_logs').doc();
+
+    let replayResult: Record<string, unknown> | null = null;
     await db.runTransaction(async (transaction) => {
       const existing = await transaction.get(submissionRef);
-      if (existing.exists) throw new Error('This submission identifier already exists. Refresh and submit again.');
-      const policy = getApprovalPolicy(module, parsedAmount);
-      transaction.create(submissionRef, {
-        ...submissionRecord,
-        approvalId: submissionRecord.submissionId,
-        workflowId: `${String(module).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}_v1`,
-        workflowVersion: 1,
-        requiredApprovalStages: policy.requiredStages,
-        canonicalWorkflow: true,
-        sourceCollection: String(body.sourceCollection || ''),
-        sourceRecordId,
-        sourceRecordPath: String(body.sourceRecordPath || ''),
-        financialYear: String(body.financialYear || ''),
-        referenceId: sourceRecordId || submissionRecord.submissionId,
-        referenceTitle: title,
-        requestedBy: staffProfile.uid,
-        requestedByName: staffProfile.displayName || staffProfile.name || staffProfile.email || 'Branch Staff',
-        currentStepIndex: 0,
-        approvalStage: 'principal',
-        status: 'Pending',
-        currentStage: 'principal',
-        currentApproverRole: 'principal',
-        approvalStatus: 'Pending Principal',
-        disbursementStatus: 'Not Started',
-        accountingStatus: 'Not Posted',
-        version: 1,
-      });
+      if (existing.exists) {
+        const existingData = existing.data() as Record<string, unknown>;
+        if (existingData.payloadHash === payloadHash) {
+          replayResult = existingData;
+          return;
+        }
+        throw new ConflictError(
+          'IDEMPOTENCY_CONFLICT',
+          'Submission identifier or idempotency key already exists with a different payload.'
+        );
+      }
+
+      transaction.create(submissionRef, persistedRecord);
       transaction.create(auditRef, {
-      submissionId: submissionRecord.submissionId,
-      approvalId: submissionRecord.submissionId,
-      action: 'SUBMIT_TO_BRANCH',
-      staffUid: staffProfile.uid,
-      branchId,
-      module,
-      featureId,
-      amount: parsedAmount,
-      timestamp: new Date().toISOString(),
+        submissionId: submissionRecord.submissionId,
+        approvalId: submissionRecord.submissionId,
+        action: 'SUBMIT_TO_BRANCH',
+        staffUid: staffProfile.uid,
+        branchId,
+        module,
+        featureId,
+        amount: amountCheck.amount,
+        amountPaise: amountCheck.paise,
+        timestamp: now,
       });
     });
 
-    return NextResponse.json({ success: true, submission: submissionRecord });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal error' }, { status: 500 });
+    if (replayResult) {
+      return NextResponse.json({
+        success: true,
+        idempotentReplay: true,
+        submission: replayResult,
+      });
+    }
+
+    return NextResponse.json({ success: true, submission: persistedRecord });
+  } catch (err: unknown) {
+    if (err instanceof ConflictError) {
+      return NextResponse.json({ success: false, code: err.code, error: err.message }, { status: 409 });
+    }
+    const message = err instanceof Error ? err.message : 'Internal error';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
@@ -190,45 +267,86 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
+    const requestedId = searchParams.get('id')?.trim() || '';
     const requestedBranchId = searchParams.get('branchId');
     const requestedStaffUid = searchParams.get('staffUid');
 
-    const isCentralReviewer = caller.isAuditor || caller.isSecretaryEducation || caller.isHeadOffice || caller.isAdmin || caller.canonicalRole === 'auditor';
+    const isCentralReviewer =
+      caller.isAuditor ||
+      caller.isSecretaryEducation ||
+      caller.isHeadOffice ||
+      caller.isAdmin ||
+      caller.canonicalRole === 'auditor';
     const callerBranchId = caller.profile.branchId || caller.profile.branchCode;
 
-    let query: FirebaseFirestore.Query = db.collection('workflow_submissions');
-
-    if (isCentralReviewer) {
-      // Central Auditor / Secretary / Head Office can query all branches or a specific branch
-      if (requestedBranchId && requestedBranchId !== 'all' && requestedBranchId !== 'ALL') {
-        query = query.where('branchId', '==', requestedBranchId);
+    if (requestedId) {
+      const canonicalSnap = await db.collection('approval_requests').doc(requestedId).get();
+      const legacySnap = canonicalSnap.exists
+        ? null
+        : await db.collection('workflow_submissions').doc(requestedId).get();
+      const docSnap = canonicalSnap.exists ? canonicalSnap : legacySnap;
+      if (!docSnap || !docSnap.exists) {
+        return NextResponse.json({ success: false, error: 'Submission record not found' }, { status: 404 });
       }
-      if (requestedStaffUid) {
-        query = query.where('staffUid', '==', requestedStaffUid);
+      const record: Record<string, unknown> = { id: docSnap.id, ...(docSnap.data() as Record<string, unknown>) };
+      if (!isCentralReviewer) {
+        if (caller.isPrincipal || caller.isBranch || caller.canonicalRole === 'principal' || caller.canonicalRole === 'branch') {
+          if (!callerBranchId || record.branchId !== callerBranchId) {
+            return NextResponse.json({ success: false, error: 'Unauthorized: Cross-branch read denied' }, { status: 403 });
+          }
+        } else if (record.staffUid !== caller.uid && record.requestedBy !== caller.uid) {
+          return NextResponse.json({ success: false, error: 'Unauthorized: Record belongs to another user' }, { status: 403 });
+        }
       }
-    } else if (caller.isPrincipal || caller.isBranch || caller.canonicalRole === 'principal' || caller.canonicalRole === 'branch') {
-      // Institutional roles are strictly bounded to their own branch
-      if (!callerBranchId) {
-        return NextResponse.json({ success: false, error: 'Caller account missing assigned branch identifier' }, { status: 403 });
-      }
-      if (requestedBranchId && requestedBranchId !== callerBranchId) {
-        return NextResponse.json({ success: false, error: 'Unauthorized: Cannot query other institutional branches' }, { status: 403 });
-      }
-      query = query.where('branchId', '==', callerBranchId);
-      if (requestedStaffUid) {
-        query = query.where('staffUid', '==', requestedStaffUid);
-      }
-    } else {
-      // Staff roles can strictly only view their own submissions
-      query = query.where('staffUid', '==', caller.uid);
+      return NextResponse.json({ success: true, submission: record, submissions: [record] });
     }
 
-    const snapshot = await query.get();
-    const submissions = snapshot.docs.map((doc) => doc.data());
+    const applyScopeFilters = (base: FirebaseFirestore.Query): FirebaseFirestore.Query | NextResponse => {
+      let q = base;
+      if (isCentralReviewer) {
+        if (requestedBranchId && requestedBranchId !== 'all' && requestedBranchId !== 'ALL') {
+          q = q.where('branchId', '==', requestedBranchId);
+        }
+        if (requestedStaffUid) {
+          q = q.where('staffUid', '==', requestedStaffUid);
+        }
+      } else if (caller.isPrincipal || caller.isBranch || caller.canonicalRole === 'principal' || caller.canonicalRole === 'branch') {
+        if (!callerBranchId) {
+          return NextResponse.json({ success: false, error: 'Caller account missing assigned branch identifier' }, { status: 403 });
+        }
+        if (requestedBranchId && requestedBranchId !== callerBranchId) {
+          return NextResponse.json({ success: false, error: 'Unauthorized: Cannot query other institutional branches' }, { status: 403 });
+        }
+        q = q.where('branchId', '==', callerBranchId);
+        if (requestedStaffUid) {
+          q = q.where('staffUid', '==', requestedStaffUid);
+        }
+      } else {
+        q = q.where('staffUid', '==', caller.uid);
+      }
+      return q;
+    };
 
+    const canonicalQueryOrRes = applyScopeFilters(db.collection('approval_requests'));
+    if (canonicalQueryOrRes instanceof NextResponse) return canonicalQueryOrRes;
+    const legacyQueryOrRes = applyScopeFilters(db.collection('workflow_submissions'));
+    if (legacyQueryOrRes instanceof NextResponse) return legacyQueryOrRes;
+
+    const [canonicalSnap, legacySnap] = await Promise.all([canonicalQueryOrRes.get(), legacyQueryOrRes.get()]);
+
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const d of legacySnap.docs) {
+      byId.set(d.id, { id: d.id, ...(d.data() as Record<string, unknown>), legacySource: true });
+    }
+    for (const d of canonicalSnap.docs) {
+      byId.set(d.id, { id: d.id, ...(d.data() as Record<string, unknown>) });
+    }
+
+    const submissions = Array.from(byId.values());
     return NextResponse.json({ success: true, submissions });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal error' }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Internal error';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
@@ -244,177 +362,232 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 500 });
     }
 
-    // 1. Developer is governance-only and has zero operational approval authority
     if (caller.isDeveloper || caller.canonicalRole === 'developer') {
-      return NextResponse.json({
-        success: false,
-        error: 'Developer has zero operational approval authority. System governance only.',
-      }, { status: 403 });
+      return NextResponse.json(
+        { success: false, error: 'Developer has zero operational approval authority. System governance only.' },
+        { status: 403 }
+      );
     }
 
-    // 2. Assistant Director has academic oversight only; financial approval is restricted to Secretary Education
     if (caller.isAssistantDirector || caller.canonicalRole === 'assistant_director') {
-      return NextResponse.json({
-        success: false,
-        error: 'Assistant Director has academic oversight only; operational and financial sanction is restricted to Secretary Education.',
-      }, { status: 403 });
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Assistant Director has academic oversight only; operational and financial sanction is restricted to Secretary Education.',
+        },
+        { status: 403 }
+      );
     }
 
-    const body = await req.json();
-    const { submissionId, action, comments } = body;
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request payload' }, { status: 400 });
+    }
+    const { submissionId, action, comments, expectedVersion } = body as {
+      submissionId?: string;
+      action?: WorkflowReviewAction;
+      comments?: string;
+      expectedVersion?: number;
+      idempotencyKey?: string;
+    };
+    const reviewIdempotencyKey = String(body.idempotencyKey || req.headers.get('x-idempotency-key') || '').trim();
 
     if (!submissionId || !action) {
       return NextResponse.json({ success: false, error: 'Missing review action parameters (submissionId, action)' }, { status: 400 });
     }
 
-    // Reviewer identity is immutable from caller token (reject spoofing)
+    if ((action === 'REJECT' || action === 'RETURN') && String(comments || '').trim().length < 5) {
+      return NextResponse.json({ success: false, error: 'A reason of at least 5 characters is required.' }, { status: 400 });
+    }
+
     const reviewerUid = caller.uid;
     const reviewerName = caller.profile.displayName || caller.profile.name || caller.authEmail || 'Reviewer';
     const reviewerRole = caller.canonicalRole;
 
-    const subDocRef = db.collection('workflow_submissions').doc(submissionId);
-    const subDoc = await subDocRef.get();
-    if (!subDoc.exists) {
-      return NextResponse.json({ success: false, error: 'Submission record not found' }, { status: 404 });
-    }
+    const canonicalRef = db.collection('approval_requests').doc(submissionId);
+    const legacyRef = db.collection('workflow_submissions').doc(submissionId);
 
-    const submission = subDoc.data() as any;
-
-    // 3. Self-approval is strictly forbidden
-    if (submission.staffUid === reviewerUid) {
-      return NextResponse.json({
-        success: false,
-        error: 'Self-approval is strictly prohibited. Submissions must be reviewed by independent authority.',
-      }, { status: 403 });
-    }
-
-    // 4. Cross-branch isolation: Branch & Principal reviewers can only review submissions for their own branch
     const isCentralAuditor = caller.isAuditor || caller.canonicalRole === 'auditor';
     const isSecretaryEducation = caller.isSecretaryEducation || caller.canonicalRole === 'secretary_education';
     const hasCrossBranchAuthority = isCentralAuditor || isSecretaryEducation;
-
     const callerBranchId = caller.profile.branchId || caller.profile.branchCode;
-    if (!hasCrossBranchAuthority && callerBranchId !== submission.branchId) {
-      return NextResponse.json({
-        success: false,
-        error: 'Unauthorized: Cross-branch review attempt is strictly forbidden for institutional accounts.',
-      }, { status: 403 });
-    }
-
-    // 5. State Machine Transition Logic
-    const currentStatus = String(submission.status || 'pending_branch_review');
-    const roleAtStage: Record<string, string> = {
-      pending_branch_review: 'branch', submitted: 'branch', pending_principal: 'principal',
-      pending_auditor: 'auditor', pending_admin: 'auditor', pending_secretary: 'secretary_education',
-    };
-    const expectedRole = roleAtStage[currentStatus];
-    const actorRoleKey = String(reviewerRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    if (!expectedRole || actorRoleKey !== expectedRole || (expectedRole === 'branch' && !caller.isBranch)) {
-      return NextResponse.json({ success: false, error: `This request is awaiting ${expectedRole || 'no active'} review.` }, { status: 403 });
-    }
-    if (!['APPROVE', 'REJECT', 'RETURN'].includes(action)) {
-      return NextResponse.json({ success: false, error: `Unsupported workflow action: ${action}` }, { status: 400 });
-    }
-    if (action !== 'APPROVE' && String(comments || '').trim().length < 5) {
-      return NextResponse.json({ success: false, error: 'A reason of at least 5 characters is required.' }, { status: 400 });
-    }
-    let nextStatus = currentStatus;
-    const submissionAmount = Number(submission.amount) || 0;
-    const requiresSecApproval = getApprovalPolicy(submission.module, submissionAmount).requiredStages.includes('secretary_education');
-
-    if (action === 'REJECT') {
-      nextStatus = 'rejected';
-    } else if (action === 'RETURN') {
-      nextStatus = 'returned_for_correction';
-    } else if (action === 'APPROVE') {
-      // Validate current stage and reviewer authority
-      if (currentStatus === 'pending_branch_review' || currentStatus === 'submitted') {
-        if (!caller.isBranch && !caller.isPrincipal && !hasCrossBranchAuthority) {
-          return NextResponse.json({ success: false, error: 'Only Branch Reviewers or Principals can approve at this stage' }, { status: 403 });
-        }
-        // If Principal approved directly, advance to auditor; if branch reviewer, advance to principal
-        nextStatus = (caller.isPrincipal || caller.canonicalRole === 'principal') ? 'pending_auditor' : 'pending_principal';
-      } else if (currentStatus === 'pending_principal') {
-        if (!caller.isPrincipal && caller.canonicalRole !== 'principal' && !hasCrossBranchAuthority) {
-          return NextResponse.json({ success: false, error: 'Only Principal can approve at pending_principal stage' }, { status: 403 });
-        }
-        nextStatus = 'pending_auditor';
-      } else if (currentStatus === 'pending_auditor') {
-        if (!isCentralAuditor) {
-          return NextResponse.json({ success: false, error: 'Only Central Auditor can approve at pending_auditor stage' }, { status: 403 });
-        }
-        // If amount >= ₹5,000, must be approved by Secretary Education
-        nextStatus = requiresSecApproval ? 'pending_secretary' : 'approved';
-      } else if (currentStatus === 'pending_secretary') {
-        if (!isSecretaryEducation) {
-          return NextResponse.json({ success: false, error: 'Only Secretary Education can approve transactions of ₹5,000 or greater' }, { status: 403 });
-        }
-        nextStatus = 'approved';
-      } else if (currentStatus === 'approved' || currentStatus === 'branch_approved') {
-        return NextResponse.json({ success: false, error: 'Workflow submission is already approved and finalized' }, { status: 400 });
-      } else if (currentStatus === 'rejected') {
-        return NextResponse.json({ success: false, error: 'Cannot approve a rejected submission' }, { status: 400 });
-      } else {
-        return NextResponse.json({ success: false, error: `Invalid transition from current state '${currentStatus}'` }, { status: 400 });
-      }
-    } else {
-      return NextResponse.json({ success: false, error: `Unsupported workflow action: ${action}` }, { status: 400 });
-    }
 
     const now = new Date().toISOString();
-    const historyItem = {
-      action,
-      actorUid: reviewerUid,
-      actorName: reviewerName,
-      actorRole: reviewerRole,
-      timestamp: now,
-      comments: comments || '',
-    };
-
-    const newHistory = [...(submission.history || []), historyItem];
-
     const auditRef = db.collection('workflow_audit_logs').doc();
+
+    let txOutcome: {
+      httpStatus: number;
+      body: Record<string, unknown>;
+    } | null = null;
+
     await db.runTransaction(async (transaction) => {
-      const fresh = await transaction.get(subDocRef);
-      if (!fresh.exists) throw new Error('Submission record not found');
-      const freshData = fresh.data() as any;
-      const freshStatus = String(freshData.status || 'pending_branch_review');
-      if (freshStatus !== currentStatus || Number(freshData.version || 0) !== Number(submission.version || 0)) {
-        throw new Error('This request changed while you were reviewing it. Refresh the approval queue.');
+      const canonicalSnap = await transaction.get(canonicalRef);
+      const legacySnap = canonicalSnap.exists ? null : await transaction.get(legacyRef);
+      const activeSnap = canonicalSnap.exists ? canonicalSnap : legacySnap;
+
+      if (!activeSnap || !activeSnap.exists) {
+        txOutcome = { httpStatus: 404, body: { success: false, error: 'Submission record not found' } };
+        return;
       }
-      transaction.update(subDocRef, {
-        status: nextStatus,
-        approvalStatus: nextStatus === 'approved' ? 'Finally Approved' : nextStatus.replace(/_/g, ' ').replace(/^pending /, 'Pending '),
-        currentStage: nextStatus.replace(/^pending_/, ''),
-        currentApproverRole: nextStatus === 'pending_principal' ? 'principal' : nextStatus === 'pending_auditor' ? 'auditor' : nextStatus === 'pending_secretary' ? 'secretary_education' : null,
+
+      const submission = activeSnap.data() as Record<string, unknown>;
+      const processedKeys = (submission.processedReviewKeys as Record<string, Record<string, unknown>> | undefined) || {};
+      if (reviewIdempotencyKey && processedKeys[reviewIdempotencyKey]) {
+        txOutcome = {
+          httpStatus: 200,
+          body: {
+            success: true,
+            idempotentReplay: true,
+            ...processedKeys[reviewIdempotencyKey],
+          },
+        };
+        return;
+      }
+
+      if (
+        expectedVersion !== undefined &&
+        expectedVersion !== null &&
+        Number(submission.version || 0) !== Number(expectedVersion)
+      ) {
+        throw new ConflictError(
+          'VERSION_CONFLICT',
+          'This request changed while you were reviewing it. Refresh the approval queue.'
+        );
+      }
+
+      if (!hasCrossBranchAuthority && callerBranchId !== submission.branchId) {
+        txOutcome = {
+          httpStatus: 403,
+          body: {
+            success: false,
+            error: 'Unauthorized: Cross-branch review attempt is strictly forbidden for institutional accounts.',
+          },
+        };
+        return;
+      }
+
+      const currentStatus = normalizeLegacyWorkflowStatus(
+        submission.status as string | undefined,
+        (submission.currentStage || submission.approvalStage) as string | undefined
+      );
+
+      const amountCheck = validateCanonicalAmount(submission.amount);
+      const transition = computeNextWorkflowTransition({
+        currentStatus,
+        action,
+        actorRole: String(reviewerRole || ''),
+        actorIsBranch: Boolean(caller.isBranch || caller.canonicalRole === 'branch'),
+        actorIsPrincipal: Boolean(caller.isPrincipal || caller.canonicalRole === 'principal'),
+        actorIsAuditor: Boolean(isCentralAuditor),
+        actorIsSecretary: Boolean(isSecretaryEducation),
+        actorUid: reviewerUid,
+        staffUid: String(submission.staffUid || submission.requestedBy || ''),
+        module: String(submission.module || ''),
+        amountPaise: Number(submission.amountPaise ?? amountCheck.paise),
+      });
+
+      if (!transition.allowed) {
+        txOutcome = {
+          httpStatus: transition.httpStatus,
+          body: { success: false, error: transition.error },
+        };
+        return;
+      }
+
+      const nextDerived = deriveWorkflowState(
+        String(submission.module || ''),
+        Number(submission.amount ?? amountCheck.amount),
+        transition.nextStatus
+      );
+
+      const historyItem = {
+        action,
+        actorUid: reviewerUid,
+        actorName: reviewerName,
+        actorRole: reviewerRole,
+        timestamp: now,
+        comments: comments || '',
+        previousStatus: currentStatus,
+        newStatus: nextDerived.status,
+      };
+
+      const existingHistory = Array.isArray(submission.history) ? submission.history : [];
+      const newHistory = [...existingHistory, historyItem];
+      const nextVersion = Number(submission.version || 0) + 1;
+
+      const receipt = {
+        submissionId,
+        previousStatus: currentStatus,
+        status: nextDerived.status,
+        currentStage: nextDerived.currentStage,
+        currentApproverRole: nextDerived.currentApproverRole,
+        approvalStatus: nextDerived.approvalStatus,
+        version: nextVersion,
+      };
+
+      const updatedPayload = {
+        ...(!canonicalSnap.exists ? submission : {}),
+        id: submissionId,
+        approvalId: (submission.approvalId as string | undefined) || submissionId,
+        canonicalWorkflow: true,
+        status: nextDerived.status,
+        approvalStatus: nextDerived.approvalStatus,
+        currentStage: nextDerived.currentStage,
+        approvalStage: nextDerived.currentStage,
+        currentApproverRole: nextDerived.currentApproverRole,
+        currentStepIndex: nextDerived.currentStepIndex,
+        requiredApprovalStages: nextDerived.requiredApprovalStages,
         updatedAt: now,
-        version: Number(freshData.version || 0) + 1,
+        version: nextVersion,
         history: newHistory,
         lastReviewedBy: reviewerUid,
         lastReviewedRole: reviewerRole,
-      });
+        ...(reviewIdempotencyKey
+          ? { processedReviewKeys: { ...processedKeys, [reviewIdempotencyKey]: receipt } }
+          : {}),
+      };
+
+      if (canonicalSnap.exists) {
+        transaction.update(canonicalRef, updatedPayload);
+      } else {
+        transaction.set(canonicalRef, updatedPayload);
+      }
+
       transaction.create(auditRef, {
-      submissionId,
-      approvalId: submission.approvalId || submissionId,
-      action: `REVIEW_${action}`,
-      previousStatus: currentStatus,
-      newStatus: nextStatus,
-      actorUid: reviewerUid,
-      actorRole: reviewerRole,
-      branchId: submission.branchId,
-      amount: submissionAmount,
-      timestamp: now,
-      comments: comments || '',
+        submissionId,
+        approvalId: (submission.approvalId as string | undefined) || submissionId,
+        action: `REVIEW_${action}`,
+        previousStatus: currentStatus,
+        newStatus: nextDerived.status,
+        actorUid: reviewerUid,
+        actorRole: reviewerRole,
+        branchId: submission.branchId,
+        amount: Number(submission.amount || 0),
+        timestamp: now,
+        comments: comments || '',
       });
+
+      txOutcome = {
+        httpStatus: 200,
+        body: {
+          success: true,
+          ...receipt,
+        },
+      };
     });
 
-    return NextResponse.json({
-      success: true,
-      submissionId,
-      previousStatus: currentStatus,
-      status: nextStatus,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal error' }, { status: 500 });
+    if (txOutcome) {
+      return NextResponse.json((txOutcome as { httpStatus: number; body: Record<string, unknown> }).body, {
+        status: (txOutcome as { httpStatus: number; body: Record<string, unknown> }).httpStatus,
+      });
+    }
+
+    return NextResponse.json({ success: false, error: 'Transaction did not produce an outcome' }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof ConflictError) {
+      return NextResponse.json({ success: false, code: err.code, error: err.message }, { status: 409 });
+    }
+    const message = err instanceof Error ? err.message : 'Internal error';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

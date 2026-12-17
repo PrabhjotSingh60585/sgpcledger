@@ -1,0 +1,17 @@
+{
+  "branch": "fix/stable-1-data-integrity",
+  "generatedAt": "2026-12-17",
+  "testSuites": [
+    "scripts/universal-data-integrity.test.js",
+    "scripts/admin-itg-governance.test.js",
+    "scripts/secretary-portal-4-0.test.js",
+    "npm run test:6-0"
+  ],
+  "gates": {
+    "udi01_to_udi13_canonical_approval_unit": "verified_by_unit_suite",
+    "udi16_to_udi20_outbox_unit": "verified_by_unit_suite",
+    "udi35_to_udi36_migration_dryrun_unit": "verified_by_unit_suite",
+    "live_firebase_emulator_e2e": "pending_owner_emulator_staging",
+    "windows_clean_msi_install_upgrade": "pending_owner_windows_test_env"
+  }
+}
