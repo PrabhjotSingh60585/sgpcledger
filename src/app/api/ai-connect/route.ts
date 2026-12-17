@@ -28,7 +28,11 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     // Avoid exposing credentials, prompts, provider responses or raw exceptions.
     console.error('[AI Connect Centre]', method, error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error');
     return Response.json(
-      { error: 'AI Connect Centre could not initialize. Check server runtime and configuration.' },
+      {
+        error: 'AI Connect Centre could not initialize. Check server runtime and configuration.',
+        code: 'AI_CONNECT_INIT_FAILED',
+        reason: error instanceof Error ? error.name : 'UnknownError',
+      },
       { status: 503, headers: noStore }
     );
   }

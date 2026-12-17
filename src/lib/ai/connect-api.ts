@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { getAiProviderDiagnostics, requestAdvisoryChatCompletion, type Provider } from '@/lib/ai/provider-router';
 import { functionsForPortal, routeTaskToEngine } from '@/lib/ai/function-registry';
 import { getRequestPrincipal } from '@/lib/api-auth';
@@ -35,7 +34,7 @@ export async function GET(req: Request) {
     principal = null;
   }
   if (!principal) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ error: 'Authentication required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
 
   const portal = resolvePortalId(principal.role, principal.profile?.role);
@@ -46,15 +45,23 @@ export async function GET(req: Request) {
     twoFactorOk = false;
   }
   if (!portal || portal === 'student' || !twoFactorOk) {
-    return NextResponse.json(
+    return Response.json(
       { error: 'AI Connect Centre is unavailable for this portal or session.' },
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     );
   }
-  const { providers, policyAvailable } = await resolveConfiguredProviders();
+  let providers = getAiProviderDiagnostics();
+  let policyAvailable = false;
+  try {
+    const resolved = await resolveConfiguredProviders();
+    providers = resolved.providers;
+    policyAvailable = resolved.policyAvailable;
+  } catch {
+    policyAvailable = false;
+  }
   const functions = functionsForPortal(portal);
 
-  return NextResponse.json(
+  return Response.json(
     {
       ok: true,
       portal,
@@ -81,7 +88,7 @@ export async function POST(req: Request) {
     principal = null;
   }
   if (!principal) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    return Response.json({ error: 'Authentication required' }, { status: 401 });
   }
 
   const portal = resolvePortalId(principal.role, principal.profile?.role);
@@ -92,7 +99,7 @@ export async function POST(req: Request) {
     twoFactorOk = false;
   }
   if (!portal || portal === 'student' || !twoFactorOk) {
-    return NextResponse.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
+    return Response.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
   }
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action || '');
@@ -100,7 +107,7 @@ export async function POST(req: Request) {
   if (action === 'test_provider') {
     const requestedProvider = String(body?.provider || '') as Provider;
     if (!VALID_PROVIDERS.has(requestedProvider)) {
-      return NextResponse.json({ error: 'Select a valid AI provider.' }, { status: 400 });
+      return Response.json({ error: 'Select a valid AI provider.' }, { status: 400 });
     }
     const result = await requestAdvisoryChatCompletion({
       module: 'diagnostics',
@@ -109,7 +116,7 @@ export async function POST(req: Request) {
       systemPrompt: 'Respond with OK for synthetic AI Connect Centre connectivity verification.',
       userPayload: 'Synthetic health check: reply OK.',
     });
-    return NextResponse.json({
+    return Response.json({
       ok: result.ok,
       provider: result.provider,
       model: result.model,
@@ -137,14 +144,14 @@ export async function POST(req: Request) {
         (query.includes('budget') && fn.id === 'analyseBudgetVariance') ||
         (query.includes('substitution') && fn.id === 'suggestSubstitution')
       );
-    if (!matched) return NextResponse.json({ error: 'No authorized ERP function matches this command.' }, { status: 404 });
+    if (!matched) return Response.json({ error: 'No authorized ERP function matches this command.' }, { status: 404 });
 
     const selectedEngine = routeTaskToEngine(matched, {
       internetAvailable: true,
       configuredProviders: providers,
     });
 
-    return NextResponse.json({
+    return Response.json({
       ok: true,
       matchedFunction: matched,
       selectedEngine,
@@ -152,5 +159,5 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({ error: 'Unsupported AI Connect action' }, { status: 400 });
+  return Response.json({ error: 'Unsupported AI Connect action' }, { status: 400 });
 }

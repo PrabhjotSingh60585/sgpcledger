@@ -29,7 +29,14 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     }
   } catch (error) {
     console.error('[AI Centre]', section, method, error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error');
-    return Response.json({ error: 'AI server initialization failed. Check the deployment runtime logs.' }, { status: 503, headers });
+    return Response.json(
+      {
+        error: 'AI server initialization failed. Check the deployment runtime logs.',
+        code: 'AI_CENTRE_INIT_FAILED',
+        reason: error instanceof Error ? error.name : 'UnknownError',
+      },
+      { status: 503, headers }
+    );
   }
 }
 export function GET(req: Request) { return dispatch(req, 'GET'); }
