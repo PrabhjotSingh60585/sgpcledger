@@ -222,7 +222,7 @@ export function getActiveSmtpCredentials(): {
   let fromEmail = runtimeSmtpConfig?.fromEmail || '';
   let fromName = runtimeSmtpConfig?.fromName || '';
 
-  // 2. Check process.env with all common aliases (including Vercel & NEXT_PUBLIC variants)
+  // 2. Check process.env with server-only aliases (never read NEXT_PUBLIC_* credentials)
   if (typeof process !== 'undefined' && process.env) {
     if (!user) {
       user =
@@ -232,8 +232,6 @@ export function getActiveSmtpCredentials(): {
         process.env.APP_GMAIL_USER ||
         process.env.EMAIL_USER ||
         process.env.MAIL_USER ||
-        process.env.NEXT_PUBLIC_GMAIL_USER ||
-        process.env.NEXT_PUBLIC_SMTP_USER ||
         '';
     }
     if (!pass) {
@@ -246,8 +244,6 @@ export function getActiveSmtpCredentials(): {
         process.env.EMAIL_PASSWORD ||
         process.env.MAIL_PASS ||
         process.env.MAIL_PASSWORD ||
-        process.env.NEXT_PUBLIC_GMAIL_APP_PASSWORD ||
-        process.env.NEXT_PUBLIC_SMTP_PASS ||
         '';
     }
     if (!host) host = process.env.SMTP_HOST || process.env.GMAIL_HOST || '';

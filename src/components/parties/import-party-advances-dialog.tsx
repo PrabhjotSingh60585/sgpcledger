@@ -25,7 +25,7 @@ interface ImportPartyAdvancesDialogProps {
 }
 
 export function ImportPartyAdvancesDialog({ party }: ImportPartyAdvancesDialogProps) {
-  const { addAdvance } = useData();
+  const { addAdvance, currentUser } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   const [file, setFile] = React.useState<File | null>(null);
@@ -46,7 +46,6 @@ export function ImportPartyAdvancesDialog({ party }: ImportPartyAdvancesDialogPr
       });
       return;
     }
-     const { currentUser } = useData();
       if (!currentUser) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in.' });
         return;

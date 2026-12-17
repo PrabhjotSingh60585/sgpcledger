@@ -167,9 +167,6 @@ export function AppSidebar() {
 
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const isStudentPortal = portalId === 'student' || pathname === '/dashboard/student' || pathname?.startsWith('/dashboard/student/') || String(currentUserRole || '').toLowerCase() === 'student';
-  if (isStudentPortal) {
-    return null;
-  }
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
@@ -272,6 +269,10 @@ export function AppSidebar() {
       console.warn('Failed to load navigation preferences:', e);
     }
   }, []);
+
+  if (isStudentPortal) {
+    return null;
+  }
 
   const handleSaveGroupName = (groupKey: string, newName: string) => {
     const updated = { ...customGroupNames, [groupKey]: newName.trim() || groupKey };

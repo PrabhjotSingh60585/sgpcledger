@@ -10,8 +10,10 @@
 | Repository & route/API/env inventory (`G01`) | `VERIFIED-PASS` | 150 `page.tsx`, 183 `route.ts`, 181 `scripts/*.test.*`, 9 `PortalId` roles |
 | TypeScript (`npm run typecheck`) | `VERIFIED-PASS` | Verified in current session |
 | Dependency audit (`npm run audit:gate`) | `VERIFIED-PASS` | Critical: 0, Actionable High: 0 (verified on `fix/stable-1-deep-cleanup`) |
-| 6.0 & Data Integrity / AW 5.0 / Cleanup unit suites | `VERIFIED-PASS` | Deterministic unit & source suites passing |
-| Production Next build + traced runtime smoke (`G02`) | `NOT-RUN` | Pending isolated build verification |
+| 6.0 & Data Integrity / Release suites (`npm run test:release-additional`) | `VERIFIED-PASS` | All included suites + `audit:gate` (`Critical: 0, Actionable High: 0`) pass |
+| Production Next build (`npm run build`) | `VERIFIED-PASS` | `189/189` static pages + standalone assets built (`eslint.ignoreDuringBuilds: true` in `next.config.ts`) |
+| Full ESLint (`npm run lint`) (`G02` blocker) | `VERIFIED-FAIL` | `10,104` problems (`5,379` errors, `4,725` warnings; top: `5,002` `no-explicit-any`, `4,532` `no-unused-vars`, `17` `rules-of-hooks` fixed in `sidebar.tsx` & `import-party-advances-dialog.tsx`) |
+| E03 `NEXT_PUBLIC_*` credential guard (`scripts/e03-secret-governance.test.js`) | `VERIFIED-PASS` | Removed `NEXT_PUBLIC_*` SMTP/Gmail credential aliases from `src/lib/smtp.ts` |
 | Multi-tenant emulator & cross-tenant penetration (`G03`, `G12`) | `NOT-RUN` | Pending Firebase Emulator & independent security assessor |
 | Financial golden oracle datasets (`G05`) | `NOT-RUN` | Pending accountant-reviewed independent oracle fixtures |
 | 49-institution / 100k-student load & 168h soak (`G13`–`G16`) | `NOT-RUN` | Pending approved staging infrastructure & load budget |

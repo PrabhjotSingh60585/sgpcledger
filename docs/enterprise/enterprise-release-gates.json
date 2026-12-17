@@ -8,7 +8,18 @@
   "previous_owner_reported_estimate_inr": 16000000,
   "gates": [
     { "id": "G01", "gate": "Repository / capability inventory", "phase": "P0", "applicability": "APPLICABLE", "status": "PASS", "commit_sha": "dcdc87df189b2100efff03264dc73445b09449e9", "evidence_refs": ["docs/enterprise/enterprise-capability-inventory.md", "scripts/enterprise-capability-inventory.test.js"] },
-    { "id": "G02", "gate": "Reproducible build", "phase": "P1", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G02",
+      "gate": "Reproducible build",
+      "phase": "P1",
+      "applicability": "APPLICABLE",
+      "status": "FAIL",
+      "evidence_refs": [
+        "docs/enterprise/enterprise-phase0-baseline.md",
+        "scripts/e03-secret-governance.test.js"
+      ],
+      "notes": "npm run typecheck, npm run build (189/189 static pages), npm run test:release-additional, and audit:gate pass; npm run lint fails with 10,104 problems (5,379 errors, 4,725 warnings) and next.config.ts sets eslint.ignoreDuringBuilds=true."
+    },
     { "id": "G03", "gate": "Tenant isolation", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G04", "gate": "Role / approvals", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G05", "gate": "Financial golden dataset", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
