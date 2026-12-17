@@ -1,6 +1,6 @@
 'use client';
 
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore';
 
 export type AppCanonicalRole =
   | 'developer'
@@ -581,7 +581,7 @@ export function saveLocalWorkflowRoleMatrix(matrix: WorkflowRoleMatrix) {
   }
 }
 
-export async function fetchRemoteWorkflowRoleMatrix(db: any): Promise<WorkflowRoleMatrix> {
+export async function fetchRemoteWorkflowRoleMatrix(db: Firestore | null | undefined): Promise<WorkflowRoleMatrix> {
   if (!db) return getLocalWorkflowRoleMatrix();
   try {
     const snap = await getDoc(doc(db, 'system_settings', 'workflow_role_matrix'));
@@ -598,7 +598,11 @@ export async function fetchRemoteWorkflowRoleMatrix(db: any): Promise<WorkflowRo
   return getLocalWorkflowRoleMatrix();
 }
 
-export async function persistWorkflowRoleMatrix(db: any, matrix: WorkflowRoleMatrix, userProfile?: any) {
+export async function persistWorkflowRoleMatrix(
+  db: Firestore | null | undefined,
+  matrix: WorkflowRoleMatrix,
+  userProfile?: { email?: string; uid?: string } | null
+) {
   const payload: WorkflowRoleMatrix = {
     ...matrix,
     updatedAt: new Date().toISOString(),
@@ -621,7 +625,9 @@ export function getLocalWorkflowAuditLogs(): WorkflowAuditEntry[] {
   try {
     const raw = localStorage.getItem(LOCAL_AUDIT_LOG_KEY);
     if (raw) return JSON.parse(raw);
-  } catch (_) {}
+  } catch {
+    // Ignore localStorage parse/read errors
+  }
   return [];
 }
 
@@ -636,7 +642,9 @@ export function recordWorkflowAuditEntry(entry: Omit<WorkflowAuditEntry, 'id' | 
     };
     const updated = [newEntry, ...list].slice(0, 500); // keep 500 latest
     localStorage.setItem(LOCAL_AUDIT_LOG_KEY, JSON.stringify(updated));
-  } catch (_) {}
+  } catch {
+    // Ignore localStorage write errors
+  }
 }
 
 /**

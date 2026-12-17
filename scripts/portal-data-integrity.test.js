@@ -185,7 +185,7 @@ test('S05: accounting sync requires an explicit branch and never auto-seeds miss
   assert.doesNotMatch(source, /activeBranchScope\s*\|\|\s*'central'/);
   assert.doesNotMatch(source, /branchId\s*\|\|\s*'central'/);
   assert.doesNotMatch(source, /localStorage\.getItem\(/);
-  const missingBranch = source.match(/if \(!snap\.exists\(\)\) \{([\s\S]*?)\n\s*return;\n\s*\}/);
+  const missingBranch = source.match(/if \(!snap\.exists\(\)\) \{([\s\S]*?)\r?\n\s*return;\r?\n\s*\}/);
   assert.ok(missingBranch, 'Missing remote snapshot branch must exist');
   assert.doesNotMatch(missingBranch[1], /writeScopedDataset|setItem|dispatchEvent/);
   assert.doesNotMatch(source, /writeScopedDataset\(dataset,\s*\[\]/);
