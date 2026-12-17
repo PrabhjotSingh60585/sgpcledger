@@ -76,10 +76,10 @@ export async function POST(request: Request) {
       currency: order.currency,
       keyId: order.keyId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Create Razorpay order error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to initialize payment order.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to initialize payment order.' },
       { status: 500 }
     );
   }

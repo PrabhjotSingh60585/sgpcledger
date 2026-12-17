@@ -247,11 +247,11 @@ export function RecordAdvanceDisbursementDialog({
           description: result.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'System Error',
-        description: err.message || 'Could not record advance disbursement.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not record advance disbursement.',
       });
     } finally {
       setIsSubmitting(false);

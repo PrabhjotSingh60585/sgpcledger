@@ -158,11 +158,11 @@ export function RaiseAuditObjectionDialog({
       });
       onOpenChange(false);
       onSuccess?.(referenceNo);
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Could Not Issue Objection',
-        description: error?.message || 'Permission or Firestore error occurred.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Permission or Firestore error occurred.',
       });
     } finally {
       setSubmitting(false);

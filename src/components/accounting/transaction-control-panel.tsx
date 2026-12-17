@@ -248,11 +248,11 @@ export function TransactionControlPanel({
           description: result.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Settlement Error',
-        description: err?.message || 'An unexpected error occurred during payment verification.',
+        description: (err instanceof Error ? err.message : String(err)) || 'An unexpected error occurred during payment verification.',
       });
     } finally {
       setIsSubmitting(false);
@@ -322,11 +322,11 @@ export function TransactionControlPanel({
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Reversal Error',
-        description: err?.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsReversing(false);

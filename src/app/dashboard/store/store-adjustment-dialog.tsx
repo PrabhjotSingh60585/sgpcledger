@@ -139,8 +139,8 @@ export function StoreAdjustmentDialog({ item }: { item: StoreItem }) {
       toast({ title: 'Success', description: `Store stock adjusted against ${tx.sourceRef}.` });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

@@ -133,11 +133,11 @@ export function FirebaseDatabaseManager() {
         });
         setCollectionDocs(docs);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Query Failed',
-        description: err?.message || `Could not read documents from ${colId}`,
+        description: (err instanceof Error ? err.message : String(err)) || `Could not read documents from ${colId}`,
       });
     } finally {
       setIsLoadingDocs(false);
@@ -225,22 +225,22 @@ export function FirebaseDatabaseManager() {
               setInspectDoc(null);
               loadCollectionDocs(selectedCollection);
             }
-          } catch (err: any) {
+          } catch (err: unknown) {
             toast({
               variant: 'destructive',
               title: 'Save Failed',
-              description: err?.message || 'Could not update document.',
+              description: (err instanceof Error ? err.message : String(err)) || 'Could not update document.',
             });
           } finally {
             setIsSavingDoc(false);
           }
         }
       );
-    } catch (parseErr: any) {
+    } catch (parseErr: unknown) {
       toast({
         variant: 'destructive',
         title: 'Invalid JSON Syntax',
-        description: parseErr?.message || 'Please verify the JSON formatting.',
+        description: (parseErr instanceof Error ? parseErr.message : String(parseErr)) || 'Please verify the JSON formatting.',
       });
     }
   };
@@ -294,11 +294,11 @@ export function FirebaseDatabaseManager() {
             loadCollectionDocs(selectedCollection);
             if (inspectDoc?.id === docId) setInspectDoc(null);
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           toast({
             variant: 'destructive',
             title: 'Delete Failed',
-            description: err?.message || 'Could not delete document.',
+            description: (err instanceof Error ? err.message : String(err)) || 'Could not delete document.',
           });
         }
       }
@@ -360,11 +360,11 @@ export function FirebaseDatabaseManager() {
         title: 'Database Auto-Heal Complete 🟢',
         description: `Verified schema consistency across active Firestore collections.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Auto-Heal Check Failed',
-        description: err?.message || 'Error occurred during database repair.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error occurred during database repair.',
       });
     } finally {
       setIsRunningHeal(false);

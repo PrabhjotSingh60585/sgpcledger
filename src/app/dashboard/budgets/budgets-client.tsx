@@ -372,8 +372,8 @@ export function BudgetsClient() {
       } else {
         toast({ title: 'Revision Request Rejected', description: 'The original sanctioned ceiling remains unchanged.' });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Sanction Error', description: e.message || 'Action blocked.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Sanction Error', description: (e instanceof Error ? e.message : String(e)) || 'Action blocked.' });
     }
   };
 
@@ -474,8 +474,8 @@ export function BudgetsClient() {
         title: 'Budget Proposal Submitted for Approval 🏛️',
         description: 'Budget locked and forwarded through the multi-tier approval chain.',
       });
-    } catch (e: any) {
-      toast({ title: 'Submission Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Submission Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -518,8 +518,8 @@ export function BudgetsClient() {
         title: 'Budget Saved Successfully',
         description: `Changes to ${activeBudget.budgetName} saved to cloud & local database.`
       });
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -568,8 +568,8 @@ export function BudgetsClient() {
         title: 'Proforma Details Saved',
         description: `Updated institution, financial year, and header details for ${updatedBudget.budgetName}.`,
       });
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSavingDetails(false);
     }
@@ -602,8 +602,8 @@ export function BudgetsClient() {
           description: `${updated.budgetName} (${updated.financialYear}) has been successfully submitted to Admin / Directorate for review and sanction.`,
         });
       }
-    } catch (err: any) {
-      toast({ title: 'Submission Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Submission Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -658,8 +658,8 @@ export function BudgetsClient() {
         title: 'New Budget Created',
         description: `Initialized ${newBudgetName} (${budgetId}) with official 77 SGPC heads.`
       });
-    } catch (err: any) {
-      toast({ title: 'Error Creating Budget', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error Creating Budget', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -675,8 +675,8 @@ export function BudgetsClient() {
         handleUpdateActiveBudget(updated);
         toast({ title: 'Budget Submitted', description: `${updated.budgetName} submitted for management review.` });
       }
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -692,8 +692,8 @@ export function BudgetsClient() {
         handleUpdateActiveBudget(updated);
         toast({ title: 'Under Review', description: `${updated.budgetName} is now under committee review.` });
       }
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -755,8 +755,8 @@ export function BudgetsClient() {
           description: `Registered as ${registry.budgetId} in the Budget Registry with Instruction Directive ${registry.instructionId}.${chartSyncMessage}`
         });
       }
-    } catch (err: any) {
-      toast({ title: 'Approval Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Approval Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsApproving(false);
     }
@@ -915,8 +915,8 @@ export function BudgetsClient() {
           description: `Imported ${importedBudget.heads.length} account heads for FY ${targetFY} as a draft for review.`
         });
       }
-    } catch (err: any) {
-      toast({ title: 'Import Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsImporting(false);
     }

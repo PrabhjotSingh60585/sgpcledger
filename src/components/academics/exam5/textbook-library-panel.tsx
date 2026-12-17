@@ -197,8 +197,8 @@ export function TextbookLibraryPanel({
       onNotice(
         `Textbook indexed: ${pages.length} page(s) processed (${ocrPages} via OCR), ${chapters.length} chapter(s) detected.`
       );
-    } catch (err: any) {
-      onError(err?.message || 'Unable to parse PDF textbook.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'Unable to parse PDF textbook.');
     } finally {
       setBusy(false);
       setProgressMsg('');
@@ -257,8 +257,8 @@ export function TextbookLibraryPanel({
         }))
       );
       onNotice(`Extracted ${json.questions?.length || 0} candidate questions (${json.provider}). Review and save to Question Bank.`);
-    } catch (err: any) {
-      onError(err?.message || 'AI question extraction failed.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'AI question extraction failed.');
     } finally {
       setAiBusy(false);
     }

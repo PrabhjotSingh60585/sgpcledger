@@ -651,8 +651,8 @@ export function ImportFeeCollectionDialog({
         title: 'Report Parsed Successfully 📊',
         description: `Parsed ${parsed.length} rows across ${workbook.SheetNames.length} sheet(s). ${parsed.filter(p => p.matchedStudent).length} matched students${duplicateCount ? `, ${duplicateCount} duplicate receipt number(s) skipped` : ''}.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'File Parsing Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'File Parsing Error', description: (err instanceof Error ? err.message : String(err)) });
       setParsedRows([]);
     } finally {
       setIsParsing(false);
@@ -780,8 +780,8 @@ export function ImportFeeCollectionDialog({
       setOpen(false);
       setParsedRows([]);
       setFile(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsImporting(false);
     }

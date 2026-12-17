@@ -105,11 +105,11 @@ export function InvitationsTab({
           description: res.error || `Could not deliver email to ${userItem.email}.`,
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Dispatch Notice',
-        description: e?.message || 'Error occurred while contacting mail gateway.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while contacting mail gateway.',
       });
     } finally {
       setSendingId(null);

@@ -198,8 +198,8 @@ export function ImportStudentsDialog({
         } else {
           toast({ variant: 'destructive', title: 'Import Failed', description: 'No valid records found matching Class Names.' });
         }
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Import Failed', description: error.message });
+      } catch (error: unknown) {
+        toast({ variant: 'destructive', title: 'Import Failed', description: (error instanceof Error ? error.message : String(error)) });
       } finally {
         setIsImporting(false);
       }

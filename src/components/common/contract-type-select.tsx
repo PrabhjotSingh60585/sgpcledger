@@ -80,8 +80,8 @@ export function ContractTypeSelect({
       toast({ title: 'Contract Type Added', description: `"${trimmed}" is now available across the entire app.` });
       setNewContractType('');
       setIsAddOpen(false);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: error.message || 'Could not save contract type.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not save contract type.' });
     } finally {
       setIsSaving(false);
     }

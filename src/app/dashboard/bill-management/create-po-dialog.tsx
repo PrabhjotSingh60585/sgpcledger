@@ -444,8 +444,8 @@ export function CreatePurchaseOrderDialog({
         documents: [],
       });
       setIsManualBudget(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

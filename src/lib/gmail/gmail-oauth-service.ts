@@ -284,8 +284,8 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
     });
 
     return { success: true, connection };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'OAuth code exchange failed' };
+  } catch (err: unknown) {
+    return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'OAuth code exchange failed' };
   }
 }
 
@@ -317,11 +317,11 @@ export async function getValidAccessToken(connectionId: string): Promise<{
     }
 
     return { accessToken: token };
-  } catch (err: any) {
+  } catch (err: unknown) {
     const conn = memoryConnections.get(connectionId);
-    let errMsg = `Token refresh failed: ${err.message}`;
-    if (/invalid_grant|unauthorized_client|interaction_required|two_step|2fa/i.test(err.message)) {
-      errMsg = `Google 2-Step Verification (2FA) / OAuth Session Expired: Please reconnect this Gmail account in Gmail Connection Centre. If using direct SMTP for bank alerts, generate a 16-character Google App Password (myaccount.google.com/apppasswords). Original: ${err.message}`;
+    let errMsg = `Token refresh failed: ${(err instanceof Error ? err.message : String(err))}`;
+    if (/invalid_grant|unauthorized_client|interaction_required|two_step|2fa/i.test((err instanceof Error ? err.message : String(err)))) {
+      errMsg = `Google 2-Step Verification (2FA) / OAuth Session Expired: Please reconnect this Gmail account in Gmail Connection Centre. If using direct SMTP for bank alerts, generate a 16-character Google App Password (myaccount.google.com/apppasswords). Original: ${(err instanceof Error ? err.message : String(err))}`;
     }
     if (conn) { conn.status = 'Needs Reconnect'; conn.error = errMsg; }
     const adminDb = getAdminDb();

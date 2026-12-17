@@ -261,8 +261,8 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
         description: 'Your request has been routed to the HR & Payroll Officer for Stage 1 Verification. You will receive an email upon final clearance.'
       });
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Submission Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Submission Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmitting(false);
     }

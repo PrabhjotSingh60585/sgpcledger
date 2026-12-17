@@ -332,8 +332,8 @@ export function InAppExcelLedger() {
         title: 'Ledger Saved Locally 💾',
         description: `${dayBookRows.length} rows committed to local offline ledger storage.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSaving(false);
     }
@@ -526,8 +526,8 @@ export function InAppExcelLedger() {
         title: 'Excel Workbook Exported 📥',
         description: `Saved full financial workbook with 3 sheets to ${fileName}`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

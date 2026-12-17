@@ -177,11 +177,11 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         title: 'Codes Generated Successfully ⚡',
         description: `Generated ${changedCount} unique branch-prefixed signup codes.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Auto-generation Error',
-        description: err.message || 'Could not auto-generate signup codes.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not auto-generate signup codes.',
       });
     } finally {
       setIsAutoAssigning(false);
@@ -217,8 +217,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         title: 'Fresh Signup Codes Generated',
         description: `Generated ${result.codes.length} new code(s). Previous codes were revoked and permanently retired.`,
       });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not regenerate signup codes.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Code Generation Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not regenerate signup codes.' });
     } finally {
       setIsRegenerating(false);
     }
@@ -291,9 +291,9 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       if (selectedStatusFilter === 'Registered') {
         targetEmployees = targetEmployees.filter((emp) => emp.signupStatus === 'Registered' && emp.status !== 'Inactive');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       setIsGenerating(false);
-      toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
+      toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not verify live staff accounts. No PDF was generated.' });
       return;
     }
 
@@ -433,12 +433,12 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         title: 'PDF Export Complete ✅',
         description: `Successfully exported ${targetEmployees.length} staff signup codes.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('PDF export error:', err);
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: err.message || 'Could not generate PDF export.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not generate PDF export.',
       });
     } finally {
       setIsGenerating(false);
@@ -453,8 +453,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       if (selectedStatusFilter === 'Registered') {
         targetEmployees = targetEmployees.filter((emp) => emp.signupStatus === 'Registered' && emp.status !== 'Inactive');
       }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not verify live staff accounts. No PDF was generated.' });
       return;
     }
     if (targetEmployees.length === 0) {

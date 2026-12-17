@@ -40,8 +40,8 @@ function isHostedBiometricServer(): boolean {
 function getSafeAdminDb() {
   try {
     return getAdminDb();
-  } catch (err: any) {
-    console.warn('[SQL Webhook] Safe Admin DB notice:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[SQL Webhook] Safe Admin DB notice:', (err instanceof Error ? err.message : String(err)));
     return null;
   }
 }
@@ -208,8 +208,8 @@ export async function GET(req: Request) {
             raw: p,
           }));
         }
-      } catch (err: any) {
-        sqlError = err.message;
+      } catch (err: unknown) {
+        sqlError = (err instanceof Error ? err.message : String(err));
       }
     }
 
@@ -401,8 +401,8 @@ export async function GET(req: Request) {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, {
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) }, {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -454,11 +454,11 @@ export async function POST(req: Request) {
           httpStatus: res.status,
           message: `Connected to FK Server at ${targetUrl} (${latencyMs}ms, HTTP ${res.status}).`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         return NextResponse.json({
           success: false,
           status: 'offline',
-          error: `FK Server connection test failed: ${err.message || 'Host unreachable'}`,
+          error: `FK Server connection test failed: ${(err instanceof Error ? err.message : String(err)) || 'Host unreachable'}`,
         }, { status: 502 });
       }
     }
@@ -559,9 +559,9 @@ export async function POST(req: Request) {
         try {
           fs.writeFileSync(configPath, JSON.stringify(updated, null, 2), 'utf-8');
           diskSaved = true;
-        } catch (diskError: any) {
+        } catch (diskError: unknown) {
           if (!adminDb) {
-            throw new Error(`Could not persist biometric configuration: ${diskError.message}`);
+            throw new Error(`Could not persist biometric configuration: ${(diskError instanceof Error ? diskError.message : String(diskError))}`);
           }
         }
       }
@@ -707,10 +707,10 @@ export async function POST(req: Request) {
           sampleRows: rows,
           sampleCount: Array.isArray(rows) ? rows.length : 0,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         return NextResponse.json({
           success: false,
-          error: `SQL Connection Failed: ${err.message}`,
+          error: `SQL Connection Failed: ${(err instanceof Error ? err.message : String(err))}`,
         }, { status: 400 });
       }
     }
@@ -760,8 +760,8 @@ export async function POST(req: Request) {
           });
           connectedUser = attempt.user;
           break;
-        } catch (err: any) {
-          lastError = String(err?.message || '');
+        } catch (err: unknown) {
+          lastError = String((err instanceof Error ? err.message : String(err)) || '');
           if (/access denied/i.test(lastError)) passwordRejected = true;
         }
       }
@@ -844,8 +844,8 @@ export async function POST(req: Request) {
             : `MySQL answered at ${requestedHost}:${requestedPort}, but no attendance table was found. Check in phpMyAdmin which database your attendance software writes to.`,
           error: best ? undefined : 'No attendance table was found in the local MySQL databases.',
         });
-      } catch (err: any) {
-        return NextResponse.json({ success: false, error: `MySQL discovery failed: ${err.message}` }, { status: 400 });
+      } catch (err: unknown) {
+        return NextResponse.json({ success: false, error: `MySQL discovery failed: ${(err instanceof Error ? err.message : String(err))}` }, { status: 400 });
       } finally {
         try { await connection.end(); } catch {}
       }
@@ -912,10 +912,10 @@ export async function POST(req: Request) {
             } else {
               sqlStatus = 'empty';
             }
-          } catch (sqlErr: any) {
-            console.warn('[SQL Webhook] MySQL pull skipped (running in independent fallback mode):', sqlErr?.message);
+          } catch (sqlErr: unknown) {
+            console.warn('[SQL Webhook] MySQL pull skipped (running in independent fallback mode):', (sqlErr instanceof Error ? sqlErr.message : String(sqlErr)));
             sqlStatus = 'offline';
-            sqlErrorMessage = sqlErr?.message || 'MySQL unreachable';
+            sqlErrorMessage = (sqlErr instanceof Error ? sqlErr.message : String(sqlErr)) || 'MySQL unreachable';
           }
         } else {
           sqlStatus = 'unconfigured';
@@ -958,9 +958,9 @@ export async function POST(req: Request) {
                 }
               });
               deviceStatus = 'connected';
-            } catch (deviceErr: any) {
+            } catch (deviceErr: unknown) {
               deviceStatus = 'offline';
-              deviceErrorMessage = deviceErr?.message || 'Could not connect to the configured biometric device.';
+              deviceErrorMessage = (deviceErr instanceof Error ? deviceErr.message : String(deviceErr)) || 'Could not connect to the configured biometric device.';
               console.warn('[SQL Webhook] Direct device pull failed:', deviceErrorMessage);
             }
           }
@@ -1012,8 +1012,8 @@ export async function POST(req: Request) {
                 }
               }
             });
-          } catch (admsErr: any) {
-            console.warn('[SQL Webhook] Firestore ADMS logs notice:', admsErr?.message);
+          } catch (admsErr: unknown) {
+            console.warn('[SQL Webhook] Firestore ADMS logs notice:', (admsErr instanceof Error ? admsErr.message : String(admsErr)));
           }
         }
       }
@@ -1034,8 +1034,8 @@ export async function POST(req: Request) {
               }
             });
           }
-        } catch (vaultErr: any) {
-          console.warn('[SQL Webhook] Vault pull notice:', vaultErr?.message);
+        } catch (vaultErr: unknown) {
+          console.warn('[SQL Webhook] Vault pull notice:', (vaultErr instanceof Error ? vaultErr.message : String(vaultErr)));
         }
       }
 
@@ -1126,10 +1126,10 @@ export async function POST(req: Request) {
               fkServerStatus = 'offline';
               fkServerErrorMessage = `FK Server returned HTTP ${fkRes.status}`;
             }
-          } catch (fkErr: any) {
-            console.warn('[SQL Webhook] FK Server pull notice:', fkErr?.message);
+          } catch (fkErr: unknown) {
+            console.warn('[SQL Webhook] FK Server pull notice:', (fkErr instanceof Error ? fkErr.message : String(fkErr)));
             fkServerStatus = 'offline';
-            fkServerErrorMessage = fkErr?.message || 'FK Server connection failed';
+            fkServerErrorMessage = (fkErr instanceof Error ? fkErr.message : String(fkErr)) || 'FK Server connection failed';
           }
         }
       }
@@ -1286,8 +1286,8 @@ export async function POST(req: Request) {
             });
             await batch.commit();
           }
-        } catch (e: any) {
-          console.warn('[Map Biometric ID] Attendance logs batch update notice:', e.message);
+        } catch (e: unknown) {
+          console.warn('[Map Biometric ID] Attendance logs batch update notice:', (e instanceof Error ? e.message : String(e)));
         }
       }
 
@@ -1531,8 +1531,8 @@ export async function POST(req: Request) {
     if (adminDb && batch && saved > 0) {
       try {
         await batch.commit();
-      } catch (commitErr: any) {
-        console.warn('[SQL Webhook Batch Warning]:', commitErr.message);
+      } catch (commitErr: unknown) {
+        console.warn('[SQL Webhook Batch Warning]:', (commitErr instanceof Error ? commitErr.message : String(commitErr)));
       }
     }
 
@@ -1544,8 +1544,8 @@ export async function POST(req: Request) {
       invalid,
       dataTable: processedDataTable,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('SQL Webhook Ingest Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) }, { status: 200 });
   }
 }

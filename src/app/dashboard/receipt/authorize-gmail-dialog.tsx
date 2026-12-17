@@ -110,9 +110,9 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         setStep('connecting');
         await launchDesktopGoogleOAuth(currentUser, currentBranchId || currentUserProfile?.branchId || 'central', 'both');
         setWaitingForDesktopOAuth(true);
-      } catch (error: any) {
+      } catch (error: unknown) {
         setStep('intro');
-        toast({ variant: 'destructive', title: 'Google connection unavailable', description: error?.message || 'Unable to start Google authorization.' });
+        toast({ variant: 'destructive', title: 'Google connection unavailable', description: (error instanceof Error ? error.message : String(error)) || 'Unable to start Google authorization.' });
       }
       return;
     }

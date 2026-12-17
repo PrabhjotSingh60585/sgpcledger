@@ -217,11 +217,11 @@ export function BranchGatewayConfigDialog({
         onConfigSaved(data.config || payload);
       }
       setOpen(false);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: e.message || 'Could not save branch gateway settings.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not save branch gateway settings.',
       });
     } finally {
       setSaving(false);

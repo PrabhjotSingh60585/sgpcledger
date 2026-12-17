@@ -277,8 +277,8 @@ function PostSalaryJournalDialog({
       });
       onSuccess?.();
       onOpenChange(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Journal Posting Failed', description: e?.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Journal Posting Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsPosting(false);
     }
@@ -778,8 +778,8 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
           branchId: currentUserProfile?.branchId,
         });
         toast({ title: 'Approved Salary with QR Code Downloaded', description: 'Official sanctioned order with verification QR code downloaded successfully.' });
-      } catch (err: any) {
-        toast({ variant: 'destructive', title: 'QR Download Failed', description: err.message || 'Error creating QR PDF' });
+      } catch (err: unknown) {
+        toast({ variant: 'destructive', title: 'QR Download Failed', description: (err instanceof Error ? err.message : String(err)) || 'Error creating QR PDF' });
       } finally {
         setIsExportingQr(false);
       }
@@ -807,8 +807,8 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
         filename: `Salary_Slip_${employee?.srNo || salary.employeeId}_${format(new Date(salary.year, salary.month - 1, 1), 'MMM_yyyy')}`,
       });
       toast({ title: 'PDF Exported', description: `Salary slip for ${employee?.name || 'employee'} downloaded.` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'PDF Failed', description: err.message || 'Error creating salary slip PDF' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'PDF Failed', description: (err instanceof Error ? err.message : String(err)) || 'Error creating salary slip PDF' });
     }
   };
 
@@ -892,8 +892,8 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
         title: 'Payroll Posted to Journal 🎉',
         description: `Balanced double-entry voucher ${voucherId} created with Gross ₹${totalGross.toLocaleString('en-IN')}.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Journal Posting Failed', description: e?.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Journal Posting Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsPostingJournal(false);
     }

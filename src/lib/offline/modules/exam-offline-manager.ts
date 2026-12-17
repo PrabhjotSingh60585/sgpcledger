@@ -154,12 +154,12 @@ export async function syncExamOutboxToFirestore(params: {
       } else {
         failed++;
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       failed++;
       remaining.push({
         ...item,
         attempts: item.attempts + 1,
-        lastError: err?.message || 'Sync error',
+        lastError: (err instanceof Error ? err.message : String(err)) || 'Sync error',
       });
     }
   }

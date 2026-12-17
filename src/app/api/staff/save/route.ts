@@ -70,10 +70,10 @@ export async function POST(req: Request) {
       message: `Enrolled ${staffList.length} staff records successfully.`,
       count: staffList.length,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error in /api/staff/save:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to enroll staff on server.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to enroll staff on server.' },
       { status: 500 }
     );
   }

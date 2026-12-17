@@ -126,11 +126,11 @@ export function TallyMappingExceptionsPanel({
       setMappings(mapped);
       setUnmatched(getUnmatchedTallyTransactions(requestedBranch, mapped));
       setServerError('');
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Fail closed: pending/local aliases must never be treated as approved.
       setMappings(canonical);
       setUnmatched(getUnmatchedTallyTransactions(requestedBranch, canonical));
-      setServerError(error.message || 'Could not check approved mappings.');
+      setServerError((error instanceof Error ? error.message : String(error)) || 'Could not check approved mappings.');
     } finally {
       setServerLoading(false);
     }
@@ -211,9 +211,9 @@ export function TallyMappingExceptionsPanel({
       void loadData();
       onMappingsChanged?.();
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({ variant: 'destructive', title: 'Mapping submission failed',
-        description: error.message || 'Could not reach the central mapping registry.' });
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not reach the central mapping registry.' });
       return false;
     } finally {
       setServerLoading(false);

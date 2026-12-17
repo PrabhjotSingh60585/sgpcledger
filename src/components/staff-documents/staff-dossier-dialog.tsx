@@ -346,11 +346,11 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
           description: "Dossier is already aligned with the latest figures on the Salary Desk.",
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Sync Error",
-        description: e.message || "Failed to fetch from Salary Desk.",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to fetch from Salary Desk.",
       });
     } finally {
       setIsSyncing(false);
@@ -415,11 +415,11 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
         description: `Service book attributes for ${currentEmp.name} have been preserved.`,
       });
       setIsEditing(false);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Save Failed",
-        description: e.message || "Failed to update employee dossier.",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to update employee dossier.",
       });
     } finally {
       setIsSaving(false);

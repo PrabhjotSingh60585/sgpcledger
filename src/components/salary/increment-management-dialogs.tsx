@@ -306,8 +306,8 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
       });
 
       setOpen(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error Recording Increment', description: err.message || 'Failed to commit increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error Recording Increment', description: (err instanceof Error ? err.message : String(err)) || 'Failed to commit increment.' });
     } finally {
       setIsSaving(false);
     }
@@ -799,8 +799,8 @@ export function EditIncrementDialog({
       await updateEmployeeIncrement(employee.id, increment.id, updates);
       toast({ title: 'Increment Record Updated', description: 'Changes saved to audit log.' });
       onOpenChange(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Error', description: err.message || 'Failed to update.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update.' });
     } finally {
       setIsSaving(false);
     }
@@ -1123,8 +1123,8 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
     try {
       await deleteEmployeeIncrement(employee.id, incrementId);
       toast({ title: 'Increment Rolled Back & Reverted', description: 'Incorrect entry deleted and base salary realigned.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Delete Error', description: err.message || 'Failed to remove increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Delete Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to remove increment.' });
     }
   };
 
@@ -1132,8 +1132,8 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
     try {
       await approveEmployeeIncrement(employee.id, incrementId);
       toast({ title: 'Increment Sanction Approved', description: 'Increment entry marked approved in institutional registry.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Approval Error', description: err.message || 'Failed to approve increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Approval Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to approve increment.' });
     }
   };
 

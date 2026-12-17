@@ -344,11 +344,11 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           ? 'This account now requires a Gmail OTP code on sign-in.'
           : '2FA OTP has been turned off for this account.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: err?.message || 'Could not update user 2FA status.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update user 2FA status.',
       });
     }
   }, [updateUserProfile, toast]);
@@ -371,11 +371,11 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           description: res.error || 'Could not complete 2FA bulk update.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Bulk Update Failed',
-        description: err?.message || 'Error occurred during bulk update.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error occurred during bulk update.',
       });
     } finally {
       setIsBulkUpdating2FA(false);
@@ -394,11 +394,11 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           ? 'The staff member has been disabled in real time and cannot sign in.'
           : 'The staff member has been re-enabled and restored to active status.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Status Update Failed',
-        description: err?.message || 'Could not update staff account status.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update staff account status.',
       });
     }
   }, [updateUserProfile, toast]);
@@ -855,8 +855,8 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           description: res.error || `Could not deliver live email to ${userItem.email}.`,
         });
       }
-    } catch (e: any) {
-      let errMsg = e?.message || 'An error occurred during email dispatch.';
+    } catch (e: unknown) {
+      let errMsg = (e instanceof Error ? e.message : String(e)) || 'An error occurred during email dispatch.';
       if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
         errMsg = 'Email gateway timed out. You can copy temporary login credentials below.';
       }

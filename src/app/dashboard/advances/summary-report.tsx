@@ -639,8 +639,8 @@ function AddPreviousExpenseDialog({
             setAmount('');
             setDescription('');
             onExpenseAdded();
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Failed to Add Expense', description: err.message || 'Could not record expense.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Failed to Add Expense', description: (err instanceof Error ? err.message : String(err)) || 'Could not record expense.' });
         } finally {
             setIsSubmitting(false);
         }
@@ -2097,8 +2097,8 @@ function UploadPreviousAdvancesDialog({
                 setPreview(parsed);
                 setErrors(errs);
                 setShowPreview(true);
-            } catch (err: any) {
-                setErrors([`Parse error: ${err.message}`]);
+            } catch (err: unknown) {
+                setErrors([`Parse error: ${(err instanceof Error ? err.message : String(err))}`]);
             }
         };
         reader.readAsArrayBuffer(f);
@@ -2130,8 +2130,8 @@ function UploadPreviousAdvancesDialog({
             setOpen(false);
             setFile(null); setPreview([]); setErrors([]); setShowPreview(false);
             onUploaded();
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)) });
         } finally { setIsUploading(false); }
     };
 
@@ -2296,7 +2296,7 @@ function UploadPreviousExpensesDialog({
                 setPreview(parsed);
                 setErrors(errs);
                 setShowPreview(true);
-            } catch (err: any) { setErrors([`Parse error: ${err.message}`]); }
+            } catch (err: unknown) { setErrors([`Parse error: ${(err instanceof Error ? err.message : String(err))}`]); }
         };
         reader.readAsArrayBuffer(f);
     };
@@ -2322,8 +2322,8 @@ function UploadPreviousExpensesDialog({
             setOpen(false);
             setFile(null); setPreview([]); setErrors([]); setShowPreview(false);
             onUploaded();
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)) });
         } finally { setIsUploading(false); }
     };
 
@@ -2491,8 +2491,8 @@ function GoogleSheetOverrideDialog({
             setColumnMapping(autoMap);
 
             toast({ title: 'Sheet Loaded', description: `${rows.length} rows with ${headers.length} columns fetched.` });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Fetch Failed', description: err.message });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Fetch Failed', description: (err instanceof Error ? err.message : String(err)) });
         } finally { setIsFetching(false); }
     };
 

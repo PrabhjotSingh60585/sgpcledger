@@ -204,8 +204,8 @@ export function DeveloperFeedbackTerminal() {
       setAdminResponseText('');
       setResolutionAction('In Review');
       loadFeedbacks();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsUpdatingStatus(false);
     }

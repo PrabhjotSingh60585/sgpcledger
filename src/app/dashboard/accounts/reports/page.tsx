@@ -553,8 +553,8 @@ export default function AccountsReportsPage() {
       setParsedLedgerRows(rows);
       setLedgerImportFileName(file.name);
       toast({ title: 'Ledger Statement Parsed', description: `${rows.length} rows are ready for review. They will be saved as draft vouchers, not posted automatically.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Statement Parse Failed', description: error?.message || 'Could not parse this ledger statement.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Statement Parse Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not parse this ledger statement.' });
     } finally {
       event.target.value = '';
     }
@@ -825,8 +825,8 @@ export default function AccountsReportsPage() {
         await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not export Excel.', variant: 'destructive' });
     }
   };
 
@@ -1051,8 +1051,8 @@ export default function AccountsReportsPage() {
         await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not export PDF.', variant: 'destructive' });
     }
   };
 

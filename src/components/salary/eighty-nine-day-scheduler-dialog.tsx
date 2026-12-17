@@ -127,8 +127,8 @@ export function EightyNineDaySchedulerDialog({
           description: res.error || 'Failed to dispatch email.',
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSendingEmail(null);
     }
@@ -168,8 +168,8 @@ export function EightyNineDaySchedulerDialog({
           description: res.error || 'Failed to dispatch email.',
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSendingEmail(null);
     }

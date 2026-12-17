@@ -193,11 +193,11 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [NETWORK ERROR]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [NETWORK ERROR]: ${(e instanceof Error ? e.message : String(e))}`);
       toast({
         title: 'Network Error',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
         variant: 'destructive',
       });
     } finally {
@@ -271,8 +271,8 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [EXCEPTION]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [EXCEPTION]: ${(e instanceof Error ? e.message : String(e))}`);
     } finally {
       setIsTesting(false);
     }
@@ -335,8 +335,8 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [UNIVERSAL EXCEPTION]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [UNIVERSAL EXCEPTION]: ${(e instanceof Error ? e.message : String(e))}`);
     } finally {
       setIsTestingUniversal(false);
     }

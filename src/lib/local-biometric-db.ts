@@ -304,8 +304,8 @@ export async function fetchDirectMachinePunches(options?: FetchBiometricOptions)
     if (connected) {
       try {
         await zkInstance.disconnect();
-      } catch (disconnectError: any) {
-        console.warn('[ZKLib] Device disconnect notice:', disconnectError?.message || disconnectError);
+      } catch (disconnectError: unknown) {
+        console.warn('[ZKLib] Device disconnect notice:', (disconnectError instanceof Error ? disconnectError.message : String(disconnectError)) || disconnectError);
       }
     }
   }
@@ -560,8 +560,8 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
     });
 
     return pulls;
-  } catch (error: any) {
-    console.warn('[MySQL] Notice: MySQL pull skipped:', error.message || error);
+  } catch (error: unknown) {
+    console.warn('[MySQL] Notice: MySQL pull skipped:', (error instanceof Error ? error.message : String(error)) || error);
     throw error;
   }
 }
@@ -577,13 +577,13 @@ export async function getLocalPunches(options?: FetchBiometricOptions): Promise<
   let mysqlLogs: RawBiometricPunch[] = [];
   try {
     directLogs = await fetchDirectMachinePunches(options);
-  } catch (error: any) {
-    console.warn('[Biometric Pull] Direct device source unavailable:', error?.message || error);
+  } catch (error: unknown) {
+    console.warn('[Biometric Pull] Direct device source unavailable:', (error instanceof Error ? error.message : String(error)) || error);
   }
   try {
     mysqlLogs = await fetchMysqlPunches(options);
-  } catch (error: any) {
-    console.warn('[Biometric Pull] MySQL source unavailable:', error?.message || error);
+  } catch (error: unknown) {
+    console.warn('[Biometric Pull] MySQL source unavailable:', (error instanceof Error ? error.message : String(error)) || error);
   }
 
   let newPullsToSave = 0;

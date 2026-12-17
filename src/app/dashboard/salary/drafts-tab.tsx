@@ -203,8 +203,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
             await deleteSalary(salaryId);
             toast({ title: 'Success', description: 'Salary record deleted.'});
         }
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message || 'Action failed.' });
+    } catch (e: unknown) {
+        toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) || 'Action failed.' });
     }
   };
   
@@ -227,8 +227,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       if (!userSalaries.length) return;
       await submitAllDraftsForApproval();
       toast({ title: 'Submitted to Admin', description: 'All draft salaries have been submitted to administrator for approval.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Submission failed.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) || 'Submission failed.' });
     }
   };
 
@@ -258,8 +258,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           recipientName: branchManager.displayName || 'Branch Manager',
         }).catch(err => console.error("Email dispatch failed:", err));
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Action failed.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) || 'Action failed.' });
     }
   };
 
@@ -291,8 +291,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         description: 'Document generated with encrypted verification QR code and opened in preview.'
       });
       return;
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while creating PDF.' });
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -433,8 +433,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         title: 'Draft Attendance Bill Generated',
         description: 'Document generated with encrypted audit QR code and opened in live preview.',
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating Attendance Bill.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while creating Attendance Bill.' });
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -527,8 +527,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         title: 'Draft Excel Exported',
         description: `Exported ${userSalaries.length} draft salary records successfully.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: e.message || 'Could not export Excel file.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not export Excel file.' });
     } finally {
       setIsExportingExcel(false);
     }

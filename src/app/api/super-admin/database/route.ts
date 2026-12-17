@@ -76,9 +76,9 @@ export async function GET(req: Request) {
       totalCount: snap.size,
       docs,
     });
-  } catch (error: any) {
-    console.warn('[Database API GET Warning]:', error?.message || error);
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to query database collection.' }, { status: 200 });
+  } catch (error: unknown) {
+    console.warn('[Database API GET Warning]:', (error instanceof Error ? error.message : String(error)) || error);
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to query database collection.' }, { status: 200 });
   }
 }
 
@@ -138,9 +138,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Unknown action specified.' }, { status: 400 });
-  } catch (error: any) {
-    console.warn('[Database API POST Warning]:', error?.message || error);
-    return NextResponse.json({ success: false, error: error?.message || 'Server error processing database operation.' }, { status: 200 });
+  } catch (error: unknown) {
+    console.warn('[Database API POST Warning]:', (error instanceof Error ? error.message : String(error)) || error);
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Server error processing database operation.' }, { status: 200 });
   }
 }
 

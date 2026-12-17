@@ -33,8 +33,8 @@ export default function StoresTab() {
       toast({ title: 'Success', description: 'Store created.' });
       setNewStoreName('');
       setNewStoreDesc('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -52,8 +52,8 @@ export default function StoresTab() {
       setEditingStoreId(null);
       setEditingStoreName('');
       setEditingStoreDesc('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

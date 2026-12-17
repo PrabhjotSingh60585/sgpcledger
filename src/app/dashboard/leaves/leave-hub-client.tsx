@@ -394,8 +394,8 @@ export function LeaveHubClient() {
                 title: 'Stage 1 Complete: HR Verified & Forwarded',
                 description: `Requisition for ${emp?.name || 'staff'} has been forwarded to the Branch for final authorization.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Verification Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -437,8 +437,8 @@ export function LeaveHubClient() {
                 title: 'Leave Authorized & Recorded',
                 description: `Requisition for ${emp?.name || 'staff'} finalized. Email alert dispatched to staff member.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Approval Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -513,8 +513,8 @@ export function LeaveHubClient() {
                     });
                 }
             );
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Override Action Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Override Action Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -556,8 +556,8 @@ export function LeaveHubClient() {
                 title: 'Leave Application Declined',
                 description: `Application has been marked Rejected. Automated notification sent to ${emp?.name || 'staff'}.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Rejection Action Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Rejection Action Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -636,8 +636,8 @@ export function LeaveHubClient() {
                 title: "Leaves Synced to Payroll",
                 description: `Successfully synchronized leave deductions for ${syncedCount} staff members for ${format(new Date(selectedYear, selectedMonth - 1), 'MMMM yyyy')}.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: "Sync Failed", description: e?.message || "Could not sync leaves to attendance." });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: "Sync Failed", description: (e instanceof Error ? e.message : String(e)) || "Could not sync leaves to attendance." });
         } finally {
             setIsSyncingWithPayroll(false);
         }

@@ -124,10 +124,10 @@ export function Universal2FADialog({
       setSmtpSentOnce(true);
       setSmtpCooldown(30);
       toast({ title: '6-Digit OTP Sent', description: `Verification code sent to ${targetEmail}. It expires in 10 minutes.` });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSmtpSentOnce(false);
       setSmtpCooldown(0);
-      setSmtpError(err?.message || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
+      setSmtpError((err instanceof Error ? err.message : String(err)) || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
     } finally {
       setIsSmtpSending(false);
     }
@@ -184,8 +184,8 @@ const handleVerifySmtp = async (e: React.FormEvent) => {
       });
       await onSuccess();
       onOpenChange(false);
-    } catch (err: any) {
-      setSmtpError(err?.message || 'Verification failed.');
+    } catch (err: unknown) {
+      setSmtpError((err instanceof Error ? err.message : String(err)) || 'Verification failed.');
     } finally {
       setIsSmtpVerifying(false);
     }
@@ -205,8 +205,8 @@ const handleVerifySmtp = async (e: React.FormEvent) => {
       } else {
         throw new Error(res.error || 'Failed to initialize Authenticator.');
       }
-    } catch (err: any) {
-      setTotpError(err?.message || 'Could not generate Authenticator setup QR.');
+    } catch (err: unknown) {
+      setTotpError((err instanceof Error ? err.message : String(err)) || 'Could not generate Authenticator setup QR.');
     } finally {
       setIsSettingUpTotp(false);
     }
@@ -244,8 +244,8 @@ const handleVerifySmtp = async (e: React.FormEvent) => {
       });
       await onSuccess();
       onOpenChange(false);
-    } catch (err: any) {
-      setTotpError(err?.message || 'TOTP verification failed.');
+    } catch (err: unknown) {
+      setTotpError((err instanceof Error ? err.message : String(err)) || 'TOTP verification failed.');
     } finally {
       setIsTotpVerifying(false);
     }

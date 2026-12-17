@@ -30,8 +30,8 @@ export async function GET() {
       oauthEmail: creds.oauthEmail,
       authType,
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to fetch status' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to fetch status' }, { status: 500 });
   }
 }
 
@@ -275,8 +275,8 @@ export async function POST(req: Request) {
         host: smtpHost,
         port: portNum,
       });
-    } catch (e: any) {
-      console.warn('API verify warning:', e?.message);
+    } catch (e: unknown) {
+      console.warn('API verify warning:', (e instanceof Error ? e.message : String(e)));
     }
 
     return NextResponse.json({

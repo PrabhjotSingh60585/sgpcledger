@@ -358,8 +358,8 @@ export function AddStudentDialog({
       setOpen(false);
       form.reset();
       setPhotoPreview(null);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Registry Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Registry Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

@@ -160,8 +160,8 @@ export function LibraryHub() {
       setBookTitle('');
       setBookAuthor('');
       setBookPublisher('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -186,8 +186,8 @@ export function LibraryHub() {
       setIsAddCatOpen(false);
       setNewCatName('');
       setNewCatCode('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -258,8 +258,8 @@ export function LibraryHub() {
       setIsIssueBookOpen(false);
       setIssueBookId('');
       setBorrowerId('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Issue Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Issue Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -290,8 +290,8 @@ export function LibraryHub() {
         title: 'Book Returned ✓',
         description: fine > 0 ? `Returned with ${diffDays} days overdue. Calculated late fine: ₹${fine}` : 'Returned on time without fines.',
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Return Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Return Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

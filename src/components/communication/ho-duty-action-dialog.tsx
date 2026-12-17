@@ -230,11 +230,11 @@ export function HoDutyActionDialog({
 
       onOpenChange(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Duty Update Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsSubmitting(false);

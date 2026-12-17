@@ -326,8 +326,8 @@ const AdvanceRequestActions = React.memo(({ row }: { row: { original: Advance }}
                 rejectionReason: 'Rejected by Auditor/Admin during review.',
             });
             toast({ variant: 'destructive', title: 'Rejected', description: 'Advance request marked Rejected; audit history preserved.' });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Rejection Failed', description: err?.message || 'Could not reject advance request.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Rejection Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not reject advance request.' });
         }
     }, [advance, updateAdvance, currentUser?.uid, toast]);
 

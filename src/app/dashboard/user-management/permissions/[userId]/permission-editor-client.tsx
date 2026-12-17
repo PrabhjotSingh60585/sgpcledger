@@ -615,11 +615,11 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
         title: 'Permissions Synchronized 🟢',
         description: `Full-screen permissions successfully saved for ${targetUser.displayName || targetUser.email}. Applied across sidebar, database queries, and API security.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error Saving Permissions',
-        description: err?.message || 'Could not synchronize permissions with backend.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not synchronize permissions with backend.',
       });
     } finally {
       setIsSaving(false);

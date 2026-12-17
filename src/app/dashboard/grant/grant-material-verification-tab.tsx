@@ -307,11 +307,11 @@ export function GrantMaterialVerificationTab() {
         title: 'Audit Certificate Exported',
         description: 'Verifiable Grant Material Purchases Certificate with QR Code generated successfully.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: err?.message || 'Could not export certificate.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export certificate.',
       });
     }
   };

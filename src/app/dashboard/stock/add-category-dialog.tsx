@@ -35,8 +35,8 @@ export function AddCategoryDialog({ trigger }: { trigger?: React.ReactNode }) {
       toast({ title: 'Success', description: 'Category created.' });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

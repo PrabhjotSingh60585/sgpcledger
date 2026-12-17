@@ -180,8 +180,8 @@ export function CashInHandDesk({
         setDeposits(bank.deposits);
         setDepositError(null);
       }
-    } catch (error: any) {
-      console.info('[CashDesk] Bank deposit fetch note:', error.message);
+    } catch (error: unknown) {
+      console.info('[CashDesk] Bank deposit fetch note:', (error instanceof Error ? error.message : String(error)));
     }
   }, [branchId, authorizedFetch]);
 
@@ -221,8 +221,8 @@ export function CashInHandDesk({
         }
         setBankCalendarVerified(handovers.bankCalendarVerified !== false);
       }
-    } catch (error: any) {
-      console.info('[CashDesk] Operating locally without sync:', error.message);
+    } catch (error: unknown) {
+      console.info('[CashDesk] Operating locally without sync:', (error instanceof Error ? error.message : String(error)));
     } finally {
       setLoading(false);
     }
@@ -356,8 +356,8 @@ export function CashInHandDesk({
       setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
       await load(true);
       toast({ title: 'Cash handover recorded', description: 'Server-verified staff custody and deposit deadline are now tracked in Cash Desk.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Cash handover was not confirmed', description: `${e.message || 'Check the connection and retry. The same request key will be reused safely.'}` });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Cash handover was not confirmed', description: `${(e instanceof Error ? e.message : String(e)) || 'Check the connection and retry. The same request key will be reused safely.'}` });
     } finally {
       setSaving(false);
     }
@@ -451,7 +451,7 @@ export function CashInHandDesk({
       if (!response.ok || !result.success) throw new Error(result.error || 'OCR failed.');
       setOcr(result);
       toast({ title: 'Letter scanned', description: 'Principal or Auditor review is still required.' });
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Document scan failed', description: e.message }); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Document scan failed', description: (e instanceof Error ? e.message : String(e)) }); }
     finally { setSaving(false); }
   };
 
@@ -463,7 +463,7 @@ export function CashInHandDesk({
       toast({ title: 'Written approval recorded', description: 'The fine has been waived with single-use evidence and audit history.' });
       setOcr(null); setDocument(null); setWaiverReason('');
       await load();
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Approval failed', description: e.message }); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Approval failed', description: (e instanceof Error ? e.message : String(e)) }); }
     finally { setSaving(false); }
   };
 
@@ -475,7 +475,7 @@ export function CashInHandDesk({
       await post({ action: 'set_bank_holidays', year: Number(holidayYear), dates: parsed });
       toast({ title: 'Bank holiday calendar updated' });
       await load();
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Calendar update failed', description: e.message }); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Calendar update failed', description: (e instanceof Error ? e.message : String(e)) }); }
     finally { setSaving(false); }
   };
 

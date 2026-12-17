@@ -476,11 +476,11 @@ export function StudentManagementHub() {
         title: 'Sibling Unlinked',
         description: `${studentToUnlink.name} has been removed from the sibling group.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Unlink Failed',
-        description: err?.message || 'Could not unlink student.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not unlink student.',
       });
     }
   };
@@ -502,11 +502,11 @@ export function StudentManagementHub() {
       });
       setDeactivatingStudent(null);
       setDeactivationNotes('');
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Deactivation Failed',
-        description: error?.message || 'Could not update student status.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not update student status.',
       });
     } finally {
       setIsUpdatingStatus(false);
@@ -526,11 +526,11 @@ export function StudentManagementHub() {
         title: 'Student Reactivated',
         description: `${student.name} restored to Active enrollment roster.`,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Reactivation Failed',
-        description: error?.message || 'Could not restore student.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not restore student.',
       });
     } finally {
       setIsUpdatingStatus(false);
@@ -639,8 +639,8 @@ export function StudentManagementHub() {
     try {
       const records = await issueStudentCredentials(missingStudents.map(student => student.id));
       toast({ title: 'Credentials PDF Downloaded', description: `Created short access codes for ${records.length} student(s). Share each student's code securely with their parent/guardian.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not issue student portal credentials.' });
     } finally { setIsGeneratingAccessCodes(false); }
   };
 
@@ -649,8 +649,8 @@ export function StudentManagementHub() {
     try {
       const records = await issueStudentCredentials([student.id]);
       toast({ title: 'Student PDF Downloaded', description: `Short access code generated for ${records[0]?.studentName || student.name}.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not issue student portal credentials.' });
     } finally { setIsGeneratingAccessCodes(false); }
   };
 
@@ -1387,8 +1387,8 @@ export function StudentManagementHub() {
                       setSiblingSaveState(`Verified sibling link saved for ${first.name} and ${second.name}.`);
                       setSiblingStudentA('');
                       setSiblingStudentB('');
-                    } catch (error: any) {
-                      setSiblingSaveState(error?.message || 'Could not save sibling link.');
+                    } catch (error: unknown) {
+                      setSiblingSaveState((error instanceof Error ? error.message : String(error)) || 'Could not save sibling link.');
                     }
                   }}
                 >

@@ -376,10 +376,10 @@ export function DesktopDirectBiometricHub({
           message: data.message || data.error,
           checkedAt,
         };
-      } catch (err: any) {
+      } catch (err: unknown) {
         return {
           connected: false,
-          message: err?.message || 'TCP probe failed',
+          message: (err instanceof Error ? err.message : String(err)) || 'TCP probe failed',
           checkedAt,
         };
       }
@@ -521,8 +521,8 @@ export function DesktopDirectBiometricHub({
         rows.sort((a, b) => `${b.logDate} ${b.logTime}`.localeCompare(`${a.logDate} ${a.logTime}`));
         setRealPunches(rows);
         setLastRefreshedAt(new Date().toLocaleTimeString());
-      } catch (err: any) {
-        if (!silent) setPunchError(err?.message || 'Error loading punch records');
+      } catch (err: unknown) {
+        if (!silent) setPunchError((err instanceof Error ? err.message : String(err)) || 'Error loading punch records');
       } finally {
         if (!silent) setIsLoadingPunches(false);
       }
@@ -617,11 +617,11 @@ export function DesktopDirectBiometricHub({
           setTcpMessage(statusMsg || `Could not pull punches from ${targetIp}:${targetPort}.`);
           toast({ title: 'LAN Pull Failed', description: statusMsg, variant: 'destructive' });
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!silent) {
           setTcpStatus('error');
-          setTcpMessage(err.message);
-          toast({ title: 'TCP Pull Error', description: err.message, variant: 'destructive' });
+          setTcpMessage((err instanceof Error ? err.message : String(err)));
+          toast({ title: 'TCP Pull Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
         }
       } finally {
         if (!silent) setIsPullingTcp(false);
@@ -746,8 +746,8 @@ export function DesktopDirectBiometricHub({
         title: 'Pull Center Settings Saved',
         description: 'All network, SDK_Php_Mongo, auto-refresh, and IN/OUT parameters are synchronized.',
       });
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSavingConfig(false);
     }
@@ -790,8 +790,8 @@ export function DesktopDirectBiometricHub({
         description: `Transaction #${data.command.transId} queued for ${devId}. Auto-refresh will update when device responds.`,
       });
       await fetchCommands();
-    } catch (err: any) {
-      toast({ title: 'Command Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Command Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsQueuingCmd(false);
     }
@@ -880,8 +880,8 @@ export function DesktopDirectBiometricHub({
       setNewDevName('');
       setNewDevSn('');
       await fetchDevices(false);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSavingNewDevice(false);
     }
@@ -897,8 +897,8 @@ export function DesktopDirectBiometricHub({
       } else {
         toast({ title: 'Remove Failed', description: res.error, variant: 'destructive' });
       }
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -956,8 +956,8 @@ export function DesktopDirectBiometricHub({
           toast({ title: 'Sync Warning', description: res.error || 'Could not sync queue.', variant: 'destructive' });
         }
       }
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSyncingQueue(false);
     }
@@ -970,8 +970,8 @@ export function DesktopDirectBiometricHub({
       toast({ title: 'Staff Mapped', description: `Linked Biometric PIN ${biometricId} to staff record.` });
       await fetchRealPunches();
       window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
-    } catch (err: any) {
-      toast({ title: 'Mapping Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Mapping Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 

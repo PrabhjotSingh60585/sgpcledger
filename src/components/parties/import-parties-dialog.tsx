@@ -81,11 +81,11 @@ export function ImportPartiesDialog() {
         });
         setOpen(false);
         setFile(null);
-      } catch (error: any) {
+      } catch (error: unknown) {
         toast({
           variant: 'destructive',
           title: 'Import Failed',
-          description: error.message || 'An error occurred while parsing the file.',
+          description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while parsing the file.',
         });
       } finally {
         setIsImporting(false);

@@ -104,8 +104,8 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
       } else {
         toast({ variant: 'destructive', title: 'Mail Sync', description: data.error || 'Failed to fetch emails.' });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsLoadingMessages(false);
     }
@@ -193,8 +193,8 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
       } else {
         toast({ variant: 'destructive', title: 'Failed to Send', description: data.error || 'Could not send email.' });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSending(false);
     }

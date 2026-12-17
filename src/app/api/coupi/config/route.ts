@@ -24,9 +24,9 @@ export async function GET(request: Request) {
       disableCoupons: creds.disableCoupons || false,
       autoAssignRole: creds.autoAssignRole || false,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to fetch COUPI configuration' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to fetch COUPI configuration' },
       { status: 500 }
     );
   }
@@ -212,10 +212,10 @@ export async function POST(request: Request) {
       success: true,
       message: 'COUPI PG configuration saved securely.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Coupi Config Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to save COUPI settings.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to save COUPI settings.' },
       { status: 500 }
     );
   }

@@ -115,11 +115,11 @@ export function ClassManagementHub() {
         description: `Class ${classToDelete.className || classToDelete.name} Sec ${classToDelete.section} has been removed.`,
       });
       setClassToDelete(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Delete Failed",
-        description: e?.message || "Failed to delete class.",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to delete class.",
       });
     } finally {
       setIsDeleting(false);
@@ -148,11 +148,11 @@ export function ClassManagementHub() {
         title: "Class Sequence Adjusted",
         description: `Moved ${movedItem.className || movedItem.name} ${direction}.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Reorder Failed",
-        description: e?.message || "Could not save class sequence.",
+        description: (e instanceof Error ? e.message : String(e)) || "Could not save class sequence.",
       });
     } finally {
       setIsReordering(false);
@@ -172,11 +172,11 @@ export function ClassManagementHub() {
         title: "Class Sequence Cleaned 🟢",
         description: "All classes re-numbered strictly from #1 in academic order (Nursery → Prep → 1st → 12th).",
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Auto-Sequence Failed",
-        description: e?.message || "Could not update sequence numbers.",
+        description: (e instanceof Error ? e.message : String(e)) || "Could not update sequence numbers.",
       });
     } finally {
       setIsReordering(false);

@@ -243,8 +243,8 @@ export async function GET(request: Request) {
         dataUrl: buildDataUrl(meta.mimeType, base64),
       },
     });
-  } catch (error: any) {
-    return err(error?.message || 'Unexpected error', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Unexpected error', 500);
   }
 }
 
@@ -469,7 +469,7 @@ export async function POST(request: Request) {
     const stored = await storeUploadedFiles(db, principal, scope.files, scope.scope);
     if ('error' in stored) return err(stored.error, stored.status || 400);
     return NextResponse.json({ success: true, files: stored.files });
-  } catch (error: any) {
-    return err(error?.message || 'Unexpected error', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Unexpected error', 500);
   }
 }

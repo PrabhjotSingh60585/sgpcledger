@@ -198,8 +198,8 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
 
       toast({ title: 'Success', description: 'Payment recorded, ledger updated, and cheque logged if applicable. Initiator notified.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

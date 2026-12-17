@@ -419,11 +419,11 @@ export function AcademicExportDropdown({
         title: 'PDF Downloaded',
         description: `Exported ${allSections ? 'all chapter slides/tabs' : getSectionTitle(activeSection)} in ${orientation} format.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: err?.message || 'Could not create PDF file.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not create PDF file.',
       });
     } finally {
       setIsExporting(false);
@@ -605,11 +605,11 @@ export function AcademicExportDropdown({
         title: 'Excel Workbook Downloaded',
         description: `Exported ${allSections ? 'all slides/tabs into a multi-sheet workbook' : getSectionTitle(activeSection)} successfully.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Excel Export Failed',
-        description: err?.message || 'Could not generate spreadsheet.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not generate spreadsheet.',
       });
     } finally {
       setIsExporting(false);

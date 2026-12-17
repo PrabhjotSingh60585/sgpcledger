@@ -473,11 +473,11 @@ export function TallyAccountIdentityCentre({
         title: '✨ Basic Mapping Imported Successfully',
         description: `Imported ${imported.length} ledger mapping(s) from ${file.name}. All ledgers are actively mapped 1:1.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Import Failed',
-        description: err.message || 'Could not parse basic mapping file.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not parse basic mapping file.',
       });
     } finally {
       setIsImportingFile(false);

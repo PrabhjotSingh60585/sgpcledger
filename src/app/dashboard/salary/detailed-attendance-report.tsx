@@ -300,8 +300,8 @@ function ConfirmAttendanceDialog({
 
     const handleConfirm = async () => {
         setIsProcessing(true);
-        try { await onConfirm(0, stats.lwp); setOpen(false); } catch (error: any) {
-            toast({ title: 'Could not save attendance', description: error?.message || 'Please retry the save.', variant: 'destructive' });
+        try { await onConfirm(0, stats.lwp); setOpen(false); } catch (error: unknown) {
+            toast({ title: 'Could not save attendance', description: (error instanceof Error ? error.message : String(error)) || 'Please retry the save.', variant: 'destructive' });
         } finally { setIsProcessing(false); }
     };
 

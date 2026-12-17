@@ -279,8 +279,8 @@ export function StickyNotesPopover() {
         status: 'completed',
         completedAt: serverTimestamp(),
       });
-    } catch (err: any) {
-      setError(err?.message || 'Could not complete this task.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Could not complete this task.');
     }
   };
 
@@ -319,8 +319,8 @@ export function StickyNotesPopover() {
         });
       }
       setDraft('');
-    } catch (err: any) {
-      setError(err?.message || 'Could not save. Check access permissions.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Could not save. Check access permissions.');
     } finally {
       setBusy(false);
     }
@@ -358,8 +358,8 @@ export function StickyNotesPopover() {
         });
       }
       cancelEdit();
-    } catch (err: any) {
-      setError(err?.message || 'Could not update this entry.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Could not update this entry.');
     } finally {
       setBusy(false);
     }
@@ -378,8 +378,8 @@ export function StickyNotesPopover() {
     try {
       await deleteDoc(doc(db, collectionName, item.id.replace(/^(task|note)-/, '')));
       setPendingDeleteId(null);
-    } catch (err: any) {
-      setError(err?.message || 'Could not delete this entry.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Could not delete this entry.');
     } finally {
       setBusy(false);
     }

@@ -42,8 +42,8 @@ export default function RoleManagementTab() {
       toast({ title: 'Success', description: `Designation "${newRoleName.trim()}" has been created.` });
       setNewRoleName('');
       setNewRoleDesc('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -61,8 +61,8 @@ export default function RoleManagementTab() {
       setEditingRoleId(null);
       setEditingRoleName('');
       setEditingRoleDesc('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -73,8 +73,8 @@ export default function RoleManagementTab() {
     try {
         await seedDefaultRoles();
         toast({ title: "Dictionary Updated", description: "Standard institutional designations have been recorded." });
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: "Seeding Failed", description: e.message });
+    } catch (e: unknown) {
+        toast({ variant: 'destructive', title: "Seeding Failed", description: (e instanceof Error ? e.message : String(e)) });
     } finally {
         setIsSeeding(false);
     }

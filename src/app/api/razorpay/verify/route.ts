@@ -264,10 +264,10 @@ export async function POST(request: Request) {
       receiptNo,
       paymentId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Verify Razorpay payment error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Payment verification failed.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Payment verification failed.' },
       { status: 500 }
     );
   }

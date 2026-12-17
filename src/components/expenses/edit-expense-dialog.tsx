@@ -96,11 +96,11 @@ export function EditExpenseDialog({ expense }: { expense: Expense }) {
                 description: 'The expense record has been successfully updated.',
             });
             setOpen(false);
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 variant: 'destructive',
                 title: 'Update Failed',
-                description: error instanceof Error ? error.message : 'Could not update the expense. Please try again.',
+                description: error instanceof Error ? (error instanceof Error ? error.message : String(error)) : 'Could not update the expense. Please try again.',
             });
         }
     }

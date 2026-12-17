@@ -214,8 +214,8 @@ export async function processRealtimeFkPunch(punch: {
       fs.writeFileSync(dbPath, JSON.stringify(localData, null, 2), 'utf8');
       console.log(`[Realtime FK Server] Saved punch for User ${userId} at ${logDate} ${logTime} (Device: ${devId})`);
     }
-  } catch (err: any) {
-    console.warn('[Realtime FK Server] Local DB write notice:', err.message);
+  } catch (err: unknown) {
+    console.warn('[Realtime FK Server] Local DB write notice:', (err instanceof Error ? err.message : String(err)));
   }
 
   // 2. Persist to MySQL on port 3306 if available

@@ -891,7 +891,7 @@ async function saveSalary(status: 'draft' | 'approved') {
         } else {
             cycleEmployee('next');
         }
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); } finally { setIsProcessing(false); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) }); } finally { setIsProcessing(false); }
 }
 
 return (

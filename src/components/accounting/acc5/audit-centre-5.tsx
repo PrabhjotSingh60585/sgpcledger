@@ -45,8 +45,8 @@ export function AuditCentre5Panel() {
       if (!res.ok) throw new Error(json.error || 'Unable to load audit data.');
       setObservations(json.observations || []);
       setAuditLogs(json.auditLogs || []);
-    } catch (err: any) {
-      setError(err?.message || 'Audit fetch failed.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Audit fetch failed.');
     } finally {
       setLoading(false);
     }
@@ -79,8 +79,8 @@ export function AuditCentre5Panel() {
       setForm({ title: '', recordRef: '', severity: 'Medium', detail: '' });
       setNotice('Audit objection recorded server-side.');
       await loadAuditData();
-    } catch (err: any) {
-      setError(err?.message || 'Failed to raise objection.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Failed to raise objection.');
     }
   };
 
@@ -103,8 +103,8 @@ export function AuditCentre5Panel() {
       if (!res.ok || !json.success) throw new Error(json.error || 'Audit update failed.');
       setNotice(`Observation updated: ${json.status}`);
       await loadAuditData();
-    } catch (err: any) {
-      setError(err?.message || 'Unable to update observation.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to update observation.');
     }
   };
 

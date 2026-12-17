@@ -244,11 +244,11 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           title: 'File Parsed Successfully! 🟢',
           description: `Loaded ${parsedRows.length} user records from ${file.name}.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Parsing Error',
-          description: err.message || 'Could not parse Excel/CSV spreadsheet.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not parse Excel/CSV spreadsheet.',
         });
       }
     };
@@ -430,7 +430,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           status,
           emailDispatched: emailSent,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         creationResults.push({
           name: row.name,
           email: targetEmail,
@@ -439,7 +439,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           tempPassword: tempPassword,
           status: 'Failed',
           emailDispatched: false,
-          message: err.message || 'Creation error',
+          message: (err instanceof Error ? err.message : String(err)) || 'Creation error',
         });
       }
     }

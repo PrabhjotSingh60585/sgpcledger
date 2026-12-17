@@ -162,8 +162,8 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
         saveLocalCashDeposits(data.deposits);
         setCashApiError(null);
       }
-    } catch (error: any) {
-      console.info('[DailySettlement] Bank sync operating locally without server dependency:', error.message);
+    } catch (error: unknown) {
+      console.info('[DailySettlement] Bank sync operating locally without server dependency:', (error instanceof Error ? error.message : String(error)));
       setCashApiError(null);
     } finally {
       setLoadingCashApi(false);
@@ -505,11 +505,11 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
         title: '✅ Settlement PDF Downloaded',
         description: `Exported official counter settlement certificate for ${settlementDate}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'PDF Generation Error',
-        description: err.message || 'Failed to download counter settlement PDF.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to download counter settlement PDF.',
       });
     }
   };
@@ -735,11 +735,11 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
         title: '✅ Fee Counter Closed & 2 Summary Vouchers Posted',
         description: `Successfully posted ${newVouchers.length} consolidated vouchers (${inr(systemTotal)}) to Accounting Day Book and updated general ledger.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Posting Error',
-        description: err.message || 'Failed to post summary vouchers to accounting.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to post summary vouchers to accounting.',
       });
     } finally {
       setIsPostingVouchers(false);
@@ -777,11 +777,11 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
         title: 'Counter Reopened',
         description: `Fee counter for ${settlementDate} has been reopened and ${lockedReceipts.length} receipt(s) unlocked.`,
       });
-    } catch (unlockErr: any) {
+    } catch (unlockErr: unknown) {
       toast({
         variant: 'destructive',
         title: 'Counter Reopen Blocked',
-        description: unlockErr?.message || 'Failed to unlock counter receipts.',
+        description: (unlockErr instanceof Error ? unlockErr.message : String(unlockErr)) || 'Failed to unlock counter receipts.',
       });
     }
   };
@@ -858,8 +858,8 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
             }),
           }).catch(() => { });
         }
-      } catch (syncErr: any) {
-        console.info('[DailySettlement] Bank API sync offline or unauthenticated, recording deposit locally:', syncErr.message);
+      } catch (syncErr: unknown) {
+        console.info('[DailySettlement] Bank API sync offline or unauthenticated, recording deposit locally:', (syncErr instanceof Error ? syncErr.message : String(syncErr)));
       }
 
       // Record deposit locally in state and localStorage so available cash updates instantly
@@ -913,11 +913,11 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
       setDepositBankRef('');
       setDepositSlipUrl('');
       setDepositRemarks('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Deposit Error',
-        description: err.message || 'Failed to deposit cash into bank.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to deposit cash into bank.',
       });
     } finally {
       setIsSubmittingDeposit(false);

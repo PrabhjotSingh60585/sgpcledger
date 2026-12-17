@@ -157,11 +157,11 @@ export function WorkflowSmtpControl() {
           description: data.error,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: err.message || 'Connection error',
+        description: (err instanceof Error ? err.message : String(err)) || 'Connection error',
       });
     } finally {
       setLoading(false);
@@ -200,8 +200,8 @@ export function WorkflowSmtpControl() {
           description: data.message,
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -227,8 +227,8 @@ export function WorkflowSmtpControl() {
           description: data.message,
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -270,8 +270,8 @@ export function WorkflowSmtpControl() {
       } else {
         toast({ variant: 'destructive', title: 'Save Failed', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSavingTemplate(false);
     }
@@ -302,8 +302,8 @@ export function WorkflowSmtpControl() {
           description: data.message,
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -334,8 +334,8 @@ export function WorkflowSmtpControl() {
       } else {
         toast({ variant: 'destructive', title: 'Dispatch Failed', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSendingTest(false);
     }
@@ -385,8 +385,8 @@ export function WorkflowSmtpControl() {
       } else {
         toast({ variant: 'destructive', title: 'Dispatch Failed', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsResending(false);
     }

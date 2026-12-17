@@ -165,11 +165,11 @@ export function GenerateSignupCodeDialog({
       });
 
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Generation Failed',
-        description: err.message || 'Could not generate signup codes.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not generate signup codes.',
       });
     } finally {
       setIsGenerating(false);

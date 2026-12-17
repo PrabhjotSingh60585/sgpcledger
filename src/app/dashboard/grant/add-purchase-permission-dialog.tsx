@@ -107,8 +107,8 @@ export function AddPurchasePermissionDialog() {
       toast({ title: 'Success', description: 'Purchase permission created.' });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

@@ -26,8 +26,8 @@ export async function POST(req: Request) {
     try {
       auth = getAdminAuth();
       db = getAdminDb();
-    } catch (initErr: any) {
-      console.warn('[delete-user route Firebase Admin init notice]:', initErr?.message);
+    } catch (initErr: unknown) {
+      console.warn('[delete-user route Firebase Admin init notice]:', (initErr instanceof Error ? initErr.message : String(initErr)));
       return NextResponse.json(
         {
           success: true,
@@ -256,11 +256,11 @@ export async function POST(req: Request) {
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         return NextResponse.json(
           {
             success: false,
-            error: err?.message || 'Failed to scan and cleanup orphaned users.',
+            error: (err instanceof Error ? err.message : String(err)) || 'Failed to scan and cleanup orphaned users.',
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -284,9 +284,9 @@ export async function POST(req: Request) {
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         return NextResponse.json(
-          { success: false, error: err?.message || 'Failed to delete users batch.' },
+          { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to delete users batch.' },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }

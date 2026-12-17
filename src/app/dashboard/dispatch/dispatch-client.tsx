@@ -224,8 +224,8 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       XLSX.utils.book_append_sheet(wb, ws, 'Dak Diary Register');
       XLSX.writeFile(wb, `SGPC_Dak_Diary_Register_${new Date().toISOString().split('T')[0]}.xlsx`);
       toast({ title: 'Excel Export Complete', description: 'Exported official Dak Diary Register.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
   const [dispatchMethodFilter, setDispatchMethodFilter] = React.useState<string>('ALL');
@@ -268,11 +268,11 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       } else {
         throw new Error(syncData.error || 'Failed to sync bank mails.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Bank Mail Sync Failed',
-        description: err.message || 'Unable to parse bank emails.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to parse bank emails.',
       });
     } finally {
       setIsSyncingBankMails(false);
@@ -421,8 +421,8 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       }
 
       setActiveTab('register');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -626,12 +626,12 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       } else {
         throw new Error(error || 'Failed to send email.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       toast({
         variant: 'destructive',
         title: 'Send Failed',
-        description: err.message || 'An error occurred while sending the email.',
+        description: (err instanceof Error ? err.message : String(err)) || 'An error occurred while sending the email.',
       });
     } finally {
       setIsSendingMail(false);

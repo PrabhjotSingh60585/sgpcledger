@@ -36,9 +36,9 @@ export async function GET(req: Request) {
         firebaseStatus = 'Not Initialized';
         firebaseDetails = 'Firebase Admin DB could not be initialized.';
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       firebaseStatus = 'Connection Failed';
-      firebaseDetails = e.message || 'Could not connect to Firestore.';
+      firebaseDetails = (e instanceof Error ? e.message : String(e)) || 'Could not connect to Firestore.';
     }
 
     // Resolve configuration
@@ -86,14 +86,14 @@ export async function GET(req: Request) {
           await connection.execute(`SELECT 1 FROM \`${mysqlTable}\` LIMIT 1`);
           mysqlStatus = 'Connected';
           mysqlDetails = `Successfully connected to MySQL at ${mysqlHost} and verified table '${mysqlTable}'.`;
-        } catch (tableErr: any) {
+        } catch (tableErr: unknown) {
           mysqlStatus = 'Table Missing';
-          mysqlDetails = `Connected to MySQL DB '${mysqlDatabase}', but table '${mysqlTable}' was not found: ${tableErr.message}`;
+          mysqlDetails = `Connected to MySQL DB '${mysqlDatabase}', but table '${mysqlTable}' was not found: ${(tableErr instanceof Error ? tableErr.message : String(tableErr))}`;
         }
         await connection.end();
-      } catch (err: any) {
+      } catch (err: unknown) {
         mysqlStatus = 'Connection Failed';
-        mysqlDetails = `Could not connect to MySQL at ${mysqlHost}:${mysqlPort} - ${err.message}`;
+        mysqlDetails = `Could not connect to MySQL at ${mysqlHost}:${mysqlPort} - ${(err instanceof Error ? err.message : String(err))}`;
       }
     }
 
@@ -121,9 +121,9 @@ export async function GET(req: Request) {
           zklibStatus = 'Connected';
           zklibDetails = `Successfully connected to biometric machine at ${machineIp}:${machinePort}`;
           await zkInstance.disconnect();
-        } catch (e: any) {
+        } catch (e: unknown) {
           zklibStatus = 'Connection Failed';
-          zklibDetails = `Could not connect to biometric machine at ${machineIp}:${machinePort} (${e.message || 'Offline or unreachable'}).`;
+          zklibDetails = `Could not connect to biometric machine at ${machineIp}:${machinePort} (${(e instanceof Error ? e.message : String(e)) || 'Offline or unreachable'}).`;
         }
       } else {
         zklibStatus = 'Unavailable';
@@ -140,9 +140,9 @@ export async function GET(req: Request) {
         zklib: { status: zklibStatus, details: zklibDetails },
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('API Test Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }
 
@@ -181,8 +181,8 @@ export async function POST(req: Request) {
         await zkInstance.createSocket();
         await zkInstance.disconnect();
         return NextResponse.json({ success: true, message: `Successfully connected to biometric machine at ${ip}:${port || 4370}.` });
-      } catch (err: any) {
-        return NextResponse.json({ success: false, error: `Connection failed: ${err.message || 'Machine unreachable'}` }, { status: 400 });
+      } catch (err: unknown) {
+        return NextResponse.json({ success: false, error: `Connection failed: ${(err instanceof Error ? err.message : String(err)) || 'Machine unreachable'}` }, { status: 400 });
       }
     }
 
@@ -206,8 +206,8 @@ export async function POST(req: Request) {
         await connection.ping();
         await connection.end();
         return NextResponse.json({ success: true, message: `Successfully connected to MySQL database '${mysqlDatabase}' at ${mysqlHost}!` });
-      } catch (err: any) {
-        return NextResponse.json({ success: false, error: `Connection failed: ${err.message}` }, { status: 400 });
+      } catch (err: unknown) {
+        return NextResponse.json({ success: false, error: `Connection failed: ${(err instanceof Error ? err.message : String(err))}` }, { status: 400 });
       }
     }
 
@@ -218,8 +218,8 @@ export async function POST(req: Request) {
       message: 'Biometric setup authorization verified.',
       branchId: authorization.branchId,
     }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Test API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

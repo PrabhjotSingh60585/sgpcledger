@@ -141,8 +141,8 @@ export default function DayBookOldPage() {
       XLSX.utils.book_append_sheet(wb, ws, `Archive_${selectedFY}`);
       XLSX.writeFile(wb, `SGPC_Historical_DayBook_${selectedFY}.xlsx`);
       toast({ title: 'Export Successful', description: `Saved ${filteredEntries.length} records to Excel (.xlsx)` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

@@ -194,8 +194,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, count: results.length, codes: results }, {
       headers: { 'Cache-Control': 'no-store, max-age=0' },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Signup Code Regeneration] Failed:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Could not regenerate signup codes.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not regenerate signup codes.' }, { status: 500 });
   }
 }

@@ -350,8 +350,8 @@ export function VisualTimetableBuilder({
           title: 'Teacher & Subject Allocated 🎯',
           description: `${droppedTeacherSubject.teacherName} allocated for ${droppedTeacherSubject.subject} in ${selectedClass} (${targetDay}, P${targetPeriodNum}).`,
         });
-      } catch (err: any) {
-        toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
+      } catch (err: unknown) {
+        toast({ title: 'Allocation Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
       } finally {
         setDraggedTeacherSubject(null);
         draggedItemRef.current = null;
@@ -409,8 +409,8 @@ export function VisualTimetableBuilder({
           title: 'Period Moved Successfully',
           description: `${droppedPeriod.subject} moved to ${targetDay}, Period ${targetPeriodNum}.`,
         });
-      } catch (err: any) {
-        toast({ title: 'Move Failed', description: err.message, variant: 'destructive' });
+      } catch (err: unknown) {
+        toast({ title: 'Move Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
       } finally {
         setDraggedPeriod(null);
         draggedItemRef.current = null;
@@ -470,8 +470,8 @@ export function VisualTimetableBuilder({
         title: 'Timetable Slot Saved',
         description: `${selectedClass} • ${slotSubject} on ${slotDay} (Period ${slotPeriodNum}).`,
       });
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -483,8 +483,8 @@ export function VisualTimetableBuilder({
       await onDeleteSlot(editingSlotId);
       setIsSlotModalOpen(false);
       toast({ title: 'Slot Deleted', description: 'Timetable slot removed.' });
-    } catch (err: any) {
-      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Delete Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 

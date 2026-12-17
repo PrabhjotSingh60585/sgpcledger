@@ -91,8 +91,8 @@ export function SmtpQuickConfigDialog({
             },
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then((r) => r.json());
-        } catch (apiErr: any) {
-          res = { success: false, isLiveEmailSent: false, error: apiErr?.message };
+        } catch (apiErr: unknown) {
+          res = { success: false, isLiveEmailSent: false, error: (apiErr instanceof Error ? apiErr.message : String(apiErr)) };
         }
       }
 
@@ -110,8 +110,8 @@ export function SmtpQuickConfigDialog({
           description: res?.error || 'SMTP gateway error. Check server logs.',
         });
       }
-    } catch (e: any) {
-      setTestResult({ success: false, isLiveEmailSent: false, error: e?.message });
+    } catch (e: unknown) {
+      setTestResult({ success: false, isLiveEmailSent: false, error: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsTesting(false);
     }

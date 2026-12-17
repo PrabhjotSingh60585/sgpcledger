@@ -83,9 +83,9 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
         setTestResult({ success: false, message: data.message || 'Could not connect.' });
         toast({ variant: 'destructive', title: 'Connection Failed', description: data.message });
       }
-    } catch (e: any) {
-      setTestResult({ success: false, message: e.message || 'Network error' });
-      toast({ variant: 'destructive', title: 'Test Failed', description: e.message });
+    } catch (e: unknown) {
+      setTestResult({ success: false, message: (e instanceof Error ? e.message : String(e)) || 'Network error' });
+      toast({ variant: 'destructive', title: 'Test Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsTesting(false);
     }
@@ -120,8 +120,8 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
       } else {
         toast({ variant: 'destructive', title: 'Save Failed', description: data.error });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSaving(false);
     }

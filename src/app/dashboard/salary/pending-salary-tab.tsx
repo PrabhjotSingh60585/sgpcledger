@@ -501,11 +501,11 @@ export default function PendingSalaryTab({
         title: 'Directorate Excel Exported 🟢',
         description: 'Complete multi-section SGPC Directorate statement downloaded successfully.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: e.message || 'Failed to export proforma excel.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to export proforma excel.',
       });
     }
   };
@@ -545,11 +545,11 @@ export default function PendingSalaryTab({
         title: 'Directorate PDF Generated 📑',
         description: 'Official SGPC Directorate Statement (PDF) created.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: e.message || 'Failed to generate PDF.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to generate PDF.',
       });
     }
   };

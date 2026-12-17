@@ -116,8 +116,8 @@ export async function POST(request: NextRequest) {
       transaction.create(auditRef, { approvalId, sourceRecordId: salaryRef.id, sourceCollection: 'salaries', branchId, module: 'Salary', action: 'SUBMIT', actorUid: caller.uid, timestamp: now, amount });
     });
     return NextResponse.json({ success: true, approvalId });
-  } catch (error: any) {
-    const message = error instanceof Error ? error.message : 'Salary approval submission failed.';
+  } catch (error: unknown) {
+    const message = error instanceof Error ? (error instanceof Error ? error.message : String(error)) : 'Salary approval submission failed.';
     const forbidden = /different or unresolved institution/i.test(message);
     return NextResponse.json({ success: false, error: message }, { status: forbidden ? 403 : 400 });
   }

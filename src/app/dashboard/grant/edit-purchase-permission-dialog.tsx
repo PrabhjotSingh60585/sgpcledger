@@ -91,8 +91,8 @@ export function EditPurchasePermissionDialog({ permission }: { permission: Purch
       await updatePurchasePermission(permission.id, data);
       toast({ title: 'Success', description: 'Purchase permission updated.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

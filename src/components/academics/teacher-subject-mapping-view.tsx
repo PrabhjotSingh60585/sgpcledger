@@ -131,8 +131,8 @@ export function TeacherSubjectMappingView({
         title: 'Mapping Saved Successfully',
         description: `${teacherName} mapped to ${formPrimarySubjects.join(', ')}.`,
       });
-    } catch (err: any) {
-      toast({ title: 'Error Saving Mapping', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error Saving Mapping', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }

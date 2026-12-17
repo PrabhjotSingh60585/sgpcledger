@@ -153,10 +153,10 @@ export async function POST(request: Request) {
         branchId,
       },
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Dynamic UPI QR Generation Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to generate dynamic UPI QR code' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to generate dynamic UPI QR code' },
       { status: 500 }
     );
   }
@@ -235,10 +235,10 @@ export async function GET(request: Request) {
       payeeName: data.payeeName || '',
       vpa: data.vpa || '',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Dynamic UPI QR Status Query Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to query payment status' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to query payment status' },
       { status: 500 }
     );
   }

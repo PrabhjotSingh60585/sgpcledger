@@ -143,7 +143,7 @@ export async function POST(request: Request) {
       notifiedAccounts: targets.size,
       delivered,
     });
-  } catch (error: any) {
-    return err(error?.message || 'Could not send holiday notices.', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Could not send holiday notices.', 500);
   }
 }

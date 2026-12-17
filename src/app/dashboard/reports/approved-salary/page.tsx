@@ -258,8 +258,8 @@ function ApprovedSalaryReportContent() {
             } else {
                 throw new Error(res.error || 'Upload error');
             }
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Drive Save Failed', description: err.message });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Drive Save Failed', description: (err instanceof Error ? err.message : String(err)) });
         } finally {
             setIsSavingToDrive(false);
         }
@@ -303,8 +303,8 @@ function ApprovedSalaryReportContent() {
             } else {
                 throw new Error(res.error || 'Sheets export error');
             }
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Sheets Export Failed', description: err.message });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Sheets Export Failed', description: (err instanceof Error ? err.message : String(err)) });
         } finally {
             setIsExportingToSheets(false);
         }

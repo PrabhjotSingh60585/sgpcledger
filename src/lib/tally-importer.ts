@@ -510,13 +510,13 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
           extractedExcelData: rows,
         };
       }
-    } catch (zipErr: any) {
+    } catch (zipErr: unknown) {
       return {
         format: 'UNSUPPORTED_OR_CORRUPT',
         title: 'Corrupted or Unreadable Archive',
-        summary: `Could not parse ZIP file: ${zipErr.message}`,
+        summary: `Could not parse ZIP file: ${(zipErr instanceof Error ? zipErr.message : String(zipErr))}`,
         canDirectImport: false,
-        error: zipErr.message,
+        error: (zipErr instanceof Error ? zipErr.message : String(zipErr)),
       };
     }
   }
@@ -845,9 +845,9 @@ export function parseTallyXml(xmlContent: string): {
       });
     }
 
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('XML parsing error:', err);
-    throw new Error(err?.message || 'Could not parse this Tally XML file.');
+    throw new Error((err instanceof Error ? err.message : String(err)) || 'Could not parse this Tally XML file.');
   }
 
   // 2c. Fallback to Direct Regex Stream Parser if DOMParser extracted 0 records

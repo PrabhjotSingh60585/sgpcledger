@@ -131,8 +131,8 @@ export function EmailAttachmentDesk({ onComposeClick }: EmailAttachmentDeskProps
         if (data.message) setActiveMessage(data.message);
         if (data.bodyHtml) setActiveBodyHtml(data.bodyHtml);
       }
-    } catch (err: any) {
-      toast({ title: 'Detail load failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Detail load failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsDetailLoading(false);
     }
@@ -173,10 +173,10 @@ export function EmailAttachmentDesk({ onComposeClick }: EmailAttachmentDeskProps
       setSaveDriveModalOpen(false);
       setDriveNotes('');
       setDriveCustomCategory('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Save to Drive Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {

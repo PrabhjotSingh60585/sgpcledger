@@ -213,11 +213,11 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
           title: 'Spreadsheet Parsed',
           description: `Loaded ${rows.length} rows (${rows.filter((r) => r.isValid).length} valid).`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Parse Failed',
-          description: err.message || 'Could not parse Excel spreadsheet.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not parse Excel spreadsheet.',
         });
       }
     };

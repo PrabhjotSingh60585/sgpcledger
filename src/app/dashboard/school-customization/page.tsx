@@ -124,8 +124,8 @@ export default function SchoolCustomizationPage() {
         description: `Public directory listing and fee portal for "${directoryForm.name}" successfully updated.`,
       });
       setLinkedDirectorySchool(data.school || null);
-    } catch (err: any) {
-      toast({ title: 'Directory Update Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Directory Update Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setSavingDirectory(false);
     }
@@ -328,10 +328,10 @@ export default function SchoolCustomizationPage() {
         title: 'Branding Synced to All Reports 🟢',
         description: `Successfully applied school identity to ${updatedCount > 0 ? updatedCount : 'all standard'} report templates!`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Sync Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {

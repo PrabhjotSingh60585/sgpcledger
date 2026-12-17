@@ -521,10 +521,10 @@ export function DraftSalaryOverrideDialog({
 
       onSuccess?.();
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Save Failed',
-        description: err.message || 'Could not update draft salary record.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update draft salary record.',
         variant: 'destructive',
       });
     } finally {

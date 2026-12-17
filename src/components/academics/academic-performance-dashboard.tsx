@@ -24,7 +24,7 @@ export function AcademicPerformanceDashboard({ branchId }: { branchId: string })
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to load academic performance.');
       setReport(data as Report);
-    } catch (e: any) { setError(e?.message || 'Unable to load academic performance.'); }
+    } catch (e: unknown) { setError((e instanceof Error ? e.message : String(e)) || 'Unable to load academic performance.'); }
     finally { setLoading(false); }
   }, [currentUser, branchId]);
   React.useEffect(() => { void refresh(); }, [refresh]);

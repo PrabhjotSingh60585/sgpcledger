@@ -188,8 +188,8 @@ export function EditStudentDialog({ student }: { student: Student }) {
       });
       toast({ title: 'Record Updated', description: `Modified registry entry for ${data.name}.` });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Update Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Update Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

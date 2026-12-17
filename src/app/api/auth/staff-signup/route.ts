@@ -597,8 +597,8 @@ export async function POST(req: Request) {
           }
         }
       }
-    } catch (authErr: any) {
-      console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', authErr?.message);
+    } catch (authErr: unknown) {
+      console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', (authErr instanceof Error ? authErr.message : String(authErr)));
     }
 
     // REST API fallback
@@ -864,9 +864,9 @@ export async function POST(req: Request) {
         text: `Welcome to SGPC Ledger, ${cleanName}. Your staff account has been created successfully and linked to ${branchName}. Sign in using your registered email and the password you created. Two-factor verification is enabled. For assistance, contact ${branchName} Administration.`,
       });
       welcomeEmail = welcomeResult.isLiveEmailSent ? { sent: true } : { sent: false, error: welcomeResult.error || 'SMTP delivery was not confirmed.' };
-    } catch (mailError: any) {
+    } catch (mailError: unknown) {
       console.error('[Staff Signup Welcome Email Error]:', mailError);
-      welcomeEmail = { sent: false, error: mailError?.message || 'Welcome email could not be sent.' };
+      welcomeEmail = { sent: false, error: (mailError instanceof Error ? mailError.message : String(mailError)) || 'Welcome email could not be sent.' };
     }
 
     return NextResponse.json({
@@ -889,10 +889,10 @@ export async function POST(req: Request) {
         photoUrl: employeeData.photoUrl || '',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Signup Code API Error]:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'An error occurred during staff signup.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'An error occurred during staff signup.' },
       { status: 500 }
     );
   }

@@ -250,12 +250,12 @@ export default function JournalVouchersPage() {
         title: 'Voucher PDF Downloaded',
         description: `Official journal voucher ${voucherItem.voucherNumber} exported.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error generating JV PDF:', err);
       toast({
         variant: 'destructive',
         title: 'PDF Generation Failed',
-        description: err.message || 'Could not build voucher PDF.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not build voucher PDF.',
       });
     }
   };
@@ -738,8 +738,8 @@ export default function JournalVouchersPage() {
         title: `Voucher Status: ${targetStatus}`,
         description: `Voucher ${voucher.voucherNumber} transitioned to ${targetStatus}.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Transition Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Transition Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -804,8 +804,8 @@ export default function JournalVouchersPage() {
       setIsReversalOpen(false);
       setVoucherToReverse(null);
       setReversalReason('');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Reversal Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Reversal Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -886,8 +886,8 @@ export default function JournalVouchersPage() {
       setContraAmount('');
       setContraNarration('');
       setContraRef('');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Contra Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Contra Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

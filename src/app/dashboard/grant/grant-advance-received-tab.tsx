@@ -114,8 +114,8 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
         title: 'Receipt Bank-Verified 🟢',
         description: `${money.format(amt)} recognised into grant cash and accounting ledger.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: err.message || 'Could not verify receipt.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not verify receipt.' });
     } finally {
       setVerifyingId(null);
     }

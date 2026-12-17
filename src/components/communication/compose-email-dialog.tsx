@@ -358,10 +358,10 @@ export function ComposeEmailDialog({
       setAttachments([]);
       onOpenChange(false);
       onSent?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Email Delivery Failed',
-        description: err?.message || 'Could not send email. Please check your Gmail connection.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not send email. Please check your Gmail connection.',
         variant: 'destructive',
       });
     } finally {

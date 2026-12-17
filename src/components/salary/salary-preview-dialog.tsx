@@ -269,8 +269,8 @@ export function SalaryPreviewDialog({ salary, employee }: { salary: Salary; empl
             await updateDoc(doc(firestore, 'salaries', salary.id), updates);
             toast({ title: status === 'approved' ? "Authorized" : "Updated", description: "Audit recorded." });
             setOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: "Error", description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: "Error", description: (e instanceof Error ? e.message : String(e)) });
         } finally {
             setIsSaving(false);
         }

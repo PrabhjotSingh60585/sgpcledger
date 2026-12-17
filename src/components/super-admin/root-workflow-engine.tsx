@@ -169,11 +169,11 @@ export function RootWorkflowEngine() {
             title: 'Root Workflow Rules Enforced 🟢',
             description: 'All institutional branch operations will now immediately observe these root guidelines.',
           });
-        } catch (err: any) {
+        } catch (err: unknown) {
           toast({
             variant: 'destructive',
             title: 'Save Failed',
-            description: err?.message || 'Could not update root workflow engine.',
+            description: (err instanceof Error ? err.message : String(err)) || 'Could not update root workflow engine.',
           });
         } finally {
           setIsSaving(false);

@@ -53,8 +53,8 @@ export function LetterheadManager() {
       if (json.success && Array.isArray(json.templates)) {
         setTemplates(json.templates);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Fetch Error', description: e.message || 'Failed to fetch letterheads' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Fetch Error', description: (e instanceof Error ? e.message : String(e)) || 'Failed to fetch letterheads' });
     } finally {
       setIsLoading(false);
     }
@@ -120,8 +120,8 @@ export function LetterheadManager() {
       });
       setIsDialogOpen(false);
       fetchLetterheads(selectedBranchId);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSaving(false);
     }

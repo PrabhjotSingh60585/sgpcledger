@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
         'Access-Control-Allow-Origin': '*',
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Download failed' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'Download failed' }, { status: 500 });
   }
 }

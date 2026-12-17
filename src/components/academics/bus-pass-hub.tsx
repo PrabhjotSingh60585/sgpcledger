@@ -209,8 +209,8 @@ export function BusPassHub() {
       } else {
         toast({ variant: 'destructive', title: 'Save Failed', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Network Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -234,8 +234,8 @@ export function BusPassHub() {
         toast({ title: 'Pass Revoked', description: `Transit pass ${passNo} archived and deleted.` });
         loadPasses();
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Action Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

@@ -450,10 +450,10 @@ export function IncomeExpenditureStatement() {
         title: 'Excel Export Complete 🟢',
         description: 'Comprehensive Profit & Loss workbook with multi-sheet audit details downloaded.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Export Failed',
-        description: err.message || 'Could not export Excel file.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export Excel file.',
         variant: 'destructive',
       });
     }
@@ -517,10 +517,10 @@ export function IncomeExpenditureStatement() {
         title: 'PDF Export Complete 🟢',
         description: 'Official SGPC Profit & Loss statement saved with institutional headers and signatures.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Export Failed',
-        description: err.message || 'Could not export PDF statement.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export PDF statement.',
         variant: 'destructive',
       });
     }

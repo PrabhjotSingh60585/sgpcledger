@@ -250,8 +250,8 @@ export async function resolveOrRegisterDevice(
 
     await deviceRef.create(newDevice);
     return { device: newDevice, isAllowed: false, branchId: '' };
-  } catch (err: any) {
-    console.error('[ADMS Device Resolver Error]:', err?.message);
+  } catch (err: unknown) {
+    console.error('[ADMS Device Resolver Error]:', (err instanceof Error ? err.message : String(err)));
     throw new Error('Biometric device registry could not verify this terminal.');
   }
 }
@@ -311,8 +311,8 @@ export async function ingestAdmsPunches(
           employeeNameMap.set(e, name);
         }
       });
-    } catch (e: any) {
-      console.warn('[ADMS Punch Ingest] Employee mapping lookup notice:', e?.message);
+    } catch (e: unknown) {
+      console.warn('[ADMS Punch Ingest] Employee mapping lookup notice:', (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -335,8 +335,8 @@ export async function ingestAdmsPunches(
         if (validRefs.length > 0) {
           existingDocs = await db.getAll(...validRefs);
         }
-      } catch (err: any) {
-        console.warn('[ADMS Ingest] Existing check notice:', err?.message);
+      } catch (err: unknown) {
+        console.warn('[ADMS Ingest] Existing check notice:', (err instanceof Error ? err.message : String(err)));
       }
     }
 
@@ -500,8 +500,8 @@ export async function pollNextAdmsCommand(
 
     // Format wire command string: C:<ID>:<PAYLOAD>
     return `C:${doc.id}:${cmd.payload}\n`;
-  } catch (err: any) {
-    console.error('[ADMS Command Polling Error]:', err?.message);
+  } catch (err: unknown) {
+    console.error('[ADMS Command Polling Error]:', (err instanceof Error ? err.message : String(err)));
     throw new Error('Biometric command polling failed.');
   }
 }
@@ -554,8 +554,8 @@ export async function acknowledgeAdmsCommand(
           if (isSuccess) acknowledged++;
           else errors++;
         }
-      } catch (err: any) {
-        console.warn(`[ADMS Acknowledge Notice for ${id}]:`, err?.message);
+      } catch (err: unknown) {
+        console.warn(`[ADMS Acknowledge Notice for ${id}]:`, (err instanceof Error ? err.message : String(err)));
         errors++;
       }
     }
@@ -606,8 +606,8 @@ export async function queueAdmsCommand(params: {
     } catch (_) {}
 
     return { success: true, commandId: id };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 

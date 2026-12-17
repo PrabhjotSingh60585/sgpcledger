@@ -96,10 +96,10 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
           variant: 'destructive',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Network Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {

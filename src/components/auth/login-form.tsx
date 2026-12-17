@@ -328,11 +328,11 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           setIsSubmitting(false);
           return;
         }
-      } catch (offErr: any) {
+      } catch (offErr: unknown) {
         toast({
           variant: 'destructive',
           title: 'Offline Login Error',
-          description: offErr.message || 'Unable to verify offline credentials.',
+          description: (offErr instanceof Error ? offErr.message : String(offErr)) || 'Unable to verify offline credentials.',
         });
         setIsSubmitting(false);
         return;

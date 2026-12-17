@@ -120,8 +120,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, findingId });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Continuous Audit POST]', err);
-    return error(err?.message || 'Unable to update continuous audit finding.', 400);
+    return error((err instanceof Error ? err.message : String(err)) || 'Unable to update continuous audit finding.', 400);
   }
 }

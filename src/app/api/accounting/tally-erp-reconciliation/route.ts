@@ -100,8 +100,8 @@ export async function POST(request: Request) {
     branchId = safeId(body.branchId, 'Branch ID');
     tallyTransactionId = safeId(body.tallyTransactionId, 'Tally transaction ID');
     erpTransactionId = safeId(body.erpTransactionId, 'ERP transaction ID');
-  } catch (error: any) {
-    return errorResponse(error.message || 'Invalid reconciliation identifiers.', 400);
+  } catch (error: unknown) {
+    return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid reconciliation identifiers.', 400);
   }
   if (tallyTransactionId === erpTransactionId) {
     return errorResponse('A Tally row cannot be linked to itself.', 400);

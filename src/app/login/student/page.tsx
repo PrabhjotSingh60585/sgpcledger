@@ -88,8 +88,8 @@ export default function StudentLoginPage() {
       await signInWithCustomToken(auth, result.customToken);
       toast({ title: 'Welcome', description: 'Your Student / Parent Dashboard is ready.' });
       router.push('/dashboard/student');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: err.message || 'Check your details and try again.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (err instanceof Error ? err.message : String(err)) || 'Check your details and try again.' });
     } finally {
       setIsSubmitting(false);
     }

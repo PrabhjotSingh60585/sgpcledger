@@ -32,9 +32,9 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({ success: true, archives });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/archive GET] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 
@@ -92,9 +92,9 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, record });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/archive POST] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 
@@ -113,8 +113,8 @@ export async function DELETE(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, message: 'Archive record deleted.' });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/archive DELETE] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }

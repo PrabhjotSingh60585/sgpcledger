@@ -80,11 +80,11 @@ export default function AdvanceSalaryManagementTab() {
         title: 'Salary Advance Sanctioned',
         description: `Advance of ${currencyFormatter.format(advance.amount)} has been approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Approval Failed',
-        description: e.message || 'Could not approve advance.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not approve advance.',
       });
     }
   };

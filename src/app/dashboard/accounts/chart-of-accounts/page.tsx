@@ -197,11 +197,11 @@ export default function ChartOfAccountsPage() {
         title: 'Custom Unlock Key Created! 🔑',
         description: `Your custom unlock key has been set for ${activeBranchName}. It has been filled into the authorization box.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Could Not Save Key',
-        description: err.message || 'Error saving branch unlock key.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error saving branch unlock key.',
       });
     } finally {
       setIsSavingNewKey(false);

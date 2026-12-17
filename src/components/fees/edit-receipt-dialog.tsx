@@ -104,8 +104,8 @@ export function EditReceiptDialog({ receipt }: { receipt: StudentReceipt }) {
       await updateStudentReceipt(receipt.id, updates);
       toast({ title: 'Success', description: 'Receipt updated successfully.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

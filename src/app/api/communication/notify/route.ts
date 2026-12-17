@@ -94,8 +94,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: 'Notification queued via SMTP.' });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Communication API error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal server error.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal server error.' }, { status: 500 });
   }
 }

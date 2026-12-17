@@ -57,14 +57,14 @@ async function buildHealth(request: Request) {
   let config;
   try {
     config = await getCoupiCredentials();
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         status: 'degraded',
         ok: false,
         service: 'sgpc-coupi-gateway',
         checkedAt,
-        error: error?.message || 'Gateway configuration could not be read.',
+        error: (error instanceof Error ? error.message : String(error)) || 'Gateway configuration could not be read.',
       },
       { status: 503 }
     );
@@ -102,8 +102,8 @@ async function buildHealth(request: Request) {
       checks.verifiedAccounts = activeVerifiedAccounts > 0
         ? { ok: true, detail: `${activeVerifiedAccounts} active verified Management Account(s) available.` }
         : { ok: false, detail: 'No active verified Management Account. Fee collection is blocked until one is verified.' };
-    } catch (error: any) {
-      checks.database = { ok: false, detail: error?.message || 'Database probe failed.' };
+    } catch (error: unknown) {
+      checks.database = { ok: false, detail: (error instanceof Error ? error.message : String(error)) || 'Database probe failed.' };
     }
   }
 

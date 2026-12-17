@@ -226,8 +226,8 @@ export async function authenticatePosRequest(
           reason = 'ok';
         }
       }
-    } catch (e: any) {
-      console.warn('[POS Auth] Firestore device key lookup notice:', e?.message);
+    } catch (e: unknown) {
+      console.warn('[POS Auth] Firestore device key lookup notice:', (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -252,8 +252,8 @@ export async function authenticatePosRequest(
           keyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(() => {});
         }
       }
-    } catch (e: any) {
-      console.warn('[POS Auth] Firestore API key lookup notice:', e?.message);
+    } catch (e: unknown) {
+      console.warn('[POS Auth] Firestore API key lookup notice:', (e instanceof Error ? e.message : String(e)));
     }
   }
 

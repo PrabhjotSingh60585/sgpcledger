@@ -104,8 +104,8 @@ export default function ShiftsTab() {
       toast({ title: 'Success', description: `Shift "${newShiftName.trim()}" has been created.` });
       setNewShiftName('');
       setNewShiftTiming('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -123,8 +123,8 @@ export default function ShiftsTab() {
       setEditingShiftId(null);
       setEditingShiftName('');
       setEditingShiftTiming('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }

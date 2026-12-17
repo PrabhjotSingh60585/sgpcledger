@@ -82,8 +82,8 @@ export function TallyErpReconciliationBridge({ transactions }: { transactions: F
       window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
       setSelected(current => ({ ...current, [tally.id]: '' }));
       toast({ title: 'Reconciliation saved', description: 'This one-to-one link is now shared across authorized users.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not link transactions', description: error.message || 'Try again.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could not link transactions', description: (error instanceof Error ? error.message : String(error)) || 'Try again.' });
     }
   };
 
@@ -106,8 +106,8 @@ export function TallyErpReconciliationBridge({ transactions }: { transactions: F
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not remove reconciliation link.');
       window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
       toast({ title: 'Reconciliation removed', description: 'The transactions are no longer linked.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not unlink transactions', description: error.message || 'Try again.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could not unlink transactions', description: (error instanceof Error ? error.message : String(error)) || 'Try again.' });
     }
   };
 

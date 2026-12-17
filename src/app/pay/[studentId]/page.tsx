@@ -597,9 +597,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           },
         },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Razorpay Checkout failed:', err);
-      alert(err?.message || 'Could not launch Razorpay. Please try UPI scan instead.');
+      alert((err instanceof Error ? err.message : String(err)) || 'Could not launch Razorpay. Please try UPI scan instead.');
     } finally {
       setIsRazorpayProcessing(false);
     }
@@ -658,9 +658,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           alert(err?.message || 'Payment window was closed or encountered an error.');
         },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('COUPI Checkout error:', err);
-      alert(err?.message || 'Could not start COUPI payment session. Please try Razorpay or Direct UPI.');
+      alert((err instanceof Error ? err.message : String(err)) || 'Could not start COUPI payment session. Please try Razorpay or Direct UPI.');
       setIsCoupiProcessing(false);
     }
   };

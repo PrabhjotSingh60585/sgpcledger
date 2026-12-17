@@ -398,8 +398,8 @@ export async function GET(request: Request) {
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[GET /api/fees/reconciliation-reports]', err);
-    return jsonError(err?.message || 'Unable to generate reconciliation report.', 500);
+    return jsonError((err instanceof Error ? err.message : String(err)) || 'Unable to generate reconciliation report.', 500);
   }
 }

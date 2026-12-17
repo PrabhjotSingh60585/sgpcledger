@@ -389,10 +389,10 @@ export default function ReportsPage() {
         await exportPdf(payload);
         if (typeof window !== 'undefined') window.print();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Export Failed',
-        description: err?.message || 'Unable to export report directly.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to export report directly.',
         variant: 'destructive',
       });
     }

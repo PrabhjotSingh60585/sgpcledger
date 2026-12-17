@@ -103,8 +103,8 @@ export function AddClassDialog() {
       toast({ title: 'Success', description: `Class ${data.name}-${data.section} added to registry.` });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

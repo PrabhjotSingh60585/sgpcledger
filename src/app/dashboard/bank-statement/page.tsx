@@ -297,11 +297,11 @@ function BankStatementContent() {
           internalCalculatedBalance: json.internalCalc?.calculatedLedgerBalance,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Sync Error',
-        description: err.message || 'Remote bank verification failed.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Remote bank verification failed.',
       });
     } finally {
       setIsSyncing(false);

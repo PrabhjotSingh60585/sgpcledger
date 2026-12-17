@@ -196,10 +196,10 @@ export function DesktopOs5Hub() {
           fallbackReason: json.fallbackReason,
         },
       ]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCopilotHistory((prev) => [
         ...prev,
-        { role: 'assistant', text: err?.message || 'Copilot unreachable right now.' },
+        { role: 'assistant', text: (err instanceof Error ? err.message : String(err)) || 'Copilot unreachable right now.' },
       ]);
     } finally {
       setCopilotBusy(false);

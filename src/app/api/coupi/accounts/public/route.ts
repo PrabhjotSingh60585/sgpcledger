@@ -65,9 +65,9 @@ export async function GET(request: Request) {
         upiOwnershipStatus: data.upiOwnershipStatus || 'unverified',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to retrieve verified receiving account' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to retrieve verified receiving account' },
       { status: 500 }
     );
   }

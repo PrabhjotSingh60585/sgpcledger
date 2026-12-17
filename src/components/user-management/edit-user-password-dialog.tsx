@@ -100,11 +100,11 @@ export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) 
           duration: 7000,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Network / System Error',
-        description: err?.message || 'Failed to update password. Please check your connection and try again.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to update password. Please check your connection and try again.',
         duration: 7000,
       });
     } finally {

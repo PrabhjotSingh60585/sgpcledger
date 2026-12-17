@@ -125,8 +125,8 @@ export async function verifyOfflineCredentials(
       success: false,
       error: 'Invalid password for cached offline account.',
     };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Offline verification error' };
+  } catch (err: unknown) {
+    return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Offline verification error' };
   }
 }
 

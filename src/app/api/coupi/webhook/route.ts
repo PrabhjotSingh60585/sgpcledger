@@ -348,10 +348,10 @@ export async function POST(request: Request) {
       message: `COUPI webhook event ${normalizedEvent} processed successfully.`,
       paymentId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Coupi Webhook Handler Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Webhook processing failed' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Webhook processing failed' },
       { status: 500 }
     );
   }

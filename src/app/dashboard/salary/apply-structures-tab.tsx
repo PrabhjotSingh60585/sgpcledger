@@ -70,8 +70,8 @@ export default function ApplyStructuresTab() {
         description: `Successfully applied structure with effective date: ${effectiveDate}`,
       });
       setSelectedEmployeeIds([]);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

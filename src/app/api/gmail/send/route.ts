@@ -72,8 +72,8 @@ export async function POST(request: NextRequest) {
       try {
         const smtpResult = await sendViaSmtp();
         return NextResponse.json(smtpResult);
-      } catch (smtpErr: any) {
-        return NextResponse.json({ success: false, error: smtpErr.message || 'No active Gmail connection found and SMTP dispatch failed.' }, { status: 400 });
+      } catch (smtpErr: unknown) {
+        return NextResponse.json({ success: false, error: (smtpErr instanceof Error ? smtpErr.message : String(smtpErr)) || 'No active Gmail connection found and SMTP dispatch failed.' }, { status: 400 });
       }
     }
 
@@ -115,9 +115,9 @@ export async function POST(request: NextRequest) {
       const smtpResult = await sendViaSmtp();
       return NextResponse.json(smtpResult);
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/send POST] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 

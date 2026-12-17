@@ -227,8 +227,8 @@ export async function syncBranchBankEmails(
     const skippedTotal = skippedUnapprovedSender + skippedUnparsed + skippedOutOfDateRange + errorsCount;
     return { success: true, alertsFound, newAlertsCount, duplicateCount, errorsCount, alerts: imported, diagnostics,
       message: 'Scanned ' + alertsFound + ' bank emails for ' + startDate + ' to ' + endDate + '. Imported ' + newAlertsCount + ', duplicates ' + duplicateCount + ', skipped ' + skippedTotal + ' (unapproved sender ' + skippedUnapprovedSender + ', unreadable amount/type ' + skippedUnparsed + ', outside date range ' + skippedOutOfDateRange + ', errors ' + errorsCount + ').' };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Gmail Bank Sync] Scan error:', error);
-    return { success: false, alertsFound, newAlertsCount, duplicateCount, errorsCount: errorsCount + 1, alerts: imported, message: error.message || 'Failed to scan bank transaction emails.' };
+    return { success: false, alertsFound, newAlertsCount, duplicateCount, errorsCount: errorsCount + 1, alerts: imported, message: (error instanceof Error ? error.message : String(error)) || 'Failed to scan bank transaction emails.' };
   }
 }

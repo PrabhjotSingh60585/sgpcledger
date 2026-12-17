@@ -106,8 +106,8 @@ export function WebOnlineBiometricHub({
           setApiKey(genRes.key);
         }
       }
-    } catch (err: any) {
-      console.warn('Could not load biometric API key:', err.message);
+    } catch (err: unknown) {
+      console.warn('Could not load biometric API key:', (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsLoadingKey(false);
     }
@@ -123,8 +123,8 @@ export function WebOnlineBiometricHub({
       if (res.success && res.devices) {
         setDevices(res.devices);
       }
-    } catch (err: any) {
-      console.warn('Could not load devices:', err.message);
+    } catch (err: unknown) {
+      console.warn('Could not load devices:', (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsLoadingDevices(false);
     }
@@ -199,8 +199,8 @@ export function WebOnlineBiometricHub({
       } else {
         toast({ title: 'Registration failed', description: res.error, variant: 'destructive' });
       }
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSavingDevice(false);
     }
@@ -227,8 +227,8 @@ export function WebOnlineBiometricHub({
       }
       await loadRecentPunches();
       if (onPunchesPulled) onPunchesPulled();
-    } catch (err: any) {
-      setLastSyncResult(`Diagnostic test failed: ${err.message}`);
+    } catch (err: unknown) {
+      setLastSyncResult(`Diagnostic test failed: ${(err instanceof Error ? err.message : String(err))}`);
     } finally {
       setIsSyncing(false);
     }

@@ -35,8 +35,8 @@ export async function POST(req: Request) {
     let db: any = null;
     try {
       db = getAdminDb();
-    } catch (e: any) {
-      console.warn('[Biometric Sync] Firestore init notice:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Biometric Sync] Firestore init notice:', (e instanceof Error ? e.message : String(e)));
     }
 
     if (!db) {
@@ -119,10 +119,10 @@ export async function POST(req: Request) {
       affectedPeriods: result.affectedPeriods,
       authenticatedVia: auth.via,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Biometric Sync API Error]:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Internal Server Error' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal Server Error' },
       { status: 500 }
     );
   }
@@ -173,7 +173,7 @@ export async function GET(req: Request) {
       dataTable: records,
       count: records.length,
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, records: [], dataTable: [], error: error.message }, { status: 200 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, records: [], dataTable: [], error: (error instanceof Error ? error.message : String(error)) }, { status: 200 });
   }
 }

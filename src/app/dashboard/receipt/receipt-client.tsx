@@ -58,8 +58,8 @@ export function ReceiptClient() {
     try {
       await deleteReceiptLetter(id);
       toast({ title: 'Deleted', description: 'Receipt record removed from register.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -122,8 +122,8 @@ export function ReceiptClient() {
         } else {
             toast({ title: "No New Receipts", description: "No matching correspondence found in this range." });
         }
-    } catch (error: any) {
-        if (error.message && error.message.includes('GMAIL_TOKEN_EXPIRED')) {
+    } catch (error: unknown) {
+        if ((error instanceof Error ? error.message : String(error)) && (error instanceof Error ? error.message : String(error)).includes('GMAIL_TOKEN_EXPIRED')) {
             disconnectGmail();
             toast({
                 variant: 'destructive',
@@ -132,7 +132,7 @@ export function ReceiptClient() {
             });
             setAuthDialogOpen(true);
         } else {
-            toast({ variant: 'destructive', title: "Sync Error", description: error.message });
+            toast({ variant: 'destructive', title: "Sync Error", description: (error instanceof Error ? error.message : String(error)) });
         }
     } finally { setIsSyncing(false); }
   };

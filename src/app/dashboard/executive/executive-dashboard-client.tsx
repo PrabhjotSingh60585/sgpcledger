@@ -641,10 +641,10 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       setSelectedApprovalRequest(null);
       setActionType(null);
       setActionComment('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Action Failed',
-        description: err.message || 'Could not update approval request.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update approval request.',
         variant: 'destructive',
       });
     } finally {

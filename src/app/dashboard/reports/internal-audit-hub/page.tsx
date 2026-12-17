@@ -300,11 +300,11 @@ export default function InternalAuditMakerPage() {
           title: 'Internal Audit File Loaded',
           description: `Extracted ${parsed.fees?.length || 0} classes, ${parsed.advances?.length || 0} advance records, and statutory liabilities.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Upload Error',
-          description: err.message || 'Could not parse internal audit spreadsheet.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not parse internal audit spreadsheet.',
         });
       }
     };
@@ -337,11 +337,11 @@ export default function InternalAuditMakerPage() {
           title: 'Pending Salary File Loaded',
           description: `Extracted pending salary schedule and bank proforma records.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Upload Error',
-          description: err.message || 'Could not parse pending salary spreadsheet.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not parse pending salary spreadsheet.',
         });
       }
     };

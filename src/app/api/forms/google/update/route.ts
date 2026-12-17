@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     };
     const result = await updateGoogleFormForSurvey(safeSurvey, branchId);
     return NextResponse.json({ success: true, ...result });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Google Form update failed.' }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Google Form update failed.' }, { status: 400 });
   }
 }

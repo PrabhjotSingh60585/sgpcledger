@@ -199,12 +199,12 @@ export function ImportEmployeesDialog() {
                 description: 'No valid records found. Ensure "Identity Name", "Designation", and "Amount" are filled.',
             });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Import error:", error);
         toast({
           variant: 'destructive',
           title: 'Import Failed',
-          description: error.message || 'An error occurred while parsing the file.',
+          description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while parsing the file.',
         });
       } finally {
         setIsImporting(false);

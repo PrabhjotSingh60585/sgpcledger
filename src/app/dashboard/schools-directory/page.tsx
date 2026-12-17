@@ -219,11 +219,11 @@ export default function SchoolsDirectoryManagementPage() {
 
       setIsEditDialogOpen(false);
       loadDirectory();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Save error:', err);
       toast({
         title: 'Update Failed',
-        description: err.message || 'Unable to save school updates.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to save school updates.',
         variant: 'destructive',
       });
     } finally {
@@ -268,11 +268,11 @@ export default function SchoolsDirectoryManagementPage() {
 
       setIsAddDialogOpen(false);
       loadDirectory();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Add error:', err);
       toast({
         title: 'Registration Failed',
-        description: err.message || 'Unable to register school.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to register school.',
         variant: 'destructive',
       });
     } finally {
@@ -306,11 +306,11 @@ export default function SchoolsDirectoryManagementPage() {
 
       setIsResetDialogOpen(false);
       loadDirectory();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Reset error:', err);
       toast({
         title: 'Reset Failed',
-        description: err.message || 'Unable to reset directory.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to reset directory.',
         variant: 'destructive',
       });
     } finally {

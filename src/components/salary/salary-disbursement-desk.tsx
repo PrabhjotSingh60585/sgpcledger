@@ -248,11 +248,11 @@ export function SalaryDisbursementDesk() {
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Settlement Error',
-        description: err.message || 'Failed to post verified settlement.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to post verified settlement.',
       });
     } finally {
       setIsPostingSettlement(false);

@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     if (!elevated && survey.ownerBranchId !== principal.branchId) return NextResponse.json({ success: false, error: 'Branch users can only manage their own staff forms.' }, { status: 403 });
     await setGoogleFormResponseState(surveyId, accepting);
     return NextResponse.json({ success: true, status: accepting ? 'published' : 'closed', accepting });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Could not update Google Form response settings.' }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not update Google Form response settings.' }, { status: 400 });
   }
 }

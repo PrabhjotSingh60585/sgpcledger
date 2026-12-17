@@ -46,8 +46,8 @@ export async function fetchServerChartAccounts(params: {
       return { ok: false, status: res.status, error: data?.error || 'Could not load the server chart of accounts.' };
     }
     return { ok: true, data: Array.isArray(data.accounts) ? (data.accounts as AccountHead[]) : [] };
-  } catch (error: any) {
-    return { ok: false, error: error?.message || 'Network error while loading the chart of accounts.' };
+  } catch (error: unknown) {
+    return { ok: false, error: (error instanceof Error ? error.message : String(error)) || 'Network error while loading the chart of accounts.' };
   }
 }
 
@@ -83,8 +83,8 @@ export async function saveServerChartAccounts(
       if (Array.isArray(data.created)) created.push(...data.created);
       if (Array.isArray(data.updated)) updated.push(...data.updated);
       if (Array.isArray(data.skipped)) skipped.push(...data.skipped);
-    } catch (error: any) {
-      return { ok: false, error: error?.message || 'Network error while saving chart heads.' };
+    } catch (error: unknown) {
+      return { ok: false, error: (error instanceof Error ? error.message : String(error)) || 'Network error while saving chart heads.' };
     }
   }
 

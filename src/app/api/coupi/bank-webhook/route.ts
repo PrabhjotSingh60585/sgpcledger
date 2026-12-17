@@ -505,10 +505,10 @@ export async function POST(request: Request) {
       utr: extractedUtr,
       message: `Bank credit of ₹${extractedAmount.amountStr} logged. No active pending student payment matched this exact amount/UTR.`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[COUPI Bank Webhook Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Bank email parsing failed.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Bank email parsing failed.' },
       { status: 500 }
     );
   }

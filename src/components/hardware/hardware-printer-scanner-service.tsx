@@ -158,10 +158,10 @@ export function HardwarePrinterScannerService({
           description: 'Physical scanner bridge is fully active in the SGPC Desktop App.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Scanner Error ⚠️',
-        description: err?.message || 'Error communicating with physical scanner.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error communicating with physical scanner.',
         variant: 'destructive',
       });
     } finally {
@@ -191,10 +191,10 @@ export function HardwarePrinterScannerService({
           description: 'ESC/POS RJ11 pulse is supported in the SGPC Desktop App.',
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         title: 'Cash Drawer Notice',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     } finally {
       setIsKickingDrawer(false);
@@ -271,9 +271,9 @@ export function HardwarePrinterScannerService({
         videoRef.current.play();
         setIsCameraActive(true);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Camera access notice:', err);
-      setCameraError(err.message || 'Unable to access camera or document scanner.');
+      setCameraError((err instanceof Error ? err.message : String(err)) || 'Unable to access camera or document scanner.');
       setIsCameraActive(false);
     }
   };

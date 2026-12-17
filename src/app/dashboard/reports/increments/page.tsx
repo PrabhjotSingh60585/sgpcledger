@@ -107,11 +107,11 @@ function IncrementReportContent() {
         title: 'Increment Rolled Back & Reverted',
         description: `Successfully deleted increment entry for ${employeeName}. Base pay and allowances realigned.`
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error Deleting Increment',
-        description: err.message || 'Failed to remove increment.'
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to remove increment.'
       });
     }
   };
@@ -123,11 +123,11 @@ function IncrementReportContent() {
         title: 'Increment Sanction Approved',
         description: `Marked increment approved in official registry for ${employeeName}.`
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Approval Error',
-        description: err.message || 'Failed to approve increment.'
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to approve increment.'
       });
     }
   };

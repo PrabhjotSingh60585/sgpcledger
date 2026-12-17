@@ -228,11 +228,11 @@ export function BulkUpdateStaffDossierDialog({ trigger }: { trigger?: React.Reac
           title: 'Spreadsheet Loaded',
           description: `Identified ${updates.filter((u) => u.isMatched).length} matching personnel out of ${updates.length} rows.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Error Parsing File',
-          description: err.message || 'Unable to parse Excel document.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Unable to parse Excel document.',
         });
       }
     };

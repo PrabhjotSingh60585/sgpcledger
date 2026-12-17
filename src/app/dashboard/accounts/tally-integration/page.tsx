@@ -445,11 +445,11 @@ function LegacyTallyIntegrationPage() {
         }
       }
       setAnalysisResult(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'File Analysis Failed',
-        description: err.message || 'Could not analyze file structure.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not analyze file structure.',
       });
     } finally {
       processingFile.current = false;
@@ -637,11 +637,11 @@ function LegacyTallyIntegrationPage() {
         title: 'Chart of Accounts Reset 🟢',
         description: 'Default template accounts cleared. A safe backup was saved to storage. You can now import your fresh Tally Chart of Accounts.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Reset Failed',
-        description: e.message || 'Could not reset accounts in storage.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not reset accounts in storage.',
       });
     }
   };
@@ -893,11 +893,11 @@ function LegacyTallyIntegrationPage() {
             note: adoption.note || 'This record type cannot be re-dated automatically. Update the source document date manually; the ledger was not posted twice.',
           });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         resolved.push({
           ...adoption,
           applied: false,
-          note: error?.message || 'The linked record could not be re-dated. The ledger was not posted twice; retry from the reconciliation report.',
+          note: (error instanceof Error ? error.message : String(error)) || 'The linked record could not be re-dated. The ledger was not posted twice; retry from the reconciliation report.',
         });
       }
     }
@@ -967,11 +967,11 @@ function LegacyTallyIntegrationPage() {
           description: res.message,
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Commit Error',
-        description: e.message || 'Unexpected failure posting batch to accounting ledger.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Unexpected failure posting batch to accounting ledger.',
       });
     } finally {
       setIsPostingBatch(false);
@@ -1059,8 +1059,8 @@ function LegacyTallyIntegrationPage() {
         title: 'Tally import staged for review',
         description: `${chunks.length} batch(es): ${accepted} accepted, ${duplicates} duplicates. No journals were posted.`,
       });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Staging failed', description: error.message || 'Could not stage Tally vouchers.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Staging failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not stage Tally vouchers.' });
     } finally {
       setIsStagingBatch(false);
     }
@@ -1086,11 +1086,11 @@ function LegacyTallyIntegrationPage() {
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Rollback Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsRollingBack(false);
@@ -1172,11 +1172,11 @@ function LegacyTallyIntegrationPage() {
           aliases: Array.isArray(result.aliases) ? result.aliases : [],
         });
         setExportMappingStatus('ready');
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (cancelled) return;
         setExportServerProjection({ approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [] });
         setExportMappingStatus('error');
-        setExportMappingError(error?.message || 'Cannot verify approved mappings.');
+        setExportMappingError((error instanceof Error ? error.message : String(error)) || 'Cannot verify approved mappings.');
       }
     };
     void load();

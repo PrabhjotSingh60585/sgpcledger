@@ -119,8 +119,8 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Submission failed.');
       setDone(result.inquiryNo || 'Submitted');
-    } catch (e: any) {
-      setError(e.message || 'Please try again.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Please try again.');
     } finally {
       setBusy(false);
     }

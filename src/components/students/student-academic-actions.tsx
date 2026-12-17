@@ -77,7 +77,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         promotionPreviousAcademicYear: student.academicYear || '', promotionDate: new Date().toISOString(),
       } as Partial<Student>);
       toast({ title: 'Student promoted', description: `${student.name} updated to ${next.name} · ${targetSection || 'A'} · ${academicYear}.` });
-    } catch (error: any) { toast({ variant: 'destructive', title: 'Promotion failed', description: error?.message || 'Could not update student.' }); }
+    } catch (error: unknown) { toast({ variant: 'destructive', title: 'Promotion failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not update student.' }); }
     finally { setBusy(false); }
   };
 

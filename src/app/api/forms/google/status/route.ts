@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
       scopes: connection?.scopes || [],
       branchId: connection?.branchId || null,
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Could not check Google Forms connection.' }, { status: 401 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not check Google Forms connection.' }, { status: 401 });
   }
 }

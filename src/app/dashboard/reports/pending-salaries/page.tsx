@@ -233,11 +233,11 @@ export default function PendingSalariesPage() {
         title: 'Excel Exported',
         description: `Exported ${computedEntries.length} pending salary records in official SGPC Proforma format.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: e.message || 'Failed to export excel.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to export excel.',
       });
     }
   };
@@ -262,11 +262,11 @@ export default function PendingSalariesPage() {
         title: 'PDF Exported',
         description: 'Official SGPC Pending Salary Proforma downloaded successfully.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: e.message || 'Failed to generate PDF.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to generate PDF.',
       });
     }
   };

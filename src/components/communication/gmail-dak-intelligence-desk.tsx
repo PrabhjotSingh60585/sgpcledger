@@ -72,8 +72,8 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to load Dak records.');
       setRecords(json.records || []);
       setSenderConfigs(json.senderConfigs || []);
-    } catch (error: any) {
-      toast({ title: 'Dak records unavailable', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Dak records unavailable', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally { setLoading(false); }
   }, [branchId, startDate, endDate, direction, headers, toast]);
 
@@ -89,7 +89,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       setSenderValue(''); setSenderLabel('');
       await load();
       toast({ title: 'Approved Dak sender added', description: 'Only mail from configured senders will be imported into Inward Dak.' });
-    } catch (error: any) { toast({ title: 'Sender not saved', description: error.message, variant: 'destructive' }); }
+    } catch (error: unknown) { toast({ title: 'Sender not saved', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' }); }
   };
 
   const removeSender = async (senderId: string) => {
@@ -99,7 +99,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to remove sender.');
       await load();
-    } catch (error: any) { toast({ title: 'Sender not removed', description: error.message, variant: 'destructive' }); }
+    } catch (error: unknown) { toast({ title: 'Sender not removed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' }); }
   };
 
   const sync = async () => {
@@ -126,8 +126,8 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
         toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
       }
       await load();
-    } catch (error: any) {
-      toast({ title: 'Gmail Dak sync failed', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Gmail Dak sync failed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally { setSyncing(false); }
   };
 
@@ -143,8 +143,8 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to preview this attachment.');
       setPreviewUrl(json.dataUrl);
       setPreviewAttachmentId(json.attachmentId || attachment.attachmentId || '');
-    } catch (error: any) {
-      toast({ title: 'Attachment unavailable', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Attachment unavailable', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally { setPreviewLoading(false); }
   };
 
@@ -170,7 +170,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to save this letter to Drive.');
       toast({ title: 'Saved to Google Drive', description: preview.attachment.filename });
-    } catch (error: any) { toast({ title: 'Save to Drive failed', description: error.message, variant: 'destructive' }); }
+    } catch (error: unknown) { toast({ title: 'Save to Drive failed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' }); }
     finally { setSavingPreviewToDrive(false); }
   };
 
@@ -232,7 +232,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       await load();
       setSelectedMailIds(current => current.filter(id => id !== record.id));
       return true;
-    } catch (error: any) { toast({ title: 'Registration failed', description: error.message, variant: 'destructive' }); }
+    } catch (error: unknown) { toast({ title: 'Registration failed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' }); }
     finally { setRegistering(null); }
     return false;
   };

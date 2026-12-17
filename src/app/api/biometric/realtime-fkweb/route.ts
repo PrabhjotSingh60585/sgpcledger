@@ -144,8 +144,8 @@ export async function POST(req: Request) {
           });
         }
       }
-    } catch (cmdErr: any) {
-      console.warn('[Realtime FK Server] Pending command lookup notice:', cmdErr?.message);
+    } catch (cmdErr: unknown) {
+      console.warn('[Realtime FK Server] Pending command lookup notice:', (cmdErr instanceof Error ? cmdErr.message : String(cmdErr)));
     }
 
     return buildFkResponse({
@@ -266,8 +266,8 @@ export async function POST(req: Request) {
           });
         }
       }
-    } catch (resErr: any) {
-      console.warn('[Realtime FK Server] send_cmd_result handling notice:', resErr?.message);
+    } catch (resErr: unknown) {
+      console.warn('[Realtime FK Server] send_cmd_result handling notice:', (resErr instanceof Error ? resErr.message : String(resErr)));
     }
 
     await touchDeviceHeartbeat(deviceDocId, clientIp, savedLogsCount);
@@ -293,8 +293,8 @@ export async function POST(req: Request) {
   try {
     const arrayBuffer = await req.arrayBuffer();
     rawBuffer = Buffer.from(arrayBuffer);
-  } catch (err: any) {
-    console.warn('[Realtime FK Server] Body read notice:', err.message);
+  } catch (err: unknown) {
+    console.warn('[Realtime FK Server] Body read notice:', (err instanceof Error ? err.message : String(err)));
   }
 
   let parsedData: any = null;
@@ -381,8 +381,8 @@ export async function POST(req: Request) {
         });
         if (!result.success || result.invalid || result.saved + result.duplicates !== 1) return fail(503, 'not_persisted');
         await touchDeviceHeartbeat(deviceDocId, clientIp, result.saved);
-      } catch (err: any) {
-        console.warn('[Realtime FK Server] Direct ingestion notice:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Realtime FK Server] Direct ingestion notice:', (err instanceof Error ? err.message : String(err)));
         return fail(503, 'not_persisted');
       }
 

@@ -333,11 +333,11 @@ export function RecordGrantAdvanceDialog({
       setBankEvidenceRef('');
       setVerifyBankImmediately(false);
       onAdvanceRecorded?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'System Error',
-        description: err.message || 'Could not record grant advance.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not record grant advance.',
       });
     } finally {
       setIsSubmitting(false);

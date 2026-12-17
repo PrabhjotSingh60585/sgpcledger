@@ -92,8 +92,8 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
         setReceiptEvidenceRef('');
         setAuditChecks({ vendorIdentityMatched: false, invoiceNumberMatched: false, invoiceAmountMatched: false, poItemsMatched: false, originalPagesComplete: false, originalPaperCompared: false, goodsOrServiceReceiptConfirmed: false, supplierConfirmationReceived: false });
       }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not save verification', description: error?.message || 'Please try again.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could not save verification', description: (error instanceof Error ? error.message : String(error)) || 'Please try again.' });
     } finally {
       setSaving(false);
     }

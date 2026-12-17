@@ -23,8 +23,8 @@ export default function StoreItemsTab() {
     try {
       await deleteStoreItem(itemId);
       toast({ title: 'Success', description: 'Store item deleted.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -42,8 +42,8 @@ export default function StoreItemsTab() {
           ? `"${item.name}" approved by admin. Branch modifications and deletions are now locked.` 
           : `"${item.name}" unlocked. Branch users can now edit or delete this item.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

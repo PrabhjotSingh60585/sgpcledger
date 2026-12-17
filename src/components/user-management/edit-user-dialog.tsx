@@ -139,11 +139,11 @@ export function EditUserDialog({ member }: EditUserDialogProps) {
         description: `Profile & security settings for "${data.name}" successfully updated.`,
       });
       setOpen(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Error',
-        description: error?.message || 'Could not update user. Please try again.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not update user. Please try again.',
       });
     } finally {
       setIsSubmitting(false);

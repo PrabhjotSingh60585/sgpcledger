@@ -371,8 +371,8 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
       if (status === 'locked') {
         onOpenChange(false);
       }
-    } catch (err: any) {
-      toast({ title: 'Failed to Save Closing', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Failed to Save Closing', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -412,8 +412,8 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
       toast({ title: 'Day Reopened', description: `Closing for ${closingDate} is now editable for corrections.` });
       setShowReopenDialog(false);
       setStep(1);
-    } catch (err: any) {
-      toast({ title: 'Reopen Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Reopen Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }

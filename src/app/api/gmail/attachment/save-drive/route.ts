@@ -94,10 +94,10 @@ export async function POST(request: NextRequest) {
       file: driveFile,
       message: `Attachment "${filename}" successfully saved to Google Drive.`,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/attachment/save-drive POST] Error:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to save attachment to Google Drive.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to save attachment to Google Drive.' },
       { status: 500 }
     );
   }

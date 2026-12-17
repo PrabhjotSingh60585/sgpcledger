@@ -596,8 +596,8 @@ export async function GET(request: Request) {
     }
 
     return err(`Invalid module name: ${moduleName}`);
-  } catch (error: any) {
-    return err(error?.message || 'Unexpected error', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Unexpected error', 500);
   }
 }
 
@@ -1363,8 +1363,8 @@ export async function POST(request: Request) {
     }
 
     return err(`Invalid module name: ${moduleName}`);
-  } catch (error: any) {
-    return err(error?.message || 'Unexpected error', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Unexpected error', 500);
   }
 }
 

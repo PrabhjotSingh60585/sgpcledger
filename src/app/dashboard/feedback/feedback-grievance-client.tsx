@@ -269,8 +269,8 @@ export function FeedbackGrievanceClient() {
 
       // Reload
       loadTickets();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Dispatch Failed', description: err?.message || 'Could not record ticket.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Dispatch Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not record ticket.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -325,8 +325,8 @@ export function FeedbackGrievanceClient() {
       setReplyEvidence([]);
       setSelectedTicket(null);
       await loadTickets();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Reply Failed', description: err?.message || 'Could not save reply or evidence. Check Storage permissions and retry.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Reply Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not save reply or evidence. Check Storage permissions and retry.' });
     } finally {
       setIsUpdatingStatus(false);
     }

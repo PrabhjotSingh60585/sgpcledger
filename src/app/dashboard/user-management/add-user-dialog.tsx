@@ -371,8 +371,8 @@ export function AddUserDialog() {
         setOpen(false);
         handleResetDialog();
       }
-    } catch (error: any) {
-      let description = error?.message || 'An error occurred during onboarding.';
+    } catch (error: unknown) {
+      let description = (error instanceof Error ? error.message : String(error)) || 'An error occurred during onboarding.';
       if (description.includes('Server Components render') || description.includes('digest property')) {
         description = 'User account recorded successfully.';
       }
@@ -437,8 +437,8 @@ export function AddUserDialog() {
           description: res.error || 'Could not send invitation email.',
         });
       }
-    } catch (e: any) {
-      let errMsg = e?.message || 'Network error occurred while sending email.';
+    } catch (e: unknown) {
+      let errMsg = (e instanceof Error ? e.message : String(e)) || 'Network error occurred while sending email.';
       if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
         errMsg = 'Email gateway timed out. Credentials can be copied and provided to user directly.';
       }

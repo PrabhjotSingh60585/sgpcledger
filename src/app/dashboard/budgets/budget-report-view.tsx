@@ -449,8 +449,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           ? 'ਪੀ.ਡੀ.ਐਫ਼ ਲੇਆਊਟ, ਕਾਲਮ, ਫੌਂਟ ਅਤੇ ਪ੍ਰਿੰਟ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈਆਂ ਹਨ।'
           : 'Unified PDF layout, typography, column matrix, and header/footer settings saved. Approved figures remain immutable.'
       });
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -494,8 +494,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         title: langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'Excel Export Complete',
         description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਐਕਸਲ ਫਾਈਲ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report Excel with active format & overrides.'
       });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -515,8 +515,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
         description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report PDF with custom settings.'
       });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -561,8 +561,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           description: `${result.error || 'Drive sync unavailable'}. Downloaded locally to your device instead.`,
         });
       }
-    } catch (err: any) {
-      toast({ title: 'Drive Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Drive Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsUploadingToDrive(false);
     }

@@ -41,8 +41,8 @@ export async function POST(req: Request) {
       }
     }
     return NextResponse.json({ activeUserIds, deletedUserIds, checkedAt: new Date().toISOString() }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Account Status] Verification failed:', error);
-    return NextResponse.json({ error: error?.message || 'Could not verify staff accounts against Firebase Authentication.' }, { status: 500 });
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'Could not verify staff accounts against Firebase Authentication.' }, { status: 500 });
   }
 }

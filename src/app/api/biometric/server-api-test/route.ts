@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 function safeAdminDb() {
   try {
     return getAdminDb();
-  } catch (err: any) {
-    console.warn('[Server API Test] Admin DB init notice:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[Server API Test] Admin DB init notice:', (err instanceof Error ? err.message : String(err)));
     return null;
   }
 }
@@ -39,8 +39,8 @@ async function resolveBranchApiKey(branchId: string): Promise<string> {
       if (settingsDoc.exists && settingsDoc.data()?.apiKey) {
         return String(settingsDoc.data()!.apiKey);
       }
-    } catch (err: any) {
-      console.warn('[Server API Test] Key lookup notice:', err?.message);
+    } catch (err: unknown) {
+      console.warn('[Server API Test] Key lookup notice:', (err instanceof Error ? err.message : String(err)));
     }
   }
   return String(process.env.BIOMETRIC_API_KEY || '');
@@ -132,8 +132,8 @@ export async function POST(req: Request) {
       authenticatedVia: result.authenticatedVia || '',
       note: 'The in-app test calls the server API directly, so the optional IP allowlist is not evaluated for this request.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Server API Test] Failed:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Could not send the test punch.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not send the test punch.' }, { status: 500 });
   }
 }

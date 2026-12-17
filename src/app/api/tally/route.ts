@@ -225,10 +225,10 @@ export async function POST(req: NextRequest) {
           rawResponse: result.text.substring(0, 500),
           message: `Connected to TallyPrime XML Server via ${result.hostUsed}:${parsedPort}`,
         }, { headers: { 'Cache-Control': 'no-store' } });
-      } catch (connErr: any) {
+      } catch (connErr: unknown) {
         return NextResponse.json({
           connected: false,
-          error: connErr.message || 'Cannot reach Tally on specified host/port',
+          error: (connErr instanceof Error ? connErr.message : String(connErr)) || 'Cannot reach Tally on specified host/port',
           hint: `Ensure TallyPrime is open with "Client/Server configuration" enabled on Port ${parsedPort}`,
         }, { status: 200 });
       }
@@ -250,16 +250,16 @@ export async function POST(req: NextRequest) {
           const mResult = await executeWithFallback(cleanHost, parsedPort, mastersPayload, 25000);
           mastersText = mResult.text || '';
           hostUsed = mResult.hostUsed;
-        } catch (mErr: any) {
-          console.warn('[Tally Proxy] Masters fetch notice:', mErr?.message);
+        } catch (mErr: unknown) {
+          console.warn('[Tally Proxy] Masters fetch notice:', (mErr instanceof Error ? mErr.message : String(mErr)));
         }
 
         try {
           const vResult = await executeWithFallback(cleanHost, parsedPort, dayBookPayload, 30000);
           dayBookText = vResult.text || '';
           hostUsed = vResult.hostUsed || hostUsed;
-        } catch (vErr: any) {
-          console.warn('[Tally Proxy] Vouchers fetch notice:', vErr?.message);
+        } catch (vErr: unknown) {
+          console.warn('[Tally Proxy] Vouchers fetch notice:', (vErr instanceof Error ? vErr.message : String(vErr)));
         }
 
         if (!mastersText && !dayBookText) {
@@ -288,10 +288,10 @@ export async function POST(req: NextRequest) {
           hasMasters: Boolean(mastersText),
           hasVouchers: Boolean(dayBookText),
         }, { headers: { 'Cache-Control': 'no-store' } });
-      } catch (fetchErr: any) {
+      } catch (fetchErr: unknown) {
         return NextResponse.json({
           success: false,
-          error: fetchErr.message || 'Error fetching data from TallyPrime',
+          error: (fetchErr instanceof Error ? fetchErr.message : String(fetchErr)) || 'Error fetching data from TallyPrime',
         }, { status: 200 });
       }
     }
@@ -311,10 +311,10 @@ export async function POST(req: NextRequest) {
           xml: fetchResult.text,
           length: fetchResult.text.length,
         }, { headers: { 'Cache-Control': 'no-store' } });
-      } catch (fetchErr: any) {
+      } catch (fetchErr: unknown) {
         return NextResponse.json({
           success: false,
-          error: fetchErr.message || `Error fetching ${reportName} from TallyPrime`,
+          error: (fetchErr instanceof Error ? fetchErr.message : String(fetchErr)) || `Error fetching ${reportName} from TallyPrime`,
         }, { status: 200 });
       }
     }
@@ -338,16 +338,16 @@ export async function POST(req: NextRequest) {
         hostUsed: pushResult.hostUsed,
         rawResponse: responseText,
       }, { headers: { 'Cache-Control': 'no-store' } });
-    } catch (pushErr: any) {
+    } catch (pushErr: unknown) {
       return NextResponse.json({
         success: false,
-        error: pushErr.message || 'Error transmitting payload to TallyPrime',
+        error: (pushErr instanceof Error ? pushErr.message : String(pushErr)) || 'Error transmitting payload to TallyPrime',
       }, { status: 200 });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json({
       success: false,
-      error: error.message || 'Internal proxy error communicating with TallyPrime',
+      error: (error instanceof Error ? error.message : String(error)) || 'Internal proxy error communicating with TallyPrime',
     }, { status: 500 });
   }
 }

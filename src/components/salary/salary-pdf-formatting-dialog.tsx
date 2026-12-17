@@ -124,11 +124,11 @@ export function SalaryPdfFormattingDialog({
         title: 'PDF Formatting & Geometry Saved',
         description: 'Applied page geometry, typography scaling, and box metrics across Drafts, Review, and Salary Register.',
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Could Not Save Preferences',
-        description: error?.message || 'Failed to update preferences.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Failed to update preferences.',
       });
     }
   };

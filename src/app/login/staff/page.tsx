@@ -328,10 +328,10 @@ export default function StaffLoginPage() {
           : `Verification failed (HTTP ${res.status}). Please try again.`)
       );
       return;
-    } catch (err: any) {
+    } catch (err: unknown) {
       setVerifiedStaffInfo(null);
       setIsCodeVerified(false);
-      setCodeLookupError(err?.message || 'Error validating signup code.');
+      setCodeLookupError((err instanceof Error ? err.message : String(err)) || 'Error validating signup code.');
     } finally {
       setIsValidatingCode(false);
     }

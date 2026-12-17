@@ -146,8 +146,8 @@ export function RecurringObligationsTab() {
         title: 'Draft Bills Generated! ⚡',
         description: `Successfully generated ${result.processedCount} draft bill(s) in the bill review queue.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Generation Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Generation Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

@@ -1289,11 +1289,11 @@ export function AttendanceSpreadsheetDialog({
         description: `Refreshed punches for ${matchedCount} staff members from biometric machine. Scroll through the spreadsheet below.`,
       });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Biometric Sync Failed',
-        description: err.message || 'Could not fetch biometric logs.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not fetch biometric logs.',
       });
       return false;
     } finally {
@@ -1468,11 +1468,11 @@ export function AttendanceSpreadsheetDialog({
         title: 'Excel Imported to Spreadsheet 🟢',
         description: `Successfully loaded attendance data for ${updatedCount} staff members from ${file.name}. Review and scroll through all staff below.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Import Failed',
-        description: err.message || 'Failed to read uploaded Excel file.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to read uploaded Excel file.',
       });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1926,11 +1926,11 @@ export function AttendanceSpreadsheetDialog({
         description: `Updated & locked attendance record and draft salary for ${targetRow.name} (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay).`,
       });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: err.message || 'Could not update individual attendance record.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update individual attendance record.',
       });
       return false;
     } finally {
@@ -2099,11 +2099,11 @@ export function AttendanceSpreadsheetDialog({
       });
 
       if (onSyncComplete) onSyncComplete();
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Sync Failed',
-        description: e.message || 'Failed to update app database from spreadsheet.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to update app database from spreadsheet.',
       });
     } finally {
       setIsSyncingToApp(false);
@@ -2152,11 +2152,11 @@ export function AttendanceSpreadsheetDialog({
           ? 'Employee attendance record unlocked for editing.'
           : 'Attendance matrix unlocked for editing.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Unlock Failed',
-        description: err?.message || 'Could not unlock attendance records.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not unlock attendance records.',
       });
     }
   };

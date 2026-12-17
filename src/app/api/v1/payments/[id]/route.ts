@@ -79,10 +79,10 @@ export async function GET(
         period: data.period || '',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[/api/v1/payments/:id Error]:', error);
     return NextResponse.json(
-      { error: error?.message || 'Internal Server Error' },
+      { error: (error instanceof Error ? error.message : String(error)) || 'Internal Server Error' },
       { status: 500 }
     );
   }

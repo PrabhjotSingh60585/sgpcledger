@@ -228,8 +228,8 @@ export async function authenticateBiometricRequest(req: Request): Promise<Biomet
           }
         }
       }
-    } catch (e: any) {
-      console.warn('[Biometric Auth] Firestore API key lookup notice:', e?.message);
+    } catch (e: unknown) {
+      console.warn('[Biometric Auth] Firestore API key lookup notice:', (e instanceof Error ? e.message : String(e)));
     }
   }
 

@@ -77,11 +77,11 @@ export async function GET(request: NextRequest) {
       success: false,
       error: 'No active Google account connection found.',
     }, { status: 404 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/google-drive/token GET] Error:', err);
     return NextResponse.json({
       success: false,
-      error: err?.message || 'Failed to resolve Google Drive token.',
+      error: (err instanceof Error ? err.message : String(err)) || 'Failed to resolve Google Drive token.',
     }, { status: 500 });
   }
 }

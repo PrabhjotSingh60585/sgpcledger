@@ -104,8 +104,8 @@ export async function GET(req: Request) {
         if (vDoc.exists) {
           storedVercelConfig = vDoc.data();
         }
-      } catch (e: any) {
-        firestoreStatus = `Notice: ${e.message}`;
+      } catch (e: unknown) {
+        firestoreStatus = `Notice: ${(e instanceof Error ? e.message : String(e))}`;
       }
     }
 
@@ -166,8 +166,8 @@ export async function GET(req: Request) {
         vercelProjectId: effectiveProjectId,
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Server error loading SMTP status' }, { status: 200 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Server error loading SMTP status' }, { status: 200 });
   }
 }
 
@@ -328,8 +328,8 @@ export async function POST(req: Request) {
         process.env.SGPC_FROM_NAME = cleanFromName;
       }
       syncResults.runtimeMemory = { success: true, details: 'Active in Node.js process runtime' };
-    } catch (e: any) {
-      syncResults.runtimeMemory = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.runtimeMemory = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 2. UPDATE LOCAL CONFIG ON DISK (Root and Standalone)
@@ -409,8 +409,8 @@ export async function POST(req: Request) {
       }
 
       syncResults.localFiles = { success: true, details: 'Synchronized local and standalone server configuration' };
-    } catch (e: any) {
-      syncResults.localFiles = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.localFiles = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 3. UPDATE FIREBASE FIRESTORE CLOUD CREDENTIALS
@@ -475,8 +475,8 @@ export async function POST(req: Request) {
           syncResults.firebase = { success: false, details: 'Firebase Admin not initialized' };
         }
       }
-    } catch (e: any) {
-      syncResults.firebase = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.firebase = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 4. UPDATE BIOMETRIC SYNC CONFIGURATION
@@ -509,8 +509,8 @@ export async function POST(req: Request) {
       }
 
       syncResults.biometricSync = { success: true, details: `Linked biometric alerts to ${cleanFromEmail}` };
-    } catch (e: any) {
-      syncResults.biometricSync = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.biometricSync = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 5. VERCEL CLOUD SMART UPSERT (Prevents 409 Conflict Errors)
@@ -642,8 +642,8 @@ export async function POST(req: Request) {
         vercelSynced = true;
         vercelMessage = `Vercel Cloud Smart Upsert Complete! (${updatedCount} updated, ${createdCount} created)`;
         syncResults.vercel = { success: true, details: vercelMessage };
-      } catch (vErr: any) {
-        syncResults.vercel = { success: false, details: `Vercel API notice: ${vErr.message}` };
+      } catch (vErr: unknown) {
+        syncResults.vercel = { success: false, details: `Vercel API notice: ${(vErr instanceof Error ? vErr.message : String(vErr))}` };
       }
     } else {
       syncResults.vercel = {
@@ -661,8 +661,8 @@ export async function POST(req: Request) {
         host: cleanHost,
         port: portNum,
       });
-    } catch (e: any) {
-      console.warn('[Root SMTP Verify Warning]:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Root SMTP Verify Warning]:', (e instanceof Error ? e.message : String(e)));
     }
 
     // 7. OPTIONAL AUTOMATIC VERIFICATION TEST DISPATCH

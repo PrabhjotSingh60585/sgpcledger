@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     const responses = visibleResponses
       .sort((a: any, b: any) => String(b.lastSubmittedTime || b.createTime || '').localeCompare(String(a.lastSubmittedTime || a.createTime || '')));
     return NextResponse.json({ success: true, responses });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Could not load Google Forms responses.' }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not load Google Forms responses.' }, { status: 400 });
   }
 }

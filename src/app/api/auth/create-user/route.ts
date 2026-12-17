@@ -268,8 +268,8 @@ export async function POST(req: Request) {
           }
         }
       }
-    } catch (adminErr: any) {
-      console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', adminErr?.message);
+    } catch (adminErr: unknown) {
+      console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', (adminErr instanceof Error ? adminErr.message : String(adminErr)));
     }
 
     // Fail closed if Firebase Admin SDK provisioning did not complete.
@@ -309,8 +309,8 @@ export async function POST(req: Request) {
           sender: res.sender,
           error: res.error,
         };
-      } catch (mailErr: any) {
-        emailDispatchResult = { sent: false, simulated: true, error: mailErr?.message };
+      } catch (mailErr: unknown) {
+        emailDispatchResult = { sent: false, simulated: true, error: (mailErr instanceof Error ? mailErr.message : String(mailErr)) };
       }
     }
 

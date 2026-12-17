@@ -221,12 +221,12 @@ export function VendorAdvanceRequestDialog({
       form.reset();
       setProofs([]);
       if (onSuccess) onSuccess();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error submitting vendor advance:', error);
       toast({
         variant: 'destructive',
         title: 'Submission Failed',
-        description: error.message || 'Failed to submit advance. Please try again.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Failed to submit advance. Please try again.',
       });
     } finally {
       setIsSubmitting(false);

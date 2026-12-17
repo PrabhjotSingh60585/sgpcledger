@@ -211,8 +211,8 @@ export function WorkflowsClient() {
 
       toast({ title: 'Policy Created', description: `Workflow chain configured for ${policyModule}.` });
       setIsNewPolicyOpen(false);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -237,8 +237,8 @@ export function WorkflowsClient() {
       toast({ title: 'Request Submitted', description: 'Placed into sequential approval queue.' });
       setIsNewRequestOpen(false);
       setReqTitle('');
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -253,8 +253,8 @@ export function WorkflowsClient() {
         title: `Action Recorded: ${action}`,
         description: `Approval request was updated successfully.`
       });
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -290,8 +290,8 @@ export function WorkflowsClient() {
       });
       toast({ title: 'Policy Updated', description: `Workflow rule "${editTitle}" has been saved.` });
       setEditingPolicy(null);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -302,8 +302,8 @@ export function WorkflowsClient() {
       await deleteWorkflowDefinition(deletingPolicy.id);
       toast({ title: 'Policy Deleted', description: `Workflow rule "${deletingPolicy.title}" removed.` });
       setDeletingPolicy(null);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -314,8 +314,8 @@ export function WorkflowsClient() {
       await deleteApprovalRequest(deletingRequest.id);
       toast({ title: 'Request Removed', description: `Sanction request "${deletingRequest.referenceTitle}" deleted.` });
       setDeletingRequest(null);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -327,8 +327,8 @@ export function WorkflowsClient() {
         title: policy.isActive ? 'Policy Deactivated' : 'Policy Activated',
         description: `Workflow rule is now ${policy.isActive ? 'inactive' : 'active'}.`
       });
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -408,8 +408,8 @@ export function WorkflowsClient() {
 
       doc.save(`SGPC_Sanction_${req.referenceId}_${req.id.slice(0, 6)}.pdf`);
       toast({ title: 'Slip Downloaded', description: 'Sanction slip generated with anti-fake verification code.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 

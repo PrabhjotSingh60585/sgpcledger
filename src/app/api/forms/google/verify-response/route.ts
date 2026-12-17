@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       verifiedAt: new Date().toISOString(),
     }, { merge: true });
     return NextResponse.json({ success: true, verifiedBranchId, verifiedBranchName: branchName });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Could not verify Google respondent identity.' }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not verify Google respondent identity.' }, { status: 400 });
   }
 }

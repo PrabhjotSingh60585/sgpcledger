@@ -190,8 +190,8 @@ export async function POST(request: Request) {
       connector: connectorRecord,
       message: `Connector "${name}" configured successfully.`
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Connectors POST] Error saving connector', err);
-    return jsonError(`Failed to save connector: ${err.message}`, 500);
+    return jsonError(`Failed to save connector: ${(err instanceof Error ? err.message : String(err))}`, 500);
   }
 }

@@ -275,9 +275,9 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       } else {
         toast({ title: 'Bill form read', description: 'Review the extracted fields before saving.' });
       }
-    } catch (error: any) {
-      setExtract(prev => ({ ...prev, status: 'failed', error: error?.message || 'Could not read the bill form.' }));
-      toast({ variant: 'destructive', title: 'OCR failed', description: error?.message || 'Could not read the bill form.' });
+    } catch (error: unknown) {
+      setExtract(prev => ({ ...prev, status: 'failed', error: (error instanceof Error ? error.message : String(error)) || 'Could not read the bill form.' }));
+      toast({ variant: 'destructive', title: 'OCR failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not read the bill form.' });
     }
   };
 
@@ -322,9 +322,9 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       } else {
         toast({ title: 'Bill form read', description: 'Review the extracted fields before saving.' });
       }
-    } catch (error: any) {
-      setExtract(prev => ({ ...prev, status: 'failed', error: error?.message || 'Could not scan the bill form.' }));
-      toast({ variant: 'destructive', title: 'Scan failed', description: error?.message || 'Could not scan the bill form.' });
+    } catch (error: unknown) {
+      setExtract(prev => ({ ...prev, status: 'failed', error: (error instanceof Error ? error.message : String(error)) || 'Could not scan the bill form.' }));
+      toast({ variant: 'destructive', title: 'Scan failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not scan the bill form.' });
     }
   };
 
@@ -503,8 +503,8 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       });
       setOpen(false);
       setExtract({ status: 'idle', result: null, previewUrl: null, error: null });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not save bill form details.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not save bill form details.' });
     } finally {
       setIsSubmitting(false);
     }

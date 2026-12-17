@@ -130,8 +130,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Stage 1 Complete: HR Verified & Forwarded',
         description: `Profile updates for ${req?.employeeName || 'staff'} have been forwarded to the Branch Admin for final database update.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -165,8 +165,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Profile Updates Authorized & Live',
         description: `Employee database updated successfully for ${req?.employeeName || 'staff'}. Email notice dispatched.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Approval Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -200,8 +200,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Requisition Declined',
         description: `Profile update declined. Notice emailed to ${req?.employeeName || 'staff'}.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Rejection Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Rejection Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

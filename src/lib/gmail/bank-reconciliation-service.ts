@@ -229,8 +229,8 @@ export async function approveAndPostBankAlertJV(
     }
     const updatedAlerts = await getBranchBankAlerts(options.branchId);
     return { success: true, journalVoucherId: result.journalId, alert: updatedAlerts.find(item => item.id === alertId) || alert };
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Unable to post bank adjustment journal.' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Unable to post bank adjustment journal.' };
   }
 }
 /**

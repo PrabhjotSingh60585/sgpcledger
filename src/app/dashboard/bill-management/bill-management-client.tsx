@@ -174,8 +174,8 @@ export function BillManagementClient() {
           try {
             const count = await applyDirectExpenseAction(db, 'delete', [expense]);
             toast({ title: count ? 'Expense deleted' : 'Expense already locked or removed' });
-          } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Delete Failed', description: e.message || 'Failed to delete expense.' });
+          } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Delete Failed', description: (e instanceof Error ? e.message : String(e)) || 'Failed to delete expense.' });
           }
         };
 

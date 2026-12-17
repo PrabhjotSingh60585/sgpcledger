@@ -798,11 +798,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       }
 
       setOpen(false);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: e.message || 'Failed to save staff profile.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to save staff profile.',
       });
     } finally {
       setIsSaving(false);

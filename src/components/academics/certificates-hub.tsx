@@ -316,11 +316,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
 
       setIsIssueOpen(false);
       setSelectedCertForPrint(resData.record);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Issuance Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -357,11 +357,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
       });
       setIsEditOpen(false);
       setEditingCert(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -397,11 +397,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
         title: 'Certificate Revoked',
         description: `Certificate ${certNum} removed from active registry.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Revocation Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };

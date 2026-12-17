@@ -214,10 +214,10 @@ export function BranchApprovalDispatch() {
       });
       setDialogOpen(false);
       setSelectedItem(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Dispatch Failed',
-        description: err?.message || 'Could not submit approval request. Please try again.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not submit approval request. Please try again.',
         variant: 'destructive',
       });
     } finally {

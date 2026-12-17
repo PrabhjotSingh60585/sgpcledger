@@ -238,8 +238,8 @@ export function AttendanceSettingsPanel() {
           : 'Settings saved. Time-limit enforcement is currently OFF.'),
         variant: apiSyncError ? 'destructive' : undefined,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSaving(false);
     }

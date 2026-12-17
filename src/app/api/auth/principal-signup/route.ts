@@ -130,11 +130,11 @@ export async function POST(req: Request) {
     });
     await batch.commit();
     return NextResponse.json({ success: true, message: 'Principal account created. Sign in through the Principal Portal.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (createdUid) {
       try { await getAdminAuth()?.deleteUser(createdUid); } catch (_) {}
     }
     console.error('[Principal Signup] Error:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Principal registration failed.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Principal registration failed.' }, { status: 500 });
   }
 }

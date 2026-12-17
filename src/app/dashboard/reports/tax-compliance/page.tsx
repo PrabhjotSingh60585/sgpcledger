@@ -314,8 +314,8 @@ export default function TaxComplianceReportsPage() {
 
       await exportPdf(payload);
       toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in official PDF.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 

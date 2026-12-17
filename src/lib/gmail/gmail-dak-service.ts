@@ -207,9 +207,9 @@ export async function syncGmailDak(params: {
             try {
               await bucket.file(storagePath).save(bytes, { resumable: false, metadata: { contentType: part.mimeType, metadata: { gmailMessageId: item.id!, branchId, direction } } });
               stored = true;
-            } catch (error: any) {
+            } catch (error: unknown) {
               attachmentStorageErrors++;
-              console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, error?.message || error);
+              console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, (error instanceof Error ? error.message : String(error)) || error);
             }
           } else {
             attachmentStorageErrors++;
@@ -246,10 +246,10 @@ export async function syncGmailDak(params: {
         if (!existing.exists) tx.create(recordRef, record);
       });
       records.push(record);
-    } catch (error: any) {
+    } catch (error: unknown) {
       skipped++;
       skippedStorageOrReadError++;
-      console.error('[Gmail Dak Sync] Message processing failed', item.id, error?.message || error);
+      console.error('[Gmail Dak Sync] Message processing failed', item.id, (error instanceof Error ? error.message : String(error)) || error);
     }
   }
 

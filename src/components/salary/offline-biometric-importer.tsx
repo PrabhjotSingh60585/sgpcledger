@@ -123,8 +123,8 @@ export function OfflineBiometricImporter({
       setUsbMatches(matches);
       setUsbMatchDialogOpen(true);
       setUsbSummary(`Parsed ${targetRecords.length} punches across ${matches.length} unique terminal/staff IDs.`);
-    } catch (err: any) {
-      toast({ title: 'Import Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsParsingUsb(false);
     }
@@ -161,8 +161,8 @@ export function OfflineBiometricImporter({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
       }
-    } catch (err: any) {
-      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSavingUsb(false);
     }

@@ -61,10 +61,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, uid: user.uid, email: targetEmail });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Super Admin Setup Error:', error);
     return NextResponse.json(
-      { error: error.message || 'An internal server error occurred.' },
+      { error: (error instanceof Error ? error.message : String(error)) || 'An internal server error occurred.' },
       { status: 500 }
     );
   }

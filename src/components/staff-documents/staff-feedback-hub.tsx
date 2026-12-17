@@ -203,8 +203,8 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
       setAttachmentUrl('');
       setSubmitDialogOpen(false);
       loadData();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Submission Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Submission Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmitting(false);
     }

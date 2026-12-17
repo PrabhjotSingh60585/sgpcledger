@@ -305,12 +305,12 @@ export async function importTemplatesBundle(
         }
         await saveReportTemplate({ ...casted, branchId: bId }, bId, user);
         count++;
-      } catch (innerErr: any) {
-        errors.push(`Failed to import ${reportId}: ${innerErr.message}`);
+      } catch (innerErr: unknown) {
+        errors.push(`Failed to import ${reportId}: ${(innerErr instanceof Error ? innerErr.message : String(innerErr))}`);
       }
     }
-  } catch (e: any) {
-    return { importedCount: 0, errors: [`JSON Parse error: ${e.message}`] };
+  } catch (e: unknown) {
+    return { importedCount: 0, errors: [`JSON Parse error: ${(e instanceof Error ? e.message : String(e))}`] };
   }
 
   return { importedCount: count, errors };

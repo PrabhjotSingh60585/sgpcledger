@@ -217,8 +217,8 @@ export function AssignCommitteeDialog({
         });
       }
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Assignment Failed', description: e.message || 'Could not appoint committee.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Assignment Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not appoint committee.' });
     } finally {
       setIsSubmitting(false);
     }

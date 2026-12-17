@@ -86,8 +86,8 @@ export function UploadSignatureDialog({ user }: { user: Signer }) {
             }
             toast({ title: 'Success', description: `Specimen signature for ${user.name} recorded.` });
             setOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
         } finally {
             setIsProcessing(false);
         }

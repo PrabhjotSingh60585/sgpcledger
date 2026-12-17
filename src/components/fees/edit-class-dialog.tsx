@@ -130,8 +130,8 @@ export function EditClassDialog({ classItem, trigger }: EditClassDialogProps) {
         description: `Class ${data.name}-${data.section} assigned to ${assignedStaff ? assignedStaff.name : 'No In-Charge'}.`,
       });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error Updating Class', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error Updating Class', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

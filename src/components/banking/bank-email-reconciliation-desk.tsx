@@ -117,8 +117,8 @@ export function BankEmailReconciliationDesk() {
             : rawMsg,
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsScanning(false);
     }
@@ -157,8 +157,8 @@ export function BankEmailReconciliationDesk() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Payment confirmation failed.');
       toast({ title: 'Student payment receipt confirmed', description: result.accountingStatus === 'posted' ? 'Receipt ' + result.receiptNo + ' created and posted through the accounting engine.' : 'Receipt ' + result.receiptNo + ' created. Accounting status: ' + (result.accountingStatus || 'already processed') + (result.accountingReason ? ' — ' + result.accountingReason : '') + '.' });
       await fetchTransactions();
-    } catch (error: any) {
-      toast({ title: 'Payment confirmation failed', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Payment confirmation failed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally { setConfirmingPaymentId(null); }
   };
 
@@ -197,8 +197,8 @@ export function BankEmailReconciliationDesk() {
       } else {
         toast({ variant: 'destructive', title: 'Posting Failed', description: data.error || 'Failed to post voucher.' });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsPosting(false);
     }

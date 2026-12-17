@@ -545,11 +545,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         description: `Successfully fetched and cached ${totalSynced} records from Firebase for 100% offline usage.`,
       });
       return totalSynced;
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Sync Notice',
-        description: err.message || 'Could not complete cloud data fetch.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not complete cloud data fetch.',
       });
       return totalSynced;
     } finally {
@@ -2227,8 +2227,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         if (!res.ok || !data.success) {
           throw new Error(data.error || clientError?.message || 'Failed to update employee record on server.');
         }
-      } catch (fallbackErr: any) {
-        throw new Error(fallbackErr.message || clientError?.message || 'Failed to update employee record.');
+      } catch (fallbackErr: unknown) {
+        throw new Error((fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)) || clientError?.message || 'Failed to update employee record.');
       }
     }
   }, [db, user, sanitizeUpdate]);
@@ -2733,8 +2733,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         if (!res.ok || !data.success) {
           throw new Error(data.error || clientError?.message || 'Failed to enroll staff on server.');
         }
-      } catch (fallbackErr: any) {
-        throw new Error(fallbackErr.message || clientError?.message || 'Failed to save staff records.');
+      } catch (fallbackErr: unknown) {
+        throw new Error((fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)) || clientError?.message || 'Failed to save staff records.');
       }
     }
   }, [db, branchRootId, branches, employees, user, sanitizeUpdate]);
@@ -3255,8 +3255,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
       const text = await res.text();
       return { success: false, error: text.slice(0, 100) || 'Non-JSON server response' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to connect to auth cleanup backend' };
+    } catch (err: unknown) {
+      return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to connect to auth cleanup backend' };
     }
   }, [user]);
 
@@ -3296,9 +3296,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await Promise.all(batchList);
 
       return { success: true, count: totalUpdated };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Bulk 2FA Error]:', err);
-      return { success: false, count: 0, error: err?.message || 'Failed to bulk update 2FA' };
+      return { success: false, count: 0, error: (err instanceof Error ? err.message : String(err)) || 'Failed to bulk update 2FA' };
     }
   }, [db]);
 
@@ -4342,8 +4342,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       } else {
         apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
       }
-    } catch (networkOrFetchErr: any) {
-      apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
+    } catch (networkOrFetchErr: unknown) {
+      apiErrorMessage = (networkOrFetchErr instanceof Error ? networkOrFetchErr.message : String(networkOrFetchErr)) || 'Network request failed.';
     }
 
     if (!apiSuccess) {

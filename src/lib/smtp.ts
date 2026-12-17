@@ -374,8 +374,8 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
               }
             }
           }
-        } catch (restErr: any) {
-          console.warn('[SMTP REST Sync Warning]:', restErr?.message || restErr);
+        } catch (restErr: unknown) {
+          console.warn('[SMTP REST Sync Warning]:', (restErr instanceof Error ? restErr.message : String(restErr)) || restErr);
         }
       }
     }
@@ -439,8 +439,8 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
 
     cloudSmtpCache = { fetchedAt: now, config };
     return config;
-  } catch (e: any) {
-    console.warn('[SMTP Cloud Sync Notice]:', e?.message);
+  } catch (e: unknown) {
+    console.warn('[SMTP Cloud Sync Notice]:', (e instanceof Error ? e.message : String(e)));
     cloudSmtpCache = { fetchedAt: now, config: null };
     return null;
   }
@@ -560,8 +560,8 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
         message: `Successfully connected to Gmail SMTP (${effectiveHost}:${initialPort}) as ${effectiveUser}!`,
         error: null,
       };
-    } catch (primaryErr: any) {
-      const pMsg = primaryErr?.message || '';
+    } catch (primaryErr: unknown) {
+      const pMsg = (primaryErr instanceof Error ? primaryErr.message : String(primaryErr)) || '';
 
       // If auth failed (bad credentials), report clear explanation
       if (
@@ -599,8 +599,8 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
           message: `Successfully connected to Gmail SMTP via alternate port ${alternatePort} as ${effectiveUser}!`,
           error: null,
         };
-      } catch (altErr: any) {
-        console.warn(`[SMTP Port ${alternatePort} Fallback Warning]:`, altErr?.message);
+      } catch (altErr: unknown) {
+        console.warn(`[SMTP Port ${alternatePort} Fallback Warning]:`, (altErr instanceof Error ? altErr.message : String(altErr)));
       }
 
       let userMsg = pMsg || 'SMTP Connection failed';
@@ -615,11 +615,11 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
         error: userMsg,
       };
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       success: false,
-      message: err?.message || 'SMTP verification encountered an error.',
-      error: err?.message || 'SMTP Error',
+      message: (err instanceof Error ? err.message : String(err)) || 'SMTP verification encountered an error.',
+      error: (err instanceof Error ? err.message : String(err)) || 'SMTP Error',
     };
   }
 }
@@ -726,8 +726,8 @@ export async function sendSmtpMail(
         diagnosticLog: logs,
         error: null,
       };
-    } catch (sendErr: any) {
-      const errStr = sendErr?.message || '';
+    } catch (sendErr: unknown) {
+      const errStr = (sendErr instanceof Error ? sendErr.message : String(sendErr)) || '';
       log(`Primary Port ${initialPort} error: ${errStr}`);
 
       // If transient network error, try the alternate port (587 <-> 465)
@@ -749,16 +749,16 @@ export async function sendSmtpMail(
             diagnosticLog: logs,
             error: null,
           };
-        } catch (fallbackErr: any) {
-          log(`Port ${alternatePort} fallback also failed: ${fallbackErr.message}`);
+        } catch (fallbackErr: unknown) {
+          log(`Port ${alternatePort} fallback also failed: ${(fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr))}`);
         }
       }
 
       throw sendErr;
     }
-  } catch (err: any) {
-    log(`ERROR: ${err.message || 'SMTP delivery failed'}`);
-    let userFriendlyErr = err.message || 'SMTP delivery failed';
+  } catch (err: unknown) {
+    log(`ERROR: ${(err instanceof Error ? err.message : String(err)) || 'SMTP delivery failed'}`);
+    let userFriendlyErr = (err instanceof Error ? err.message : String(err)) || 'SMTP delivery failed';
     if (
       userFriendlyErr.includes('535') ||
       userFriendlyErr.includes('534') ||
@@ -993,8 +993,8 @@ export async function dispatchRealLiveEmail(params: {
         }
         console.log('[SMTP Live Dispatch]: Primary SMTP failed; falling back to Web API transports...');
       }
-    } catch (e: any) {
-      console.warn(`[SMTP Transport Exception]:`, e.message);
+    } catch (e: unknown) {
+      console.warn(`[SMTP Transport Exception]:`, (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -1031,8 +1031,8 @@ export async function dispatchRealLiveEmail(params: {
           error: null,
         };
       }
-    } catch (e: any) {
-      console.warn(`[Resend Transport Warning]:`, e.message);
+    } catch (e: unknown) {
+      console.warn(`[Resend Transport Warning]:`, (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -1112,8 +1112,8 @@ export async function dispatchRealLiveEmail(params: {
           error: `Google Gmail API Authorization Error: ${errMsg}. Please click "Re-Authorize Gmail" in Settings.`,
         };
       }
-    } catch (e: any) {
-      console.warn(`[Gmail REST API Transport Warning]:`, e.message);
+    } catch (e: unknown) {
+      console.warn(`[Gmail REST API Transport Warning]:`, (e instanceof Error ? e.message : String(e)));
     }
   }
 

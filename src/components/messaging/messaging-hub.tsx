@@ -155,8 +155,8 @@ export function MessagingHub() {
       setMessageBody('');
       setMessageSubject('');
       setCustomRecipient('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Broadcast Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Broadcast Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSending(false);
     }
@@ -188,8 +188,8 @@ export function MessagingHub() {
       setTplName('');
       setTplSubject('');
       setTplBody('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -222,8 +222,8 @@ export function MessagingHub() {
       });
 
       toast({ title: 'Birthday Wishes Sent! 🎂', description: `Dispatched SMS greeting to ${name}.` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

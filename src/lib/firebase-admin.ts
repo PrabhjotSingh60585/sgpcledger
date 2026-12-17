@@ -111,8 +111,8 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
       db,
     };
     return cachedAdminResult;
-  } catch (err: any) {
-    console.warn('[Firebase Admin Initialization Notice]:', err?.message || err);
+  } catch (err: unknown) {
+    console.warn('[Firebase Admin Initialization Notice]:', (err instanceof Error ? err.message : String(err)) || err);
     return null;
   }
 }

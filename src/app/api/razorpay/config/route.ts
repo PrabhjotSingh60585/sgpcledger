@@ -17,9 +17,9 @@ export async function GET(request: Request) {
       testMode: creds.testMode,
       instituteName: creds.instituteName,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to fetch Razorpay config' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to fetch Razorpay config' },
       { status: 500 }
     );
   }
@@ -77,10 +77,10 @@ export async function POST(request: Request) {
       success: true,
       message: 'Razorpay configuration saved successfully.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error saving Razorpay config:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to save Razorpay config' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to save Razorpay config' },
       { status: 500 }
     );
   }

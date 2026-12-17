@@ -54,8 +54,8 @@ export async function POST(request: Request) {
     const json = result.text.match(/\{[\s\S]*\}/)?.[0];
     if (!json) throw new Error('OCR did not return readable text.');
     extraction = JSON.parse(json);
-  } catch (error: any) {
-    return fail(error.message || 'Approval OCR failed, no waiver has been issued.', 502);
+  } catch (error: unknown) {
+    return fail((error instanceof Error ? error.message : String(error)) || 'Approval OCR failed, no waiver has been issued.', 502);
   }
 
   // Private storage: documents are never made publicly downloadable.

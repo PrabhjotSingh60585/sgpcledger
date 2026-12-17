@@ -252,8 +252,8 @@ export async function POST(req: Request) {
             createdAt: new Date().toISOString(),
           });
           results.saved++;
-        } catch (e: any) {
-          results.errors.push(e.message);
+        } catch (e: unknown) {
+          results.errors.push((e instanceof Error ? e.message : String(e)));
         }
       }
 
@@ -267,8 +267,8 @@ export async function POST(req: Request) {
       ...results,
     }, { status: 200 });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Biometric Upload API error:', error);
-    return NextResponse.json({ error: 'Internal Server Error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', details: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

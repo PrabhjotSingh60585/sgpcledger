@@ -46,8 +46,8 @@ export function AddStockItemDialog({ preselectedCategoryId, trigger }: { presele
       toast({ title: 'Success', description: 'Stock item created.' });
       setOpen(false);
       form.reset({ name: '', categoryId: preselectedCategoryId || '', quantity: 0, unit: '', reorderLevel: 0 });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

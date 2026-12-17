@@ -102,13 +102,13 @@ export async function GET() {
         reason: 'The built-in gateway has no paired Android device.',
       },
     });
-  } catch (error: any) {
-    console.error('[API /api/v1/admin/observers] Error:', error?.message || error);
+  } catch (error: unknown) {
+    console.error('[API /api/v1/admin/observers] Error:', (error instanceof Error ? error.message : String(error)) || error);
     return NextResponse.json(
       {
         available: false,
         source: 'builtin',
-        error: error?.message || 'Observer state could not be read.',
+        error: (error instanceof Error ? error.message : String(error)) || 'Observer state could not be read.',
         checkedAt,
         gmail: { status: 'UNKNOWN', isLoggedIn: false, lastCheckedAt: checkedAt, accounts: [], totalAccounts: 0 },
         sms: { status: 'UNKNOWN', isPaired: false, lastSeenAt: null },

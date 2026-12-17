@@ -57,8 +57,8 @@ export default function GroupsTab() {
       setNewGroupName('');
       setNewGroupSrNo(nextSrNo + 1);
       setNewGroupCalcSource('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -81,8 +81,8 @@ export default function GroupsTab() {
       setEditingGroupName('');
       setEditingGroupSrNo('');
       setEditingGroupCalcSource('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }

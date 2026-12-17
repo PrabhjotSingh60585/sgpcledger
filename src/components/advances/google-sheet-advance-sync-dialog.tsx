@@ -182,13 +182,13 @@ export function GoogleSheetAdvanceSyncDialog({
         title: 'Google Sheet Retrieved 📊',
         description: `Successfully fetched ${report.totalRows} advance records (${report.validRows} ready to import).`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Fetch Google Sheet Error:', err);
       toast({
         variant: 'destructive',
         title: 'Google Sheet Fetch Failed',
         description:
-          err.message ||
+          (err instanceof Error ? err.message : String(err)) ||
           'Could not retrieve Google Sheet. Verify the sheet is shared as "Anyone with the link can view".',
       });
     } finally {
@@ -317,12 +317,12 @@ export function GoogleSheetAdvanceSyncDialog({
 
       setOpen(false);
       setStep('config');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Batch Advance Commit Error:', err);
       toast({
         variant: 'destructive',
         title: 'Import Failed',
-        description: err.message || 'Firestore batch write failed. Please check permissions.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Firestore batch write failed. Please check permissions.',
       });
     } finally {
       setIsCommitting(false);

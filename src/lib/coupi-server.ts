@@ -175,8 +175,8 @@ export async function createCoupiPaymentSession(params: {
       };
     }
     console.warn(`[Coupi Payment Notice]: Gateway returned HTTP ${response.status}. Activating built-in sovereign engine.`);
-  } catch (err: any) {
-    console.warn(`[Coupi Payment Network Notice]: Gateway unreachable (${err.message}). Activating built-in sovereign engine.`);
+  } catch (err: unknown) {
+    console.warn(`[Coupi Payment Network Notice]: Gateway unreachable (${(err instanceof Error ? err.message : String(err))}). Activating built-in sovereign engine.`);
   }
 
   // Resilient Built-in Sovereign Session Fallback (Guarantees zero HTTP 404 failures)
@@ -380,8 +380,8 @@ export async function createCoupiReceivingAccount(
         const data = await response.json();
         if (data?.account) return data.account;
       }
-    } catch (e: any) {
-      console.warn('[Coupi Server] Remote engine unreachable, proceeding with built-in store:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Coupi Server] Remote engine unreachable, proceeding with built-in store:', (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -561,7 +561,7 @@ export async function getCoupiObserversStatus(branchId?: string): Promise<any> {
 
     const data = await response.json();
     return { available: true, observers: data };
-  } catch (err: any) {
-    return { available: false, error: err.message };
+  } catch (err: unknown) {
+    return { available: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }

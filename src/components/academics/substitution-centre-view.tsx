@@ -195,8 +195,8 @@ export function SubstitutionCentreView({
         title: 'Substitution Confirmed ⚡',
         description: `${selectedSubTeacher.name} assigned to cover ${activeSlot.className} (${activeSlot.subject}).`,
       });
-    } catch (e: any) {
-      toast({ title: 'Substitution Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Substitution Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -209,8 +209,8 @@ export function SubstitutionCentreView({
         title: 'Original Teacher Restored',
         description: `${p.originalTeacherName || p.teacherName} restored to this slot.`,
       });
-    } catch (e: any) {
-      toast({ title: 'Restore Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Restore Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     }
   };
 

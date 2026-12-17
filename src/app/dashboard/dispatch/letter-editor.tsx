@@ -339,8 +339,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       } else {
         throw new Error(error || 'Failed to upload file.');
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Upload Failed', description: e.message || 'Google Drive API failure.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Upload Failed', description: (e instanceof Error ? e.message : String(e)) || 'Google Drive API failure.' });
     } finally {
       setIsUploadingToDrive(false);
     }
@@ -369,8 +369,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       } else {
         throw new Error(error || 'Failed to create event.');
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Scheduling Failed', description: e.message || 'Google Calendar API failure.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Scheduling Failed', description: (e instanceof Error ? e.message : String(e)) || 'Google Calendar API failure.' });
     } finally {
       setIsSchedulingCalendar(false);
     }
@@ -413,8 +413,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       } else {
         throw new Error(res.error || 'Failed to export to Google Docs');
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Google Docs Export Failed', description: e.message || 'API error.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Google Docs Export Failed', description: (e instanceof Error ? e.message : String(e)) || 'API error.' });
     } finally {
       setIsExportingDocs(false);
     }
@@ -443,8 +443,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       } else {
         throw new Error(res.error || 'Failed to create Google Task');
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Google Task Failed', description: e.message || 'API error.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Google Task Failed', description: (e instanceof Error ? e.message : String(e)) || 'API error.' });
     } finally {
       setIsCreatingTask(false);
     }
@@ -470,8 +470,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       } else {
         throw new Error(res.error || 'Failed to save note');
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Note Save Failed', description: e.message || 'API error.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Note Save Failed', description: (e instanceof Error ? e.message : String(e)) || 'API error.' });
     } finally {
       setIsSavingNote(false);
     }

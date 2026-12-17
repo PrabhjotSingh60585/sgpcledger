@@ -154,8 +154,8 @@ export function StaffManagementHub() {
       await updateEmployee(classAssignmentEmployee.id, { teachingClasses: selectedTeachingClasses });
       toast({ title: 'Teaching classes saved', description: `${classAssignmentEmployee.name} is assigned to ${selectedTeachingClasses.length} class(es).` });
       setClassAssignmentEmployee(null);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Class assignment failed', description: error?.message || 'Could not save class assignments.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Class assignment failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not save class assignments.' });
     } finally { setIsSavingTeachingClasses(false); }
   };
 
@@ -172,11 +172,11 @@ export function StaffManagementHub() {
         description: `${hubStatusEmp.name} status is now ${hubNewStatus}.`,
       });
       setHubStatusEmp(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Update Failed",
-        description: e?.message || "Could not update staff status",
+        description: (e instanceof Error ? e.message : String(e)) || "Could not update staff status",
       });
     }
   };
@@ -195,11 +195,11 @@ export function StaffManagementHub() {
         description: `Record for ${hubEmpToDelete.name} has been deleted.`,
       });
       setHubEmpToDelete(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Delete Failed",
-        description: e?.message || "Could not delete staff record",
+        description: (e instanceof Error ? e.message : String(e)) || "Could not delete staff record",
       });
     }
   };
@@ -499,8 +499,8 @@ export function StaffManagementHub() {
       setIsAddDutyOpen(false);
       setNewDutyForm({ employeeId: '', dutyTitle: '', department: 'Administration', description: '', frequency: 'daily', dueDate: '', assignedOfficerName: 'Principal' });
       toast({ title: 'Duty Assigned', description: `Assigned "${result.payload.dutyTitle}" to ${result.payload.employeeName}.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Duty not saved', description: error?.message || 'The duty record could not be saved.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Duty not saved', description: (error instanceof Error ? error.message : String(error)) || 'The duty record could not be saved.' });
     }
   };
 
@@ -546,8 +546,8 @@ export function StaffManagementHub() {
       setIsAddTaskOpen(false);
       setNewTaskForm({ title: '', description: '', employeeId: '', department: 'General Administration', priority: 'medium', dueDate: '' });
       toast({ title: 'Task Created', description: `Task "${result.payload.title}" allocated to ${result.payload.assignedEmployeeNames[0]}.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Task not saved', description: error?.message || 'The task record could not be saved.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Task not saved', description: (error instanceof Error ? error.message : String(error)) || 'The task record could not be saved.' });
     }
   };
 
@@ -590,8 +590,8 @@ export function StaffManagementHub() {
       setIsAddServiceBookOpen(false);
       setNewServiceEntryForm({ entryType: 'Promotion', entryDate: todayStr, title: '', description: '', orderNumber: '', newDesignation: '', newBasicPay: '', authorizedBy: 'Secretary, SGPC' });
       toast({ title: 'Service entry saved', description: `"${result.payload.title}" is saved as pending verification.` });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Service entry not saved', description: error?.message || 'The service entry could not be saved.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Service entry not saved', description: (error instanceof Error ? error.message : String(error)) || 'The service entry could not be saved.' });
     }
   };
 
@@ -1471,8 +1471,8 @@ export function StaffManagementHub() {
                                 try {
                                   await updateRecord('duty', d.id, { status: nextStatus, updatedAt: new Date().toISOString() });
                                   toast({ title: 'Duty Status Updated', description: `${d.dutyTitle} is now ${nextStatus}.` });
-                                } catch (error: any) {
-                                  toast({ variant: 'destructive', title: 'Duty status not saved', description: error?.message || 'Try again.' });
+                                } catch (error: unknown) {
+                                  toast({ variant: 'destructive', title: 'Duty status not saved', description: (error instanceof Error ? error.message : String(error)) || 'Try again.' });
                                 }
                               }}
                               className="h-8 text-xs font-bold"

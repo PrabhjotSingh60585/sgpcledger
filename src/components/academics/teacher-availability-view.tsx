@@ -112,8 +112,8 @@ export function TeacherAvailabilityView({
         title: 'Availability Saved',
         description: `Working calendar & period rules updated for ${teacherName}.`,
       });
-    } catch (e: any) {
-      toast({ title: 'Save Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }

@@ -508,10 +508,10 @@ export function SurveysClient() {
       });
 
       setFillSurveyModalOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Error Saving Response',
-        description: err.message || 'Could not record survey response.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not record survey response.',
         variant: 'destructive',
       });
     } finally {
@@ -692,10 +692,10 @@ export function SurveysClient() {
       });
 
       setActiveTab('forms');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Error Saving Form',
-        description: err.message || 'Could not save survey form.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save survey form.',
         variant: 'destructive',
       });
     }
@@ -711,10 +711,10 @@ export function SurveysClient() {
         title: isPunjabi ? 'ਫਾਰਮ ਮਿਟਾਇਆ ਗਿਆ' : 'Survey Deleted',
         description: `"${title}" has been removed.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Delete Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     }
@@ -738,8 +738,8 @@ export function SurveysClient() {
         title: 'Google Forms synchronized',
         description: `${result.synced} responses synchronized from ${result.total} Google Forms submissions. Branch identity remains unverified until matched to SGPC records.`,
       });
-    } catch (error: any) {
-      toast({ title: 'Synchronization failed', description: error?.message || 'Could not synchronize Google Forms responses.', variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Synchronization failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not synchronize Google Forms responses.', variant: 'destructive' });
     } finally {
       setIsSyncingGoogleResponses(false);
     }
@@ -764,8 +764,8 @@ export function SurveysClient() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Response verification failed.');
       await refreshData();
       toast({ title: 'Branch identity verified', description: 'This Google Forms response is now assigned to the selected SGPC branch.' });
-    } catch (error: any) {
-      toast({ title: 'Verification failed', description: error?.message || 'Could not verify response identity.', variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Verification failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not verify response identity.', variant: 'destructive' });
     } finally {
       setVerifyingGoogleResponseId('');
     }
@@ -785,8 +785,8 @@ export function SurveysClient() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not update Google Form response settings.');
       await refreshData();
       toast({ title: accepting ? 'Form reopened' : 'Form closed', description: accepting ? 'Google Form is accepting responses again.' : 'Google Form remains published but no longer accepts responses.' });
-    } catch (error: any) {
-      toast({ title: 'Google Form update failed', description: error?.message || 'Could not update response settings.', variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Google Form update failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not update response settings.', variant: 'destructive' });
     }
   };
 

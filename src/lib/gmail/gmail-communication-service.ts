@@ -124,8 +124,8 @@ export async function sendGmailMessage(
           success: false,
           error: res.error || 'Failed to dispatch email via SMTP service.',
         };
-      } catch (smtpErr: any) {
-        return { success: false, error: smtpErr.message || 'Gmail connection not authorised or token expired.' };
+      } catch (smtpErr: unknown) {
+        return { success: false, error: (smtpErr instanceof Error ? smtpErr.message : String(smtpErr)) || 'Gmail connection not authorised or token expired.' };
       }
     }
 

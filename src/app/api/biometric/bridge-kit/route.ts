@@ -11,8 +11,8 @@ export const dynamic = 'force-dynamic';
 function safeAdminDb() {
   try {
     return getAdminDb();
-  } catch (err: any) {
-    console.warn('[Bridge Kit] Admin DB init notice:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[Bridge Kit] Admin DB init notice:', (err instanceof Error ? err.message : String(err)));
     return null;
   }
 }
@@ -69,8 +69,8 @@ async function resolveBranchConfig(branchId: string): Promise<ResolvedBridgeConf
           apiKey: data.apiKey || cloud.apiKey || '',
         };
       }
-    } catch (err: any) {
-      console.warn('[Bridge Kit] Branch config read notice:', err?.message);
+    } catch (err: unknown) {
+      console.warn('[Bridge Kit] Branch config read notice:', (err instanceof Error ? err.message : String(err)));
     }
   }
 
@@ -115,8 +115,8 @@ async function ensureBranchApiKey(branchId: string, existingKey: string): Promis
       );
       return { key, created: false };
     }
-  } catch (err: any) {
-    console.warn('[Bridge Kit] API key lookup notice:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[Bridge Kit] API key lookup notice:', (err instanceof Error ? err.message : String(err)));
   }
 
   const newKey = crypto.randomBytes(16).toString('hex');
@@ -231,8 +231,8 @@ export async function POST(req: Request) {
         await db.collection('system_settings').doc(`biometric_config_${branchId}`).set(saved, { merge: true });
         await db.collection('biometric_configs').doc(branchId).set(saved, { merge: true });
       }
-    } catch (err: any) {
-      console.warn('[Bridge Kit] Could not persist installer settings:', err?.message);
+    } catch (err: unknown) {
+      console.warn('[Bridge Kit] Could not persist installer settings:', (err instanceof Error ? err.message : String(err)));
     }
 
     return NextResponse.json({
@@ -257,8 +257,8 @@ export async function POST(req: Request) {
         passwordIncluded: Boolean(mysql.password),
       },
     }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Bridge Kit] Build failed:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Could not build the installer.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not build the installer.' }, { status: 500 });
   }
 }

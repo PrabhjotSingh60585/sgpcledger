@@ -932,8 +932,8 @@ function AddEmployeeDialog({ nextSrNo, employeeGroups, salaryStructures, shifts,
       await addEmployeesBatch([newEmployee as any]);
       toast({ title: "Onboarding Success", description: `${data.name} enrolled in registry.` });
       form.reset(); setOpen(false);
-    } catch (e: any) { 
-      toast({ variant: "destructive", title: "Onboarding Error", description: e.message || "Failed to add employee." }); 
+    } catch (e: unknown) { 
+      toast({ variant: "destructive", title: "Onboarding Error", description: (e instanceof Error ? e.message : String(e)) || "Failed to add employee." }); 
     } finally {
       setIsSaving(false);
     }
@@ -1040,8 +1040,8 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
             await updateEmployee(employee.id, updates as any);
             toast({ title: "Record Updated", description: `${data.name}'s details have been updated.` }); 
             setOpen(false);
-        } catch (e: any) { 
-            toast({ variant: "destructive", title: "Update Error", description: e.message || "Failed to update employee record." }); 
+        } catch (e: unknown) { 
+            toast({ variant: "destructive", title: "Update Error", description: (e instanceof Error ? e.message : String(e)) || "Failed to update employee record." }); 
         } finally {
             setIsSaving(false);
         }
@@ -1103,11 +1103,11 @@ function StaffDirectoryTab() {
         description: `${statusDialogEmp.name} status is now ${newStatus}.`,
       });
       setStatusDialogEmp(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Status Update Failed",
-        description: e?.message || "Failed to update employee status",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to update employee status",
       });
     }
   };
@@ -1121,11 +1121,11 @@ function StaffDirectoryTab() {
         description: `Record for ${employeeToDelete.name} has been removed.`,
       });
       setEmployeeToDelete(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Delete Failed",
-        description: e?.message || "Failed to remove staff record",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to remove staff record",
       });
     }
   };

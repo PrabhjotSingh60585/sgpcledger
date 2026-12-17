@@ -140,8 +140,8 @@ export function StudentAttendanceExamReports() {
       });
       await batch.commit();
       setStatusMessage(`Attendance saved for ${visibleStudents.length} students on ${attendanceDate}.`);
-    } catch (error: any) {
-      setStatusMessage(error?.message || 'Attendance could not be saved. Check Firestore permissions.');
+    } catch (error: unknown) {
+      setStatusMessage((error instanceof Error ? error.message : String(error)) || 'Attendance could not be saved. Check Firestore permissions.');
     } finally { setSavingAttendance(false); }
   };
 
@@ -174,8 +174,8 @@ export function StudentAttendanceExamReports() {
       });
       setStatusMessage('Exam added to the academic calendar.');
       setExamForm(previous => ({ ...previous, examName: '', subject: '', room: '', instructions: '' }));
-    } catch (error: any) {
-      setStatusMessage(error?.message || 'Exam could not be saved. Check Firestore permissions.');
+    } catch (error: unknown) {
+      setStatusMessage((error instanceof Error ? error.message : String(error)) || 'Exam could not be saved. Check Firestore permissions.');
     } finally { setSavingExam(false); }
   };
 

@@ -840,11 +840,11 @@ export function ImportSalaryDialog({
         title: 'Excel Processed',
         description: `Identified ${rows.length} records. Review the preview before importing as draft.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Parsing Failed',
-        description: err.message || 'Unable to parse the Excel file. Please ensure correct columns.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Unable to parse the Excel file. Please ensure correct columns.',
       });
     } finally {
       setIsProcessingFile(false);
@@ -2124,11 +2124,11 @@ export function ImportSalaryDialog({
       }
 
       setOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Import Failed',
-        description: err.message || 'Could not save draft salaries to the database.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save draft salaries to the database.',
       });
     } finally {
       setIsImporting(false);

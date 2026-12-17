@@ -322,11 +322,11 @@ export async function POST(req: Request) {
         twoFactorEnabled: true,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Repair API Error]:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Failed to link account to branch.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to link account to branch.',
     }, { status: 500 });
   }
 }

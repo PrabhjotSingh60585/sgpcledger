@@ -100,10 +100,10 @@ export function BranchOverlordManager() {
         title: isCurrentlySuspended ? 'Branch Restored to Active' : 'Branch Frozen',
         description: `${branch.displayName || branch.branchName || 'Branch'} is now ${newStatus.toUpperCase()}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Status Update Failed',
-        description: err.message || 'Could not update branch status.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update branch status.',
         variant: 'destructive',
       });
     } finally {
@@ -145,10 +145,10 @@ export function BranchOverlordManager() {
         description: `Thresholds and limits for ${selectedBranchForPolicy.displayName || 'branch'} have been enforced.`,
       });
       setSelectedBranchForPolicy(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Failed to Save Policy',
-        description: err.message || 'Error updating policy.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error updating policy.',
         variant: 'destructive',
       });
     } finally {
@@ -514,8 +514,8 @@ export function BranchOverlordManager() {
                               try {
                                 await setUserPermissionOverride(bUid, f.id, checked ? null : false);
                                 toast({ title: checked ? `${f.label} Enabled` : `${f.label} Disabled`, description: `For ${selectedBranchForPolicy.displayName || 'this branch'}.` });
-                              } catch (err: any) {
-                                toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+                              } catch (err: unknown) {
+                                toast({ title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
                               }
                             }}
                             className="scale-75 origin-right"

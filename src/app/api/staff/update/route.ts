@@ -96,10 +96,10 @@ export async function POST(req: Request) {
       employeeId: cleanId,
       updatedFields: Object.keys(cleanUpdates),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error in /api/staff/update:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to update employee record on server.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to update employee record on server.' },
       { status: 500 }
     );
   }

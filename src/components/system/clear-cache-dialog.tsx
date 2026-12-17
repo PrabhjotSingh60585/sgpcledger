@@ -225,11 +225,11 @@ export function ClearCacheDialog({
           setIsPurging(false);
         }, 1500);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Purge Failed',
-        description: e.message || 'Could not clear all cache items.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not clear all cache items.',
       });
       setIsPurging(false);
     }

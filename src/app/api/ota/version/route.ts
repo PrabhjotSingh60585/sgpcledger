@@ -55,7 +55,7 @@ export async function GET() {
         },
       }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to read version manifest' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'Failed to read version manifest' }, { status: 500 });
   }
 }

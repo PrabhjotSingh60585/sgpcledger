@@ -48,10 +48,10 @@ export async function POST(request: Request) {
     let trustConfig;
     try {
       trustConfig = await resolveTrustBankConfig(branchId);
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json({
         success: false,
-        error: error?.message || 'No verified branch UPI receiving account is configured.',
+        error: (error instanceof Error ? error.message : String(error)) || 'No verified branch UPI receiving account is configured.',
       }, { status: 422 });
     }
     const vpa = trustConfig.vpa;
@@ -154,10 +154,10 @@ export async function POST(request: Request) {
       qrDataUrl,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[/api/v1/payments Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to create payment session' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to create payment session' },
       { status: 500 }
     );
   }
@@ -200,7 +200,7 @@ export async function GET(request: Request) {
     const payments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
     return NextResponse.json({ success: true, payments });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to list payments' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to list payments' }, { status: 500 });
   }
 }

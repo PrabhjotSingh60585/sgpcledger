@@ -82,9 +82,9 @@ export async function POST(req: NextRequest) {
       unreconciledDifference,
       timestamp: new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { error: error.message || 'Bank synchronization failed' },
+      { error: (error instanceof Error ? error.message : String(error)) || 'Bank synchronization failed' },
       { status: 500 }
     );
   }

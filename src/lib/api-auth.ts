@@ -288,8 +288,8 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
       isSelfService,
       branchId: profile.branchId || profile.branchCode || undefined,
     };
-  } catch (err: any) {
-    console.error('[getRequestPrincipal] Fatal error:', err?.message || err);
+  } catch (err: unknown) {
+    console.error('[getRequestPrincipal] Fatal error:', (err instanceof Error ? err.message : String(err)) || err);
     return null;
   }
 }

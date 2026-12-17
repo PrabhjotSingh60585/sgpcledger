@@ -40,8 +40,8 @@ export async function fetchServerTallyMappings(params: {
       };
     }
     return { ok: true, data: Array.isArray(data.mappings) ? (data.mappings as TallyAccountMapping[]) : [] };
-  } catch (error: any) {
-    return { ok: false, error: error?.message || 'Network error while loading Tally mappings.' };
+  } catch (error: unknown) {
+    return { ok: false, error: (error instanceof Error ? error.message : String(error)) || 'Network error while loading Tally mappings.' };
   }
 }
 
@@ -78,8 +78,8 @@ export async function saveServerTallyMappings(
         };
       }
       if (Array.isArray(data.mappings)) saved.push(...(data.mappings as TallyAccountMapping[]));
-    } catch (error: any) {
-      return { ok: false, error: error?.message || 'Network error while saving Tally mappings.' };
+    } catch (error: unknown) {
+      return { ok: false, error: (error instanceof Error ? error.message : String(error)) || 'Network error while saving Tally mappings.' };
     }
   }
   return { ok: true, data: saved };
@@ -111,8 +111,8 @@ export async function decideServerTallyMapping(params: {
       return { ok: false, status: res.status, error: data?.error || 'The mapping decision was refused.' };
     }
     return { ok: true, data: { id: params.id, status: params.decision === 'approve' ? 'approved' : 'rejected' } };
-  } catch (error: any) {
-    return { ok: false, error: error?.message || 'Network error while deciding a mapping.' };
+  } catch (error: unknown) {
+    return { ok: false, error: (error instanceof Error ? error.message : String(error)) || 'Network error while deciding a mapping.' };
   }
 }
 

@@ -338,8 +338,8 @@ export function PaperStudioWorkspace({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'AI verification failed.');
       setAiCorrectionResult(json);
-    } catch (err: any) {
-      onError(err?.message || 'Unable to verify question.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'Unable to verify question.');
     } finally {
       setAiCorrectionBusy(false);
     }
@@ -379,8 +379,8 @@ export function PaperStudioWorkspace({
       setQForm((f) => ({ ...f, question: '', answer: '', equationText: '', multilingualText: '' }));
       setAiCorrectionResult(null);
       onNotice('Question saved to Question Bank.');
-    } catch (err: any) {
-      onError(err?.message || 'Failed to save question.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'Failed to save question.');
     } finally {
       setBusy(false);
     }
@@ -525,8 +525,8 @@ export function PaperStudioWorkspace({
         createdBy: uid,
       });
       onNotice('Question paper & synchronized answer key saved as draft.');
-    } catch (err: any) {
-      onError(err?.message || 'Unable to save question paper.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'Unable to save question paper.');
     } finally {
       setBusy(false);
     }
@@ -567,8 +567,8 @@ export function PaperStudioWorkspace({
         })
       );
       onNotice(`Synchronized Answer Key updated (${json.provider}).`);
-    } catch (err: any) {
-      onError(err?.message || 'Unable to generate AI answer key.');
+    } catch (err: unknown) {
+      onError((err instanceof Error ? err.message : String(err)) || 'Unable to generate AI answer key.');
     } finally {
       setAiKeyBusy(false);
     }

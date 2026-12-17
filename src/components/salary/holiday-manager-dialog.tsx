@@ -89,8 +89,8 @@ export default function HolidayManagerDialog({
         title: 'Holiday Notice Sent',
         description: `${data.delivered ?? 0} student/parent account(s) notified about "${item.name}".`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Notice Failed', description: e.message || 'Could not send holiday notices.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Notice Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not send holiday notices.' });
     } finally {
       setNotifyingId(null);
     }
@@ -339,8 +339,8 @@ export default function HolidayManagerDialog({
       } else {
         toast({ title: 'No Events Found', description: `No holiday events found for year ${selectedYear}.` });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Calendar Sync Failed', description: e.message || 'Error communicating with Google.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Calendar Sync Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error communicating with Google.' });
     } finally {
       setIsSyncingGoogle(false);
     }
@@ -360,8 +360,8 @@ export default function HolidayManagerDialog({
         description: `Saved ${items.length} institutional holidays into the biometric attendance ledger.`
       });
       onOpenChange(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not save holidays.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not save holidays.' });
     } finally {
       setIsSaving(false);
     }

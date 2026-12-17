@@ -46,8 +46,8 @@ export function AddStoreItemDialog({ preselectedStoreId, trigger }: { preselecte
       toast({ title: 'Success', description: 'Store item created.' });
       setOpen(false);
       form.reset({ name: '', storeId: preselectedStoreId || '', quantity: 0, unit: '', reorderLevel: 0 });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

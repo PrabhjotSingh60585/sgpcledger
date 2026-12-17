@@ -1057,7 +1057,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             }
             else if (action === 'reject') await updateSalaryStatus(salaryId, 'draft');
             toast({ title: 'Audit Success' });
-        } catch (error: any) { toast({ variant: 'destructive', title: 'Audit Error', description: error.message }); }
+        } catch (error: unknown) { toast({ variant: 'destructive', title: 'Audit Error', description: (error instanceof Error ? error.message : String(error)) }); }
     };
 
     const [isProcessingBulkApproved, setIsProcessingBulkApproved] = React.useState(false);
@@ -1073,11 +1073,11 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 title: locked ? 'All Approved Salaries Locked' : 'All Approved Salaries Unlocked',
                 description: `Successfully ${locked ? 'locked' : 'unlocked'} ${approvedSalaries.length} approved salary record(s).`,
             });
-        } catch (err: any) {
+        } catch (err: unknown) {
             toast({
                 variant: 'destructive',
                 title: 'Bulk Lock Error',
-                description: err.message || 'Failed to update lock status on records.',
+                description: (err instanceof Error ? err.message : String(err)) || 'Failed to update lock status on records.',
             });
         } finally {
             setIsProcessingBulkApproved(false);
@@ -1099,8 +1099,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 await updateSalaryStatus(d.id, 'submitted');
             }
             toast({ title: 'Drafts Submitted', description: `${draftSalaries.length} draft records submitted for audit clearance.` });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Submission Error', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Submission Error', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -1144,8 +1144,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     recipientName: branchManager.displayName || 'Branch Manager',
                 }).catch(err => console.error("Email dispatch failed:", err));
             }
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: "Approval Error", description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: "Approval Error", description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -1176,8 +1176,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             } else {
                 toast({ variant: 'destructive', title: 'Error', description: 'Could not find Admin email.' });
             }
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -1247,8 +1247,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 title: 'Consolidated Salary Bill Generated',
                 description: 'Document generated with institutional layout and opened in live preview.',
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Preview Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Preview Generation Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while creating PDF.' });
         } finally {
             setIsGeneratingPdf(false);
         }
@@ -1401,8 +1401,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 title: 'Monthly Attendance Bill PDF Generated',
                 description: 'Document generated with encrypted verification QR code and opened in preview.',
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating Attendance Bill.' });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'PDF Generation Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while creating Attendance Bill.' });
         } finally {
             setIsGeneratingPdf(false);
         }
@@ -1449,8 +1449,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     branchId: currentUserProfile?.branchId || selectedUser?.uid,
                 });
                 toast({ title: 'Approved Salary with QR Code Downloaded', description: 'Official sanctioned salary order with verification QR code downloaded successfully.' });
-            } catch (err: any) {
-                toast({ variant: 'destructive', title: 'QR Download Failed', description: err.message || 'Error generating QR PDF.' });
+            } catch (err: unknown) {
+                toast({ variant: 'destructive', title: 'QR Download Failed', description: (err instanceof Error ? err.message : String(err)) || 'Error generating QR PDF.' });
             } finally {
                 setIsExportingQr(false);
             }

@@ -126,11 +126,11 @@ export function VendorDirectoryTab() {
         title: 'Linked to Staff ID',
         description: `${party.name} linked to ${emp.name} (Staff ID: ${staffCode}).`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Link Failed',
-        description: e?.message || 'Could not link staff ID.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not link staff ID.',
       });
     } finally {
       setLinkingPartyId(null);
@@ -162,8 +162,8 @@ export function VendorDirectoryTab() {
           ? 'Matching Staff Advance accounts are now linked to their Staff IDs.'
           : 'You can manually select a Staff ID on any Staff Advance card below.',
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Auto-Link Failed', description: e?.message || 'Error linking records.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Auto-Link Failed', description: (e instanceof Error ? e.message : String(e)) || 'Error linking records.' });
     } finally {
       setIsAutoLinking(false);
     }
@@ -183,11 +183,11 @@ export function VendorDirectoryTab() {
         title: 'Tab Category Updated',
         description: `"${party.name}" will now appear under the ${meta.label} tab.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Category Update Failed',
-        description: e?.message || 'Could not update party category.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not update party category.',
       });
     } finally {
       setUpdatingCategoryId(null);
@@ -276,11 +276,11 @@ export function VendorDirectoryTab() {
         title: 'Vendor Removed',
         description: 'The vendor record was successfully deleted from the registry.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Delete Failed',
-        description: e.message || 'Could not delete vendor.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not delete vendor.',
       });
     }
   };

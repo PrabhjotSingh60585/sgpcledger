@@ -171,10 +171,10 @@ export default function HelpDeskPage() {
 
       setSubject('');
       setDescription('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Submission Warning',
-        description: err?.message || 'Could not save ticket.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save ticket.',
         variant: 'destructive',
       });
     } finally {

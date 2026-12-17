@@ -60,8 +60,8 @@ export default function ApplyShiftsTab() {
       const shiftIdToApply = selectedShiftId === 'unassign' ? null : selectedShiftId;
       await applyShiftToEmployees(shiftIdToApply, selectedEmployeeIds);
       setSelectedEmployeeIds([]);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

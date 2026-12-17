@@ -257,8 +257,8 @@ export function AdvancesClient() {
                 title: isLocked ? 'Summary Locked' : 'Summary Unlocked',
                 description: `${group.items.length} advance record(s) for ${group.period} have been ${isLocked ? 'locked' : 'unlocked'}.`
             });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Lock Error', description: err.message || 'Failed to update lock status.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Lock Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update lock status.' });
         }
     };
 
@@ -273,8 +273,8 @@ export function AdvancesClient() {
                 title: isLocked ? 'All Advances Locked' : 'All Advances Unlocked',
                 description: `${allItems.length} advance record(s) have been ${isLocked ? 'locked' : 'unlocked'}.`
             });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Bulk Lock Error', description: err.message || 'Failed to update lock status.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Bulk Lock Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update lock status.' });
         }
     };
 
