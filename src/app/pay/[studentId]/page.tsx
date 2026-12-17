@@ -257,7 +257,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         } catch (_) {}
 
         setLoading(false);
-      } catch (e: any) {
+      } catch (e: unknown) {
         setError('Unable to load payment details. Please refresh or try again.');
         setLoading(false);
       }
@@ -587,7 +587,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             } else {
               alert(`Verification warning: ${verifyData.error || 'Please contact the school office with transaction ID ' + response.razorpay_payment_id}`);
             }
-          } catch (verErr: any) {
+          } catch (verErr: unknown) {
             alert(`Payment completed on Razorpay (ID: ${response.razorpay_payment_id}). If receipt is not visible, please contact school administration.`);
           }
         },
@@ -755,7 +755,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         // Keep the session pending; a trusted bank notification can still verify it later.
       }
       alert('Payment details recorded. Your official receipt will appear automatically after the bank credit is verified. A typed UTR or screenshot alone is not confirmation.');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Payment submission failed:', err);
       alert('Submission failed. Please check your internet connection and try again.');
     } finally {
@@ -791,7 +791,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         // Keep the session pending; a trusted bank notification can still verify it later.
       }
       alert('Payment details recorded. Your official receipt will appear automatically after the bank credit is verified. A typed UTR or screenshot alone is not confirmation.');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('SGPC Gateway payment submission failed:', err);
       alert('Submission failed. Please check your internet connection and try again.');
     } finally {

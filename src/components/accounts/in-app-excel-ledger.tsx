@@ -359,7 +359,7 @@ export function InAppExcelLedger() {
         title: 'Synced to Firebase Cloud 🚀',
         description: `${Math.min(dayBookRows.length, 100)} records successfully committed to cloud database.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Cloud Sync Failed',
@@ -446,7 +446,7 @@ export function InAppExcelLedger() {
           title: 'Excel Import Successful! 📊',
           description: `Imported ${newRows.length} rows from ${file.name}. Calculated running balance: ${currencyFormatter.format(running)}`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Import Error',

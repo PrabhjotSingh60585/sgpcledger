@@ -97,7 +97,7 @@ export function SmtpSuperControl() {
           }
         }
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Failed to fetch root SMTP status:', e);
     } finally {
       setIsLoading(false);

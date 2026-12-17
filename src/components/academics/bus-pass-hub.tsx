@@ -116,7 +116,7 @@ export function BusPassHub() {
         const data = await res.json();
         setPasses(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load bus passes:', e);
     } finally {
       setIsLoading(false);

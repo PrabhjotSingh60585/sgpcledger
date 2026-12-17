@@ -142,7 +142,7 @@ export async function GET(request: Request) {
       },
       modules,
     }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Automation GET] Failed to fetch settings', err);
     return jsonError('Failed to fetch accounting automation metrics.', 500);
   }

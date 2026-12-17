@@ -88,7 +88,7 @@ export function TemplateLayoutStudio(props: TemplateLayoutStudioProps) {
         const data = await res.json();
         setTemplates(data.templates || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load templates:', e);
     } finally {
       setIsLoading(false);

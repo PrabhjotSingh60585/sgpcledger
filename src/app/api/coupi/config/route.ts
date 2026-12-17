@@ -159,7 +159,7 @@ export async function POST(request: Request) {
           isBuiltin: true,
           message: 'External endpoint was unreachable (404/Offline); Built-in zero-setup SGPC Sovereign Trust Bank mode is automatically active.',
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (db && requestedBranchId) {
           const branches = existing.branches || {};
           if (branches[requestedBranchId]) {

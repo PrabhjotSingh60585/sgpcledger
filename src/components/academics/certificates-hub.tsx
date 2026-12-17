@@ -178,7 +178,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
         const data = await res.json();
         setIssuedCerts(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load certificates:', e);
     } finally {
       setIsLoading(false);

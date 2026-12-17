@@ -73,7 +73,7 @@ export async function GET(req: Request) {
       : tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
 
     return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Feedback GET] Notice:', error);
     return NextResponse.json({
       success: true,

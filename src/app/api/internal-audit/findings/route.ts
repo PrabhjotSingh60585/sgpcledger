@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     const findings = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     findings.sort((a: any, b: any) => String(b.detectedAt || '').localeCompare(String(a.detectedAt || '')));
     return NextResponse.json({ success: true, findings }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Continuous Audit GET]', err);
     return error('Unable to load continuous audit findings.', 500);
   }

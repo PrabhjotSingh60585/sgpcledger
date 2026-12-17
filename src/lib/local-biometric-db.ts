@@ -145,7 +145,7 @@ export function saveLocalPunches(
       try {
         const targetPath = getBiometricDbPath();
         fs.writeFileSync(targetPath, JSON.stringify({ punches: existingPunches }, null, 2), 'utf-8');
-      } catch (writeErr: any) {
+      } catch (writeErr: unknown) {
         console.warn('[Local Biometric DB Safe Notice]: Read-only filesystem. Punches kept in memory.');
       }
     }

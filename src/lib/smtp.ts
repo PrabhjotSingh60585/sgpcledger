@@ -186,7 +186,7 @@ export function updateEnvLocalFile(updates: Record<string, string>) {
 
     try {
       fs.writeFileSync(envPath, newLines.join('\n'), 'utf8');
-    } catch (writeErr: any) {
+    } catch (writeErr: unknown) {
       // In serverless / read-only production containers, writeFileSync may fail with EROFS / EPERM.
       // We log a quiet warning and let the in-memory runtime config handle persistence during the request.
       console.warn('[Env Local Safe Notice]: Container filesystem is read-only. In-memory runtime applied.');
@@ -795,7 +795,7 @@ export async function getSuperAdminConfigAsync(): Promise<{ globalSmtpEnabled?: 
         }
       }
     }
-  } catch (e: any) {
+  } catch (e: unknown) {
     // If Admin DB is not initialized or unavailable, default to enabled
   }
   return { globalSmtpEnabled: true }; // Default true

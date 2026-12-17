@@ -59,7 +59,7 @@ export async function GET() {
       source: 'initial_seeded',
       schools: SGPC_SCHOOLS_DIRECTORY,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[schools-directory] GET error:', error);
     return NextResponse.json({
       success: true,

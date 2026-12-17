@@ -403,7 +403,7 @@ export function CashInHandDesk({
 
       setDepositId(''); setDepositAmount('');
       await load(true);
-    } catch (e: any) {
+    } catch (e: unknown) {
       // Local fallback for offline / desktop
       const updated = records.map(r => {
         if (r.id === chosen.id) {

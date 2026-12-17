@@ -382,7 +382,7 @@ export function OnlinePaymentPortal({
       } else {
         await activateBuiltinMode();
       }
-    } catch (_err: any) {
+    } catch (_err: unknown) {
       await activateBuiltinMode();
     } finally {
       setIsTestingCoupi(false);

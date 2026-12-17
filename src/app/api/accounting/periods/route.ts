@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       .filter((p) => !p.branchId || p.branchId === 'all' || p.branchId === branchId);
 
     return NextResponse.json({ success: true, periods }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting periods] Failed to list periods', err);
     return jsonError('Failed to fetch accounting periods.', 500);
   }
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
       success: true,
       message: `Accounting period ${periodId} successfully ${isLocked ? 'locked' : 'unlocked'}.`,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting periods] Failed to update period lock', err);
     return jsonError('Unable to update accounting period.', 500);
   }

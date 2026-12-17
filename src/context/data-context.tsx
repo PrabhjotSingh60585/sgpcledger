@@ -2016,7 +2016,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }, { merge: true });
         return;
       }
-    } catch (clientErr: any) {
+    } catch (clientErr: unknown) {
       console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
     }
     if (!user) throw new Error('Sign in again before saving biometric data.');
@@ -2206,7 +2206,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       try {
         await updateDoc(doc(db, 'employees', id), cleanUpdates);
         clientSucceeded = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         clientError = err;
         console.warn('[updateEmployee] Client Firestore write failed, attempting resilient server fallback API...', err);
       }
@@ -2712,7 +2712,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         });
         await batch.commit();
         clientSucceeded = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         clientError = err;
         console.warn('[addEmployeesBatch] Client Firestore batch failed, attempting resilient server fallback API...', err);
       }

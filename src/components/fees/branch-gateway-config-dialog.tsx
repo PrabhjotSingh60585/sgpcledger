@@ -106,7 +106,7 @@ export function BranchGatewayConfigDialog({
           setPayeeName(firstBank.accountHolderName || branchName);
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Could not load branch gateway config:', err);
     } finally {
       setLoading(false);

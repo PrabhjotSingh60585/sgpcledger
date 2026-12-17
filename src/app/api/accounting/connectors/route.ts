@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, connectors }, {
       headers: { 'Cache-Control': 'no-store' }
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Connectors GET] Error reading connectors', err);
     return jsonError('Could not retrieve connector configurations.', 500);
   }

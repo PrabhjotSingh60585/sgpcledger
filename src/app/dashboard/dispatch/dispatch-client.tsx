@@ -413,7 +413,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             title: 'Submitted to Approval Queue',
             description: `Official request logged: "${purpose}". Status is Pending Approval — Official Response Awaited.`,
           });
-        } catch (we: any) {
+        } catch (we: unknown) {
           console.warn('Failed to register workflow record:', we);
         }
       } else {

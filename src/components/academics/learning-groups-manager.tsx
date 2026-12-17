@@ -419,7 +419,7 @@ export function LearningGroupsManager({
           description: `Updated status for ${targetSession.topic}.`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Could not update status:', err);
     }
   };

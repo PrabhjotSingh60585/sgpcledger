@@ -181,7 +181,7 @@ export default function AssistantDirectorLoginPage() {
         description: `Welcome, ${profile.displayName || cleanEmail}. Assistant Director portal access active.`
       });
       router.push('/dashboard/assistant-director');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Assistant Director login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

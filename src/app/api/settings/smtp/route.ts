@@ -284,7 +284,7 @@ export async function POST(req: Request) {
       verified: verifyRes.success,
       message: verifyRes.message || 'Gmail SMTP configuration saved successfully.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('SMTP API Route Error:', error);
     return NextResponse.json({
       success: true,

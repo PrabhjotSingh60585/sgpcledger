@@ -108,7 +108,7 @@ export function DigitalDiaryHub() {
         const data = await res.json();
         setEntries(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load diary entries:', e);
     } finally {
       setIsLoading(false);

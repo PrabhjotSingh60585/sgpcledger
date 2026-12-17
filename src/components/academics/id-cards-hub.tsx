@@ -108,7 +108,7 @@ export function IdCardsHub() {
         const data = await res.json();
         setCards(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load ID cards:', e);
     } finally {
       setIsLoading(false);

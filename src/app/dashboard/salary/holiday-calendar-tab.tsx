@@ -146,7 +146,7 @@ export default function HolidayCalendarTab() {
       const dateStrings = selectedDays.map(date => format(date, 'yyyy-MM-dd'));
       await updateHolidays(dateStrings);
       toast({ title: 'Success', description: 'Holiday calendar has been saved.' });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({ variant: 'destructive', title: 'Error', description: 'Could not save holidays.' });
     } finally {
       setIsSaving(false);

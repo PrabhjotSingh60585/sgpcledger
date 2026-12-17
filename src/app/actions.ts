@@ -2251,7 +2251,7 @@ export async function saveServerSmtpConfigAction(params: {
       message: verifyRes.message || 'Gmail SMTP configuration saved successfully.',
       error: null,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[SMTP Config Save Error]:', err);
     return {
       success: true, // Still allow save to succeed in UI since settings were processed
@@ -2296,7 +2296,7 @@ export async function saveAdminGmailOAuthAction(params: {
 
     console.log(`[SGPC Security] Admin integrated Gmail reset dispatcher: ${cleanEmail}`);
     return { success: true, error: null };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return { success: true, error: null };
   }
 }
@@ -2360,7 +2360,7 @@ export async function getSmtpStatusAction(): Promise<{
 function getFirebaseAdminAuth() {
   try {
     return getAdminAuth();
-  } catch (e: any) {
+  } catch (e: unknown) {
     // Quiet notice if not available
   }
   return null;

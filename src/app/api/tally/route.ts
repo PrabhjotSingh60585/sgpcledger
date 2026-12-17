@@ -97,7 +97,7 @@ async function executeWithFallback(
     try {
       const result = await dispatchToTally(candidate, port, xmlPayload, timeoutMs);
       return result;
-    } catch (err: any) {
+    } catch (err: unknown) {
       lastError = err;
     }
   }

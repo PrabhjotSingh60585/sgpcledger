@@ -328,7 +328,7 @@ export function CreatePurchaseOrderDialog({
           });
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Requisition OCR error:', err);
       toast({ title: 'Order Form Attached', description: 'Enter the purpose, budget head, items, quantities, and estimates in the form.' });
     } finally {

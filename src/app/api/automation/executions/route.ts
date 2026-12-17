@@ -57,7 +57,7 @@ export async function GET(request: Request) {
 
     events.sort((a: any, b: any) => String(b.occurredAt || '').localeCompare(String(a.occurredAt || '')));
     return NextResponse.json({ success: true, events }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Automation Executions GET]', err);
     return error('Unable to load automation execution history.', 500);
   }

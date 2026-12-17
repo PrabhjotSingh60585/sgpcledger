@@ -98,7 +98,7 @@ export async function GET(request: Request) {
     rules.sort((a, b) => (b.priority || 0) - (a.priority || 0) || b.version - a.version);
 
     return NextResponse.json({ success: true, rules }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Rules GET] Failed to fetch rules', err);
     return jsonError('Failed to retrieve accounting automation rules.', 500);
   }

@@ -129,7 +129,7 @@ export function PurchaseBillReportsHub() {
         title: 'Dossier Downloaded',
         description: `Exported complete audit dossier for Bill #${bill.billNumber || bill.id.slice(0, 8)}.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
       toast({
         variant: 'destructive',

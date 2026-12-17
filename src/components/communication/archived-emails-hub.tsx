@@ -110,7 +110,7 @@ export function ArchivedEmailsHub({ onComposeClick }: ArchivedEmailsHubProps) {
       if (data.success && Array.isArray(data.archives)) {
         setArchives(data.archives);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to fetch archives', err);
     } finally {
       setIsLoading(false);

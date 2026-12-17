@@ -381,7 +381,7 @@ export default function StaffLoginPage() {
           return;
         }
         cleanEmail = lookupData.email.toLowerCase();
-      } catch (lookupErr: any) {
+      } catch (lookupErr: unknown) {
         toast({
           variant: 'destructive',
           title: 'Lookup Error',
@@ -738,7 +738,7 @@ export default function StaffLoginPage() {
       });
       toast({ title: 'Staff Portal Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
       router.push('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Staff login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

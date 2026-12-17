@@ -423,7 +423,7 @@ export async function GET(req: Request) {
       dateOfBirth: data.dateOfBirth || '',
       appointmentDate: data.appointmentDate || '',
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Staff Signup Verification API Error]:', err);
     return NextResponse.json(
       { success: false, error: 'Staff verification service failed. Please retry shortly.' },

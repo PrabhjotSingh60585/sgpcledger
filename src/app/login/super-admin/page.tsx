@@ -135,7 +135,7 @@ export default function SuperAdminLoginPage() {
         setLockoutStatus(updated);
         setIsSubmitting(false);
         return;
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isQuotaOrAssertionError(err)) {
           pruneBloatedLocalStorageKeys(true);
           toast({

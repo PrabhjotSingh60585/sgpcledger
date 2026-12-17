@@ -198,7 +198,7 @@ export function AccountingEventLogView({ onBack, branchFilterOverride }: Account
       } else {
         setLiveEvents([]);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('[AccountingEventLog] Real server read completed with empty/unavailable state', err);
       setFetchError('Unable to load server accounting events. Check network or permissions.');
       setLiveEvents([]);

@@ -113,7 +113,7 @@ export function EditAdvanceRequestDialog({ advance }: EditAdvanceRequestDialogPr
       }
       
       setOpen(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',

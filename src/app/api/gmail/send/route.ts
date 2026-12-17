@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
       try {
         const smtpResult = await sendViaSmtp();
         return NextResponse.json(smtpResult);
-      } catch (smtpErr: any) {
+      } catch (smtpErr: unknown) {
         return NextResponse.json({ success: false, error: 'Gmail connection not found and SMTP fallback failed.' }, { status: 404 });
       }
     }

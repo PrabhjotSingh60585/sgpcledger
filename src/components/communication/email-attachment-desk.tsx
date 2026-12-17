@@ -98,7 +98,7 @@ export function EmailAttachmentDesk({ onComposeClick }: EmailAttachmentDeskProps
           setMessages(msgData.messages);
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Could not load email list in sandbox:', err);
     } finally {
       setIsLoading(false);

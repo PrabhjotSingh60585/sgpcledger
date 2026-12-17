@@ -177,7 +177,7 @@ export default function PrincipalLoginPage() {
       });
       toast({ title: 'Principal Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard/principal');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Principal login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 
