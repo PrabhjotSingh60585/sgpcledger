@@ -1006,16 +1006,6 @@ export function AppSidebar() {
   const itemsFor = (paths: string[]) =>
     allOperationalItems.filter(item => paths.includes(item.href));
   const organizedNavGroups = [
-    ...((isBranch || isPrincipal) ? [{
-      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ' : 'APPROVALS',
-      items: [{
-        href: '/dashboard?tab=approvals',
-        label: isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals',
-        icon: ShieldCheck,
-        color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
-        notificationCount: pendingApprovalsCount,
-      }],
-    }] : []),
     ...(canAccessApprovals ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'CENTRAL OVERSIGHT & AUDIT',
       items: [
@@ -1090,12 +1080,6 @@ export function AppSidebar() {
         { href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre (ਰਿਪੋਰਟ ਕੇਂਦਰ)', icon: BarChart3, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਰਿਪੋਰਟ ਟੈਂਪਲੇਟਸ' : 'Reports Templates', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
         { href: '/dashboard/reports/benchmark', label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਤੁਲਨਾ' : 'Institutional Benchmarking', icon: BarChart3, color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800' },
-      ],
-    },
-    {
-      label: isPunjabi ? 'ਖਰੀਦ ਮੰਡੀ' : 'PROCUREMENT MARKET',
-      items: [
-        { href: '/dashboard/market', label: isPunjabi ? 'ਮੰਗ ਤੇ ਕੋਟੇਸ਼ਨ' : 'Demand & Quotations', icon: ShoppingCart, color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800' },
       ],
     },
     {

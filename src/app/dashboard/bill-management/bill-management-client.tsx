@@ -13,6 +13,7 @@ import { format, startOfMonth, isWithinInterval, startOfDay, endOfDay, parseISO 
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderClient } from './purchase-order-client';
+import { MarketClient } from '@/app/dashboard/market/market-client';
 import { MarketIntelligenceTab } from './market-intelligence-tab';
 import { VendorDirectoryTab } from './vendor-directory-tab';
 import { RecurringObligationsTab } from './recurring-obligations-tab';
@@ -515,6 +516,13 @@ export function BillManagementClient() {
                     <span>Recurring Obligations (ਮਿਆਦੀ)</span>
                 </TabsTrigger>
                 <TabsTrigger 
+                    value="demand-quotations" 
+                    className="flex-1 min-w-[155px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-teal-700 data-[state=active]:shadow-sm"
+                >
+                    <ShoppingBag className="h-3.5 w-3.5 text-teal-600" />
+                    <span>Demand &amp; Quotations</span>
+                </TabsTrigger>
+                <TabsTrigger 
                     value="market-intelligence" 
                     className="flex-1 min-w-[160px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm"
                 >
@@ -523,6 +531,11 @@ export function BillManagementClient() {
                 </TabsTrigger>
           </TabsList>
         </div>
+
+        {/* Demand & Quotations (moved into Purchase Management) */}
+        <TabsContent value="demand-quotations" className="m-0 focus-visible:ring-0">
+          <MarketClient />
+        </TabsContent>
 
         {/* Executive Purchase Control Desk */}
         <TabsContent value="purchase-dashboard" className="m-0 focus-visible:ring-0">
