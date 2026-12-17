@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   parseProductSpecifications,
   normalizeOfferUnitPrice,
@@ -100,6 +101,13 @@ async function fetchPublicOnlineShopOffers(normalizedName: string): Promise<{
 
 export async function POST(req: NextRequest) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required.' }, { status: 401 });
+    }
+    if (String(principal.role || '').trim().toLowerCase() === 'student') {
+      return NextResponse.json({ success: false, error: 'Forbidden: Procurement market lookup is restricted to staff and governance roles.' }, { status: 403 });
+    }
     const body = await req.json();
     const query = String(body?.query || '').trim();
     if (!query) {

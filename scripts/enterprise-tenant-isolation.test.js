@@ -187,4 +187,10 @@ test('G03/E03: smtp-root-control, workflow-smtp, email/dispatch, and communicati
   assert.equal(settingsSmtp.includes('getRequestPrincipal'), true);
   assert.equal(settingsSmtp.includes('requesterEmail'), false);
   assert.equal(settingsSmtp.includes('requesterRole'), false);
+
+  const marketRate = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/procurement/market-rate/route.ts'),
+    'utf8'
+  );
+  assert.equal(marketRate.includes('getRequestPrincipal'), true);
 });
