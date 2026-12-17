@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 
     if (mysqlHost && mysqlUser && mysqlDatabase && (mysqlHost === 'localhost' || isPrivateIp(mysqlHost))) {
       try {
-        const mysql = require('mysql2/promise');
+        const mysql = await import('mysql2/promise');
         const connection = await mysql.createConnection({
           host: mysqlHost,
           user: mysqlUser,
@@ -109,7 +109,8 @@ export async function GET(req: Request) {
         zklibDetails = 'Hosted web servers cannot probe biometric terminals directly. Use ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.';
       } else if (isPrivateIp(machineIp)) {
         try {
-            const ZKLib = require('node-zklib');
+            const zkMod: any = await import('node-zklib');
+        const ZKLib = zkMod.default ?? zkMod;
           const zkInstance = new ZKLib({
             ip: machineIp,
             port: machinePort || 4370,
@@ -169,7 +170,8 @@ export async function POST(req: Request) {
       }
 
       try {
-        const ZKLib = require('node-zklib');
+        const zkMod: any = await import('node-zklib');
+        const ZKLib = zkMod.default ?? zkMod;
         const zkInstance = new ZKLib({
           ip,
           port: port || 4370,
@@ -192,7 +194,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Use localhost or a private IPv4 address for the MySQL server.' }, { status: 400 });
       }
       try {
-        const mysql = require('mysql2/promise');
+        const mysql = await import('mysql2/promise');
         const connection = await mysql.createConnection({
           host: mysqlHost,
           user: mysqlUser,
