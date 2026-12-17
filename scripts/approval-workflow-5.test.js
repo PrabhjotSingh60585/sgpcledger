@@ -42,6 +42,8 @@ test('AW05-AW09: Module policy rulebook preserves salary/budget Secretary, 5000 
   assert.deepEqual(getApprovalPolicy('budget', 100).requiredStages, ['principal', 'auditor', 'secretary_education']);
   assert.deepEqual(getApprovalPolicy('procurement', 4999.99).requiredStages, ['principal', 'auditor']);
   assert.deepEqual(getApprovalPolicy('procurement', 5000.0).requiredStages, ['principal', 'auditor', 'secretary_education']);
+  assert.deepEqual(getApprovalPolicy('advance', 50000.0).requiredStages, ['principal', 'auditor']);
+  assert.deepEqual(getApprovalPolicy('grant', 500000.0).requiredStages, ['principal', 'auditor']);
   assert.deepEqual(getApprovalPolicy('unknown_experimental_module', 10).requiredStages, ['principal', 'auditor', 'secretary_education']);
 });
 
