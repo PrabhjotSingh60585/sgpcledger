@@ -3,16 +3,6 @@ import path from 'path';
 import crypto from 'crypto';
 import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
 
-let mysql: any = null;
-try {
-  mysql = require('mysql2/promise');
-} catch (_) {}
-
-let ZKLib: any = null;
-try {
-  ZKLib = require('node-zklib');
-} catch (_) {}
-
 export type RawBiometricPunch = {
   id: string; // SHA256 deterministic ID
   biometricId: string;
@@ -286,6 +276,8 @@ export async function fetchDirectMachinePunches(options?: FetchBiometricOptions)
   }
 
   if (!machineIp) return [];
+  const zkMod: any = await import('node-zklib').catch(() => null);
+  const ZKLib = zkMod?.default ?? zkMod;
   if (!ZKLib) throw new Error('ZKTeco device driver is not available in this server environment.');
 
   const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
@@ -387,6 +379,7 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
     }
 
     if (!mysqlHost || !mysqlDatabase || !mysqlUser) return [];
+    const mysql: any = await import('mysql2/promise').catch(() => null);
     if (!mysql) throw new Error('MySQL driver is not available in this server environment.');
 
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);

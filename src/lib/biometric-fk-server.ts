@@ -5,11 +5,6 @@ import zlib from 'zlib';
 import { getBiometricDbPath, getBiometricConfigPath } from './local-biometric-db';
 import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
 
-let mysql: any = null;
-try {
-  mysql = require('mysql2/promise');
-} catch (_) {}
-
 export interface FkPunchRecord {
   userId: string;
   devId: string;
@@ -225,6 +220,7 @@ export async function processRealtimeFkPunch(punch: {
 
   // 2. Persist to MySQL on port 3306 if available
   try {
+    const mysql = await import('mysql2/promise').catch(() => null);
     if (mysql) {
       const conn = await mysql.createConnection({
         host: '127.0.0.1',
