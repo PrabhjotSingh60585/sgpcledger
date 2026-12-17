@@ -17,4 +17,11 @@ test('G01: Enterprise Phase 0 capability inventory and G01-G31 gate register are
   assert.equal(gates.gates[0].status, 'PASS');
   assert.equal(gates.gates[30].id, 'G31');
   assert.equal(gates.gates[30].status, 'NOT-RUN');
+
+  const permMatrix = fs.readFileSync(path.join(ROOT, 'docs/enterprise/role-tenant-permission-matrix.md'), 'utf8');
+  const tenantAdr = fs.readFileSync(path.join(ROOT, 'docs/enterprise/tenant-architecture-and-migration-adr.md'), 'utf8');
+  const opsRunbook = fs.readFileSync(path.join(ROOT, 'docs/enterprise/operations-dr-and-handover-runbook.md'), 'utf8');
+  assert.equal(permMatrix.includes('PortalId'), true);
+  assert.equal(tenantAdr.includes('approval_requests'), true);
+  assert.equal(opsRunbook.includes('npm run test:release-validation'), true);
 });
