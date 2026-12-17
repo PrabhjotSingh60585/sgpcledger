@@ -820,7 +820,7 @@ export function UserPermissionsSheet({
 
           {isStudentPortal ? (
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900">
-              Student Portal Access — Branch may configure the student's available academic and dashboard modules. Parent passcodes are issued separately in Students Management.
+              Student Portal Access — Branch may configure the student&apos;s available academic and dashboard modules. Parent passcodes are issued separately in Students Management.
             </div>
           ) : (
             <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="pt-4">

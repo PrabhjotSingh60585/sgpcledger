@@ -113,7 +113,7 @@ export function UploadSignatureDialog({ user }: { user: Signer }) {
                         Log Specimen Signature
                     </DialogTitle>
                     <DialogDescription className="font-medium">
-                        Upload or capture a clean specimen of {user.name}'s authorized signature for institutional audit.
+                        Upload or capture a clean specimen of {user.name}&apos;s authorized signature for institutional audit.
                     </DialogDescription>
                 </DialogHeader>
 

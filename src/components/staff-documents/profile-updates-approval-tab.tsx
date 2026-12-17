@@ -440,7 +440,7 @@ function ProfileUpdatesTable({
             </TableCell>
             <TableCell className="max-w-[260px]">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-slate-600 italic">"{r.reason}"</p>
+                <p className="text-xs font-medium text-slate-600 italic">&quot;{r.reason}&quot;</p>
                 {r.hrRemarks && (
                   <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                     HR Note: {r.hrRemarks} ({r.hrVerifiedBy})
@@ -617,7 +617,7 @@ function BranchApproveProfileDialog({
           {request.hrRemarks && (
             <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
               <p className="text-[10px] font-black uppercase tracking-wider">HR Officer Remarks</p>
-              <p className="text-xs font-medium mt-0.5">"{request.hrRemarks}"</p>
+              <p className="text-xs font-medium mt-0.5">&quot;{request.hrRemarks}&quot;</p>
               {request.hrVerifiedBy && (
                 <p className="text-[9px] font-bold text-amber-700 mt-1">Verified by: {request.hrVerifiedBy}</p>
               )}

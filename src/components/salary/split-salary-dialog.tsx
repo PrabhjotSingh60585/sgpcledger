@@ -480,7 +480,7 @@ export function SplitSalaryDialog({
               <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>
-                  The total split amount ({currencyFormatter.format(totalSplitAmount)}) does not match the Net Salary ({currencyFormatter.format(netSalary)}). Difference: {currencyFormatter.format(Math.abs(difference))}. Use "Auto-Balance" to balance automatically.
+                  The total split amount ({currencyFormatter.format(totalSplitAmount)}) does not match the Net Salary ({currencyFormatter.format(netSalary)}). Difference: {currencyFormatter.format(Math.abs(difference))}. Use &quot;Auto-Balance&quot; to balance automatically.
                 </span>
               </div>
             )}

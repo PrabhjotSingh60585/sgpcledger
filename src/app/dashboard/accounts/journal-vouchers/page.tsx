@@ -1575,7 +1575,7 @@ export default function JournalVouchersPage() {
                 {filteredVouchers.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-bold">
-                      No journal vouchers found. Click "Create Journal Voucher" to post.
+                      No journal vouchers found. Click &quot;Create Journal Voucher&quot; to post.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -2446,7 +2446,7 @@ export default function JournalVouchersPage() {
                         </div>
                         {entry.reason && (
                           <p className="text-slate-500 italic text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100">
-                            "{entry.reason}"
+                            &quot;{entry.reason}&quot;
                           </p>
                         )}
                       </div>

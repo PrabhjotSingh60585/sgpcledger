@@ -539,7 +539,7 @@ export function DeveloperFeedbackTerminal() {
                 </Badge>
               </div>
               <p className="text-[10px] font-medium text-muted-foreground">
-                The reply is delivered to the submitter's notification feed along with this action. A written reply is
+                The reply is delivered to the submitter&apos;s notification feed along with this action. A written reply is
                 required — the ticket can never be closed silently.
               </p>
             </div>

@@ -352,7 +352,7 @@ export function SubstitutionCentreView({
               : `Affected Periods for ${absentTeacherName} on ${selectedDay}`}
           </CardTitle>
           <CardDescription className="text-xs font-semibold">
-            Click "Assign Substitute" to view eligible alternative teachers filtered by availability and subject competency.
+            Click &quot;Assign Substitute&quot; to view eligible alternative teachers filtered by availability and subject competency.
           </CardDescription>
         </CardHeader>
 

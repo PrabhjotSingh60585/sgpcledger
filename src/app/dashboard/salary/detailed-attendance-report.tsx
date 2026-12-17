@@ -238,7 +238,7 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl max-w-md text-slate-900">
                 <DialogHeader>
                     <DialogTitle className="text-xl font-black">Identity Mapping</DialogTitle>
-                    <DialogDescription className="font-medium">Mapping machine record <b>'{nameFromFile}'</b> (ID: {biometricId})</DialogDescription>
+                    <DialogDescription className="font-medium">Mapping machine record <b>&apos;{nameFromFile}&apos;</b> (ID: {biometricId})</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                     <Input placeholder="Search staff by name or SR..." value={search} onChange={e => setSearch(e.target.value)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />

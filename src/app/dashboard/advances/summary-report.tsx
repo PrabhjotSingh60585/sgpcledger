@@ -2654,7 +2654,7 @@ function SelectPriorAdvancesDialog({ advances, onSelect, currentSelection }: { a
             <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
                 <DialogHeader className="p-8 bg-primary/5 border-b shrink-0 text-slate-900">
                     <DialogTitle className="text-2xl font-black">Advance Selection Hub</DialogTitle>
-                    <DialogDescription className="font-medium">Pick approved advances from the registry to contribute to the report's pre-approved corpus.</DialogDescription>
+                    <DialogDescription className="font-medium">Pick approved advances from the registry to contribute to the report&apos;s pre-approved corpus.</DialogDescription>
                 </DialogHeader>
                 <div className="p-8 space-y-6 flex-1 overflow-hidden flex flex-col text-slate-900">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-muted/20 p-6 rounded-3xl border-2 border-dashed">

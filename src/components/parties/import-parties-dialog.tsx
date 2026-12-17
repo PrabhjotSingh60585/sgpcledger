@@ -106,7 +106,7 @@ export function ImportPartiesDialog() {
           <DialogTitle>Import Parties</DialogTitle>
           <DialogDescription>
             Upload a JSON file with an array of parties to import them.
-            Each party object should have a 'name' (string) and 'type' ('Staff', 'Vendor', or 'Department').
+            Each party object should have a &apos;name&apos; (string) and &apos;type&apos; (&apos;Staff&apos;, &apos;Vendor&apos;, or &apos;Department&apos;).
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">

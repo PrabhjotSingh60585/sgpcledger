@@ -642,7 +642,7 @@ export function OnlinePaymentPortal({
                 Stage 1: Branch Digital Payment Gateway &amp; Channel Configuration
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Manage your branch's zero-fee SGPC Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
+                Manage your branch&apos;s zero-fee SGPC Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
               </p>
             </div>
             {onNavigateToVerification && (

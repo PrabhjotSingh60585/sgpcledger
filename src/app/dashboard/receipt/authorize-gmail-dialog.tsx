@@ -214,7 +214,7 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 <AlertTitle className="text-amber-800 text-xs font-bold uppercase">{isElectronDesktopRuntime() ? 'Secure desktop sign-in' : 'Chrome Blocking Fix'}</AlertTitle>
                 <AlertDescription className="text-amber-700 text-xs space-y-2">
-                  <p>{isElectronDesktopRuntime() ? 'Google authorization opens in your default browser. Return to SGPC Ledger when consent is complete.' : <>If standard sign-in is blocked, click <strong>"Use Redirect Mode"</strong>. This handles authorization without using popups.</>}</p>
+                  <p>{isElectronDesktopRuntime() ? 'Google authorization opens in your default browser. Return to SGPC Ledger when consent is complete.' : <>If standard sign-in is blocked, click <strong>&quot;Use Redirect Mode&quot;</strong>. This handles authorization without using popups.</>}</p>
                   <p>Ensure project <strong>{googleAuthConfig.projectId}</strong> has the Gmail API enabled.</p>
                 </AlertDescription>
               </Alert>

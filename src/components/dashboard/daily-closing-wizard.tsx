@@ -505,7 +505,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
 
               <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-black uppercase text-muted-foreground">Today's Net Cash Movement</CardTitle>
+                  <CardTitle className="text-xs font-black uppercase text-muted-foreground">Today&apos;s Net Cash Movement</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1">
                   <div className="flex justify-between text-xs">
@@ -849,7 +849,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                   className="rounded-xl font-black text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
                 >
                   {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
-                  Sign-off &amp; Lock Day's Books
+                  Sign-off &amp; Lock Day&apos;s Books
                 </Button>
               )
             )}

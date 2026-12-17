@@ -117,7 +117,7 @@ export function ImportPartyAdvancesDialog({ party }: ImportPartyAdvancesDialogPr
         <DialogHeader>
           <DialogTitle>Import Advances for {party.name}</DialogTitle>
           <DialogDescription>
-            Upload an Excel file (.xlsx) with columns: 'budget' and 'amount'. All advances will be dated today and approved automatically.
+            Upload an Excel file (.xlsx) with columns: &apos;budget&apos; and &apos;amount&apos;. All advances will be dated today and approved automatically.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">

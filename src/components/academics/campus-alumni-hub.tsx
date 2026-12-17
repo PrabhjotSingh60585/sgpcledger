@@ -506,7 +506,7 @@ export function CampusAlumniHub() {
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">Our Pride, Our Legacy</h1>
             <p className="max-w-2xl text-xs md:text-sm text-indigo-200 leading-relaxed">
-              A living directory of SGPC graduates who carry the institution's values into every profession — connecting generations, sharing success, and giving back.
+              A living directory of SGPC graduates who carry the institution&apos;s values into every profession — connecting generations, sharing success, and giving back.
             </p>
           </div>
           <div className="flex flex-wrap gap-4">
@@ -768,7 +768,7 @@ export function CampusAlumniHub() {
                       <div className="flex justify-start">
                         <Quote className="h-8 w-8 text-indigo-200 dark:text-indigo-700" />
                       </div>
-                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic">"{t.quote}"</p>
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic">&quot;{t.quote}&quot;</p>
                       <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${grad} text-white text-xs font-black`}>
                           {initials}

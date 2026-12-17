@@ -705,7 +705,7 @@ export function WorkflowsClient() {
                   <AlertCircle className="w-5 h-5" /> Delete Workflow Rule
                 </DialogTitle>
                 <DialogDescription>
-                  Are you sure you want to permanently delete the workflow rule <strong>"{deletingPolicy?.title}"</strong>?
+                  Are you sure you want to permanently delete the workflow rule <strong>&quot;{deletingPolicy?.title}&quot;</strong>?
                 </DialogDescription>
               </DialogHeader>
               <div className="text-xs text-muted-foreground bg-rose-50 dark:bg-rose-950/30 p-3 rounded-lg border border-rose-200 dark:border-rose-900">
@@ -726,7 +726,7 @@ export function WorkflowsClient() {
                   <Trash2 className="w-5 h-5" /> Delete Sanction Request
                 </DialogTitle>
                 <DialogDescription>
-                  Are you sure you want to delete sanction request <strong>"{deletingRequest?.referenceTitle}"</strong> (Ref: {deletingRequest?.referenceId})?
+                  Are you sure you want to delete sanction request <strong>&quot;{deletingRequest?.referenceTitle}&quot;</strong> (Ref: {deletingRequest?.referenceId})?
                 </DialogDescription>
               </DialogHeader>
               <div className="text-xs text-muted-foreground bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border">

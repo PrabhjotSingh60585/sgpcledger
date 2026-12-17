@@ -192,7 +192,7 @@ export default function RoleManagementTab() {
                             <AlertDialogHeader>
                               <AlertDialogTitle className="text-xl font-black">Decommission Designation?</AlertDialogTitle>
                               <AlertDialogDescription className="font-medium text-sm">
-                                This will remove "{role.name}" from the active selection. Staff currently assigned this designation will retain it until manually updated.
+                                This will remove &quot;{role.name}&quot; from the active selection. Staff currently assigned this designation will retain it until manually updated.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>

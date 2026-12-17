@@ -416,7 +416,7 @@ export function WebOnlineBiometricHub({
                   Verified RealTime Payload Format
                 </div>
                 <p className="text-xs text-slate-600">
-                  Accepts JSON array or <code>{`{ "data": [...] }`}</code>. Expected fields: <code>BiometricID</code> (or <code>EmployeeCode</code>), <code>LogDateTime</code> (format: <code>YYYY-MM-DD HH:mm:ss</code>), <code>Direction</code> ("In"/"Out"), and <code>DeviceId</code>.
+                  Accepts JSON array or <code>{`{ "data": [...] }`}</code>. Expected fields: <code>BiometricID</code> (or <code>EmployeeCode</code>), <code>LogDateTime</code> (format: <code>YYYY-MM-DD HH:mm:ss</code>), <code>Direction</code> (&quot;In&quot;/&quot;Out&quot;), and <code>DeviceId</code>.
                 </p>
               </div>
 

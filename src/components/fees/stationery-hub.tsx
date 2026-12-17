@@ -575,7 +575,7 @@ export function StationeryCollectionHub({ onBack }: { onBack: () => void }) {
                                     )) : (
                                         <TableRow>
                                             <TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic">
-                                                No items selected. Use "Bundles" or "Add SKU" to begin.
+                                                No items selected. Use &quot;Bundles&quot; or &quot;Add SKU&quot; to begin.
                                             </TableCell>
                                         </TableRow>
                                     )}

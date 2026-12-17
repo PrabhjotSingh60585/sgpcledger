@@ -94,7 +94,7 @@ export default function ApplyGroupsTab() {
       <CardHeader>
         <CardTitle>Assign Employees to Group</CardTitle>
         <CardDescription>
-          Select a group and then choose which employees belong to it. The employee's salary calculation source will be automatically updated.
+          Select a group and then choose which employees belong to it. The employee&apos;s salary calculation source will be automatically updated.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

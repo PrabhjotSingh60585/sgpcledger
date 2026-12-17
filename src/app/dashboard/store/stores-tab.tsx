@@ -112,7 +112,7 @@ export default function StoresTab() {
                     <AlertDialog>
                         <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl text-destructive hover:bg-destructive/5"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
                         <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                            <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Decommission Store?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the "{store.name}" location from the registry. Transfer all associated local stock before deletion.</AlertDialogDescription></AlertDialogHeader>
+                            <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Decommission Store?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the &quot;{store.name}&quot; location from the registry. Transfer all associated local stock before deletion.</AlertDialogDescription></AlertDialogHeader>
                             <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteStore(store.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>

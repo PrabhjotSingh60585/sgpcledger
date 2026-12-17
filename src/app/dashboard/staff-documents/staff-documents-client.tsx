@@ -544,7 +544,7 @@ export function StaffDocumentsClient() {
 
                       {doc.remarks && (
                         <p className="text-[11px] text-muted-foreground italic line-clamp-2">
-                          "{doc.remarks}"
+                          &quot;{doc.remarks}&quot;
                         </p>
                       )}
                     </CardContent>
@@ -727,7 +727,7 @@ export function StaffDocumentsClient() {
             <div className="text-center py-16 border-2 border-dashed rounded-3xl space-y-4 bg-card">
               <GraduationCap className="h-14 w-14 text-muted-foreground/40 mx-auto" />
               <div className="space-y-1.5">
-                <h4 className="text-base font-black text-foreground">You Haven't Uploaded Any Documents Yet</h4>
+                <h4 className="text-base font-black text-foreground">You Haven&apos;t Uploaded Any Documents Yet</h4>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
                   Please upload your 10th/12th DMC, Degree Certificates, and Duty Joining Report for institutional records.
                 </p>

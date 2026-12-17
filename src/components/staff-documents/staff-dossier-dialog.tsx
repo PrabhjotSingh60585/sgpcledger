@@ -1060,7 +1060,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                       )}
 
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Father's / Husband's Name*</Label>
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Father&apos;s / Husband&apos;s Name*</Label>
                         <Input
                           value={editFormData.fatherOrHusbandName}
                           onChange={(e) => setEditFormData({ ...editFormData, fatherOrHusbandName: e.target.value })}
@@ -1070,7 +1070,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Mother's Name</Label>
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Mother&apos;s Name</Label>
                         <Input
                           value={editFormData.motherName}
                           onChange={(e) => setEditFormData({ ...editFormData, motherName: e.target.value })}
@@ -1308,12 +1308,12 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                         </CardHeader>
                         <CardContent className="p-5 space-y-3 text-xs">
                           <div className="flex justify-between py-1 border-b border-dashed">
-                            <span className="text-muted-foreground font-semibold">Father's / Husband's Name</span>
+                            <span className="text-muted-foreground font-semibold">Father&apos;s / Husband&apos;s Name</span>
                             <span className="font-bold text-slate-900">{currentEmp.fatherOrHusbandName || 'Not Recorded'}</span>
                           </div>
 
                           <div className="flex justify-between py-1 border-b border-dashed">
-                            <span className="text-muted-foreground font-semibold">Mother's Name</span>
+                            <span className="text-muted-foreground font-semibold">Mother&apos;s Name</span>
                             <span className="font-bold text-slate-900">{currentEmp.motherName || 'Not Recorded'}</span>
                           </div>
 

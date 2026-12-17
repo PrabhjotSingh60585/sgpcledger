@@ -435,7 +435,7 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
                 <MessageSquare className="h-10 w-10 text-muted-foreground/40 mx-auto" />
                 <h4 className="text-sm font-black text-foreground">No Feedback Submitted Yet</h4>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Use the "Submit Issue / Feedback" button above to lodge any facility issues, queries or staff grievances.
+                  Use the &quot;Submit Issue / Feedback&quot; button above to lodge any facility issues, queries or staff grievances.
                 </p>
               </div>
             ) : (

@@ -2479,7 +2479,7 @@ ${bodyData}
                             Multi-Year Vouchers Detected ({detectedYears.join(', ')})
                           </h4>
                           <p className="text-xs text-amber-800 font-medium">
-                            Some transactions fall outside single FY {selectedFinancialYear}. Click to switch to "All Financial Years" and unlock all {validatedVouchers.length} vouchers for authorization.
+                            Some transactions fall outside single FY {selectedFinancialYear}. Click to switch to &quot;All Financial Years&quot; and unlock all {validatedVouchers.length} vouchers for authorization.
                           </p>
                         </div>
                       </div>
@@ -2984,7 +2984,7 @@ ${bodyData}
                   <p>Our 6-pass mapping algorithm links Tally ledgers to Chart of Accounts heads:</p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px]">
                     <li><strong>Exact (100%) & Normalized (95%):</strong> Matches cash, bank, salaries, utilities, and fee collections.</li>
-                    <li><strong>1-Click Fresh Setup:</strong> Click <em>"Import Fresh: Set All Tally Ledgers as Heads"</em> to replace pre-existing template accounts with your Tally Chart of Accounts.</li>
+                    <li><strong>1-Click Fresh Setup:</strong> Click <em>&quot;Import Fresh: Set All Tally Ledgers as Heads&quot;</em> to replace pre-existing template accounts with your Tally Chart of Accounts.</li>
                     <li><strong>Manual Adjustments:</strong> Select any specific account from the dropdown.</li>
                   </ul>
                 </div>
@@ -3319,7 +3319,7 @@ ${bodyData}
                   Proprietary Backup Folder (e.g. 010000)
                 </div>
                 <p className="text-slate-600 leading-relaxed">
-                  A ZIP containing Tally's proprietary company database cannot be imported directly here. Restore it using TallyPrime on an authorised computer, then export masters and vouchers as XML (Data Interchange) and upload those XML files. Do not rename or manually copy extracted files into the live data directory.
+                  A ZIP containing Tally&apos;s proprietary company database cannot be imported directly here. Restore it using TallyPrime on an authorised computer, then export masters and vouchers as XML (Data Interchange) and upload those XML files. Do not rename or manually copy extracted files into the live data directory.
                 </p>
               </div>
 

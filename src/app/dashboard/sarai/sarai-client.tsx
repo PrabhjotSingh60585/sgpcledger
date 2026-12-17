@@ -778,7 +778,7 @@ export function SaraiClient() {
                   {bookings?.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                        No bookings recorded yet. Click "New Booking" above to check in a guest.
+                        No bookings recorded yet. Click &quot;New Booking&quot; above to check in a guest.
                       </TableCell>
                     </TableRow>
                   ) : (

@@ -312,7 +312,7 @@ export function DeviceIpTracker() {
               <div>
                 <p className="text-sm font-black text-foreground">No Hardware Devices or MAC Addresses Whitelisted</p>
                 <p className="text-xs text-muted-foreground font-medium mt-1">
-                  Click "Whitelist This Device" to authorize your current terminal, or "Add Allowed Device / MAC" to register institutional branch terminals.
+                  Click &quot;Whitelist This Device&quot; to authorize your current terminal, or &quot;Add Allowed Device / MAC&quot; to register institutional branch terminals.
                 </p>
               </div>
             </div>

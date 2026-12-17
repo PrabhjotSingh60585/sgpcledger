@@ -1445,7 +1445,7 @@ export function FleetClient() {
               <CardContent className="py-14 text-center text-muted-foreground">
                 <Truck className="w-12 h-12 mx-auto mb-3 opacity-20" />
                 <p className="font-bold text-sm">No vehicles match the selected criteria.</p>
-                <p className="text-xs mt-1">Try resetting the filters or click "Add Vehicle / Van" above.</p>
+                <p className="text-xs mt-1">Try resetting the filters or click &quot;Add Vehicle / Van&quot; above.</p>
               </CardContent>
             </Card>
           ) : (

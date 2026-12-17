@@ -227,7 +227,7 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                         <AlertDialogHeader>
                             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                This action cannot be undone. This will permanently delete this advance item of {currencyFormatter.format(advance.amount)} for '{advance.budget}'.
+                                This action cannot be undone. This will permanently delete this advance item of {currencyFormatter.format(advance.amount)} for &apos;{advance.budget}&apos;.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

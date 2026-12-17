@@ -38,7 +38,7 @@ const ActionsCell = ({ row, onDelete }: { row: { original: Party }, onDelete: (p
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete "{party.name}".
+              This will permanently delete &quot;{party.name}&quot;.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -70,7 +70,7 @@ export function RequestFromBudgetDialog() {
             })
           ) : (
             <p className="text-center text-sm text-muted-foreground py-8">
-              You have no budget heads or grants. Please create one on the "My Budget and Grants" page.
+              You have no budget heads or grants. Please create one on the &quot;My Budget and Grants&quot; page.
             </p>
           )}
         </div>
