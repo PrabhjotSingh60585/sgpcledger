@@ -230,6 +230,7 @@ test('Tally Budget Control: Period Movement calculates Opening + Disbursements -
 test('Tally Advance Management: Institutional Funding Bank selection rejects FDR accounts and validates balance', () => {
   // Test 1: Reject FDR accounts as non-operational for employee advances
   const fdrResult = prepareAdvancePayment({
+    branchId: 'branch-main',
     advanceSummaryId: 'SUMM-OCT-2026',
     summaryTitle: 'October Advance Summary',
     recipientId: 'emp-501',
@@ -245,6 +246,7 @@ test('Tally Advance Management: Institutional Funding Bank selection rejects FDR
 
   // Test 2: Valid Management Bank prepares balanced Dr. Advance / Cr. Bank voucher preview
   const validResult = prepareAdvancePayment({
+    branchId: 'branch-main',
     advanceSummaryId: 'SUMM-OCT-2026',
     summaryTitle: 'October Advance Summary',
     recipientId: 'emp-501',
@@ -264,6 +266,7 @@ test('Tally Advance Management: Institutional Funding Bank selection rejects FDR
 
 test('Tally Advance Management: Dual Signatory workflow strictly requires two distinct authorized users', () => {
   const prepared = prepareAdvancePayment({
+    branchId: 'branch-main',
     advanceSummaryId: 'SUMM-NOV-2026',
     summaryTitle: 'November Advance Summary',
     recipientId: 'emp-602',
@@ -312,6 +315,7 @@ test('Tally Advance Management: Dual Signatory workflow strictly requires two di
 
 test('Tally Advance Management: Final voucher posting blocked if either signature is missing', async () => {
   const prep = prepareAdvancePayment({
+    branchId: 'branch-main',
     advanceSummaryId: 'SUMM-DEC-2026',
     summaryTitle: 'December Advance Summary',
     recipientId: 'emp-703',

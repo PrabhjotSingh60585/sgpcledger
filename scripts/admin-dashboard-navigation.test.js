@@ -35,7 +35,7 @@ test('all dashboard tab groups are represented by both navigation and content pa
       assert.match(component, new RegExp(`id: '${tab}'`), `Missing group: ${tab}`);
     }
   }
-  assert.match(component, /groups\.map\(group => <TabsContent key=\{group\.id\} value=\{group\.id\}/);
+  assert.match(component, /groups\.map\(group =>\s*\(?\s*<TabsContent key=\{group\.id\} value=\{group\.id\}/);
 });
 
 test('approval and branch-record deep links map to their dedicated tabs', () => {
@@ -85,7 +85,7 @@ test('Admin Salary Desk exposes attendance matrix, salary locks, and structure l
   assert.match(salaryPage, /<DetailedAttendanceReport \/>/);
   assert.match(salaryTable, /actions\.includes\('lock'\)/);
   assert.match(salaryTable, /actions\.includes\('unlock'\)/);
-  assert.match(structures, /isSuperAdmin \|\| currentUserRole === 'admin'/);
+  assert.match(structures, /currentUserRole === 'admin' && canManageStructures/);
   assert.match(structures, /canLockStructures &&/);
   assert.match(dataContext, /Only an authorized Admin or Auditor can lock or unlock salary records/);
   const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');

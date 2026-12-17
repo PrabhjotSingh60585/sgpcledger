@@ -129,7 +129,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Copilot access is restricted to authorized institutional staff portals.' }, { status: 403 });
   }
 
-  let body: any;
+  let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
   }
 
   const query = String(body.query || '').trim().slice(0, 1000);
-  const rawContext = typeof body.context === 'object' && body.context ? body.context : {};
+  const rawContext = (typeof body.context === 'object' && body.context ? body.context : {}) as Record<string, unknown>;
   if (!query) {
     return NextResponse.json({ error: 'Enter a question for SGPC Copilot.' }, { status: 400 });
   }

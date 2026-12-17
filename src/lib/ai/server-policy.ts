@@ -7,6 +7,7 @@ import {
   GATEWAY_PROVIDER,
   isGatewayModelId,
   normalizeGatewayModelsResponse,
+  resolveGatewayApiKey,
   resolveGatewayModelEnv,
   type GatewayModelDescriptor,
 } from './provider-catalog';
@@ -107,7 +108,7 @@ export async function loadPolicy(institution?:string): Promise<Policy & {localOn
 }
 export function credentials(id: Provider, policy:Policy, vision:boolean) {
   if (id !== GATEWAY_PROVIDER || (process.env.VERCEL !== '1' && process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT)) return null;
-  const key = process.env.AI_GATEWAY_API_KEY?.trim();
+  const key = resolveGatewayApiKey();
   const model = vision ? policy.visionModel : policy.models.vercel_gateway;
   if (!key || !isGatewayModelId(model)) return null;
   return {label:'Vercel AI Gateway', model, url:GATEWAY_BASE_URL, key};

@@ -131,6 +131,7 @@ test('Grant Advance Position: New advance increases total received and unutilize
       amount: 200000,
       approvedAmount: 200000,
       status: 'Approved',
+      bankVerificationStatus: 'Verified',
       isGrantAdvance: true,
     },
   ];
@@ -151,6 +152,7 @@ test('Grant Advance Position: New advance increases total received and unutilize
       amount: 300000,
       approvedAmount: 300000,
       status: 'Approved',
+      bankVerificationStatus: 'Verified',
       isGrantAdvance: true,
     },
   ];
@@ -176,6 +178,7 @@ test('Grant Advance Linkage: Bills entered in system update bill utilization and
       amount: 500000,
       approvedAmount: 500000,
       status: 'Approved',
+      bankVerificationStatus: 'Verified',
       isGrantAdvance: true,
     },
   ];

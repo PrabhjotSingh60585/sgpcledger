@@ -86,6 +86,7 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const endpoint = useRef<string | undefined>(undefined);
+  const autoConnectedRef = useRef(false);
   const call = useCallback(async (body?: unknown) => {
     const token = await user.getIdToken();
     const response = await requestAiApi('settings', {
@@ -107,6 +108,32 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
     if (replaceDraft) setDraft(data.settings);
   }, [call]);
   useEffect(() => { setError(''); void reload(true).catch(e => setError(errorMessage(e))); }, [reload, refreshRevision]);
+
+  useEffect(() => {
+    if (!verified || !snapshot?.configured.vercel_gateway || snapshot.settings.paused || autoConnectedRef.current) return;
+    autoConnectedRef.current = true;
+    let cancelled = false;
+    (async () => {
+      try {
+        const modelsRes = await call({ action: 'models', provider: selected });
+        if (cancelled) return;
+        const list = Array.isArray(modelsRes.models) ? modelsRes.models : [];
+        const items = Array.isArray(modelsRes.catalog) ? modelsRes.catalog : [];
+        setModels(list);
+        setCatalog(items);
+        setCatalogMeta({ fetchedAt: modelsRes.fetchedAt || null, cached: Boolean(modelsRes.cached) });
+        if (snapshot.health.vercel_gateway?.status !== 'healthy') {
+          const testRes = await call({ action: 'test', provider: selected, mode: 'text' });
+          if (cancelled) return;
+          if (testRes?.message) setNotice(String(testRes.message));
+          await reload(false);
+        }
+      } catch {
+        // Keep manual controls available if auto-connect probe fails
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [verified, snapshot, call, reload]);
 
   function patch(changes: Partial<Settings>) {
     setDraft(value => value && { ...value, ...changes });

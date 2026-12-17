@@ -79,9 +79,9 @@ export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions 
   const Tesseract = (await import('tesseract.js')).default;
 
   const { data } = await Tesseract.recognize(image, 'eng+pan', {
-    logger: (message: any) => {
+    logger: (message: { status?: string; progress?: number }) => {
       if (message.status === 'recognizing text') {
-        onProgress?.({ status: `Reading ${DOCUMENT_LABELS[type]} text…`, progress: Math.round(message.progress * 100) });
+        onProgress?.({ status: `Reading ${DOCUMENT_LABELS[type]} text…`, progress: Math.round((message.progress ?? 0) * 100) });
       }
     },
   });
@@ -95,6 +95,7 @@ export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions 
 
   const { auth } = await import('@/firebase');
   const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Please sign in again before scanning documents.');
   const response = await fetch('/api/scan-bill', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+token },

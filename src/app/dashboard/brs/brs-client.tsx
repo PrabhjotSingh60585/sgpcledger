@@ -35,6 +35,7 @@ import {
     Zap,
     CheckCheck,
     Sliders,
+    Lock,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -57,7 +58,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry, AccountHead } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook, saveStoredJournalVouchers, saveStoredDayBook } from '@/lib/accounts-store';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
 import { safeFormatDate } from '@/lib/safe-date';
@@ -460,10 +461,13 @@ export function BRSClient() {
   } = useData();
   
   const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = React.useState('reconcile');
   const [rules, setRules] = React.useState<ReconciliationRuleConfig[]>(DEFAULT_SGPC_RECONCILIATION_RULES);
   const [isAutoReconciling, setIsAutoReconciling] = React.useState<boolean>(false);
+  const [serverBrsLocks, setServerBrsLocks] = React.useState<Array<{ id: string; bankAccountId: string; periodStartDate: string; periodEndDate: string; isLocked: boolean; lockedAt?: string }>>([]);
+  const [isLockingServerPeriod, setIsLockingServerPeriod] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -486,6 +490,43 @@ export function BRSClient() {
   const [statementLastDate, setStatementLastDate] = React.useState('');
   const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+
+  const refreshServerBrsLocks = React.useCallback(async () => {
+    if (!user || !selectedBankId) {
+      setServerBrsLocks([]);
+      return;
+    }
+    try {
+      const token = await user.getIdToken();
+      const params = new URLSearchParams({ bankAccountId: selectedBankId });
+      if (currentBranchId) params.set('branchId', currentBranchId);
+      const res = await fetch(`/api/banking/reconciliation-lock?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.locks)) {
+        setServerBrsLocks(data.locks);
+      }
+    } catch {
+      // Keep UI responsive if offline
+    }
+  }, [user, selectedBankId, currentBranchId]);
+
+  React.useEffect(() => {
+    refreshServerBrsLocks();
+  }, [refreshServerBrsLocks]);
+
+  const isPeriodServerLocked = React.useMemo(() => {
+    if (!selectedBankId) return false;
+    return serverBrsLocks.some(
+      (lock) =>
+        lock.isLocked &&
+        lock.bankAccountId === selectedBankId &&
+        lock.periodStartDate <= endDate &&
+        lock.periodEndDate >= startDate
+    );
+  }, [serverBrsLocks, selectedBankId, startDate, endDate]);
   
   // Dynamic state from Accounts section (Chart of Accounts, DayBook, Journal Vouchers)
   const [accountsList, setAccountsList] = React.useState<AccountHead[]>([]);
@@ -1899,30 +1940,63 @@ export function BRSClient() {
                         </div>
                     </div>
                     {!isAdmin && canManageBRS && (
-                        <div className="flex justify-center pt-6">
-                            <Button size="lg" className="h-16 px-12 rounded-[2rem] font-black text-lg shadow-2xl active:scale-95 transition-all gap-3 bg-primary text-white" onClick={async () => {
+                        <div className="flex flex-col items-center gap-3 pt-6">
+                            {isPeriodServerLocked && (
+                                <Badge variant="secondary" className="gap-1.5 px-4 py-1.5 text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                    <Lock className="w-3.5 h-3.5" /> Server Period Locked ({startDate} to {endDate})
+                                </Badge>
+                            )}
+                            <Button size="lg" disabled={isPeriodServerLocked || isLockingServerPeriod} className="h-16 px-12 rounded-[2rem] font-black text-lg shadow-2xl active:scale-95 transition-all gap-3 bg-primary text-white" onClick={async () => {
                                 if (!selectedBankId) {
                                     toast({ variant: 'destructive', title: 'Select Bank', description: 'Please select an institutional bank account before committing.' });
                                     return;
                                 }
+                                setIsLockingServerPeriod(true);
                                 try {
+                                    const bankBal = reconData?.bankBalance || 0;
+                                    const bookBal = reconData?.bookBalance || 0;
+                                    const isZeroVariance = Math.abs(bankBal - bookBal) <= 0.01;
                                     await addReconciliationEntry({
                                         bankStatementUploadId: selectedBankId,
                                         periodStartDate: startDate,
                                         periodEndDate: endDate,
                                         bankStatementStartingBalance: 0,
-                                        bankStatementEndingBalance: reconData?.bankBalance || 0,
+                                        bankStatementEndingBalance: bankBal,
                                         cashBookStartingBalance: 0,
-                                        cashBookEndingBalance: reconData?.bookBalance || 0,
+                                        cashBookEndingBalance: bookBal,
                                         reconciliationDate: new Date().toISOString(),
-                                        status: (reconData?.bankBalance || 0) === (reconData?.bookBalance || 0) ? 'Completed' : 'Draft'
+                                        status: isZeroVariance ? 'Completed' : 'Draft'
                                     }, []);
-                                    toast({ title: 'Audit Session Saved', description: 'Reconciliation log has been committed to history.' });
+                                    if (isZeroVariance && user) {
+                                        const token = await user.getIdToken();
+                                        const lockRes = await fetch('/api/banking/reconciliation-lock', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                                            body: JSON.stringify({
+                                                branchId: currentBranchId,
+                                                bankAccountId: selectedBankId,
+                                                periodStartDate: startDate,
+                                                periodEndDate: endDate,
+                                                bankBalance: bankBal,
+                                                bookBalance: bookBal,
+                                                isLocked: true,
+                                                reason: 'Zero-variance BRS settlement committed',
+                                            }),
+                                        });
+                                        const lockData = await lockRes.json();
+                                        if (!lockRes.ok || !lockData?.success) {
+                                            throw new Error(lockData?.error || 'Could not lock BRS period on server.');
+                                        }
+                                        await refreshServerBrsLocks();
+                                    }
+                                    toast({ title: isZeroVariance ? 'Audit Session Saved & Server Locked' : 'Audit Session Saved', description: isZeroVariance ? 'Reconciliation log committed and period locked on server.' : 'Reconciliation draft saved to history (resolve variance to lock on server).' });
                                 } catch (e: any) {
                                     toast({ variant: 'destructive', title: 'Commit Failed', description: e.message || 'Failed to save reconciliation log.' });
+                                } finally {
+                                    setIsLockingServerPeriod(false);
                                 }
                             }}>
-                                <ShieldCheck className="w-7 h-7" /> Commit Settlement Log
+                                {isPeriodServerLocked ? <Lock className="w-7 h-7" /> : <ShieldCheck className="w-7 h-7" />} {isPeriodServerLocked ? 'Period Locked on Server' : 'Commit Settlement Log'}
                             </Button>
                         </div>
                     )}

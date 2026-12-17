@@ -73,7 +73,7 @@ test('7. Mobile Touch Safety: Floating action buttons hidden on < md to prevent 
   const layoutPath = path.resolve('src/app/dashboard/layout.tsx');
   const content = fs.readFileSync(layoutPath, 'utf8');
 
-  assert(content.includes('hidden md:flex flex-col gap-3 pointer-events-none'), 'Floating buttons hidden on mobile to avoid MobileNavDock collision');
+  assert(content.includes('hidden md:inline-flex h-14 w-14 rounded-full'), 'Non-voice floating buttons hidden on mobile to avoid MobileNavDock collision');
 });
 
 test('8. Global CSS Responsive System: Refined mobile grid stacking and 34-inch ultrawide expansion', () => {

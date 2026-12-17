@@ -6,6 +6,18 @@ const Module = require('node:module');
 const ts = require('typescript');
 const { PDFDocument } = require('pdf-lib');
 
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, isMain, options) {
+  if (request.startsWith('@/')) {
+    const target = path.resolve(__dirname, '..', 'src', request.slice(2));
+    if (fs.existsSync(target + '.ts')) return target + '.ts';
+    if (fs.existsSync(target + '.tsx')) return target + '.tsx';
+    if (fs.existsSync(target + '.js')) return target + '.js';
+    if (fs.existsSync(target)) return target;
+  }
+  return origResolve.call(this, request, parent, isMain, options);
+};
+
 const source = relativePath => fs.readFileSync(path.resolve(__dirname, '..', relativePath), 'utf8');
 
 function loadTypeScriptModule(relativePath) {

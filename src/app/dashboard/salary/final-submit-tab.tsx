@@ -122,6 +122,7 @@ function PostSalaryJournalDialog({
   onSuccess,
 }: PostSalaryJournalDialogProps) {
   const { toast } = useToast();
+  const { syncApprovedSalaryAccrual } = useData();
   const [isPosting, setIsPosting] = React.useState(false);
   const [postingMode, setPostingMode] = React.useState<'ACCRUAL_ONLY' | 'ACCRUAL_AND_DISBURSEMENT'>('ACCRUAL_ONLY');
   const [bankAccountId, setBankAccountId] = React.useState('');
@@ -184,7 +185,7 @@ function PostSalaryJournalDialog({
     (a.accountGroup === 'Salary Payable' || /salary payable|held salary/i.test(a.name))
   ) || { id: 'acc-2050', name: 'Salary Payable / Held Salary Liability', code: '2050' };
 
-  const handleConfirmPost = () => {
+  const handleConfirmPost = async () => {
     if (approvedSalaries.length === 0) return;
     setIsPosting(true);
     try {
@@ -258,6 +259,7 @@ function PostSalaryJournalDialog({
 
       const existingJVs = getStoredJournalVouchers();
       saveStoredJournalVouchers([newVoucher as any, ...existingJVs]);
+      await syncApprovedSalaryAccrual(approvedSalaries.map((s) => s.id));
 
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('sgpc_last_held_salary_info', JSON.stringify({
@@ -696,7 +698,7 @@ const SalaryTable = ({
 
 
 export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab: string) => void; }) {
-  const { salaries, employees, branches, currentBranchId, currentUser, currentUserProfile, currentUserRole, deleteSalary, updateSalaryStatus } = useData();
+  const { salaries, employees, branches, currentBranchId, currentUser, currentUserProfile, currentUserRole, deleteSalary, updateSalaryStatus, syncApprovedSalaryAccrual } = useData();
   const { toast } = useToast();
   const [postJournalDialogOpen, setPostJournalDialogOpen] = React.useState(false);
 
@@ -888,6 +890,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
 
       const existingJVs = getStoredJournalVouchers();
       saveStoredJournalVouchers([newVoucher as any, ...existingJVs]);
+      await syncApprovedSalaryAccrual(approvedSalaries.map((s) => s.id));
 
       toast({
         title: 'Payroll Posted to Journal 🎉',

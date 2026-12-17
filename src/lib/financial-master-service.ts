@@ -692,12 +692,19 @@ export async function reverseUnifiedTransaction(
   }
 
   const original = allTxns[txIndex];
-  if (original.isReversed) {
+  if (!user || !user.trim()) {
+    return { success: false, message: 'Reversal reason and authenticated actor are required.' };
+  }
+  if (original.isReversed || (original as any).reversalTransactionId) {
     return { success: false, message: `Transaction #${transactionId} has already been reversed.` };
   }
 
+  // Create an explicit offsetting reversal transaction (never fabricate bank Reconciled state on reversal)
+  const revId = `REV-${original.transactionId}`;
+
   // Mark original as reversed (never delete!)
   original.isReversed = true;
+  (original as any).reversalTransactionId = revId;
   original.reversedAt = new Date().toISOString();
   original.reversedBy = user;
   original.auditReason = reversalReason;
@@ -707,18 +714,6 @@ export async function reverseUnifiedTransaction(
     user,
     details: reversalReason,
   });
-
-  if (!reversalReason || !reversalReason.trim() || !user || !user.trim()) {
-    return { success: false, message: 'Reversal reason and authenticated actor are required.' };
-  }
-  if ((original as any).isReversed || (original as any).reversalTransactionId) {
-    return { success: false, message: `Transaction #${transactionId} has already been reversed.` };
-  }
-
-  // Create an explicit offsetting reversal transaction (never fabricate bank Reconciled state on reversal)
-  const revId = `REV-${original.transactionId}`;
-  (original as any).isReversed = true;
-  (original as any).reversalTransactionId = revId;
 
   const reversalTx: UnifiedFinancialTransaction = {
     transactionId: revId,

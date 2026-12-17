@@ -11,6 +11,9 @@ if (typeof global.window === 'undefined') {
   const store = new Map();
   const sessionStore = new Map();
   global.window = {
+    atob: global.atob,
+    btoa: global.btoa,
+    console: global.console,
     dispatchEvent: () => {},
     addEventListener: () => {},
     removeEventListener: () => {},

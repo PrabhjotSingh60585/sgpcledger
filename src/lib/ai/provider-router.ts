@@ -1,5 +1,5 @@
 /** One server-side AI connection. Model developers are not separate ERP providers. */
-import { AI_PROVIDER_CATALOGUE, DEFAULT_GATEWAY_MODEL, GATEWAY_BASE_URL, GATEWAY_PROVIDER, inspectGatewayDefaultEnv, isGatewayModelId } from './provider-catalog';
+import { AI_PROVIDER_CATALOGUE, DEFAULT_GATEWAY_MODEL, GATEWAY_BASE_URL, GATEWAY_PROVIDER, inspectGatewayDefaultEnv, isGatewayModelId, resolveGatewayApiKey } from './provider-catalog';
 
 export type AiProviderId = 'vercel_gateway' | 'deterministic';
 export type Provider = Exclude<AiProviderId, 'deterministic'>;
@@ -33,7 +33,7 @@ export interface AiCompletionResult {
 export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
   const envInfo = inspectGatewayDefaultEnv();
   const isDesktop = process.env.VERCEL !== '1' && Boolean(process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT);
-  const configured = Boolean(process.env.AI_GATEWAY_API_KEY?.trim()) && !isDesktop && envInfo.invalidEnvKeys.length === 0;
+  const configured = Boolean(resolveGatewayApiKey()) && !isDesktop && envInfo.invalidEnvKeys.length === 0;
   return AI_PROVIDER_CATALOGUE.map(item => ({
     ...item,
     configured,

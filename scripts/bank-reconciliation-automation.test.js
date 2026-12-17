@@ -103,3 +103,17 @@ test('Phase 1A: Statutory Bank Charges & Interest Recognition', () => {
   assert.strictEqual(isBankInterest, true, 'Should detect bank interest credit from narrative');
 });
 
+test('Phase 1A: BRS Server Period Lock Endpoint & Client Integration', () => {
+  const lockRoutePath = path.join(__dirname, '../src/app/api/banking/reconciliation-lock/route.ts');
+  assert.strictEqual(fs.existsSync(lockRoutePath), true, 'BRS reconciliation-lock route must exist');
+  const lockRoute = fs.readFileSync(lockRoutePath, 'utf8');
+  assert.match(lockRoute, /Cannot lock BRS period with non-zero audit variance/);
+  assert.match(lockRoute, /Only authorized central finance roles may unlock a locked BRS period/);
+  assert.match(lockRoute, /brs_period_locks/);
+
+  const brsClientPath = path.join(__dirname, '../src/app/dashboard/brs/brs-client.tsx');
+  const brsClient = fs.readFileSync(brsClientPath, 'utf8');
+  assert.match(brsClient, /\/api\/banking\/reconciliation-lock/);
+  assert.match(brsClient, /isPeriodServerLocked/);
+});
+
