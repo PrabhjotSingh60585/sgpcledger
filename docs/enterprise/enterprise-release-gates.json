@@ -20,11 +20,64 @@
       ],
       "notes": "npm run typecheck, npm run build (189/189 static pages), npm run test:release-additional, and audit:gate pass; npm run lint fails with 10,104 problems (5,379 errors, 4,725 warnings) and next.config.ts sets eslint.ignoreDuringBuilds=true."
     },
-    { "id": "G03", "gate": "Tenant isolation", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G04", "gate": "Role / approvals", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G05", "gate": "Financial golden dataset", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G06", "gate": "Idempotency and concurrency", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G07", "gate": "Data migration", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G03",
+      "gate": "Tenant isolation",
+      "phase": "P2",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/enterprise-tenant-isolation.test.js",
+        "scripts/test-firestore-rules.js"
+      ],
+      "notes": "API auth/tenant guards hardened and unit-verified; live Firebase Emulator cross-tenant execution and independent pentest still pending."
+    },
+    {
+      "id": "G04",
+      "gate": "Role / approvals",
+      "phase": "P2",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/workflow-permissions.test.js",
+        "scripts/enterprise-tenant-isolation.test.js"
+      ],
+      "notes": "23 workflow permission tests + developer/self-approval boundary tests pass; stale/revoked session emulator matrix pending."
+    },
+    {
+      "id": "G05",
+      "gate": "Financial golden dataset",
+      "phase": "P3",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "docs/enterprise/financial-oracle-fixtures.json",
+        "scripts/enterprise-financial-golden-oracle.test.js"
+      ],
+      "notes": "Fee, payroll, and inventory golden oracle unit suites pass locally; independent accountant/auditor sign-off pending."
+    },
+    {
+      "id": "G06",
+      "gate": "Idempotency and concurrency",
+      "phase": "P3",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/enterprise-idempotency-concurrency.test.js"
+      ],
+      "notes": "Deterministic payload hash, stage-guard, and daily-closing lock tests pass; live concurrent Firestore transaction soak pending."
+    },
+    {
+      "id": "G07",
+      "gate": "Data migration",
+      "phase": "P2",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/stable-data-migration-dryrun.js"
+      ],
+      "notes": "Local synthetic dry-run passes; staging backfill reconciliation against de-identified production-shape data pending."
+    },
     { "id": "G08", "gate": "Reports and localization", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G09", "gate": "Functional E2E", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G10", "gate": "Static and dependency security", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
@@ -41,7 +94,17 @@
     { "id": "G21", "gate": "AI safety and privacy", "phase": "P4", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G22", "gate": "Integration contracts", "phase": "P4", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G23", "gate": "Accessibility", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G24", "gate": "Mutation / property / fuzz testing", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G24",
+      "gate": "Mutation / property / fuzz testing",
+      "phase": "P5",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/enterprise-property-invariants.test.js"
+      ],
+      "notes": "Property/boundary invariant tests pass; >=85% formal mutation testing run pending."
+    },
     { "id": "G25", "gate": "Usability / training", "phase": "P6", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G26", "gate": "Monitoring and incident response", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G27", "gate": "Provisioning / configuration", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
