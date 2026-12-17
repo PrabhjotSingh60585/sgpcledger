@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileQuestion, Home, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 export default function NotFound() {
@@ -43,12 +44,12 @@ export default function NotFound() {
             </button>
           </div>
           <div className="text-center">
-            <a
+            <Link
               href="/login"
               className="text-xs text-slate-500 hover:text-amber-400 transition-colors"
             >
               Return to Authentication Portal
-            </a>
+            </Link>
           </div>
         </CardContent>
       </Card>

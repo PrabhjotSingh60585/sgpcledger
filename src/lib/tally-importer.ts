@@ -449,7 +449,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
         for (const f of fileNames) {
           const zipEntry = zip.files[f];
           if (!zipEntry.dir) {
-            // @ts-ignore JSZip exposes uncompressedSize on its internal data record.
+            // @ts-expect-error JSZip exposes uncompressedSize on its internal data record.
             const size = zipEntry._data?.uncompressedSize || 0;
             totalBytes += size;
             filesList.push({ name: f, size });

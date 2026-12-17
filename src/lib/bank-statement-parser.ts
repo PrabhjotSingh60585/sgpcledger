@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx';
-// @ts-ignore
 import pako from 'pako';
 
 export interface ExtractedBankDetails {
