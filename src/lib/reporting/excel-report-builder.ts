@@ -142,7 +142,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   if (totalsRow || (title && title === metadata?.['Report Title'] && false)) {
     const totalRowValues: any[] = [];
     const isArrayTotals = Array.isArray(totalsRow);
-    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
+    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, unknown>);
 
     columns.forEach((col, cIdx) => {
       if (cIdx === 0 && (!totalsObj || !totalsObj[col.id])) {

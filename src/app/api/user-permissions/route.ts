@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       }
       const boundariesDocRef = db.collection('system_settings').doc('branch_permission_boundaries');
       const snap = await boundariesDocRef.get();
-      const current = snap.exists ? (snap.data() as Record<string, any>) : {};
+      const current = snap.exists ? (snap.data() as Record<string, unknown>) : {};
 
       // Store the ceiling under every identifier used by branch profiles. Older
       // records may carry only branchUid/branchCode while newer records use uid.
@@ -315,7 +315,7 @@ export async function POST(req: Request) {
     }
 
     // Prepare profile & team member updates with guaranteed branch attribution
-    const recordUpdates: Record<string, any> = {
+    const recordUpdates: Record<string, unknown> = {
       updatedAt: new Date().toISOString(),
     };
 
@@ -365,7 +365,7 @@ export async function POST(req: Request) {
 
         const boundariesDoc = await db.collection('system_settings').doc('branch_permission_boundaries').get();
         if (boundariesDoc.exists) {
-          const boundariesData = (boundariesDoc.data() as Record<string, any>) || {};
+          const boundariesData = (boundariesDoc.data() as Record<string, unknown>) || {};
           for (const bRoot of candidateBranchRoots) {
             if (boundariesData[bRoot]) {
               effectiveBoundary = boundariesData[bRoot];

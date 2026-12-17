@@ -53,7 +53,7 @@ async function touchDeviceHeartbeat(docId: string, clientIp: string, punchIncrem
     const db = getAdminDb();
     if (!db) return;
     const now = new Date().toISOString();
-    const updateData: Record<string, any> = {
+    const updateData: Record<string, unknown> = {
       status: 'online',
       lastSeenAt: now,
       updatedAt: now,

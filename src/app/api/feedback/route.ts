@@ -251,7 +251,7 @@ export async function PATCH(req: Request) {
       });
       return NextResponse.json({ success: true, message: 'Ticket forwarded to the higher authority.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
-    const patch: Record<string, any> = {
+    const patch: Record<string, unknown> = {
       status: allowedStatuses.includes(String(body.status)) ? String(body.status) : 'Under Review',
       adminRemarks: reply,
       resolutionSummary: reply,

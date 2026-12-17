@@ -229,7 +229,7 @@ export async function POST(req: Request) {
           const snap = await ref.get();
           if (snap.exists && snap.data()?.branchId === authorization.branchId) {
             const now = new Date().toISOString();
-            const updateFields: Record<string, any> = {
+            const updateFields: Record<string, unknown> = {
               status: result.success ? 'online' : 'offline',
               ipAddress: ip,
               updatedAt: now,

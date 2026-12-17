@@ -796,7 +796,7 @@ export async function POST(req: Request) {
           return 0;
         };
 
-        const candidates: Array<Record<string, any>> = [];
+        const candidates: Array<Record<string, unknown>> = [];
         for (const database of databases) {
           let tableNames: string[] = [];
           try {

@@ -125,7 +125,7 @@ export interface SecurePdfOptions {
   signatoryAuthority?: string;
   approvalRemarks?: string;
   institutionName?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   suppressTopStamp?: boolean;
 }
 

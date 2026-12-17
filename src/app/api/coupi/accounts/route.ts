@@ -260,7 +260,7 @@ export async function POST(request: Request) {
           (data.branchIdentifier === branchIdentifier || data.branchIdentifier === 'GLOBAL') &&
           data.source !== 'tally_chart_of_accounts';
       });
-      const existingByTallyId = new Map<string, { id: string; data: Record<string, any> }>();
+      const existingByTallyId = new Map<string, { id: string; data: Record<string, unknown> }>();
       existingSnap.forEach((item) => {
         const data = item.data();
         if (data.tallyAccountId && data.branchIdentifier === branchIdentifier) {
@@ -483,7 +483,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Insufficient permissions to confirm bank account details.' }, { status: 403 });
       }
 
-      const accountUpdates: Record<string, any> = {
+      const accountUpdates: Record<string, unknown> = {
         updatedAt: new Date().toISOString(),
       };
 

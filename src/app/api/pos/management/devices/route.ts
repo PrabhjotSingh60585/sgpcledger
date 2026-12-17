@@ -29,7 +29,7 @@ const statusSchema = z.object({
 
 type PosManagementContext = {
   uid: string;
-  profile: Record<string, any>;
+  profile: Record<string, unknown>;
   isBranch: boolean;
   isAdmin: boolean;
   isExecutive: boolean;
@@ -65,7 +65,7 @@ async function authorize(request: Request): Promise<
     return {
       context: {
         uid: shared.uid,
-        profile: shared.profile as Record<string, any>,
+        profile: shared.profile as Record<string, unknown>,
         isBranch: shared.isBranch,
         isAdmin: shared.isAdmin,
         isExecutive: shared.isExecutive,
@@ -84,7 +84,7 @@ async function authorize(request: Request): Promise<
     if (!adminAuth) return { response: NextResponse.json({ success: false, error: 'Authentication service is unavailable.' }, { status: 503 }) };
     const decoded = await adminAuth.verifyIdToken(token);
     const snapshot = await db.collection('users').doc(decoded.uid).get();
-    const profile = (snapshot.data() || {}) as Record<string, any>;
+    const profile = (snapshot.data() || {}) as Record<string, unknown>;
     const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 
     if (!snapshot.exists || ['suspended', 'deleted'].includes(String(profile.status || '').toLowerCase())) {

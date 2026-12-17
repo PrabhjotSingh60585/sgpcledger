@@ -13,7 +13,7 @@ export interface WorkflowSubmissionPayload {
   branchCode?: string;
   title: string;
   amount?: number;
-  data: Record<string, any>;
+  data: Record<string, unknown>;
   status:
     | 'pending_branch_review'
     | 'pending_principal'
@@ -56,7 +56,7 @@ export class BranchSubmissionService {
     user: Partial<UserProfile>,
     module: string,
     featureId: string,
-    payloadData: Record<string, any>
+    payloadData: Record<string, unknown>
   ): { valid: boolean; error?: string } {
     if (!user.uid) {
       return { valid: false, error: 'User is not authenticated' };
@@ -99,7 +99,7 @@ export class BranchSubmissionService {
     module: string,
     featureId: string,
     title: string,
-    data: Record<string, any>,
+    data: Record<string, unknown>,
     amount?: number
   ): WorkflowSubmissionPayload {
     const submissionId = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;

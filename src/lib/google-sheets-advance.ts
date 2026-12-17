@@ -89,7 +89,7 @@ export interface ValidatedAdvanceRecord {
   isValid: boolean;
   errors: string[];
   warnings: string[];
-  raw: Record<string, any>;
+  raw: Record<string, unknown>;
 }
 
 export interface AdvanceSheetValidationReport {

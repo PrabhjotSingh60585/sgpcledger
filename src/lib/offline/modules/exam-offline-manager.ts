@@ -23,7 +23,7 @@ export interface ExamOfflineOutboxItem {
   action: 'create' | 'update';
   collection: string;
   docId?: string;
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
   createdAt: string;
   attempts: number;
   lastError?: string;

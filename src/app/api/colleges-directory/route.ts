@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { SGPC_COLLEGES } from '@/lib/sgpc-colleges-directory';
 
-function normalizeCollege(id: string, branch: Record<string, any>) {
+function normalizeCollege(id: string, branch: Record<string, unknown>) {
   const name = String(branch.branchName || branch.name || '').trim();
   const type = String(branch.institutionType || branch.branchType || branch.type || '').trim().toLowerCase();
   if (!name || !(/college|university|higher education/.test(type) || /college|university|institute of (management|research)/i.test(name))) return null;
@@ -26,7 +26,7 @@ function normalizeCollege(id: string, branch: Record<string, any>) {
 
 export async function GET() {
   try {
-    const colleges = new Map<string, Record<string, any>>();
+    const colleges = new Map<string, Record<string, unknown>>();
     // The checked-in directory is the safe baseline; Firestore enriches or adds records.
     for (const college of SGPC_COLLEGES) {
       colleges.set(college.branchId, normalizeCollege(college.branchId, college)!);
@@ -39,7 +39,7 @@ export async function GET() {
       ]);
       for (const snapshot of [branches, users]) {
         for (const doc of snapshot.docs) {
-          const record = { id: doc.id, ...doc.data() } as Record<string, any>;
+          const record = { id: doc.id, ...doc.data() } as Record<string, unknown>;
           const college = normalizeCollege(doc.id, record);
           if (!college) continue;
           const existing = colleges.get(college.id) || {};

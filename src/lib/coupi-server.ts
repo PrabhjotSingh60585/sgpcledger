@@ -110,7 +110,7 @@ export async function createCoupiPaymentSession(params: {
   studentId?: string;
   customer?: { fullName?: string; email?: string; phoneNumber?: string };
   returnUrl?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   idempotencyKey?: string;
 }) {
   const config = await getCoupiCredentials(params.branchId);

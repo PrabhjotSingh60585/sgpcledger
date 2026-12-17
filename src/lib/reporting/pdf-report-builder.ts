@@ -471,7 +471,7 @@ async function renderPdfReport(
   // Add Totals row if provided
   if (tableData.totalsRow) {
     const isArrayTotals = Array.isArray(tableData.totalsRow);
-    const totalsObj = isArrayTotals ? null : (tableData.totalsRow as Record<string, any>);
+    const totalsObj = isArrayTotals ? null : (tableData.totalsRow as Record<string, unknown>);
     const totalRowCells = isArrayTotals
       ? (tableData.totalsRow as any[]).map((cell, cIdx) => {
           const colDef = tableData.columns[cIdx];

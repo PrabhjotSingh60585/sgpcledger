@@ -31,7 +31,7 @@ function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): 
     ...tableData,
     rows: tableData.rows.filter((row) => {
       const values = balanceColumns.map(({ column, index }) =>
-        Array.isArray(row) ? row[index] : (row as Record<string, any>)[column.id]
+        Array.isArray(row) ? row[index] : (row as Record<string, unknown>)[column.id]
       );
       return !values.every((value) => {
         if (value === null || value === undefined || value === '') return true;

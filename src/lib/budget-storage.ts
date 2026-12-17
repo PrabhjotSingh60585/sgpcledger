@@ -1464,7 +1464,7 @@ export async function generateBudgetSummaryPdf(
   const totalRequestedWidth = requestedWidths.reduce((sum, width) => sum + width, 0);
   const fitScale = Math.min(1, availableWidth / Math.max(1, totalRequestedWidth));
   const customWidthsExist = visibleColumns.some(c => columnFormats[c.key]?.widthPt !== undefined);
-  const budgetColumnStyles: Record<number, Record<string, any>> = {};
+  const budgetColumnStyles: Record<number, Record<string, unknown>> = {};
   visibleColumns.forEach((column, index) => {
     const format = columnFormats[column.key];
     budgetColumnStyles[index] = {

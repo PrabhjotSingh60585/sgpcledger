@@ -20,7 +20,7 @@ function normalizeRole(value: unknown): string {
   return normalizeText(value).toLowerCase().replace(/[\s-]+/g, '_');
 }
 
-export function isBranchAccountUser(account: Partial<UserProfile> | Record<string, any> | null | undefined): boolean {
+export function isBranchAccountUser(account: Partial<UserProfile> | Record<string, unknown> | null | undefined): boolean {
   if (!account) return false;
   const status = normalizeKey((account as any).status || 'active');
   if (status === 'deleted') return false;
@@ -37,8 +37,8 @@ export function isBranchAccountUser(account: Partial<UserProfile> | Record<strin
  * portals always receive a complete, deduplicated institution list.
  */
 export function mergeAdminBranches(
-  branchDocs: Array<Partial<Branch> & Record<string, any>> = [],
-  userDocs: Array<Partial<UserProfile> & Record<string, any>> = []
+  branchDocs: Array<Partial<Branch> & Record<string, unknown>> = [],
+  userDocs: Array<Partial<UserProfile> & Record<string, unknown>> = []
 ): Branch[] {
   const canonicalMap = new Map<string, Branch>();
   const aliasToCanonical = new Map<string, string>();
@@ -220,7 +220,7 @@ function normalizeWorkflowModule(moduleName: unknown): ApprovalRequest['module']
 }
 
 export function mapWorkflowSubmissionToApprovalRequest(
-  submission: Record<string, any>
+  submission: Record<string, unknown>
 ): ApprovalRequest & { isWorkflowSubmission?: boolean; submissionId?: string; workflowSubmissionStatus?: string } {
   const subId = normalizeText(submission.submissionId || submission.id);
   const rawStatus = normalizeKey(submission.status || 'pending_branch_review');
@@ -296,7 +296,7 @@ export function mapWorkflowSubmissionToApprovalRequest(
 export function mergeApprovalRequests(
   liveRequests: ApprovalRequest[] | null | undefined,
   fallbackRequests: ApprovalRequest[] | null | undefined,
-  workflowSubmissions: Array<Record<string, any>> | null | undefined = []
+  workflowSubmissions: Array<Record<string, unknown>> | null | undefined = []
 ): ApprovalRequest[] {
   const combinedFormal = mergeByIdPreferLive(liveRequests, fallbackRequests);
   const existingKeys = new Set<string>();

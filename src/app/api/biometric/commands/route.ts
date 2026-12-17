@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Command queue storage is unavailable.' }, { status: 503 });
     }
 
-    let cmdParamObj: Record<string, any> | null = null;
+    let cmdParamObj: Record<string, unknown> | null = null;
     if (cmdCode === 'SET_TIME') {
       cmdParamObj = { time: formatDeviceTimestamp(body?.time) };
     } else if (cmdCode === 'GET_LOG_DATA') {

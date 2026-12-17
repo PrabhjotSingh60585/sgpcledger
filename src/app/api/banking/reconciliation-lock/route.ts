@@ -53,9 +53,9 @@ export async function GET(request: Request) {
 
   try {
     const snap = await db.collection('brs_period_locks').get();
-    const rawLocks: Array<Record<string, any>> = snap.docs.map((d) => ({
+    const rawLocks: Array<Record<string, unknown>> = snap.docs.map((d) => ({
       id: d.id,
-      ...(d.data() as Record<string, any>),
+      ...(d.data() as Record<string, unknown>),
     }));
     const locks = rawLocks.filter((lock) => {
         if (effectiveBranch && effectiveBranch !== 'all' && String(lock.branchId || '').toLowerCase() !== effectiveBranch.toLowerCase()) {
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   const db = getAdminDb();
   if (!db) return jsonError('Database unavailable.', 503);
 
-  let body: Record<string, any>;
+  let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
     const lockRecord = await db.runTransaction(async (t) => {
       const existing = await t.get(lockRef);
       if (isLocked && existing.exists && existing.data()?.isLocked === true) {
-        return { id: lockId, ...(existing.data() as Record<string, any>), alreadyLocked: true };
+        return { id: lockId, ...(existing.data() as Record<string, unknown>), alreadyLocked: true };
       }
 
       const payload = {

@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       }
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
-      const obj: Record<string, any> = {};
+      const obj: Record<string, unknown> = {};
       formData.forEach((val, key) => {
         obj[key] = typeof val === 'string' ? val : val.name;
       });

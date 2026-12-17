@@ -3,7 +3,7 @@ import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 
 /**
  * POST /api/staff/save
- * Body: { employees: Record<string, any>[], branchId?: string }
+ * Body: { employees: Record<string, unknown>[], branchId?: string }
  * 
  * Resilient batch employee enrollment endpoint using backend firebase-admin.
  */
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
     for (const emp of staffList) {
       const empId = emp.id || db.collection('employees').doc().id;
-      const cleanEmp: Record<string, any> = { ...emp, id: empId };
+      const cleanEmp: Record<string, unknown> = { ...emp, id: empId };
 
       if (branchId && !cleanEmp.branchId) {
         cleanEmp.branchId = branchId;

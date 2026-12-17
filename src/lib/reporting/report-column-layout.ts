@@ -21,7 +21,7 @@ export function isMissingNumericValue(value: unknown): boolean {
   return false;
 }
 
-export function isGenuineZeroRow(row: Record<string, any>, numericColumnIds: string[]): boolean {
+export function isGenuineZeroRow(row: Record<string, unknown>, numericColumnIds: string[]): boolean {
   if (numericColumnIds.length === 0) return false;
   let hasAtLeastOneNumeric = false;
   for (const id of numericColumnIds) {

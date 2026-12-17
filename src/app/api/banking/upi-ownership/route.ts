@@ -152,7 +152,7 @@ export async function POST(request: Request) {
       };
     }
 
-    const update: Record<string, any> = {
+    const update: Record<string, unknown> = {
       upiVerificationProvider: result.provider,
       upiVerificationStatus: result.status,
       upiOwnershipStatus: result.status === 'verified' ? result.ownershipStatus : result.status,

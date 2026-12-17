@@ -141,7 +141,7 @@ export async function POST(req: Request) {
         const finalBranchId = targetRole === 'branch' ? (finalBranchIdForRequest || finalUid) : finalBranchIdForRequest!;
 
         // Save profile in Firestore via Admin DB
-        const userProfileData: Record<string, any> = {
+        const userProfileData: Record<string, unknown> = {
           uid: finalUid,
           displayName: cleanName,
           email: cleanEmail,
