@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   getWorkflowSmtpSettings,
   saveWorkflowSmtpSettings,
@@ -12,6 +13,13 @@ import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp
 
 export async function GET(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!principal.isSuperAdmin && !principal.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Super Admin or Admin required.' }, { status: 403 });
+    }
     const settings = await getWorkflowSmtpSettings();
     const logs = await getRecentWorkflowEmailLogs(60);
 
@@ -33,6 +41,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!principal.isSuperAdmin && !principal.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Super Admin or Admin required.' }, { status: 403 });
+    }
     const body = await req.json();
     const { action, payload } = body;
 

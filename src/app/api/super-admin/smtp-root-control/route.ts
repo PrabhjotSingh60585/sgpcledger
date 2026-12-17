@@ -9,6 +9,7 @@ import {
   invalidateCloudSmtpCache,
 } from '@/lib/smtp';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import { firebaseConfig } from '@/firebase/config';
 import fs from 'fs';
 import path from 'path';
@@ -32,17 +33,20 @@ const AUTHORIZED_SUPER_ADMIN_UIDS = [
   // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account and has been removed.
 ];
 
-function isAuthorizedSuperAdmin(email?: string, role?: string, uid?: string): boolean {
-  if (!email && !role && !uid) return true; // Internal server call fallback
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanRole = (role || '').trim().toLowerCase();
-  const cleanUid = (uid || '').trim();
-
-  if (cleanUid && AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid)) return true;
-  if (cleanEmail && AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)) return true;
-  if (cleanRole === 'superadmin' || cleanRole === 'super-admin' || cleanRole === 'admin') return true;
-
-  return false;
+function isAuthorizedVerifiedSuperAdmin(principal: {
+  uid: string;
+  authEmail?: string | null;
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+}): boolean {
+  const cleanEmail = (principal.authEmail || '').trim().toLowerCase();
+  const cleanUid = (principal.uid || '').trim();
+  return (
+    principal.isSuperAdmin ||
+    principal.isAdmin ||
+    AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid) ||
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)
+  );
 }
 
 function getBiometricConfigPath(): string {
@@ -61,12 +65,14 @@ function getBiometricConfigPath(): string {
 
 export async function GET(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const requesterEmail = searchParams.get('requesterEmail') || '';
-    const requesterRole = searchParams.get('requesterRole') || '';
-    const requesterUid = searchParams.get('requesterUid') || '';
-
-    if ((requesterEmail || requesterRole || requesterUid) && !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)) {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedSuperAdmin(principal)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
         { status: 403 }
@@ -167,6 +173,23 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedSuperAdmin(principal)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
+        },
+        { status: 403 }
+      );
+    }
+
     const rawText = await req.text();
     let body: any = {};
     try {
@@ -189,23 +212,6 @@ export async function POST(req: Request) {
     const vercelProjectId = body.vercelProjectId || body.VERCEL_PROJECT_ID || '';
     const vercelTeamId = body.vercelTeamId || body.VERCEL_TEAM_ID || '';
     const saveVercelTokenInCloud = body.saveVercelTokenInCloud !== false;
-    const requesterEmail = body.requesterEmail || body.currentUserEmail || '';
-    const requesterRole = body.requesterRole || body.currentUserRole || '';
-    const requesterUid = body.requesterUid || body.currentUserId || '';
-
-    // Strict Super Admin Access Control for Setup & Testing
-    if (
-      (requesterEmail || requesterRole || requesterUid) &&
-      !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
-        },
-        { status: 403 }
-      );
-    }
 
     // ACTION: TEST DISPATCH ONLY (Super Admin Exclusive)
     if (action === 'test_dispatch') {

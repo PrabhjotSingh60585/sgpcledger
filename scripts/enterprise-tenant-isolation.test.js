@@ -153,3 +153,30 @@ test('G03: accounting/d1-sync requires verified principal and branch authorizati
   assert.equal(routeSrc.includes('getRequestPrincipal'), true);
   assert.equal(routeSrc.includes('isAuthorizedForBranch'), true);
 });
+
+test('G03/E03: smtp-root-control, workflow-smtp, email/dispatch, and communication/notify require verified token auth', () => {
+  const smtpRoot = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/super-admin/smtp-root-control/route.ts'),
+    'utf8'
+  );
+  assert.equal(smtpRoot.includes('getRequestPrincipal'), true);
+  assert.equal(smtpRoot.includes('Internal server call fallback'), false);
+
+  const workflowSmtp = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/super-admin/workflow-smtp/route.ts'),
+    'utf8'
+  );
+  assert.equal(workflowSmtp.includes('getRequestPrincipal'), true);
+
+  const emailDispatch = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/email/dispatch/route.ts'),
+    'utf8'
+  );
+  assert.equal(emailDispatch.includes('getRequestPrincipal'), true);
+
+  const commNotify = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/communication/notify/route.ts'),
+    'utf8'
+  );
+  assert.equal(commNotify.includes('getRequestPrincipal'), true);
+});
