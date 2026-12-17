@@ -336,7 +336,7 @@ export async function ingestBiometricPunches(params: {
   // 4. Save to local JSON DB if available (desktop standalone mode)
   try {
     if (sourceConnectionType === 'cloud_fk') throw new Error('Cloud storage only');
-    const { saveLocalPunches } = require('@/lib/local-biometric-db');
+    const { saveLocalPunches } = await import('@/lib/local-biometric-db');
     saveLocalPunches(
       validPunches.map((p) => ({
         biometricId: p.biometricId,
@@ -345,7 +345,7 @@ export async function ingestBiometricPunches(params: {
         direction: p.direction,
         deviceNo: p.deviceNo,
         staffName: p.staffName,
-        source: sourceConnectionType,
+        source: sourceConnectionType === 'desktop_direct_tcp' ? 'DIRECT_PULL' : 'API_PUSH',
       }))
     );
   } catch (_) {

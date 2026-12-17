@@ -4,6 +4,8 @@
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import { POST } from '@/app/api/academics/workflow/route';
+import { getRequestPrincipal as mockGetRequestPrincipal } from '@/lib/api-auth';
+import { getAdminDb as mockGetAdminDb } from '@/lib/firebase-admin';
 
 // Mock Firebase Firestore
 jest.mock('@/lib/firebase-admin', () => ({
@@ -34,9 +36,6 @@ jest.mock('@/lib/api-auth', () => ({
 }));
 
 describe('Academics Workflow API', () => {
-  const mockGetRequestPrincipal = require('@/lib/api-auth').getRequestPrincipal;
-  const mockGetAdminDb = require('@/lib/firebase-admin').getAdminDb;
-
   beforeEach(() => {
     jest.clearAllMocks();
   });

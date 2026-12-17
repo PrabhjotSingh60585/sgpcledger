@@ -88,7 +88,7 @@ export async function GET(req: Request) {
 
     // 2. Fetch from the local JSON cache when available
     try {
-      const { getLocalPunches } = require('@/lib/local-biometric-db');
+      const { getLocalPunches } = await import('@/lib/local-biometric-db');
       const localPunches: RawBiometricPunch[] = await getLocalPunches();
       for (const lp of localPunches) {
         const lpBranch = (lp as RawBiometricPunch & { branchId?: string }).branchId;
