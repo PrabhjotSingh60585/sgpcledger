@@ -171,6 +171,68 @@ export function validateSourceRecordPathScope(sourceRecordPath: string, expected
   return true;
 }
 
+/**
+ * Fail-closed tenant & role guard for submitting a workflow request on behalf of another user.
+ */
+export function validateWorkflowOnBehalfScope(params: {
+  callerUid: string;
+  targetStaffUid: string;
+  callerCanonicalRole: string;
+  callerBranchId?: string | null;
+  targetStaffBranchId?: string | null;
+  callerIsBranch: boolean;
+  callerIsPrincipal: boolean;
+  callerIsAdmin: boolean;
+  callerIsDeveloper: boolean;
+}): { allowed: boolean; error?: string } {
+  const callerUid = String(params.callerUid || '').trim();
+  const targetStaffUid = String(params.targetStaffUid || '').trim();
+
+  if (params.callerIsDeveloper || params.callerCanonicalRole === 'developer') {
+    return {
+      allowed: false,
+      error: 'Unauthorized: Developer role has zero operational workflow authority.',
+    };
+  }
+
+  if (!targetStaffUid || targetStaffUid === callerUid) {
+    return { allowed: true };
+  }
+
+  if (!params.callerIsBranch && !params.callerIsPrincipal && !params.callerIsAdmin) {
+    return {
+      allowed: false,
+      error: 'Unauthorized: Only branch, principal, or central admin roles may submit on behalf of another user.',
+    };
+  }
+
+  const callerBranch = String(params.callerBranchId || '').trim();
+  const targetBranch = String(params.targetStaffBranchId || '').trim();
+
+  // Fail closed when either branch identifier is missing or mismatched for institution-scoped roles.
+  if (!params.callerIsAdmin) {
+    if (!callerBranch || callerBranch === 'central' || callerBranch === 'ALL') {
+      return {
+        allowed: false,
+        error: 'Unauthorized: Caller account is missing an assigned institutional branch.',
+      };
+    }
+    if (!targetBranch || targetBranch !== callerBranch) {
+      return {
+        allowed: false,
+        error: 'Unauthorized: Cannot submit on behalf of staff in another or unassigned institution.',
+      };
+    }
+  } else if (!targetBranch) {
+    return {
+      allowed: false,
+      error: 'Unauthorized: Target staff account is missing an assigned institutional branch.',
+    };
+  }
+
+  return { allowed: true };
+}
+
 export function computeNextWorkflowTransition(params: {
   currentStatus: CanonicalWorkflowStatus;
   action: WorkflowReviewAction;
