@@ -118,12 +118,12 @@ async function buildHealth(request: Request) {
       checks.externalGateway = probe.ok
         ? { ok: true, detail: `External gateway answered HTTP ${probe.status} in ${Date.now() - startedAt} ms.` }
         : { ok: false, detail: `External gateway answered HTTP ${probe.status}.` };
-    } catch (error: any) {
+    } catch (error: unknown) {
       checks.externalGateway = {
         ok: false,
-        detail: error?.name === 'TimeoutError'
+        detail: (error as { name?: string; message?: string })?.name === 'TimeoutError'
           ? 'External gateway did not answer within 4 seconds.'
-          : `External gateway unreachable: ${error?.message || 'network error'}`,
+          : `External gateway unreachable: ${(error as { name?: string; message?: string })?.message || 'network error'}`,
       };
     }
   } else {

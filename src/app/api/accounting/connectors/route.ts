@@ -131,9 +131,9 @@ export async function POST(request: Request) {
       clearTimeout(timeout);
       pingSuccess = pingRes.ok;
       message = pingSuccess ? 'Connection to Tally/ERP endpoint verified.' : `Endpoint returned HTTP ${pingRes.status}`;
-    } catch (e: any) {
+    } catch (e: unknown) {
       pingSuccess = false;
-      message = e.name === 'AbortError' ? 'Connection timed out (4s).' : `Cannot reach endpoint: ${e.message || 'Network unreachable'}`;
+      message = (e as { name?: string; message?: string }).name === 'AbortError' ? 'Connection timed out (4s).' : `Cannot reach endpoint: ${(e as { name?: string; message?: string }).message || 'Network unreachable'}`;
     }
 
     return NextResponse.json({

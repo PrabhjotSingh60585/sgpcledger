@@ -570,9 +570,9 @@ export default function StaffLoginPage() {
               description: apiMessage || `Welcome to SGPC Ledger, ${officialDisplayName}.`,
             });
             router.push('/dashboard');
-        } catch (err: any) {
-            let friendlyError = err.message || 'Could not create account.';
-            if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || err?.code === 'auth/email-already-in-use') {
+        } catch (err: unknown) {
+            let friendlyError = (err as { message?: string; code?: string }).message || 'Could not create account.';
+            if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || (err as { message?: string; code?: string })?.code === 'auth/email-already-in-use') {
               friendlyError = 'An account with this email address already exists. Please sign in instead.';
             } else {
               friendlyError = friendlyError.replace(/Firebase.*?: /ig, '');

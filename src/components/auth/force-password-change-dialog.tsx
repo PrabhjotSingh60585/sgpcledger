@@ -89,10 +89,10 @@ export function ForcePasswordChangeDialog() {
         title: 'Permanent Password Configured',
         description: 'Your security password has been saved. Welcome to the Institutional Hub!',
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Password update error:', error);
-      let desc = error.message || 'Could not update password.';
-      if (error.code === 'auth/requires-recent-login') {
+      let desc = (error as { message?: string; code?: string }).message || 'Could not update password.';
+      if ((error as { message?: string; code?: string }).code === 'auth/requires-recent-login') {
         desc = 'For security, please log out and log in again before setting your password.';
       }
       setErrorMessage(desc);

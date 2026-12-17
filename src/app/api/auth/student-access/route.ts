@@ -534,8 +534,8 @@ export async function POST(request: Request) {
         let authUser: any;
         try {
           authUser = await adminAuth.getUserByEmail(email);
-        } catch (error: any) {
-          if (error?.code !== 'auth/user-not-found') throw error;
+        } catch (error: unknown) {
+          if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
           authUser = await adminAuth.createUser({
             email,
             password: randomBytes(32).toString('hex'),
@@ -725,8 +725,8 @@ export async function POST(request: Request) {
       let authUser: any;
       try {
         authUser = await adminAuth.getUserByEmail(email);
-      } catch (error: any) {
-        if (error?.code !== 'auth/user-not-found') throw error;
+      } catch (error: unknown) {
+        if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
         authUser = await adminAuth.createUser({
           email,
           password: randomBytes(32).toString('hex'),

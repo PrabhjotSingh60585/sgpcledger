@@ -481,8 +481,8 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       }
 
       router.push(getPortalLandingPath(activeRole));
-    } catch (error: any) {
-      console.warn('Firebase primary sign-in attempt result:', error?.code || error?.message);
+    } catch (error: unknown) {
+      console.warn('Firebase primary sign-in attempt result:', (error as { code?: string; message?: string })?.code || (error as { code?: string; message?: string })?.message);
 
       // Check if user recently reset password via OTP or has verified credentials matching this password
       let verifiedProfile: UserProfile | null = null;
@@ -655,13 +655,13 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       let title = 'Authentication Failed';
       let message = 'Incorrect credentials. Please verify your email and password.';
 
-      if (error?.code === 'auth/user-not-found') {
+      if ((error as { code?: string; message?: string })?.code === 'auth/user-not-found') {
         title = 'Developer Account Not Provisioned';
         message = 'This email is not registered in Firebase Authentication. Run the secure Developer provisioning command first.';
-      } else if (error?.code === 'auth/user-disabled') {
+      } else if ((error as { code?: string; message?: string })?.code === 'auth/user-disabled') {
         title = 'Account Disabled';
         message = 'This account is disabled. Contact the Developer or restore the Firebase Authentication account.';
-      } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
+      } else if ((error as { code?: string; message?: string })?.code === 'auth/invalid-credential' || (error as { code?: string; message?: string })?.code === 'auth/wrong-password') {
         title = 'Login Not Accepted';
         message = 'Firebase did not accept this email and password. Confirm that the Developer account is provisioned in Firebase Authentication and that the password is correct.';
       }

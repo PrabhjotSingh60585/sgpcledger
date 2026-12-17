@@ -693,12 +693,12 @@ export async function POST(req: Request) {
       testDispatch: testDispatchResult,
       cliCommand: `vercel env add GMAIL_USER production <<< "${cleanUser}" && vercel env add GMAIL_APP_PASSWORD production <<< "${cleanPass}"`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Root SMTP Control Error:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Server error occurred during SMTP configuration sync.',
-      details: error?.stack || null,
+      error: (error as { message?: string; stack?: string })?.message || 'Server error occurred during SMTP configuration sync.',
+      details: (error as { message?: string; stack?: string })?.stack || null,
     });
   }
 }

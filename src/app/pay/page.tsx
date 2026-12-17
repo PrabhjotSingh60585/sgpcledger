@@ -90,10 +90,10 @@ function FeePortalLookupContent() {
         await videoRef.current.play();
         requestScanFrame();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera scanner access error:', err);
       setCameraScannerError(
-        err?.name === 'NotAllowedError'
+        (err as { name?: string })?.name === 'NotAllowedError'
           ? 'Camera permission was denied. Please allow camera permissions to scan fee QR codes.'
           : 'Unable to access device camera. Please type the 8-character access code manually.'
       );

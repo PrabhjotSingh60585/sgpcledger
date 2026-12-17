@@ -63,12 +63,12 @@ export async function checkAccountEligibilityForEmail(
           reason: 'This account has been disabled or suspended. Please contact your branch administrator.',
         };
       }
-    } catch (authErr: any) {
+    } catch (authErr: unknown) {
       authChecked = true;
-      if (authErr?.code === 'auth/user-not-found') {
+      if ((authErr as { code?: string; message?: string })?.code === 'auth/user-not-found') {
         authUserNotFound = true;
       } else {
-        console.warn('[Account Eligibility Auth Check Notice]:', authErr?.message || authErr);
+        console.warn('[Account Eligibility Auth Check Notice]:', (authErr as { code?: string; message?: string })?.message || authErr);
       }
     }
   }

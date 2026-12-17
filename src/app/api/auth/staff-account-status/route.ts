@@ -35,8 +35,8 @@ export async function POST(req: Request) {
         const user = await auth.getUser(uid);
         if (!user.disabled) activeUserIds.push(uid);
         else deletedUserIds.push(uid);
-      } catch (error: any) {
-        if (error?.code === 'auth/user-not-found') deletedUserIds.push(uid);
+      } catch (error: unknown) {
+        if ((error as { code?: string })?.code === 'auth/user-not-found') deletedUserIds.push(uid);
         else throw error;
       }
     }

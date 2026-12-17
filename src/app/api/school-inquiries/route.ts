@@ -214,9 +214,9 @@ export async function GET(req: Request) {
     }, { 
       headers: { 'Cache-Control': 'no-store, max-age=0' } 
     });
-  } catch (error: any) {
-    console.error('[School enquiry GET] Failed:', error?.stack || error);
-    const detail = String(error?.message || 'Unknown server error').slice(0, 240);
+  } catch (error: unknown) {
+    console.error('[School enquiry GET] Failed:', (error as { stack?: string; message?: string })?.stack || error);
+    const detail = String((error as { stack?: string; message?: string })?.message || 'Unknown server error').slice(0, 240);
     return NextResponse.json({
       success: false,
       error: 'Could not load enquiries.',

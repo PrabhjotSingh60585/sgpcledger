@@ -338,13 +338,13 @@ export function AddStudentDialog({
               title: 'Student Portal User Created! 🟢',
               description: `User ID created with ${data.loginIdentifierType === 'phone' ? 'Phone ' + data.phoneNumber : authEmail}. Password set successfully.`,
             });
-          } catch (authErr: any) {
+          } catch (authErr: unknown) {
             console.warn('Student auth provisioning notice:', authErr);
             toast({
               title: 'Admission Saved, Notice for Portal ID',
-              description: authErr.code === 'auth/email-already-in-use' 
+              description: (authErr as { code?: string; message?: string }).code === 'auth/email-already-in-use' 
                 ? 'Student admission recorded. User ID already exists for this email/phone.' 
-                : `Admission recorded. User account: ${authErr.message}`,
+                : `Admission recorded. User account: ${(authErr as { code?: string; message?: string }).message}`,
             });
           } finally {
             if (tempApp) {

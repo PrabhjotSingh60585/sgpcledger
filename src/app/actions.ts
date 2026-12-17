@@ -2495,14 +2495,14 @@ export async function resetPasswordWithOtpAction(params: {
         await adminAuth.updateUser(user.uid, { password: newPassword });
         directFirebaseUpdated = true;
         console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
-      } catch (adminErr: any) {
-        if (adminErr?.code === 'auth/user-not-found') {
+      } catch (adminErr: unknown) {
+        if ((adminErr as { code?: string; message?: string })?.code === 'auth/user-not-found') {
           return {
             success: false,
             error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
           };
         }
-        console.warn('[Firebase Admin Reset Notice]:', adminErr?.message);
+        console.warn('[Firebase Admin Reset Notice]:', (adminErr as { code?: string; message?: string })?.message);
       }
     }
 

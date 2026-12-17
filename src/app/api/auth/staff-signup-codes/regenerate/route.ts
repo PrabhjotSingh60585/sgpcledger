@@ -70,8 +70,8 @@ export async function POST(req: Request) {
           if (linkedUser && !linkedUser.disabled) {
             return NextResponse.json({ success: false, error: 'At least one selected staff member already has an active account. Regenerate codes only for staff who still need to register or whose old account was deleted.' }, { status: 409 });
           }
-        } catch (error: any) {
-          if (error?.code !== 'auth/user-not-found') throw error;
+        } catch (error: unknown) {
+          if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
         }
       }
     }

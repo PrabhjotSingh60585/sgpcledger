@@ -193,7 +193,7 @@ export default function BranchLoginPage() {
       });
       toast({ title: 'Institution Portal Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Institution login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 
@@ -226,9 +226,9 @@ export default function BranchLoginPage() {
       setLockoutStatus(updated);
       const msg = updated.isLocked
         ? `10 failed attempts. Account locked for 15 minutes.`
-        : (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found')
+        : ((err as { code?: string; message?: string })?.code === 'auth/invalid-credential' || (err as { code?: string; message?: string })?.code === 'auth/wrong-password' || (err as { code?: string; message?: string })?.code === 'auth/user-not-found')
           ? `Invalid Branch ID/email or password. ${updated.remainingAttempts} attempt(s) remaining.`
-          : (authInfo.message || err?.message || `Login failed. ${updated.remainingAttempts} attempt(s) remaining.`);
+          : (authInfo.message || (err as { code?: string; message?: string })?.message || `Login failed. ${updated.remainingAttempts} attempt(s) remaining.`);
       toast({ variant: 'destructive', title: authInfo.title || 'Login Failed', description: msg });
     } finally {
       setIsSubmitting(false);

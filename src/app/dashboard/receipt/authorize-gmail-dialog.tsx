@@ -170,16 +170,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         // This will navigate away and then return to the app
         await signInWithRedirect(auth, provider);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Google Auth Error:", error);
       setStep('intro');
       
       let description = "Could not connect to Google services.";
-      if (error.code === 'auth/popup-blocked') {
+      if ((error as { code?: string }).code === 'auth/popup-blocked') {
           description = "The login popup was blocked by your browser. Please allow popups or try 'Redirect Mode' below.";
-      } else if (error.code === 'auth/popup-closed-by-user') {
+      } else if ((error as { code?: string }).code === 'auth/popup-closed-by-user') {
           description = "Login window was closed before completion.";
-      } else if (error.code === 'auth/operation-not-allowed') {
+      } else if ((error as { code?: string }).code === 'auth/operation-not-allowed') {
           description = "Google sign-in is not enabled in your Firebase Console.";
       }
       

@@ -66,13 +66,13 @@ function createAuth(app: FirebaseApp): Auth {
     return initializeAuth(app, {
       persistence: browserSessionPersistence,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Another module may already have initialized Auth for this Firebase app.
     // Reuse it rather than crashing startup. This fallback is logged because
     // it may retain the persistence mode chosen by the first initializer.
     if (
-      error?.code === 'auth/already-initialized' ||
-      String(error?.message || '').toLowerCase().includes('already initialized')
+      (error as { code?: string; message?: string })?.code === 'auth/already-initialized' ||
+      String((error as { code?: string; message?: string })?.message || '').toLowerCase().includes('already initialized')
     ) {
       console.warn('[Auth] Auth was initialized earlier; reusing the existing instance. Check that no module initializes Firebase Auth before firebase.ts.');
       return getAuth(app);
@@ -97,12 +97,12 @@ function getSafeFirestore(app: FirebaseApp): Firestore {
         cacheSizeBytes: CACHE_SIZE_UNLIMITED,
       }),
     });
-  } catch (err: any) {
-    if (err?.code === 'failed-precondition' || String(err?.message || '').includes('already been started')) {
+  } catch (err: unknown) {
+    if ((err as { code?: string; message?: string })?.code === 'failed-precondition' || String((err as { code?: string; message?: string })?.message || '').includes('already been started')) {
       return getFirestore(app);
     }
 
-    console.warn('[Firestore] Multi-tab persistent cache failed. Attempting Single-Tab Persistent Cache fallback:', err?.message || err);
+    console.warn('[Firestore] Multi-tab persistent cache failed. Attempting Single-Tab Persistent Cache fallback:', (err as { code?: string; message?: string })?.message || err);
     pruneBloatedLocalStorageKeys(true);
 
     // Tier 2: Single-Tab Persistent Cache
@@ -113,20 +113,20 @@ function getSafeFirestore(app: FirebaseApp): Firestore {
           cacheSizeBytes: CACHE_SIZE_UNLIMITED,
         }),
       });
-    } catch (singleErr: any) {
-      if (singleErr?.code === 'failed-precondition' || String(singleErr?.message || '').includes('already been started')) {
+    } catch (singleErr: unknown) {
+      if ((singleErr as { code?: string; message?: string })?.code === 'failed-precondition' || String((singleErr as { code?: string; message?: string })?.message || '').includes('already been started')) {
         return getFirestore(app);
       }
 
-      console.warn('[Firestore] Single-tab persistent cache failed. Attempting In-Memory Cache fallback:', singleErr?.message || singleErr);
+      console.warn('[Firestore] Single-tab persistent cache failed. Attempting In-Memory Cache fallback:', (singleErr as { code?: string; message?: string })?.message || singleErr);
 
       // Tier 3: In-Memory Cache (Immune to all browser storage & quota errors)
       try {
         return initializeFirestore(app, {
           localCache: memoryLocalCache(),
         });
-      } catch (memErr: any) {
-        if (memErr?.code === 'failed-precondition' || String(memErr?.message || '').includes('already been started')) {
+      } catch (memErr: unknown) {
+        if ((memErr as { code?: string; message?: string })?.code === 'failed-precondition' || String((memErr as { code?: string; message?: string })?.message || '').includes('already been started')) {
           return getFirestore(app);
         }
         console.warn('[Firestore] Falling back to standard getFirestore:', memErr);

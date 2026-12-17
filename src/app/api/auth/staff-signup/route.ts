@@ -568,8 +568,8 @@ export async function POST(req: Request) {
             phoneNumber: cleanPhone ? (cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`) : undefined,
           });
           finalUid = userRecord.uid;
-        } catch (createErr: any) {
-          if (createErr?.code === 'auth/email-already-exists' || createErr?.message?.includes('email-already-in-use')) {
+        } catch (createErr: unknown) {
+          if ((createErr as { code?: string; message?: string })?.code === 'auth/email-already-exists' || (createErr as { code?: string; message?: string })?.message?.includes('email-already-in-use')) {
             // Check if this Auth user has NO profile or is linked to this exact employee
             const existingUser = await adminAuth.getUserByEmail(cleanEmail);
             const userDocSnap = await adminDb.collection('users').doc(existingUser.uid).get();

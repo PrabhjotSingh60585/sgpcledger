@@ -84,8 +84,8 @@ export async function POST(req: Request) {
           await auth.revokeRefreshTokens(targetUid).catch(() => {});
         }
         await auth.deleteUser(targetUid);
-      } catch (e: any) {
-        if (e.code !== 'auth/user-not-found') throw e;
+      } catch (e: unknown) {
+        if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
       }
 
       const batch = db.batch();
@@ -312,8 +312,8 @@ export async function POST(req: Request) {
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
         }
-      } catch (err: any) {
-        if (err.code === 'auth/user-not-found') {
+      } catch (err: unknown) {
+        if ((err as { code?: string; message?: string }).code === 'auth/user-not-found') {
           return NextResponse.json(
             {
               success: true,
@@ -323,7 +323,7 @@ export async function POST(req: Request) {
           );
         }
         return NextResponse.json(
-          { success: false, error: err?.message || 'Failed to delete user by email.' },
+          { success: false, error: (err as { code?: string; message?: string })?.message || 'Failed to delete user by email.' },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -362,8 +362,8 @@ export async function POST(req: Request) {
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
-      } catch (err: any) {
-        if (err.code === 'auth/user-not-found') {
+      } catch (err: unknown) {
+        if ((err as { code?: string; message?: string }).code === 'auth/user-not-found') {
           // If not found by UID, try by email if provided
           if (email && typeof email === 'string') {
             try {
@@ -382,7 +382,7 @@ export async function POST(req: Request) {
           );
         }
         return NextResponse.json(
-          { success: false, error: err?.message || 'Failed to delete user by UID.' },
+          { success: false, error: (err as { code?: string; message?: string })?.message || 'Failed to delete user by UID.' },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -392,13 +392,13 @@ export async function POST(req: Request) {
       { success: false, error: 'Missing userId or email parameter' },
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API delete-user error]:', error);
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Failed to delete user from Firebase Auth backend',
-        code: error?.code,
+        error: (error as { message?: string; code?: string })?.message || 'Failed to delete user from Firebase Auth backend',
+        code: (error as { message?: string; code?: string })?.code,
       },
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );

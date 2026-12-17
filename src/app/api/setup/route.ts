@@ -33,8 +33,8 @@ export async function POST(req: Request) {
         disabled: false,
         emailVerified: true
       });
-    } catch (error: any) {
-      if (error.code === 'auth/user-not-found') {
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'auth/user-not-found') {
         user = await auth.createUser({
           email: targetEmail,
           password,

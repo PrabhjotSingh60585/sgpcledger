@@ -106,8 +106,8 @@ export async function POST(req: Request) {
         });
         finalUid = userRecord.uid;
         adminSdkWorked = true;
-      } catch (authErr: any) {
-        if (authErr.code === 'auth/email-already-exists' || authErr.code === 'auth/email-already-in-use') {
+      } catch (authErr: unknown) {
+        if ((authErr as { code?: string }).code === 'auth/email-already-exists' || (authErr as { code?: string }).code === 'auth/email-already-in-use') {
           const userRecord = await auth.getUserByEmail(cleanEmail);
           const existingProfileSnapshot = await db.collection('users').doc(userRecord.uid).get();
           const existingProfile = existingProfileSnapshot.data() as UserProfile | undefined;
@@ -334,13 +334,13 @@ export async function POST(req: Request) {
         headers: { 'Content-Type': 'application/json' },
       }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API create-user error]:', error);
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Failed to create user account on server backend',
-        code: error?.code,
+        error: (error as { message?: string; code?: string })?.message || 'Failed to create user account on server backend',
+        code: (error as { message?: string; code?: string })?.code,
       },
       {
         status: 200, // Return 200 with success: false so client receives clean JSON instead of HTTP 500 HTML page
