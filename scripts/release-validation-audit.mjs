@@ -19,11 +19,13 @@ const releaseValidation = loadTypeScriptModule('src/lib/release-validation.ts');
 const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
 const ota = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'version.json'), 'utf8'));
 
-const msiCandidates = [
-  path.join(process.cwd(), 'assets', 'SGPC-Ledger-6.0.1-x64.msi'),
-  path.join(process.cwd(), 'dist', 'SGPC Ledger-6.0.1-x64.msi'),
-  path.join(process.cwd(), 'dist', 'SGPC-Ledger-6.0.1-x64.msi'),
-];
+const versions = Array.from(new Set([pkg.version, ota.version].filter(Boolean)));
+const msiCandidates = versions.flatMap((v) => [
+  path.join(process.cwd(), 'assets', `SGPC-Ledger-${v}-x64.msi`),
+  path.join(process.cwd(), 'dist', `SGPC Ledger-${v}-x64.msi`),
+  path.join(process.cwd(), 'dist', `SGPC-Ledger-${v}-x64.msi`),
+  path.join(process.cwd(), 'dist', 'installer', `SGPC-Ledger-${v}-x64.msi`),
+]);
 const msiPath = msiCandidates.find((candidate) => fs.existsSync(candidate)) || null;
 let msiSizeBytes = 0;
 let msiSha256 = null;

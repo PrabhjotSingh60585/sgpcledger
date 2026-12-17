@@ -1,6 +1,6 @@
 'use client';
 
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore';
 
 export type AppCanonicalRole =
   | 'developer'
@@ -128,50 +128,57 @@ export const APPROVAL_PATHS: {
   description: string;
   sequence: string[];
   isHighControl?: boolean;
+  selectable?: boolean;
 }[] = [
   {
     id: 'staff_branch_approved',
     label: 'Normal Staff Workflow',
-    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀ',
-    description: 'Staff creates & submits → Branch reviews & approves locally.',
-    sequence: ['Staff', 'Branch', 'Approved'],
+    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ → ਪ੍ਰਿੰਸੀਪਲ ਪ੍ਰਵਾਨਗੀ',
+    description: 'Staff creates & submits → Branch reviews → Principal approves locally (non-financial).',
+    sequence: ['Staff', 'Branch', 'Principal', 'Approved'],
+    selectable: true,
   },
   {
     id: 'staff_branch_admin_approved',
-    label: 'Financial Governance Workflow',
-    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ → ਕੇਂਦਰੀ ਐਡਮਿਨ ਪ੍ਰਵਾਨਗੀ',
-    description: 'Staff creates → Branch endorses → Admin sanctions financial outlay.',
-    sequence: ['Staff', 'Branch', 'Admin', 'Approved'],
+    label: 'Financial Governance Workflow (< ₹5,000)',
+    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ → ਪ੍ਰਿੰਸੀਪਲ → ਆਡੀਟਰ ਪ੍ਰਵਾਨਗੀ',
+    description: 'Staff creates → Branch endorses → Principal authorizes → Central Auditor sanctions.',
+    sequence: ['Staff', 'Branch', 'Principal', 'Auditor', 'Approved'],
+    selectable: true,
   },
   {
     id: 'staff_branch_admin_superadmin_finalized',
-    label: 'High-Control Institutional Workflow',
-    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ → ਐਡਮਿਨ → ਸੁਪਰ ਐਡਮਿਨ ਅੰਤਿਮ ਫੈਸਲਾ',
-    description: 'Staff creates → Branch endorses → Admin inspects → Super Admin finalizes.',
-    sequence: ['Staff', 'Branch', 'Admin', 'Super Admin', 'Finalized'],
+    label: 'High-Control Institutional Workflow (≥ ₹5,000 / Salary / Budget)',
+    punjabi: 'ਸਟਾਫ਼ → ਸ਼ਾਖਾ → ਪ੍ਰਿੰਸੀਪਲ → ਆਡੀਟਰ → ਸਕੱਤਰ ਸਿੱਖਿਆ ਅੰਤਿਮ ਫੈਸਲਾ',
+    description: 'Staff creates → Branch endorses → Principal authorizes → Auditor inspects → Secretary Education finalizes.',
+    sequence: ['Staff', 'Branch', 'Principal', 'Auditor', 'Secretary Education', 'Finalized'],
     isHighControl: true,
+    selectable: true,
   },
   {
     id: 'branch_admin_approved',
-    label: 'Branch Direct to Admin',
-    punjabi: 'ਸ਼ਾਖਾ → ਐਡਮਿਨ ਪ੍ਰਵਾਨਗੀ',
-    description: 'Branch head initiates → Admin performs central sanction.',
-    sequence: ['Branch', 'Admin', 'Approved'],
+    label: 'Branch Direct Institutional Workflow',
+    punjabi: 'ਸ਼ਾਖਾ → ਪ੍ਰਿੰਸੀਪਲ → ਆਡੀਟਰ ਪ੍ਰਵਾਨਗੀ',
+    description: 'Branch head initiates → Principal authorizes → Central Auditor performs central review.',
+    sequence: ['Branch', 'Principal', 'Auditor', 'Approved'],
+    selectable: true,
   },
   {
     id: 'branch_approved',
-    label: 'Branch Local Autonomy',
+    label: 'Branch Local Autonomy (Non-Financial)',
     punjabi: 'ਸਿੱਧੀ ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀ',
-    description: 'Branch head creates and approves directly for internal operational items.',
+    description: 'Branch head creates and approves directly for internal non-financial operational items.',
     sequence: ['Branch', 'Approved'],
+    selectable: true,
   },
   {
     id: 'admin_superadmin_finalized',
-    label: 'Central Executive Sanction',
-    punjabi: 'ਐਡਮਿਨ → ਸੁਪਰ ਐਡਮਿਨ ਪ੍ਰਵਾਨਗੀ',
-    description: 'Admin creates policy / budget → Super Admin gives executive signoff.',
-    sequence: ['Admin', 'Super Admin', 'Finalized'],
+    label: 'Central Executive Sanction (Legacy Alias → Secretary Education)',
+    punjabi: 'ਆਡੀਟਰ → ਸਕੱਤਰ ਸਿੱਖਿਆ ਪ੍ਰਵਾਨਗੀ',
+    description: 'Legacy alias mapped to Auditor review → Secretary Education executive signoff. Developer/Super Admin has zero operational approval authority.',
+    sequence: ['Auditor', 'Secretary Education', 'Finalized'],
     isHighControl: true,
+    selectable: false,
   },
 ];
 
@@ -574,7 +581,7 @@ export function saveLocalWorkflowRoleMatrix(matrix: WorkflowRoleMatrix) {
   }
 }
 
-export async function fetchRemoteWorkflowRoleMatrix(db: any): Promise<WorkflowRoleMatrix> {
+export async function fetchRemoteWorkflowRoleMatrix(db: Firestore | null | undefined): Promise<WorkflowRoleMatrix> {
   if (!db) return getLocalWorkflowRoleMatrix();
   try {
     const snap = await getDoc(doc(db, 'system_settings', 'workflow_role_matrix'));
@@ -591,7 +598,11 @@ export async function fetchRemoteWorkflowRoleMatrix(db: any): Promise<WorkflowRo
   return getLocalWorkflowRoleMatrix();
 }
 
-export async function persistWorkflowRoleMatrix(db: any, matrix: WorkflowRoleMatrix, userProfile?: any) {
+export async function persistWorkflowRoleMatrix(
+  db: Firestore | null | undefined,
+  matrix: WorkflowRoleMatrix,
+  userProfile?: { email?: string; uid?: string } | null
+) {
   const payload: WorkflowRoleMatrix = {
     ...matrix,
     updatedAt: new Date().toISOString(),
@@ -614,7 +625,9 @@ export function getLocalWorkflowAuditLogs(): WorkflowAuditEntry[] {
   try {
     const raw = localStorage.getItem(LOCAL_AUDIT_LOG_KEY);
     if (raw) return JSON.parse(raw);
-  } catch (_) {}
+  } catch {
+    // Ignore localStorage parse/read errors
+  }
   return [];
 }
 
@@ -629,7 +642,9 @@ export function recordWorkflowAuditEntry(entry: Omit<WorkflowAuditEntry, 'id' | 
     };
     const updated = [newEntry, ...list].slice(0, 500); // keep 500 latest
     localStorage.setItem(LOCAL_AUDIT_LOG_KEY, JSON.stringify(updated));
-  } catch (_) {}
+  } catch {
+    // Ignore localStorage write errors
+  }
 }
 
 /**

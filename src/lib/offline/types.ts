@@ -33,8 +33,12 @@ export interface SyncOperation<T = unknown> {
   payload: T;                    // Action payload
   encryptedEnvelope?: EncryptedPayloadEnvelope; // Optional E2EE payload
   clientTimestamp: string;       // ISO 8601 client creation timestamp
-  status: 'pending' | 'in_flight' | 'synced' | 'conflict' | 'failed';
+  status: 'pending' | 'in_flight' | 'synced' | 'conflict' | 'failed' | 'quarantined';
   retryCount: number;
+  payloadHash?: string;
+  workerId?: string;
+  leaseExpiresAt?: string;
+  quarantinedAt?: string;
   lastAttemptAt?: string;
   lastError?: string;
 }

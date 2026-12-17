@@ -126,7 +126,7 @@ export class SyncEngine {
 
     try {
       // Retrieve pending operations across the device to validate authorization
-      const pendingOps = await this.outbox.getPendingOperations();
+      const pendingOps = await this.outbox.getPendingOperations(undefined, { allowAllBranches: true });
       this.notify({ type: 'sync_started', pendingCount: pendingOps.length });
 
       for (const op of pendingOps) {
