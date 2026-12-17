@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
       './node_modules/next/dist/compiled/stacktrace-parser/**/*',
       './node_modules/next/dist/compiled/babel-code-frame/**/*',
       './node_modules/next/dist/server/app-render/work-unit-async-storage.external.js',
+      './node_modules/next/dist/shared/lib/router/utils/**/*',
+      './node_modules/jwks-rsa/node_modules/jose/**/*',
+      './node_modules/jose/**/*',
+      './node_modules/nodemailer/**/*',
     ],
   },
   outputFileTracingExcludes: {
