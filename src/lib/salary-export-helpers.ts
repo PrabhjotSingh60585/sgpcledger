@@ -853,7 +853,7 @@ export async function exportSalariesToPdf(
 
   // â”€â”€â”€ QR Code (generated first so we have the docId for header) â”€â”€â”€â”€â”€
   let qrDataUrl: string | null = null;
-  let docId = uuidv4();
+  const docId = uuidv4();
   if (options.includeQrCode) {
     try {
       let baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';

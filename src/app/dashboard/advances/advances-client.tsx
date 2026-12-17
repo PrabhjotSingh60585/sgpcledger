@@ -587,7 +587,7 @@ export function AdvancesClient() {
         if (!currentUser) return [];
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
         const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
-        let drafts = advances.filter(a => a.status === 'Draft' && (
+        const drafts = advances.filter(a => a.status === 'Draft' && (
             a.userId === currentUser.uid ||
             (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||
@@ -602,7 +602,7 @@ export function AdvancesClient() {
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
         const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
         const pendingStatuses: Advance['status'][] = ['IN_SUMMARY', 'Pending'];
-        let pending = advances.filter(a => pendingStatuses.includes(a.status) && (
+        const pending = advances.filter(a => pendingStatuses.includes(a.status) && (
             a.userId === currentUser.uid ||
             (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||

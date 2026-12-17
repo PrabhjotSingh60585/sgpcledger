@@ -106,7 +106,7 @@ export default function InternalAuditMakerPage() {
 
   // Action: Populate report directly by fetching data from branch
   const handleFetchFromBranch = () => {
-    let targetBranch = (allUsers || []).find((u) => u.uid === selectedBranchId || u.branchId === selectedBranchId);
+    const targetBranch = (allUsers || []).find((u) => u.uid === selectedBranchId || u.branchId === selectedBranchId);
     const branchTitle = targetBranch?.branchName || targetBranch?.displayName || (selectedBranchId === 'all' ? 'All Branches Combined' : auditData.institutionName);
 
     // 1. Staff Advances

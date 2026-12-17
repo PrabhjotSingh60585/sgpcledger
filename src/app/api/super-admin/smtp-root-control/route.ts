@@ -560,7 +560,7 @@ export async function POST(req: Request) {
         const teamParam = effectiveTeamId ? `?teamId=${effectiveTeamId}` : '';
 
         // Step A: Fetch existing Vercel environment variables to perform Smart Upsert
-        let existingMap = new Map<string, string>();
+        const existingMap = new Map<string, string>();
         try {
           const listRes = await fetch(
             `https://api.vercel.com/v9/projects/${effectiveProjectId}/env${teamParam}`,

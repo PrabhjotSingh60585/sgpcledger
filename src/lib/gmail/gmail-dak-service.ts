@@ -265,7 +265,7 @@ export async function syncGmailDak(params: {
 export async function listGmailDak(params: { branchId: string; direction?: DakDirection; startDate: string; endDate: string }) {
   const db = getAdminDb();
   if (!db) throw new Error('Firestore Admin is unavailable.');
-  let query: any = db.collection('gmail_dak_documents').where('branchId', '==', params.branchId);
+  const query: any = db.collection('gmail_dak_documents').where('branchId', '==', params.branchId);
 
   const snapshot = await query.get();
   const admin = initFirebaseAdmin();

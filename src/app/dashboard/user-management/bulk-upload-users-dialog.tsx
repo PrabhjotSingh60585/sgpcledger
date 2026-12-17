@@ -174,7 +174,7 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
 
           const name = mappedRow.fullname || mappedRow.name || mappedRow.identityname || '';
           const email = (mappedRow.emailaddress || mappedRow.email || '').toLowerCase().trim();
-          let rawRole = (mappedRow.role || 'user').toLowerCase();
+          const rawRole = (mappedRow.role || 'user').toLowerCase();
           const role: 'user' | 'branch' | 'admin' = rawRole === 'branch' ? 'branch' : rawRole === 'admin' ? 'admin' : 'user';
           const designation = mappedRow.designation || (role === 'branch' ? 'Branch Incharge' : 'Staff Member');
           const phone = mappedRow.phonenumber || mappedRow.phone || mappedRow.mobile || '';

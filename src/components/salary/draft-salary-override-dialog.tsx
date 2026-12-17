@@ -136,7 +136,7 @@ export function DraftSalaryOverrideDialog({
       // Sanitize: allow only numbers and basic math operators
       if (!/^[\d\s+\-*/.()]+$/.test(expr)) return null;
 
-      // eslint-disable-next-line no-new-func
+       
       const result = Function(`"use strict"; return (${expr});`)();
       return typeof result === 'number' && !isNaN(result) ? Math.round(Math.max(0, result)) : null;
     } catch {

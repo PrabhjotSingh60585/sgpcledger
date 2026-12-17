@@ -147,7 +147,7 @@ export function calculateAssetDepreciation(asset: FixedAsset): AssetDepreciation
 
   if (asset.depreciationMethod === 'Straight Line (SLM)') {
     const annualDep = depreciableAmount / usefulLife;
-    let accumulated = Math.min(annualDep * ageYears, depreciableAmount);
+    const accumulated = Math.min(annualDep * ageYears, depreciableAmount);
     const nbv = Math.max(salvage, cost - accumulated);
 
     // Build schedule

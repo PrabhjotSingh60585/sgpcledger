@@ -712,7 +712,7 @@ export async function sendSmtpMail(
     const initialPort = Number(config.port) || 587;
     log(`Initializing Nodemailer transport (${config.host || 'smtp.gmail.com'}:${initialPort})...`);
     const effectiveConfig = { ...config, port: initialPort, secure: initialPort === 465 };
-    let transporter = createSmtpTransporter(effectiveConfig);
+    const transporter = createSmtpTransporter(effectiveConfig);
 
     log(`Dispatching email to recipient: ${toEmail}...`);
     try {

@@ -1153,7 +1153,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     };
     const rawDate = find(['date', 'dateyyyymmdd', 'voucherdate', 'entrydate', 'txndate', 'postingdate', 'transactiondate', 'dt']);
     let vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid', 'chequeno', 'refno', 'referenceno', 'instrumentno', 'receiptno', 'docno']) || '').trim();
-    let vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
+    const vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
     const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited', 'draccount', 'inflowaccount', 'debitaccountinflow']) || '').trim();
     const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited', 'craccount', 'outflowaccount', 'creditaccountsource', 'counterpartaccount']) || '').trim();
     const cashOrBankAcc = String(find(['cashaccount', 'bankaccount', 'cashorbank', 'cashorbankaccount']) || '').trim();

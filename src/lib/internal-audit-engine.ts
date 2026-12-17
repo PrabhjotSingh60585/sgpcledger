@@ -911,7 +911,7 @@ export function computeConsolidatedAuditSnapshot(input: {
     // 7. Audit Compliance (10 pts)
     const openObj = iObjections.filter((o) => o.status !== 'Resolved');
     const overdueObj = openObj.filter((o) => o.deadline && new Date(o.deadline).getTime() < todayMs);
-    let auditScore = Math.max(0, 10 - overdueObj.length * 3 - Math.min(4, openObj.length));
+    const auditScore = Math.max(0, 10 - overdueObj.length * 3 - Math.min(4, openObj.length));
     const auditEvidence =
       iObjections.length === 0
         ? 'No audit objections recorded for this institution.'

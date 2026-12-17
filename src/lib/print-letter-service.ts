@@ -37,13 +37,13 @@ export function numberToWordsINR(num: number): string {
   const rounded = Math.floor(num);
   const paise = Math.round((num - rounded) * 100);
 
-  let crore = Math.floor(rounded / 10000000);
+  const crore = Math.floor(rounded / 10000000);
   let remainder = rounded % 10000000;
-  let lakh = Math.floor(remainder / 100000);
+  const lakh = Math.floor(remainder / 100000);
   remainder %= 100000;
-  let thousand = Math.floor(remainder / 1000);
+  const thousand = Math.floor(remainder / 1000);
   remainder %= 1000;
-  let hundred = remainder;
+  const hundred = remainder;
 
   const parts: string[] = [];
   if (crore > 0) parts.push(convertBelowThousand(crore) + ' Crore');

@@ -930,7 +930,7 @@ export function AttendanceSpreadsheetDialog({
 
   // Aggregate Statistics
   const aggregateStats = React.useMemo(() => {
-    let staffCount = calculatedRows.length;
+    const staffCount = calculatedRows.length;
     let totalPayableDaysSum = 0;
     let totalClSum = 0;
     let totalGrossSum = 0;
@@ -1131,7 +1131,7 @@ export function AttendanceSpreadsheetDialog({
       prev.map((row) => {
         if (row.employeeId !== employeeId) return row;
         const currentOverrides = row.overrides || {};
-        let updated: RowSalaryOverrides = { ...currentOverrides };
+        const updated: RowSalaryOverrides = { ...currentOverrides };
 
         if (category === 'payable') updated.payableDays = isNaN(val) ? undefined : val;
         else if (category === 'prorated') updated.proratedBasic = isNaN(val) ? undefined : val;
@@ -1173,7 +1173,7 @@ export function AttendanceSpreadsheetDialog({
       prev.map((row) => {
         if (row.employeeId !== employeeId) return row;
         const currentOverrides = row.overrides || {};
-        let updated: RowSalaryOverrides = { ...currentOverrides };
+        const updated: RowSalaryOverrides = { ...currentOverrides };
 
         if (category === 'payable') delete updated.payableDays;
         else if (category === 'prorated') delete updated.proratedBasic;
@@ -1341,7 +1341,7 @@ export function AttendanceSpreadsheetDialog({
       prev.map((row) => {
         if (row.employeeId !== selectedCell.rowId) return row;
         const currentOverrides = row.overrides || {};
-        let updated: RowSalaryOverrides = { ...currentOverrides };
+        const updated: RowSalaryOverrides = { ...currentOverrides };
         const key = selectedCell.colKey;
 
         if (key === 'PayableDays') updated.payableDays = numericVal;

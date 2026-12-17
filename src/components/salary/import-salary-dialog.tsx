@@ -342,10 +342,10 @@ export function ImportSalaryDialog({
         let epfDeduction = field === 'epfDeduction' ? safeValue : Number(row.epfDeduction) || 0;
         let employerEsi = Number(row.employerEsi) || 0;
         let esiDeduction = field === 'esiDeduction' ? safeValue : Number(row.esiDeduction) || 0;
-        let tdsDeduction = field === 'tdsDeduction' ? safeValue : Number(row.tdsDeduction) || 0;
-        let professionalTax = field === 'professionalTax' ? safeValue : Number(row.professionalTax) || 0;
-        let recovery = field === 'recovery' ? safeValue : Number(row.recovery) || 0;
-        let otherDeductions = field === 'otherDeductions' ? safeValue : Number(row.otherDeductions) || 0;
+        const tdsDeduction = field === 'tdsDeduction' ? safeValue : Number(row.tdsDeduction) || 0;
+        const professionalTax = field === 'professionalTax' ? safeValue : Number(row.professionalTax) || 0;
+        const recovery = field === 'recovery' ? safeValue : Number(row.recovery) || 0;
+        const otherDeductions = field === 'otherDeductions' ? safeValue : Number(row.otherDeductions) || 0;
 
         if (autoCalculateMissing && row.calculationSource !== 'Monthly Rent') {
           if (employerEpf === 0 && field !== 'epfDeduction' && epfDeduction === 0 && proratedBasic > 0) {

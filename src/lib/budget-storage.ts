@@ -1058,7 +1058,7 @@ export interface GenerateBudgetPdfOptions {
   metadataOverrides?: BudgetMetadataOverrides;
 }
 
-let cachedRaaviBase64: string | null = null;
+const cachedRaaviBase64: string | null = null;
 
 async function ensureRaaviFont(doc: jsPDF): Promise<boolean> {
   return await ensureGurmukhiPdfFonts(doc);

@@ -984,7 +984,7 @@ export function generateLiveDatabaseReport(
         let annual = 0;
         let transport = 0;
         let fine = 0;
-        let discount = 0;
+        const discount = 0;
 
         if (Array.isArray(receipt.items) && receipt.items.length > 0) {
           receipt.items.forEach(item => {

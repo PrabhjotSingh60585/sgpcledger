@@ -338,8 +338,8 @@ export function validateAndParseAdvanceSheetRows(
     }
 
     let isNewParty = false;
-    let matchedPartyId = matchedParty?.id;
-    let matchedPartyName = matchedParty?.name || (matchedEmployee ? matchedEmployee.name : rawPartyName);
+    const matchedPartyId = matchedParty?.id;
+    const matchedPartyName = matchedParty?.name || (matchedEmployee ? matchedEmployee.name : rawPartyName);
 
     if (matchedParty) {
       matchedPartiesCount++;

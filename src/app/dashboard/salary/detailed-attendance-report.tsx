@@ -182,8 +182,8 @@ const formatTimeValue = (timeStr: any): string => {
     try {
         const parts = String(timeStr).split(':');
         if (parts.length >= 2) {
-            let h = parts[0].trim();
-            let m = parts[1].trim();
+            const h = parts[0].trim();
+            const m = parts[1].trim();
             if (m.toLowerCase().includes('am') || m.toLowerCase().includes('pm')) {
                 const d = parseTime(String(timeStr));
                 if (d) return format(d, 'HH:mm');

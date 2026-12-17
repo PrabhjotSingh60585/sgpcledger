@@ -1032,7 +1032,7 @@ function PendingPaymentsTab() {
     
     const pendingExpenses = React.useMemo(() => {
         if (!currentUser) return [];
-        let filtered = expenses.filter(e => e.paymentMode === 'To be Paid' && e.userId === currentUser.uid);
+        const filtered = expenses.filter(e => e.paymentMode === 'To be Paid' && e.userId === currentUser.uid);
         return filtered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }, [expenses, currentUser]);
 

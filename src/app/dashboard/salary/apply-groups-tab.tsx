@@ -35,7 +35,7 @@ export default function ApplyGroupsTab() {
   const [groupFilter, setGroupFilter] = React.useState('all');
 
   const filteredEmployees = React.useMemo(() => {
-    let sortedEmployees = [...employees].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
+    const sortedEmployees = [...employees].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
     if (groupFilter === 'all') {
       return sortedEmployees;
     }
