@@ -103,15 +103,17 @@ export function FirebaseDatabaseManager() {
     setIsLoadingDocs(true);
     try {
       // 1. First attempt via Server-Side Admin SDK (bypasses client security rule restrictions for root owner)
+      const token = currentUser && typeof currentUser.getIdToken === 'function'
+        ? await currentUser.getIdToken().catch(() => '')
+        : '';
       const params = new URLSearchParams({
         collection: colId,
         limit: '60',
-        requesterEmail: currentUser?.email || currentUserProfile?.email || '',
-        requesterUid: currentUser?.uid || currentUserProfile?.uid || '',
-        requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
       });
 
-      const res = await fetch(`/api/super-admin/database?${params.toString()}`);
+      const res = await fetch(`/api/super-admin/database?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (res.ok) {
         const json = await res.json().catch(() => null);
         if (json?.success && Array.isArray(json.docs)) {
@@ -183,17 +185,20 @@ export function FirebaseDatabaseManager() {
           setIsSavingDoc(true);
           try {
             // Attempt server admin update first
+            const token = currentUser && typeof currentUser.getIdToken === 'function'
+              ? await currentUser.getIdToken().catch(() => '')
+              : '';
             const res = await fetch('/api/super-admin/database', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({
                 action: 'save_doc',
                 collection: selectedCollection,
                 docId: inspectDoc.id,
                 data: parsed,
-                requesterEmail: currentUser?.email || currentUserProfile?.email,
-                requesterUid: currentUser?.uid || currentUserProfile?.uid,
-                requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
               }),
             });
 
@@ -250,16 +255,19 @@ export function FirebaseDatabaseManager() {
       async () => {
         try {
           // Attempt server admin delete first
+          const token = currentUser && typeof currentUser.getIdToken === 'function'
+            ? await currentUser.getIdToken().catch(() => '')
+            : '';
           const res = await fetch('/api/super-admin/database', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({
               action: 'delete_doc',
               collection: selectedCollection,
               docId,
-              requesterEmail: currentUser?.email || currentUserProfile?.email,
-              requesterUid: currentUser?.uid || currentUserProfile?.uid,
-              requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
             }),
           });
 

@@ -132,3 +132,24 @@ test('G04: self-approval is blocked at every workflow stage', () => {
   });
   assert.equal(res.allowed, false);
 });
+
+test('G03/E03: super-admin/database requires verified token principal and never trusts requester* params', () => {
+  const routeSrc = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/super-admin/database/route.ts'),
+    'utf8'
+  );
+  assert.equal(routeSrc.includes('getRequestPrincipal'), true);
+  assert.equal(routeSrc.includes('requesterEmail'), false);
+  assert.equal(routeSrc.includes('requesterUid'), false);
+  assert.equal(routeSrc.includes('requesterRole'), false);
+  assert.equal(routeSrc.includes('SAFE_COLLECTION_REGEX'), true);
+});
+
+test('G03: accounting/d1-sync requires verified principal and branch authorization', () => {
+  const routeSrc = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/accounting/d1-sync/route.ts'),
+    'utf8'
+  );
+  assert.equal(routeSrc.includes('getRequestPrincipal'), true);
+  assert.equal(routeSrc.includes('isAuthorizedForBranch'), true);
+});
