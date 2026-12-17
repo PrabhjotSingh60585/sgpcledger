@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { arch, availableParallelism, totalmem } from 'node:os';
 import { z } from 'zod';
 import { getRequestPrincipal } from '@/lib/api-auth';
@@ -12,11 +11,15 @@ const { availableModels, credentials, loadPolicy, provider, providerHealth, rece
 const SYNTHETIC_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 
 async function developer(req:Request) {
-  const p = await getRequestPrincipal(req);
-  return p && (p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
+  try {
+    const p = await getRequestPrincipal(req);
+    return p && (p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
+  } catch {
+    return null;
+  }
 }
 export async function GET(req:Request) {
-  if (!await developer(req)) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
+  if (!await developer(req)) return Response.json({error:'Administrator or Developer access required.'},{status:403});
   try {
     const url = new URL(req.url);
     const activityFilter = {
@@ -43,7 +46,7 @@ export async function GET(req:Request) {
       if (result.status === 'fulfilled') for (const fn of result.value) functions.set(fn.id, {id:fn.id,label:fn.label,mode:'deterministic'});
     }
     const partial = [registers,reports,audits,health,activity].some(result => result.status === 'rejected');
-    return NextResponse.json({settings:settings.parse(policy), functions:[...functions.values()],
+    return Response.json({settings:settings.parse(policy), functions:[...functions.values()],
       hardware:{architecture:arch(),cpuThreads:availableParallelism(),memoryGiB:Math.round(totalmem()/2**30)},
       configured:Object.fromEntries(provider.options.map(id=>[id,Boolean(credentials(id,policy,false))])),
       health:health.status === 'fulfilled' ? health.value : {},
@@ -56,7 +59,7 @@ export async function GET(req:Request) {
 
   } catch (error) {
     console.error('[AI settings] Policy read failed:', error instanceof Error ? error.name : 'Unknown error');
-    return NextResponse.json({error:'Saved AI policy could not be read or validated. No settings were changed. Check Firestore and server configuration.'},{status:503});
+    return Response.json({error:'Saved AI policy could not be read or validated. No settings were changed. Check Firestore and server configuration.'},{status:503});
   }
 }
 const action=z.discriminatedUnion('action',[
@@ -70,16 +73,16 @@ const action=z.discriminatedUnion('action',[
 ]);
 export async function POST(req:Request) {
   const p=await developer(req);
-  if (!p) return NextResponse.json({error:'Administrator or Developer access required.'},{status:403});
+  if (!p) return Response.json({error:'Administrator or Developer access required.'},{status:403});
   const body=action.safeParse(await req.json().catch(()=>null));
-  if (!body.success) return NextResponse.json({error:'Review provider settings and limits.'},{status:400});
+  if (!body.success) return Response.json({error:'Review provider settings and limits.'},{status:400});
   const data=body.data;
   if ('branch' in data) {
     try {
-      if (data.action === 'institution') return NextResponse.json(await institutionSettings(data.branch));
+      if (data.action === 'institution') return Response.json(await institutionSettings(data.branch));
       await updateInstitution(data.branch,p.uid,data.action === 'publish' ? {document:data.document} : {policy:data.policy});
-      return NextResponse.json({message:'Institution settings saved.'});
-    } catch { return NextResponse.json({error:'Institution settings unavailable.'},{status:503}); }
+      return Response.json({message:'Institution settings saved.'});
+    } catch { return Response.json({error:'Institution settings unavailable.'},{status:503}); }
   }
   if (data.action==='playground') {
     const samples = {
@@ -105,7 +108,7 @@ export async function POST(req:Request) {
         : 'Complete the sample task using only its supplied text or synthetic image.',
       userPayload:samples[data.sample],
     });
-    return NextResponse.json(result.ok ? {
+    return Response.json(result.ok ? {
       text:result.text,
       model:result.model,
       latencyMs:result.latencyMs,
@@ -119,11 +122,11 @@ export async function POST(req:Request) {
     try {
       if (typeof serverPolicy.availableModelCatalog === 'function') {
         const discovery = await serverPolicy.availableModelCatalog(data.provider, { forceRefresh: Boolean(data.forceRefresh) });
-        return NextResponse.json(discovery);
+        return Response.json(discovery);
       }
-      return NextResponse.json({ models: await availableModels(data.provider), catalog: [], fetchedAt: new Date().toISOString(), cached: false });
+      return Response.json({ models: await availableModels(data.provider), catalog: [], fetchedAt: new Date().toISOString(), cached: false });
     } catch {
-      return NextResponse.json({error:'Model discovery failed. Check AI_GATEWAY_API_KEY in Vercel.'},{status:503});
+      return Response.json({error:'Model discovery failed. Check AI_GATEWAY_API_KEY in Vercel.'},{status:503});
     }
   }
   if (data.action==='test') {
@@ -144,13 +147,13 @@ export async function POST(req:Request) {
     if (result.ok && isJson && result.text) {
       try { JSON.parse(result.text.replace(/```json|```/gi, '').trim()); }
       catch {
-        return NextResponse.json({
+        return Response.json({
           error:`${result.model} responded without valid JSON.`,
           correlationId:result.correlationId ?? null,
         },{status:502});
       }
     }
-    return NextResponse.json({
+    return Response.json({
       message:result.ok
         ? `${result.model} (${mode}) responded in ${result.latencyMs} ms.`
         : result.fallbackReason,
@@ -173,17 +176,17 @@ export async function POST(req:Request) {
           return item && item.capabilities.vision === false;
         });
         if (incompatible) {
-          return NextResponse.json({error:`${incompatible} declares text-only input and cannot be saved as a Vision/OCR model.`},{status:400});
+          return Response.json({error:`${incompatible} declares text-only input and cannot be saved as a Vision/OCR model.`},{status:400});
         }
       }
     }
     await savePolicy(data.settings,p.uid);
-    return NextResponse.json({message:'Configuration saved.'});
+    return Response.json({message:'Configuration saved.'});
   } catch (error) {
     if (error instanceof Error && error.message === 'Policy version conflict') {
-      return NextResponse.json({error:'Configuration changed in another session. Reload server settings before saving.'},{status:409});
+      return Response.json({error:'Configuration changed in another session. Reload server settings before saving.'},{status:409});
     }
-    return NextResponse.json({error:'Save failed. Check the saved model IDs, policy and server configuration.'},{status:400});
+    return Response.json({error:'Save failed. Check the saved model IDs, policy and server configuration.'},{status:400});
   }
 }
 const GATEWAY_PROVIDER_CONST = 'vercel_gateway' as const;

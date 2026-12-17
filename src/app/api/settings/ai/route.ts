@@ -26,9 +26,13 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     }
   } catch (error) {
     // Avoid exposing credentials, prompts, provider responses or raw exceptions.
-    console.error('[AI settings API]', method, error instanceof Error ? error.name : 'Unknown error');
+    console.error('[AI settings API]', method, error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error');
     return Response.json(
-      { error: 'AI configuration service is temporarily unavailable. Check server runtime and retry.' },
+      {
+        error: 'AI configuration service is temporarily unavailable. Check server runtime and retry.',
+        code: 'AI_SETTINGS_INIT_FAILED',
+        reason: error instanceof Error ? error.name : 'UnknownError',
+      },
       { status: 503, headers: noStore }
     );
   }
