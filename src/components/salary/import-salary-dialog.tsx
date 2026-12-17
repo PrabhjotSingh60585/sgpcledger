@@ -52,6 +52,7 @@ import {
 import type { Salary, Employee, EarningComponent, DeductionComponent } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { findActiveAdvancesForEmployee } from '@/lib/google-sheets-salary';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 interface ImportSalaryDialogProps {
   trigger?: React.ReactNode;
@@ -104,11 +105,6 @@ interface ParsedSalaryRow {
   warnings: string[];
 }
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 function getMonthsInRange(
   startPeriod: string,

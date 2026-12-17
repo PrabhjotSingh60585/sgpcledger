@@ -38,12 +38,8 @@ import 'jspdf-autotable';
 import '@/lib/pdf/autotable-compat';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
+import { inrRoundedFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function DefaultersDemandNoticesTab() {
   const { students, classFees, currentBranchId, currentUserProfile, branches, bankDetails } = useData();

@@ -26,12 +26,8 @@ import { cn } from '@/lib/utils';
 import { isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, isValid, isToday } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 interface StatCardProps {
   title: string;

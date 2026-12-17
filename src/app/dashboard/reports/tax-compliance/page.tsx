@@ -31,12 +31,8 @@ import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function TaxComplianceReportsPage() {
   const { purchaseOrders, parties, branches, currentUserProfile, currentUserRole, currentBranchId } = useData();

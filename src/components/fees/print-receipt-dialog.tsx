@@ -12,6 +12,7 @@ import { Printer, KeyRound } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
 import { generateQrDataUrl } from '@/lib/qr-code';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 // Convert number to words helper
 const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
@@ -49,12 +50,6 @@ const numberToWords = (num: number): string => {
     return str.trim() ? str + ' Only' : 'Zero Only';
 };
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 interface PrintReceiptDialogProps {
     open: boolean;

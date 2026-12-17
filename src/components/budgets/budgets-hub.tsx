@@ -44,13 +44,8 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 
 const BudgetTable = ({ items, typeLabel, onItemSelect }: { items: Party[], typeLabel: string, onItemSelect: (id: string) => void }) => {

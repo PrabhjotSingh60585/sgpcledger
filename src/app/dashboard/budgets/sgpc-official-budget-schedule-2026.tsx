@@ -33,17 +33,9 @@ import 'jspdf-autotable';
 import '@/lib/pdf/autotable-compat';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
+import { inrWholeFormatter as currencyFormatter, roundedNumberFormatter as numberFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0
-});
 
-const numberFormatter = new Intl.NumberFormat('en-IN', {
-  maximumFractionDigits: 0
-});
 
 const BUDGET_FINANCIAL_YEARS = ['2025-26', '2026-27', '2027-28', '2028-29'] as const;
 

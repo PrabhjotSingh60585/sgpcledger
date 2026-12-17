@@ -77,12 +77,8 @@ import {
   Eye,
   Info
 } from 'lucide-react';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secretary_education' | 'assistant_director' | 'head_office' } = {}) {
   const router = useRouter();

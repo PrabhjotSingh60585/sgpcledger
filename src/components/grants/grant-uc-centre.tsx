@@ -21,8 +21,8 @@ import {
 } from '@/lib/grant-management-service';
 import type { Expense, GrantBalanceBreakdown, Party, PurchaseOrder } from '@/lib/types';
 import { Award, CheckCircle2, FileDown, Lock, Printer, QrCode, RefreshCw } from 'lucide-react';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 interface GrantUcCentreProps {
   grants: Party[];

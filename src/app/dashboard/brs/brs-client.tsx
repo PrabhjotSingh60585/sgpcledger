@@ -64,13 +64,8 @@ import { cn } from '@/lib/utils';
 import { safeFormatDate } from '@/lib/safe-date';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 function extractBankStatementMetadata(workbook: XLSX.WorkBook, fileName: string, fallbackBranchName?: string) {
   const sheetName = workbook.SheetNames[0];

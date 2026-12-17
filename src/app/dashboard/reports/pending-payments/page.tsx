@@ -16,14 +16,10 @@ import { useSearchParams } from 'next/navigation';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 function PendingPaymentsContent() {
     const { expenses, getEntityName, getUserName,

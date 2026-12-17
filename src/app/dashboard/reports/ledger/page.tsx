@@ -14,14 +14,10 @@ import { useToast } from '@/hooks/use-toast';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import { Suspense } from 'react';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 type LedgerTransaction = (Advance | Expense) & {
     type: 'advance' | 'expense';

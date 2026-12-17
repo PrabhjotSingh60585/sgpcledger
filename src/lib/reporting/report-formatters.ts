@@ -1,10 +1,5 @@
 import { format, isValid, parseISO } from 'date-fns';
 
-const indianCurrencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 const plainDecimalFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',

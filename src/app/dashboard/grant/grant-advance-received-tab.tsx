@@ -37,8 +37,8 @@ import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-ye
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { recordUnifiedTransaction } from '@/lib/financial-master-service';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 type Props = {
   grants: Party[];

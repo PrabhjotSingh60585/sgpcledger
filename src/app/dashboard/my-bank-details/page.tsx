@@ -39,15 +39,11 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 import { EditBankDetailDialog } from '@/components/my-bank-details/edit-bank-detail-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateInternalLedger, evaluateFreshness } from '@/lib/bank-sync-service';
 import { format, parseISO } from 'date-fns';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export default function MyBankDetailsPage() {
   const {

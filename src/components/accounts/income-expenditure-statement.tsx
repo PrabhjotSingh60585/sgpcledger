@@ -51,12 +51,8 @@ import {
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
 import { getSuppressedErpTransactionIds } from '@/lib/tally-erp-bridge';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function IncomeExpenditureStatement() {
   const { toast } = useToast();

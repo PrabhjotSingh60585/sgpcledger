@@ -55,12 +55,8 @@ import {
   findActiveAdvancesForEmployee,
 } from '@/lib/google-sheets-salary';
 import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 interface GoogleSheetSalarySyncDialogProps {
   trigger?: React.ReactNode;

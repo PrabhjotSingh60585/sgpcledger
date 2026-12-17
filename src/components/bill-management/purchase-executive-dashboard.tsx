@@ -29,13 +29,8 @@ import {
 import { useData } from '@/context/data-context';
 import type { PurchaseOrder } from '@/lib/types';
 import { getVerifiedStudentCount, getBranchPurchaseLimit } from '@/lib/purchase-limit-service';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 export function PurchaseExecutiveDashboard({
   onCreatePoClick,

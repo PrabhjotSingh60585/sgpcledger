@@ -32,12 +32,8 @@ import { Calculator, CheckCircle2, ShieldCheck, FileSpreadsheet, KeyRound, Arrow
 import type { PurchaseOrder } from '@/lib/types';
 import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-security-key';
 import { Badge } from '@/components/ui/badge';
+import { inrMinimumPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 2,
-});
 
 const branchTaxSchema = z.object({
   vendorName: z.string().min(1, 'Vendor name is required.'),

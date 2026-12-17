@@ -10,6 +10,7 @@ import {
   PaperSize,
   PageOrientation,
 } from './template-types';
+import { isZeroBalanceRow } from './row-filters';
 
 function safePdfText(value: unknown): string {
   return String(value ?? '')
@@ -22,16 +23,6 @@ function safePdfText(value: unknown): string {
     .trim();
 }
 
-function isZeroBalanceRow(row: Record<string, any>): boolean {
-  const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
-  if (balanceKeys.length === 0) return false;
-  return balanceKeys.every((key) => {
-    const value = row[key];
-    if (value === null || value === undefined || value === '') return true;
-    const numeric = typeof value === 'number' ? value : Number(String(value).replace(/[₹,\s]/g, '').replace(/^Rs\.?/i, ''));
-    return Number.isFinite(numeric) && numeric === 0;
-  });
-}
 
 export interface CustomPdfExportOptions {
   schoolName?: string;

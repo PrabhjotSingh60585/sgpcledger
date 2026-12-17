@@ -35,14 +35,10 @@ import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-
 import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 const getExpiryLabel = (emp: Employee) => {
     if (!emp) return 'REGULAR';

@@ -71,12 +71,8 @@ import {
   computeVoucherDiff,
   VoucherVersionDiff
 } from '@/lib/accounting/transaction-version-diff';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function JournalVouchersPage() {
   const { toast } = useToast();

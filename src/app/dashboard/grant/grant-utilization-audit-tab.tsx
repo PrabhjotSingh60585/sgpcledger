@@ -16,12 +16,8 @@ import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';
+import { inrOptionalPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-});
 
 export function GrantUtilizationAuditTab({
   grants,

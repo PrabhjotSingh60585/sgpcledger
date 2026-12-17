@@ -14,12 +14,8 @@ import { Trash2, Lock, Unlock, FileText, CheckCircle2, AlertCircle } from 'lucid
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { hasPermission } from '@/lib/permission-presets';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 export const GrantExpenseRegister = ({ grant, dateRange }: { grant?: Party; dateRange?: { from: string; to: string } }) => {
     const { expenses, deleteExpense, updateExpense, currentUserRole, currentUserProfile } = useData();

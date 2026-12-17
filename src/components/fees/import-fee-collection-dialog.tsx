@@ -42,13 +42,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const FEE_MONTH_NAMES = [
   'April', 'May', 'June', 'July', 'August', 'September',

@@ -64,6 +64,7 @@ import { ContractTypeSelect } from '@/components/common/contract-type-select';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
 import { format, parseISO, isValid, differenceInYears, differenceInCalendarDays } from 'date-fns';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 interface StaffDossierDialogProps {
   employee: Employee;
@@ -71,11 +72,6 @@ interface StaffDossierDialogProps {
   defaultTab?: 'service-book' | 'salary-desk' | 'increments' | 'leaves' | 'documents';
 }
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 const SGPC_ESSENTIAL_DOCS = [
   { name: '10th DMC (DOB Proof)', type: 'DMC / Academic Transcript', icon: GraduationCap },

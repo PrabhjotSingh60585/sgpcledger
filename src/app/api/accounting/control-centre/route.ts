@@ -19,6 +19,7 @@ import {
   runContinuousFinancialAudit,
   buildCashFlowForecast,
 } from '@/lib/accounting/statements-and-audit-engine';
+import { isValidIsoCalendarDate as validDate } from '@/lib/strict-iso-date';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,12 +31,6 @@ const BRANCH_ROLES = ['branch', 'branch_manager', 'principal'];
 const PAGE_SIZE = 500;
 const MAX_SCAN_DOCS = 10000;
 
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
 
 /**
  * Authoritative Financial Control Centre API (Accounting Management 2.0)

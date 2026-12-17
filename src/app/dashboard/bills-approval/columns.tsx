@@ -10,12 +10,8 @@ import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import Image from 'next/image';
 import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const UserNameCell = ({ userId }: { userId: string }) => {
     const { getUserName } = useData();

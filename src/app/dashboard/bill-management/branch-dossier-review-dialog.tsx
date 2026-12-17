@@ -49,12 +49,8 @@ import { generatePurchaseDossierPdf } from '@/lib/purchase-dossier-pdf';
 import { Badge } from '@/components/ui/badge';
 import { openDocument } from '@/lib/utils';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
+import { inrOptionalPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-});
 
 const branchDossierSchema = z.object({
   reviewNotes: z.string().min(1, 'Branch verification notes are required.'),

@@ -2,13 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { listGmailMessages, getGmailMessageDetails } from '@/lib/gmail/gmail-communication-service';
 import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { isValidIsoCalendarDate as validDate } from '@/lib/strict-iso-date';
 
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
 
 async function authorizeConnection(request: NextRequest, connectionId: string) {
   const db = getAdminDb();

@@ -97,12 +97,8 @@ import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
 import { hasPermission } from '@/lib/permission-presets';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const fleetItemSchema = z.object({
     id: z.string().optional(),

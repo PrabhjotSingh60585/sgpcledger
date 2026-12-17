@@ -16,8 +16,8 @@ import {
   TALLY_ERP_MAPPINGS_UPDATED_EVENT,
 } from '@/lib/tally-erp-bridge';
 import { ArrowLeftRight, CheckCircle2, Link2, Search, Unlink } from 'lucide-react';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const dayMs = 24 * 60 * 60 * 1000;
 
 function dateDistance(a: string, b: string): number {

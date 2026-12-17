@@ -53,12 +53,8 @@ import {
   AdvanceSheetValidationReport,
   ValidatedAdvanceRecord,
 } from '@/lib/google-sheets-advance';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 interface GoogleSheetAdvanceSyncDialogProps {
   trigger?: React.ReactNode;

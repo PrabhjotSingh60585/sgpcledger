@@ -52,6 +52,7 @@ import { useData } from '@/context/data-context';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export interface ExcelDayBookRow {
   id: string;
@@ -68,11 +69,6 @@ export interface ExcelDayBookRow {
   status: 'Draft' | 'Audited' | 'Posted';
 }
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function InAppExcelLedger() {
   const { toast } = useToast();

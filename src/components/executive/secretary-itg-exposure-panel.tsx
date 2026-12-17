@@ -11,12 +11,8 @@ import {
   buildAdminInventoryGovernanceSummary,
   buildAdminTransportGovernanceSummary,
 } from '@/lib/admin-itg-governance-engine';
+import { inrRoundedFormatter as inr } from '@/lib/indian-number-formatters';
 
-const inr = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 interface SecretaryItgExposurePanelProps {
   selectedBranchId: string;

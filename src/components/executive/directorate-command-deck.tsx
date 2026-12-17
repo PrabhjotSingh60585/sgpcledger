@@ -63,12 +63,8 @@ import {
   generateQueryReferenceNumber,
 } from '@/lib/directorate-notice-service';
 import { useLanguage } from '@/context/language-context';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 interface DirectorateCommandDeckProps {
   portalRole?: 'secretary_education' | 'assistant_director' | 'head_office' | 'superadmin';

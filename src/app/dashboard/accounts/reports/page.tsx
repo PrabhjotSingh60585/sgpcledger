@@ -43,12 +43,8 @@ import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function AccountsReportsPage() {
   const { toast } = useToast();

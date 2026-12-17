@@ -47,12 +47,8 @@ import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { hasPermission } from '@/lib/permission-presets';
+import { inrRoundedFormatter as inrFormatter } from '@/lib/indian-number-formatters';
 
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function StaffDocumentsClient() {
   const { toast } = useToast();

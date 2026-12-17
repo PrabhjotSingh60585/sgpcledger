@@ -20,8 +20,8 @@ import {
   validatePrincipalDecisionReason,
   getApprovalThresholdDescription,
 } from '@/lib/principal-governance-service';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 export default function PrincipalPortalPage() {
   const router = useRouter();

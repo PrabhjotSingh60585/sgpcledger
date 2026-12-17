@@ -83,12 +83,8 @@ import { getRealTallyAdvanceData, normalizeName } from '@/lib/tally-advance-disb
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { EVENT_BUDGET_SYNC_COMPLETED, EVENT_MAPPINGS_UPDATED } from '@/lib/tally-budget-control-service';
 import { useFinancialYear } from '@/context/financial-year-context';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const white = '#ffffff';
 

@@ -66,12 +66,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { hasPermission } from '@/lib/permission-presets';
 import { matchChequesWithBankStatement, isChequeStale } from '@/lib/cheque-reconciliation-engine';
+import { inrOptionalPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-});
 
 function AddChequeDialog() {
   const { addCheque, parties, bankDetails, currentUser, currentUserProfile } = useData();

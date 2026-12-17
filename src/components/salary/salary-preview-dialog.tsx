@@ -36,6 +36,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { v4 as uuidv4 } from 'uuid';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 const componentSchema = z.object({
     id: z.string(),
@@ -66,11 +67,6 @@ const auditFormSchema = z.object({
 
 type AuditFormValues = z.infer<typeof auditFormSchema>;
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 export function SalaryPreviewDialog({ salary, employee }: { salary: Salary; employee: Employee | undefined }) {
     const { currentUserRole, salaryStructures } = useData();

@@ -60,6 +60,7 @@ import { useToast } from '@/hooks/use-toast';
 import { hasPermission } from '@/lib/permission-presets';
 import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 type GrantDateRange = { from: string; to: string };
 const getFinancialYearRange = (year: number): GrantDateRange => ({ from: String(year) + '-04-01', to: String(year + 1) + '-03-31' });
@@ -76,12 +77,6 @@ const toIsoDay = (value: unknown): string => {
   const day = String(value || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
 };
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const GrantTable = ({
   items,

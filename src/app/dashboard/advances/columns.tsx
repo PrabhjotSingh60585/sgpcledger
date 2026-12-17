@@ -31,12 +31,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { hasPermission } from '@/lib/permission-presets';
 import Image from 'next/image';
 import { isPdf, openDocument } from '@/lib/utils';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDeleteProp }: { row: { original: Advance }, onViewInSummary: (advance: Advance) => void, handleDelete: (advance: Advance) => void }) => {
     const { toast } = useToast();

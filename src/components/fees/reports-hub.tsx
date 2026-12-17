@@ -80,13 +80,8 @@ import {
   type EnhancedFeeReportId,
 } from '@/lib/fee-receipt-reconciliation-engine';
 import { FeeReconciliationReportsPanel } from '@/components/fees/fee-reconciliation-reports-panel';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const FISCAL_MONTHS = [
   'April', 'May', 'June', 'July', 'August', 'September',

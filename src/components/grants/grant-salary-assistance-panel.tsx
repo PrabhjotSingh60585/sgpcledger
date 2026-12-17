@@ -9,8 +9,8 @@ import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { reconcileApprovedSalaryAssistance } from '@/lib/grant-management-service';
 import type { Party } from '@/lib/types';
+import { inrRoundedFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 interface GrantSalaryAssistancePanelProps {
   grants: Party[];

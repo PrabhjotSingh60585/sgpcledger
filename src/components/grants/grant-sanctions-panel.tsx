@@ -21,8 +21,8 @@ import {
 import { SGPC_BUDGET_HEADS } from '@/lib/sgpc-budget-heads';
 import type { GrantBalanceBreakdown, Party } from '@/lib/types';
 import { AlertCircle, CheckCircle2, FilePlus2, FileText, Landmark, Lock, Sparkles } from 'lucide-react';
+import { inrRoundedFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 interface GrantSanctionsPanelProps {
   grants: Party[];

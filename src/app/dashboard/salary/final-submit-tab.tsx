@@ -50,13 +50,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
 import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
 import { cn } from '@/lib/utils';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 function HoldSalaryDialog({ salary, onConfirm }: { salary: Salary, onConfirm: (reason: string) => void }) {
     const [reason, setReason] = React.useState('');

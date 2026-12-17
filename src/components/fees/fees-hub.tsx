@@ -87,14 +87,9 @@ import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
 import { CashInHandDesk } from './cash-in-hand-desk';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 type FeeActionTab = 'collect' | 'allocation' | 'collection-import' | 'bulk-admission' | 'admission';
 type FeeWorkflowAction = Exclude<FeeActionTab, 'collect'>;

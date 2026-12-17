@@ -38,14 +38,10 @@ import 'jspdf-autotable';
 import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const getActualAmount = (s: Salary, name: string, isEarning: boolean) => {
     const val = (v: any) => (typeof v === 'number' ? Math.abs(v) : 0);

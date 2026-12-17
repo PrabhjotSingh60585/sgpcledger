@@ -34,8 +34,8 @@ import {
 } from '@/lib/accounting/tally-erp-entry-mappings';
 import { cn } from '@/lib/utils';
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, Link2, Search, Unlink } from 'lucide-react';
+import { inrRoundedFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 function EntryBlock({ entry, side }: { entry: ReconciliationEntry; side: 'tally' | 'erp' }) {
   const isTally = side === 'tally';

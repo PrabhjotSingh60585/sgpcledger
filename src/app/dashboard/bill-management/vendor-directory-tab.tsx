@@ -57,6 +57,7 @@ import {
   findMatchingStaffForParty,
   type PartyBucket,
 } from '@/lib/party-staff-classifier';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 const PARTY_BUCKET_META: Record<PartyBucket, { label: string; partyType: Party['type']; categoryName: string }> = {
   vendors: { label: 'Vendors', partyType: 'Vendor', categoryName: 'Vendor' },
@@ -65,12 +66,6 @@ const PARTY_BUCKET_META: Record<PartyBucket, { label: string; partyType: Party['
   staff_advance: { label: 'Staff Advance', partyType: 'Staff', categoryName: 'Staff Advance' },
 };
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 export function VendorDirectoryTab() {
   const { parties, employees, expenses, purchaseOrders, deleteParty, updateParty, currentUserRole, currentUserProfile } = useData();

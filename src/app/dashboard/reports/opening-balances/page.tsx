@@ -20,14 +20,10 @@ import { EditManualCreditDialog } from '@/components/bank/edit-manual-credit-dia
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Badge } from '@/components/ui/badge';
 import { Suspense } from 'react';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 interface OpeningBalanceItem {
     id: string;

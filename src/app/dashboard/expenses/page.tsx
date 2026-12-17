@@ -49,12 +49,8 @@ import { AttachBillAndDocumentsDialog } from '@/components/expenses/attach-bill-
 import { useFirestore } from '@/firebase/provider';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { cn } from '@/lib/utils';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 function ManualExpenseEntryDialog({ onExpenseAdded }: { onExpenseAdded?: () => void }) {
   const { addExpense, parties, currentUser } = useData();

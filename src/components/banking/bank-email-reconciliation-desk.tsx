@@ -30,12 +30,8 @@ import {
 } from 'lucide-react';
 import type { ParsedBankAlert } from '@/lib/gmail/gmail-types';
 import type { BankReconciliationSummary } from '@/lib/gmail/bank-reconciliation-service';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function BankEmailReconciliationDesk() {
   const { currentBranchId, currentUser, currentUserProfile, accounts = [] } = useData();

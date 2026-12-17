@@ -69,11 +69,6 @@ import { cn, isPdf, openDocument } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 const getActualAmount = (s: Salary | undefined, name: string, isEarning: boolean): number => {
     if (!s) return 0;
@@ -862,6 +857,7 @@ export const SalaryTable = ({
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export default function FullReviewTab({ selectedUser, onEdit, onRowClick, selectedRowId }: { selectedUser: UserProfile | null; onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
     const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();

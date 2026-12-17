@@ -32,12 +32,8 @@ import * as XLSX from 'xlsx';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function SalaryAuditTab() {
   const {

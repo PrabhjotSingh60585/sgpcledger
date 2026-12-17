@@ -10,17 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { FileSpreadsheet, Printer, Search } from 'lucide-react';
 import { buildInteractiveSalaryGlanceData } from '@/lib/interactive-salary-glance';
+import { inrRoundedFormatter as inr } from '@/lib/indian-number-formatters';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-const inr = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function InteractiveSalaryGlanceSheet() {
   const { employees, salaries, salaryStructures, employeeGroups, biometricData, leaveRequests, currentUserProfile } = useData();

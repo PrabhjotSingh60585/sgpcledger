@@ -29,14 +29,10 @@ import { cn } from '@/lib/utils';
 import { Suspense } from 'react';
 import type { PdfSettings, Salary, Employee } from '@/lib/types';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const defaultPdfSettings: PdfSettings = {
     fontSize: 9,

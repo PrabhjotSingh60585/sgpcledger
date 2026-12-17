@@ -35,6 +35,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { SalarySplitConfig, SalarySplitItem } from '@/lib/types';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
 interface SplitSalaryDialogProps {
   open: boolean;
@@ -50,11 +51,6 @@ interface SplitSalaryDialogProps {
   onSave: (config: SalarySplitConfig) => void;
 }
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export function SplitSalaryDialog({
   open,

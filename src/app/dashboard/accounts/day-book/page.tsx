@@ -58,12 +58,8 @@ import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { getFinancialYear } from '@/lib/tally-importer';
 import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 function numberToWordsINR(amount: number): string {
   if (isNaN(amount) || amount === 0) return 'Zero Rupees Only';

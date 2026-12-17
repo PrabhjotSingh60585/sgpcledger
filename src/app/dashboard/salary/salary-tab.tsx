@@ -56,12 +56,8 @@ import { Separator } from '@/components/ui/separator';
 import { computePayableDays, buildCalcInputFingerprint, resolveServiceWindow } from '@/lib/payroll/payroll-policy';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSearchParams } from 'next/navigation';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-});
 
 const earningComponentSchema = z.object({
     id: z.string(),

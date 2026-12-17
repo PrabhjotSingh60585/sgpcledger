@@ -52,6 +52,7 @@ import {
   evaluateDocumentGate,
   type FieldConfidence,
 } from '@/lib/nextgen/document-gate';
+import { inrMinimumPaiseFormatter as currencyFormatterShort } from '@/lib/indian-number-formatters';
 
 export interface OcrBillFormExtract {
   vendorName: string | null;
@@ -85,11 +86,6 @@ const TDS_SECTIONS = [
   { code: '194H', label: '194H - Commission or Brokerage', defaultRate: 5 },
 ];
 
-const currencyFormatterShort = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 2,
-});
 
 export interface OcrFieldConfidence {
   vendorName: 'high' | 'medium' | 'low';

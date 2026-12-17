@@ -37,12 +37,8 @@ import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
 import type { BillQrPrefill } from '@/lib/bill-qr';
 import { scanBillImage } from '@/lib/ai/document-scan';
+import { inrMinimumPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 2,
-});
 
 const purchaseItemSchema = z.object({
   poItemId: z.string(),

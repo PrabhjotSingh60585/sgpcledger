@@ -10,12 +10,8 @@ import { format } from 'date-fns';
 import { Edit, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { EditPurchasePermissionDialog } from './edit-purchase-permission-dialog';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'decimal',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
 
 export const getPermissionsColumns = ({ onDelete }: { onDelete: (permissionId: string) => void }): ColumnDef<PurchasePermission>[] => {
   const GrantNameCell = ({ grantId }: { grantId: string }) => {

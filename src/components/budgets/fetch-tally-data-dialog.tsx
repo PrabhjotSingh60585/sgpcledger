@@ -45,12 +45,8 @@ import {
 } from '@/lib/tally-budget-control-service';
 import { getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
 import { format, startOfMonth } from 'date-fns';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 interface FetchTallyDataDialogProps {
   branchId?: string;

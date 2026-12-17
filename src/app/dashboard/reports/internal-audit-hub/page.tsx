@@ -42,12 +42,8 @@ import {
   exportComprehensiveAuditExcel,
   exportComprehensiveAuditPdf,
 } from '@/lib/internal-audit-parser';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function InternalAuditMakerPage() {
   const {

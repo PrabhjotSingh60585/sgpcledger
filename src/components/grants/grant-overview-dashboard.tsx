@@ -11,8 +11,8 @@ import {
   resolveGrantCategoryMeta,
   type GrantIntelligenceReport,
 } from '@/lib/grant-management-service';
+import { inrRoundedFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 interface GrantOverviewDashboardProps {
   grants: Party[];

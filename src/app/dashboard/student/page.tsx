@@ -55,12 +55,8 @@ import { StudentGrievancePortal } from '@/components/student/student-grievance-p
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function StudentParentPortalPage() {
   const { user, loading: userLoading } = useUser();

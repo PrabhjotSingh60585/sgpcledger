@@ -92,13 +92,8 @@ import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import type { FixedAsset, AssetCategory, DepreciationMethod, AssetStatus, AssetMaintenanceRecord } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const CATEGORY_DEFAULTS: Record<
   AssetCategory,

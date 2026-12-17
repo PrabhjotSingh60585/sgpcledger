@@ -26,12 +26,8 @@ import {
   detectGrantDiscrepanciesAndIntelligence,
 } from '@/lib/grant-management-service';
 import { FileDown, AlertTriangle } from 'lucide-react';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 const UserNameCell = React.memo(({ userId }: { userId: string }) => {
     const { getUserName } = useData();

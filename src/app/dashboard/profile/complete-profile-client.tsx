@@ -42,12 +42,8 @@ import type { Employee } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
 import { useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 function formatDateStr(dateStr?: string) {
   if (!dateStr) return '—';

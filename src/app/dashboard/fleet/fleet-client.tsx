@@ -69,13 +69,8 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Vehicle, FuelLog, VehicleMaintenance, TransportRoute, Student } from '@/lib/types';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 /**
  * A student is on transport only while `transportEnrolled` is not explicitly false.

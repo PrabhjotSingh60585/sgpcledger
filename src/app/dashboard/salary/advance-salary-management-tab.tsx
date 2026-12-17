@@ -25,13 +25,8 @@ import {
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { AddAdvanceRequestDialog } from '@/components/advances/add-advance-request-dialog';
 import type { Advance } from '@/lib/types';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 export default function AdvanceSalaryManagementTab() {
   const { advances, parties, currentUser, currentUserProfile, updateAdvance, deleteAdvance, allUsers, currentBranchId } = useData();

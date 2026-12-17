@@ -30,12 +30,8 @@ import { ArchivedDayBookEntry } from '@/lib/types';
 import { getStoredArchivedDayBook, saveStoredArchivedDayBook } from '@/lib/accounts-store';
 import { getFiscalYear } from '@/lib/financial-integration';
 import * as XLSX from 'xlsx';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 export default function DayBookOldPage() {
   const { toast } = useToast();

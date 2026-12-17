@@ -11,12 +11,8 @@ import { ShieldAlert, CheckCircle2, Clock, XCircle, ArrowUpRight, MessageSquare,
 import { ApprovalRequest, Party, PurchasePermission } from '@/lib/types';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { inrOptionalPaiseFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-});
 
 export function GrantPendingApprovalsTab({
   grants,

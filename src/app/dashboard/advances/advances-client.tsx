@@ -39,13 +39,8 @@ import { safeFormat, parseSafeDate } from '@/lib/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
+import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 export function AdvancesClient() {
     const { 

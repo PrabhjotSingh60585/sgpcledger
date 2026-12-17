@@ -38,19 +38,11 @@ import {
   SgpcFeeSessionRow
 } from '@/lib/sgpc-fee-proformas-data';
 import { useLanguage } from '@/context/language-context';
+import { inrWholeFormatter as currencyFormatter, roundedNumberFormatter as numberFormatter } from '@/lib/indian-number-formatters';
 
 export const dynamic = 'force-dynamic';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0
-});
 
-const numberFormatter = new Intl.NumberFormat('en-IN', {
-  maximumFractionDigits: 0
-});
 
 function ClassFeeSummaryContent() {
   const { isPunjabi } = useLanguage();

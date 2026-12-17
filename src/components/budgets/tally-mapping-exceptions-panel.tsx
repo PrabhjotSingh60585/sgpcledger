@@ -56,12 +56,8 @@ import {
   EVENT_MAPPINGS_UPDATED,
 } from '@/lib/tally-budget-control-service';
 import { BudgetDocument } from '@/types/budget-builder';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 interface TallyMappingExceptionsPanelProps {
   budget: BudgetDocument;

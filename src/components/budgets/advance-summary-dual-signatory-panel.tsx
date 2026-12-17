@@ -64,12 +64,8 @@ import {
   getMasterExpenseLedgers,
 } from '@/lib/financial-master-service';
 import { format } from 'date-fns';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 interface AdvanceSummaryDualSignatoryPanelProps {
   branchId?: string;

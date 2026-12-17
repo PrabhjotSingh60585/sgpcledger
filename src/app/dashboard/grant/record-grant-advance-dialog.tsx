@@ -45,12 +45,8 @@ import { validateGrantAdvanceCeiling } from '@/lib/grant-financial-engine';
 import { canRoleVerifyBankReceipt } from '@/lib/grant-management-service';
 import { Party, Advance } from '@/lib/types';
 import { format } from 'date-fns';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 interface RecordGrantAdvanceDialogProps {
   grants: Party[];

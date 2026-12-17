@@ -38,12 +38,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 const compactFormatter = new Intl.NumberFormat('en-IN', {
   notation: 'compact',

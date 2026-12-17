@@ -14,12 +14,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { HandCoins, PlusCircle } from 'lucide-react';
 import { AddAdvanceRequestDialog } from './add-advance-request-dialog';
+import { integerDecimalFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 
 export function RequestFromBudgetDialog() {
   const { parties, currentUser } = useData();

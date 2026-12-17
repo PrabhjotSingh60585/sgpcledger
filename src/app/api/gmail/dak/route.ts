@@ -8,6 +8,7 @@ import { createDakAttachmentReadUrl, getStorageBucketName, listGmailDak, syncGma
 import { sendGmailMessage } from '@/lib/gmail/gmail-communication-service';
 import { getBranchGmailConnections, getValidAccessToken } from '@/lib/gmail/gmail-oauth-service';
 import { dispatchRealLiveEmail } from '@/lib/smtp';
+import { isValidIsoCalendarDate as validDate } from '@/lib/strict-iso-date';
 
 const MAX_FORWARD_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 
@@ -17,12 +18,6 @@ function escapeHtml(value: unknown): string {
 
 async function authorize(request: NextRequest, branchId: string) {
   return authorizeGmailBranch(request, branchId);
-}
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 export async function GET(request: NextRequest) {

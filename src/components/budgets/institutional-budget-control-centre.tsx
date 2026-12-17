@@ -90,12 +90,8 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import '@/lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
+import { inrPaiseFormatter as money } from '@/lib/indian-number-formatters';
 
-const money = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 interface InstitutionalBudgetControlCentreProps {
   budget?: BudgetDocument;
