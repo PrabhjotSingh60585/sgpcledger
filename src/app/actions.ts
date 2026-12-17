@@ -444,7 +444,8 @@ export async function syncGoogleCalendarHolidaysAction(params: {
     branchId?: string;
 }): Promise<{ data: string[] | null; items?: { date: string; name: string }[]; error: string | null }> {
     try {
-        let { accessToken, year, branchId } = params;
+        let accessToken = params.accessToken;
+        const { year, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections if token is missing or expired
         if (!accessToken) {
@@ -553,7 +554,8 @@ export async function createGoogleCalendarEventAction(params: {
     branchId?: string;
 }): Promise<{ success: boolean; eventId?: string; error: string | null }> {
     try {
-        let { accessToken, title, description, dateStr, timeStr, branchId } = params;
+        let accessToken = params.accessToken;
+        const { title, description, dateStr, timeStr, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections
         if (!accessToken) {
@@ -904,7 +906,8 @@ export async function uploadBudgetReportToDriveAction(params: {
     fileBase64: string;
 }): Promise<{ success: boolean; fileId?: string; fileUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
+        let accessToken = params.accessToken;
+        const { branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
 
         // Auto-resolve valid Google access token if available
         if (!accessToken) {

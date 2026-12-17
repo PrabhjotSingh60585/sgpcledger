@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -1488,13 +1489,13 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </Button>
 
               <div className="pt-2 text-center border-t border-white/5">
-                <a
+                <Link
                   href="/login/super-admin"
                   className="text-[10px] font-bold text-amber-400 hover:text-amber-300 hover:underline inline-flex items-center gap-1.5 transition-colors"
                 >
                   <KeyRound className="h-3 w-3 text-rose-400" />
                   <span>Switch to Dedicated Developer Terminal (`/login/super-admin`)</span>
-                </a>
+                </Link>
               </div>
             </form>
           </div>
