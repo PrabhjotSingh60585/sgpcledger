@@ -80,7 +80,19 @@
     },
     { "id": "G08", "gate": "Reports and localization", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G09", "gate": "Functional E2E", "phase": "P3", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G10", "gate": "Static and dependency security", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G10",
+      "gate": "Static and dependency security",
+      "phase": "P5",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "docs/enterprise/sbom-inventory.json",
+        "scripts/e03-secret-governance.test.js",
+        "scripts/audit-gate.js"
+      ],
+      "notes": "audit:gate passes (Critical: 0, Actionable High: 0) and lockfile SBOM inventory generated; npm sbom flagged missing optional electron-builder-squirrel-windows@26.18.1 and full static/secret scan disposition report is pending."
+    },
     { "id": "G11", "gate": "ASVS / secure development", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G12", "gate": "Independent penetration test", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G13", "gate": "Load / scalability", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
@@ -90,8 +102,31 @@
     { "id": "G17", "gate": "Disaster recovery", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G18", "gate": "Chaos / external outage", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G19", "gate": "Desktop install / upgrade", "phase": "P4", "applicability": "APPLICABLE", "status": "BLOCKED" },
-    { "id": "G20", "gate": "Web/desktop behavioral parity", "phase": "P4", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G21", "gate": "AI safety and privacy", "phase": "P4", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G20",
+      "gate": "Web/desktop behavioral parity",
+      "phase": "P4",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/enterprise-provisioning-parity.test.js",
+        "scripts/desktop-6-0-stabilization.test.js"
+      ],
+      "notes": "Desktop gateway and 6.0 stabilization parity tests pass; live Electron vs Web E2E parity matrix pending."
+    },
+    {
+      "id": "G21",
+      "gate": "AI safety and privacy",
+      "phase": "P4",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/ai-routing.test.js",
+        "scripts/ai-gateway-only.test.js",
+        "scripts/voice-commands-3.test.js"
+      ],
+      "notes": "Gateway-only, redaction, and read-only voice routing unit suites pass; adversarial prompt-injection/outage staging suite pending."
+    },
     { "id": "G22", "gate": "Integration contracts", "phase": "P4", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G23", "gate": "Accessibility", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     {
@@ -107,7 +142,17 @@
     },
     { "id": "G25", "gate": "Usability / training", "phase": "P6", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G26", "gate": "Monitoring and incident response", "phase": "P5", "applicability": "APPLICABLE", "status": "NOT-RUN" },
-    { "id": "G27", "gate": "Provisioning / configuration", "phase": "P2", "applicability": "APPLICABLE", "status": "NOT-RUN" },
+    {
+      "id": "G27",
+      "gate": "Provisioning / configuration",
+      "phase": "P2",
+      "applicability": "APPLICABLE",
+      "status": "NOT-RUN",
+      "evidence_refs": [
+        "scripts/enterprise-provisioning-parity.test.js"
+      ],
+      "notes": "3-institution synthetic policy/tenant isolation test passes without source edits; live onboarding and offboarding export drill pending."
+    },
     { "id": "G28", "gate": "Maintainability / second-developer challenge", "phase": "P6", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G29", "gate": "Commercial and rights diligence", "phase": "P6", "applicability": "APPLICABLE", "status": "NOT-RUN" },
     { "id": "G30", "gate": "Controlled pilot", "phase": "P6", "applicability": "APPLICABLE", "status": "NOT-RUN" },
