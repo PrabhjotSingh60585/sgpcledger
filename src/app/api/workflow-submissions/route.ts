@@ -14,6 +14,11 @@ import {
   validateSourceRecordPathScope,
   type WorkflowReviewAction,
 } from '@/lib/canonical-workflow-engine';
+import {
+  buildImmutableObjectionEvent,
+  deriveLifecycleDimensions,
+  validatePreApprovalChecks,
+} from '@/lib/approval-workflow-5-engine';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,6 +174,24 @@ export async function POST(req: NextRequest) {
     const derived = deriveWorkflowState(module, amountCheck.amount, 'pending_branch_review');
     const now = new Date().toISOString();
 
+    const preCheck = validatePreApprovalChecks({
+      module: String(module),
+      branchId,
+      financialYear: String(body.financialYear || ''),
+      amount: amountCheck.amount,
+      sourceRecordId: sourceRecordId || submissionRecord.submissionId,
+      evidenceRefs: Array.isArray(body.evidenceRefs) ? body.evidenceRefs : [],
+      requireEvidence: Boolean(body.requireEvidence),
+      isPeriodLocked: Boolean(body.isPeriodLocked),
+      hasQuotationComparison: body.hasQuotationComparison !== false,
+    });
+    if (!preCheck.valid) {
+      return NextResponse.json(
+        { success: false, error: preCheck.blockers[0]?.message || 'Pre-approval validation failed', blockers: preCheck.blockers },
+        { status: 422 }
+      );
+    }
+
     const persistedRecord = {
       ...submissionRecord,
       id: submissionRecord.submissionId,
@@ -198,6 +221,14 @@ export async function POST(req: NextRequest) {
       approvalStatus: derived.approvalStatus,
       disbursementStatus: 'Not Started',
       accountingStatus: 'Not Posted',
+      sourceRevision: Number(body.sourceRevision || 1),
+      stageEnteredAt: now,
+      objections: [] as unknown[],
+      lifecycleDimensions: deriveLifecycleDimensions({
+        status: derived.status,
+        disbursementStatus: 'Not Started',
+        accountingStatus: 'Not Posted',
+      }),
       version: 1,
       createdAt: submissionRecord.createdAt || now,
       updatedAt: now,
@@ -525,6 +556,30 @@ export async function PUT(req: NextRequest) {
         version: nextVersion,
       };
 
+      const existingObjections = Array.isArray(submission.objections) ? submission.objections : [];
+      const nextObjections =
+        action === 'RETURN' || action === 'REJECT'
+          ? [
+              ...existingObjections,
+              buildImmutableObjectionEvent({
+                id: `obj_${Date.now()}_${nextVersion}`,
+                stage: currentStatus,
+                actorUid: reviewerUid,
+                actorRole: String(reviewerRole || ''),
+                category: action === 'REJECT' ? 'rejection' : 'correction_required',
+                severity: 'blocking',
+                reason: comments || '',
+                sourceRevision: Number(submission.sourceRevision || 1),
+                timestamp: now,
+              }),
+            ]
+          : existingObjections;
+
+      const nextSourceRevision =
+        action === 'RESUBMIT'
+          ? Number(submission.sourceRevision || 1) + 1
+          : Number(submission.sourceRevision || 1);
+
       const updatedPayload = {
         ...(!canonicalSnap.exists ? submission : {}),
         id: submissionId,
@@ -537,6 +592,13 @@ export async function PUT(req: NextRequest) {
         currentApproverRole: nextDerived.currentApproverRole,
         currentStepIndex: nextDerived.currentStepIndex,
         requiredApprovalStages: nextDerived.requiredApprovalStages,
+        stageEnteredAt: now,
+        sourceRevision: nextSourceRevision,
+        objections: nextObjections,
+        lifecycleDimensions: deriveLifecycleDimensions({
+          ...submission,
+          status: nextDerived.status,
+        }),
         updatedAt: now,
         version: nextVersion,
         history: newHistory,

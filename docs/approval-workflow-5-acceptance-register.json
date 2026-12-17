@@ -1,0 +1,15 @@
+{
+  "branch": "fix/approval-workflow-5-stable",
+  "generatedAt": "2026-12-17",
+  "testSuites": [
+    "scripts/approval-workflow-5.test.js",
+    "scripts/universal-data-integrity.test.js",
+    "npm run test:6-0"
+  ],
+  "coverage": {
+    "AW01_to_AW28_canonical_and_policy_unit": "verified_by_unit_suite",
+    "AW29_to_AW48_objections_analytics_lifecycle_unit": "verified_by_unit_suite",
+    "live_firebase_emulator_e2e": "pending_owner_emulator_staging",
+    "windows_clean_msi_install_upgrade": "pending_owner_windows_test_env"
+  }
+}
