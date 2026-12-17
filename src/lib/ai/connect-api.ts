@@ -74,13 +74,24 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const principal = await getRequestPrincipal(req);
+  let principal: Awaited<ReturnType<typeof getRequestPrincipal>> = null;
+  try {
+    principal = await getRequestPrincipal(req);
+  } catch {
+    principal = null;
+  }
   if (!principal) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
   const portal = resolvePortalId(principal.role, principal.profile?.role);
-  if (!portal || portal === 'student' || !await hasCompletedAccountingTwoFactor(req, principal)) {
+  let twoFactorOk = false;
+  try {
+    twoFactorOk = await hasCompletedAccountingTwoFactor(req, principal);
+  } catch {
+    twoFactorOk = false;
+  }
+  if (!portal || portal === 'student' || !twoFactorOk) {
     return NextResponse.json({ error: 'AI Connect Centre is unavailable for this portal or session.' }, { status: 403 });
   }
   const body = await req.json().catch(() => ({}));

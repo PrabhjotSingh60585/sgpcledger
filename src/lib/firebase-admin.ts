@@ -38,6 +38,21 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
     let privateKey = formatPrivateKey(getEnvValue('FIREBASE_PRIVATE_KEY'));
 
     if (!clientEmail || !privateKey) {
+      const rawServiceAccount =
+        getEnvValue('FIREBASE_SERVICE_ACCOUNT') ||
+        getEnvValue('FIREBASE_SERVICE_ACCOUNT_KEY');
+      if (rawServiceAccount) {
+        try {
+          const parsed = JSON.parse(rawServiceAccount);
+          if (parsed?.client_email && parsed?.private_key) {
+            clientEmail = parsed.client_email;
+            privateKey = formatPrivateKey(parsed.private_key);
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (!clientEmail || !privateKey) {
       try {
         const fs = require('fs');
         const path = require('path');
@@ -72,14 +87,17 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
           getEnvValue('FIREBASE_STORAGE_BUCKET') ||
           getEnvValue('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'),
       });
-    } else {
-      // Fallback to application default credentials (ADC) or environment-managed credential
+    } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.K_SERVICE) {
+      // Fallback to application default credentials (ADC) only when explicitly configured (e.g. Cloud Run / App Hosting)
       app = initializeApp({
         projectId,
         storageBucket:
           getEnvValue('FIREBASE_STORAGE_BUCKET') ||
           getEnvValue('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'),
       });
+    } else {
+      console.warn('[Firebase Admin Initialization Notice]: Missing FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY credentials.');
+      return null;
     }
 
     const db = getFirestore(app);

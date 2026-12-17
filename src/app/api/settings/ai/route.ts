@@ -16,8 +16,14 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     }
     const handlers = await import('@/lib/ai/settings-api');
     const response = await handlers[method](req);
-    response.headers.set('Cache-Control', 'no-store');
-    return response;
+    try {
+      response.headers.set('Cache-Control', 'no-store');
+      return response;
+    } catch {
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'no-store');
+      return new Response(response.body, { status: response.status, headers });
+    }
   } catch (error) {
     // Avoid exposing credentials, prompts, provider responses or raw exceptions.
     console.error('[AI settings API]', method, error instanceof Error ? error.name : 'Unknown error');

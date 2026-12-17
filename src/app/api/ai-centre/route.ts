@@ -19,10 +19,16 @@ async function dispatch(req: Request, method: 'GET' | 'POST') {
     }
     const api = section === 'diagnostics' ? await import('@/lib/ai/connect-api') : await import('@/lib/ai/settings-api');
     const response = await api[method](req);
-    for (const [name,value] of Object.entries(headers)) response.headers.set(name,value);
-    return response;
+    try {
+      for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+      return response;
+    } catch {
+      const merged = new Headers(response.headers);
+      for (const [name, value] of Object.entries(headers)) merged.set(name, value);
+      return new Response(response.body, { status: response.status, headers: merged });
+    }
   } catch (error) {
-    console.error('[AI Centre]', section, method, error instanceof Error ? error.name : 'Unknown error');
+    console.error('[AI Centre]', section, method, error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error');
     return Response.json({ error: 'AI server initialization failed. Check the deployment runtime logs.' }, { status: 503, headers });
   }
 }
