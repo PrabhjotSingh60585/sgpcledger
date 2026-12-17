@@ -1784,6 +1784,17 @@ function InstitutionalEmailSmtpCard() {
   const isBranch = currentUserRole === 'branch';
   const canManageSmtp = isAdmin || isSuperAdmin; // Branch users cannot manage SMTP settings
 
+  const getSmtpAuthHeaders = async (): Promise<Record<string, string>> => {
+    const token =
+      currentUser && typeof currentUser.getIdToken === 'function'
+        ? await currentUser.getIdToken().catch(() => '')
+        : '';
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   // Active integration state
   const [isConfigured, setIsConfigured] = React.useState(false);
   const [authType, setAuthType] = React.useState<'oauth' | 'smtp' | 'none'>('none');
@@ -1908,7 +1919,7 @@ function InstitutionalEmailSmtpCard() {
         try {
           await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'disconnect_oauth' }),
           });
         } catch (_) {}
@@ -2001,7 +2012,7 @@ function InstitutionalEmailSmtpCard() {
         try {
           saveRes = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({
               gmailUser: cleanUser,
               appPassword: cleanPass,
@@ -2082,7 +2093,7 @@ function InstitutionalEmailSmtpCard() {
         try {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then(r => r.json());
         } catch (apiErr: any) {
@@ -2147,7 +2158,7 @@ function InstitutionalEmailSmtpCard() {
         try {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'test_universal', toEmail: 'babaajapalsingh@gmail.com' }),
           }).then(r => r.json());
         } catch (apiErr: any) {

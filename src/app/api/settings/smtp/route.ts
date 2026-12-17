@@ -12,6 +12,7 @@ import {
 } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,18 +42,38 @@ const AUTHORIZED_SUPER_ADMIN_EMAILS = [
   'babaajapalsingh@gmail.com',
 ];
 
-function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanRole = (role || '').trim().toLowerCase();
+function isAuthorizedVerifiedSuperAdmin(principal: {
+  authEmail?: string | null;
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+}): boolean {
+  const cleanEmail = (principal.authEmail || '').trim().toLowerCase();
   return (
-    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
-    cleanRole === 'superadmin' ||
-    cleanRole === 'super-admin'
+    principal.isSuperAdmin ||
+    principal.isAdmin ||
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)
   );
 }
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedSuperAdmin(principal)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and email tests are restricted exclusively to Super Administrator.',
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const {
       action,
@@ -63,21 +84,7 @@ export async function POST(req: Request) {
       accessToken,
       email,
       toEmail,
-      requesterEmail,
-      requesterRole,
     } = body;
-
-    // Strict Super Admin Access Control for Setup & Testing
-    const effectiveEmail = requesterEmail || email || gmailUser;
-    if (effectiveEmail && !isAuthorizedSuperAdmin(effectiveEmail, requesterRole)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Access Denied: SMTP setup and email tests are restricted exclusively to Super Administrator.',
-        },
-        { status: 403 }
-      );
-    }
 
     // Test Email Dispatch action
     if (action === 'test' || action === 'dispatch_test') {

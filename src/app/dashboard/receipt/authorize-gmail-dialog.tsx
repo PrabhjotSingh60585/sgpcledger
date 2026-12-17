@@ -73,9 +73,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         if (accessToken && email) {
           await authorizeGmail(accessToken, email);
           try {
+            const token =
+              currentUser && typeof currentUser.getIdToken === 'function'
+                ? await currentUser.getIdToken().catch(() => '')
+                : '';
             await fetch('/api/settings/smtp', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({ action: 'oauth', accessToken, email }),
             });
           } catch (_) {}
@@ -136,9 +143,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         if (accessToken && email) {
           await authorizeGmail(accessToken, email);
           try {
+            const token =
+              currentUser && typeof currentUser.getIdToken === 'function'
+                ? await currentUser.getIdToken().catch(() => '')
+                : '';
             await fetch('/api/settings/smtp', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({ action: 'oauth', accessToken, email }),
             });
           } catch (_) {}

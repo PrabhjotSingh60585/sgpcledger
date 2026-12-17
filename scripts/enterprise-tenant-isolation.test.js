@@ -179,4 +179,12 @@ test('G03/E03: smtp-root-control, workflow-smtp, email/dispatch, and communicati
     'utf8'
   );
   assert.equal(commNotify.includes('getRequestPrincipal'), true);
+
+  const settingsSmtp = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/api/settings/smtp/route.ts'),
+    'utf8'
+  );
+  assert.equal(settingsSmtp.includes('getRequestPrincipal'), true);
+  assert.equal(settingsSmtp.includes('requesterEmail'), false);
+  assert.equal(settingsSmtp.includes('requesterRole'), false);
 });

@@ -79,9 +79,16 @@ export function SmtpQuickConfigDialog({
         res = await testEmailDispatchAction({ toEmail: cleanTo });
       } catch (_) {
         try {
+          const token =
+            currentUser && typeof currentUser.getIdToken === 'function'
+              ? await currentUser.getIdToken().catch(() => '')
+              : '';
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then((r) => r.json());
         } catch (apiErr: any) {
