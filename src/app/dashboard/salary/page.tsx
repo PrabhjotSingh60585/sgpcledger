@@ -418,7 +418,7 @@ export default function SalaryManagementPage() {
             <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>
 
-          {(isAdmin || hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) && <TabsContent value="review" className="m-0 focus-visible:ring-0">
+          {(isAdmin || isBranch || hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) && <TabsContent value="review" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
           </TabsContent>
           }
