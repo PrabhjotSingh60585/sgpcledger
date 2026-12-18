@@ -176,9 +176,9 @@ if (fs.existsSync(commandFile)) {
         if (!ts.isObjectLiteralExpression(item)) continue;
         const label = propertyValue(item, name === 'DESKTOP_CATEGORIES' ? 'label' : 'label');
         const destination = propertyValue(item, name === 'DESKTOP_CATEGORIES' ? 'id' : 'path');
-        const module = propertyValue(item, name === 'DESKTOP_CATEGORIES' ? 'id' : 'module');
+        const modOrCat = propertyValue(item, name === 'DESKTOP_CATEGORIES' ? 'id' : 'module');
         if (!label && !destination) continue;
-        add(kind, { module_or_category: module, route_or_destination: destination, label_or_control: label, source_file: relative(commandFile), source_line: lineOf(source, item), source_evidence: `${name} registry; source declaration only.` });
+        add(kind, { module_or_category: modOrCat, route_or_destination: destination, label_or_control: label, source_file: relative(commandFile), source_line: lineOf(source, item), source_evidence: `${name} registry; source declaration only.` });
       }
     }
     ts.forEachChild(node, visit);

@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 
     if (mysqlHost && mysqlUser && mysqlDatabase && (mysqlHost === 'localhost' || isPrivateIp(mysqlHost))) {
       try {
-        const mysql = require('mysql2/promise');
+        const mysql = await import('mysql2/promise');
         const connection = await mysql.createConnection({
           host: mysqlHost,
           user: mysqlUser,
@@ -194,7 +194,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Use localhost or a private IPv4 address for the MySQL server.' }, { status: 400 });
       }
       try {
-        const mysql = require('mysql2/promise');
+        const mysql = await import('mysql2/promise');
         const connection = await mysql.createConnection({
           host: mysqlHost,
           user: mysqlUser,

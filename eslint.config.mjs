@@ -9,13 +9,19 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
-    files: ['**/*.cjs', '**/*.js'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'warn',
+    },
+  },
+  {
+    files: ['**/*.cjs', '**/*.js', '**/*.mjs'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
   {
     ignores: [
+      'next-env.d.ts',
       '.next/**',
       'Api_Realtime.com/**',
       'android/**',

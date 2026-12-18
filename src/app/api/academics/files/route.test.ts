@@ -35,7 +35,9 @@ jest.mock('@/lib/api-auth', () => ({
 }));
 
 describe('Academics Files API', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mockGetRequestPrincipal = require('@/lib/api-auth').getRequestPrincipal;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mockGetAdminDb = require('@/lib/firebase-admin').getAdminDb;
 
   beforeEach(() => {

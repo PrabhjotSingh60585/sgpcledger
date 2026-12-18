@@ -156,7 +156,8 @@ const parseTime = (timeStr: string | undefined): Date | null => {
         }
         return null;
     }
-    let [, hoursStr, minutesStr, modifier] = match;
+    const [, hoursStr, minutesStr] = match;
+    let modifier = match[3];
     let hours = parseInt(hoursStr, 10);
     const minutes = parseInt(minutesStr, 10);
     if (modifier) {
@@ -439,7 +440,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         const hasOutEdit = timeEdit?.outTime !== undefined;
         const effectiveIn = hasInEdit ? (normalizeTimeInput(timeEdit?.inTime) || '') : (record?.inTime || '');
         const effectiveOut = hasOutEdit ? (normalizeTimeInput(timeEdit?.outTime) || '') : (record?.outTime || '');
-        let inT = '00:00', outT = '00:00', durT = '00:00', ovT = '00:00';
+        let inT = '00:00', outT = '00:00', durT = '00:00';
+        const ovT = '00:00';
         let isLate = false;
         let lateMinutes = 0;
         if (effectiveIn || effectiveOut) {

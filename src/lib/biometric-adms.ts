@@ -395,7 +395,7 @@ export async function ingestAdmsPunches(
 
   // 3. Save to local desktop database if available
   try {
-    const { saveLocalPunches } = require('./local-biometric-db');
+    const { saveLocalPunches } = await import('./local-biometric-db');
     saveLocalPunches(
       records.map((r) => ({
         biometricId: r.pin,

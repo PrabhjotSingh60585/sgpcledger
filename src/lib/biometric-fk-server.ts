@@ -7,6 +7,7 @@ import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
 
 let mysql: any = null;
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   mysql = require('mysql2/promise');
 } catch (_) {}
 

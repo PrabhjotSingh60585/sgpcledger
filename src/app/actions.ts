@@ -444,7 +444,8 @@ export async function syncGoogleCalendarHolidaysAction(params: {
     branchId?: string;
 }): Promise<{ data: string[] | null; items?: { date: string; name: string }[]; error: string | null }> {
     try {
-        let { accessToken, year, branchId } = params;
+        let { accessToken } = params;
+        const { year, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections if token is missing or expired
         if (!accessToken) {
@@ -553,7 +554,8 @@ export async function createGoogleCalendarEventAction(params: {
     branchId?: string;
 }): Promise<{ success: boolean; eventId?: string; error: string | null }> {
     try {
-        let { accessToken, title, description, dateStr, timeStr, branchId } = params;
+        let { accessToken } = params;
+        const { title, description, dateStr, timeStr, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections
         if (!accessToken) {
@@ -904,7 +906,8 @@ export async function uploadBudgetReportToDriveAction(params: {
     fileBase64: string;
 }): Promise<{ success: boolean; fileId?: string; fileUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
+        let { accessToken } = params;
+        const { branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
 
         // Auto-resolve valid Google access token if available
         if (!accessToken) {
@@ -1060,7 +1063,8 @@ export async function exportLetterToGoogleDocsAction(params: {
     contentText: string;
 }): Promise<{ success: boolean; documentId?: string; documentUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, contentText } = params;
+        let { accessToken } = params;
+        const { branchId, title, contentText } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections if not provided
         if (!accessToken) {
@@ -1142,7 +1146,8 @@ export async function createGoogleTaskAction(params: {
     dueDate?: string;
 }): Promise<{ success: boolean; taskId?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, notes = '', dueDate } = params;
+        let { accessToken } = params;
+        const { branchId, title, notes = '', dueDate } = params;
 
         // Auto-resolve valid Google access token
         if (!accessToken) {
@@ -1223,7 +1228,8 @@ export async function saveGoogleNoteAction(params: {
     noteContent: string;
 }): Promise<{ success: boolean; noteId?: string; noteUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, noteContent } = params;
+        let { accessToken } = params;
+        const { branchId, title, noteContent } = params;
 
         // Auto-resolve valid Google access token
         if (!accessToken) {

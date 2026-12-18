@@ -30,7 +30,9 @@ async function loadFontBase64(url: string, fsRelativePath: string): Promise<stri
   // 2. Node / SSR filesystem read
   if (typeof require !== 'undefined') {
     try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const fs = require('fs');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const path = require('path');
       const fullPath = path.resolve(process.cwd(), fsRelativePath);
       if (fs.existsSync(fullPath)) {

@@ -199,13 +199,13 @@ test('AI settings API returns JSON even if the runtime cannot initialize',async(
 });
 test('AI fee registry does not eagerly import route or browser-dependent report engine',()=>{
   const catalogue=loadAiTestModule('src/lib/fee-reconciliation-report-definitions.ts');
-  const module=loadAiTestModule('src/lib/ai/report-commands.ts',name=>{
+  const reportMod=loadAiTestModule('src/lib/ai/report-commands.ts',name=>{
     if(name==='@/lib/fee-reconciliation-report-definitions')return catalogue;
     if(name==='@/lib/firebase-admin')return {getAdminDb:()=>null};
     throw Error('Unexpected eager dependency: '+name);
   });
   assert.equal(catalogue.ENHANCED_FEE_REPORT_DEFINITIONS.length,9);
-  assert.equal(module.reportFunctions.length,10);
+  assert.equal(reportMod.reportFunctions.length,10);
 });
 
 test('AI Connect API isolates startup failures and rejects anonymous requests before importing Firebase',async()=>{

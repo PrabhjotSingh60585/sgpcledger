@@ -1,4 +1,5 @@
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('./scripts/patch-firestore-assert.js');
 } catch (_) {}
 import type {NextConfig} from 'next';

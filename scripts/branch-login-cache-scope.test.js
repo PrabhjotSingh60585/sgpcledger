@@ -20,13 +20,13 @@ function load(file, exported, deps = {}) {
     (_, binding, name) => 'const ' +
       binding.replace(/^\* as /, '') + ' = require(' + JSON.stringify(name) + ');');
   js = js.replace(/^export\s+(?=(?:function|const|class)\b)/gm, '');
-  const module = { exports: {} };
+  const mod = { exports: {} };
   new Function('require', 'module', js + '\nmodule.exports = {' + exported.join(',') + '};')(
     (name) => {
       assert.ok(Object.hasOwn(deps, name), 'Unexpected dependency: ' + name);
       return deps[name];
-    }, module);
-  return module.exports;
+    }, mod);
+  return mod.exports;
 }
 
 function hookHarness() {

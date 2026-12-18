@@ -669,7 +669,7 @@ export async function POST(req: Request) {
 
       let mysql: any = null;
       try {
-        mysql = require('mysql2/promise');
+        mysql = await import('mysql2/promise');
       } catch (_) {}
 
       if (!mysql) {
@@ -728,7 +728,7 @@ export async function POST(req: Request) {
 
       let mysql: any = null;
       try {
-        mysql = require('mysql2/promise');
+        mysql = await import('mysql2/promise');
       } catch (_) {}
       if (!mysql) {
         return NextResponse.json({ success: false, error: 'MySQL driver is not available in this environment.' });
