@@ -78,8 +78,8 @@ export function CommunicationReportsHub({
   }, [receiptLetters, dispatchLetters, duties]);
 
   const handleExportCSV = () => {
-    let rows: string[][] = [];
-    let filename = `sgpc_${selectedReport}_${new Date().toISOString().slice(0, 10)}.csv`;
+    const rows: string[][] = [];
+    const filename = `sgpc_${selectedReport}_${new Date().toISOString().slice(0, 10)}.csv`;
 
     if (selectedReport === 'dak_register') {
       rows.push(['Receipt / DAK No', 'Subject', 'Sender', 'Department', 'Date', 'Status']);

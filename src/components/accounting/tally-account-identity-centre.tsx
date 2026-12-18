@@ -533,7 +533,7 @@ export function TallyAccountIdentityCentre({
 
   // ── Apply Basic 1:1 Auto-Map ──────────────────────────────────────────────
   const handleApplyBasic1to1 = useCallback(() => {
-    let sourceLedgers = importedLedgers.length > 0
+    const sourceLedgers = importedLedgers.length > 0
       ? importedLedgers
       : mappings.map(m => ({ name: m.tallyLedgerName, group: m.tallyGroup }));
 

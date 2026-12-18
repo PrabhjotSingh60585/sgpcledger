@@ -420,7 +420,7 @@ let cachedLogs: WorkflowEmailLog[] = [];
 export async function getWorkflowSmtpSettings(): Promise<WorkflowSmtpSettings> {
   if (cachedSettings) return cachedSettings;
 
-  let settings: WorkflowSmtpSettings = {
+  const settings: WorkflowSmtpSettings = {
     globalSmtpEnabled: true,
     templates: { ...DEFAULT_WORKFLOW_TEMPLATES },
   };

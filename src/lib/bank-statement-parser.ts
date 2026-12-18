@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx';
-// @ts-ignore
 import pako from 'pako';
 
 export interface ExtractedBankDetails {
@@ -116,7 +115,7 @@ export function parseBankStatementText(rawText: string, fileName?: string): Extr
   let detectedUpi = '';
   let detectedBranch = '';
   let closingBalance: number | null = null;
-  let openingBalance: number | null = null;
+  const openingBalance: number | null = null;
   let statementDate: string | null = null;
 
   const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);

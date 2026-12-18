@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let reservationId = randomUUID();
+  const reservationId = randomUUID();
   let reservedRole: PortalRole | null = null;
   let createdUid: string | null = null;
   try {

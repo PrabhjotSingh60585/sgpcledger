@@ -197,25 +197,25 @@ async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
 
   // 1. Try direct match on signupCode across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('signupCode', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('signupCode', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 2. Try employeeId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('employeeId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('employeeId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 3. Try staffId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('staffId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('staffId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 4. Try biometricId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('biometricId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('biometricId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 

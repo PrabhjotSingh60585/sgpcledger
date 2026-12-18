@@ -285,7 +285,7 @@ export async function ingestAdmsPunches(
   }
   let saved = 0;
   let duplicates = 0;
-  let invalid = 0;
+  const invalid = 0;
   const affectedPeriods = new Set<string>();
 
   // 1. Resolve employee mappings in branch

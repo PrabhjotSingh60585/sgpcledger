@@ -109,7 +109,7 @@ export async function GET(req: Request) {
         zklibDetails = 'Hosted web servers cannot probe biometric terminals directly. Use ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.';
       } else if (isPrivateIp(machineIp)) {
         try {
-          // @ts-ignore
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
           const ZKLib = require('node-zklib');
           const zkInstance = new ZKLib({
             ip: machineIp,
@@ -170,7 +170,7 @@ export async function POST(req: Request) {
       }
 
       try {
-        // @ts-ignore
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const ZKLib = require('node-zklib');
         const zkInstance = new ZKLib({
           ip,

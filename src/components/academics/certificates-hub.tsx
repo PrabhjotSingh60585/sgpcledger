@@ -242,7 +242,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
       }
     }
 
-    let rendered = tpl.bodyTemplate
+    const rendered = tpl.bodyTemplate
       .replace(/\[StudentName\]/g, issueData.recipientName)
       .replace(/\[StaffName\]/g, issueData.recipientName)
       .replace(/\[FatherName\]/g, issueData.fatherName || 'S. Guardian Singh')

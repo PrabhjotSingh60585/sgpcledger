@@ -271,7 +271,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
     const parsed: UserImportRow[] = lines.map((line, idx) => {
       const parts = line.split(/[,;\t|]/).map((p) => p.trim());
       const name = parts[0] || `User ${idx + 1}`;
-      let email = parts[1] || `${cleanStringForEmail(name)}@${emailDomain}`;
+      const email = parts[1] || `${cleanStringForEmail(name)}@${emailDomain}`;
       const rawRole = (parts[2] || defaultRole).toLowerCase();
       const role: 'admin' | 'branch' | 'user' = rawRole === 'admin' ? 'admin' : rawRole === 'branch' ? 'branch' : 'user';
       const designation = parts[3] || (role === 'branch' ? 'Branch Manager' : 'Staff');

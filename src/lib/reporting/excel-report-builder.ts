@@ -150,7 +150,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
         return;
       }
 
-      let val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
+      const val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
       if (val === undefined || val === null || val === '') {
         // Auto-sum numeric column if not explicitly supplied
         if (col.type === 'currency' || col.type === 'number') {

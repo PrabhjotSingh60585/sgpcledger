@@ -345,7 +345,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
     let foundDate: string | null = null;
     let dateTokenIndex = -1;
     let foundTime = '00:00:00';
-    let punchType = '';
+    const punchType = '';
 
     for (let i = 1; i < tokens.length; i++) {
       const token = tokens[i].replace(/['"]/g, '').trim();
@@ -1139,8 +1139,8 @@ export async function parseUniversalAttendanceFile(
 
               const dateStr = `${options.year}-${options.month.toString().padStart(2, '0')}-${dayNum.toString().padStart(2, '0')}`;
 
-              let isHD = rawStatus === 'HD' || rawStatus === '0.5' || rawStatus.includes('HD');
-              let isOD = rawStatus === 'OD' || rawStatus === 'DL';
+              const isHD = rawStatus === 'HD' || rawStatus === '0.5' || rawStatus.includes('HD');
+              const isOD = rawStatus === 'OD' || rawStatus === 'DL';
               
               let finalStatus = 'P';
               if (isHD) finalStatus = 'HD';
@@ -1155,8 +1155,8 @@ export async function parseUniversalAttendanceFile(
                  finalStatus = 'P';
               }
 
-              let inTime = inT && inT !== '00:00' ? inT : undefined;
-              let outTime = outT && outT !== '00:00' ? outT : undefined;
+              const inTime = inT && inT !== '00:00' ? inT : undefined;
+              const outTime = outT && outT !== '00:00' ? outT : undefined;
 
               let durationMinutes = 0;
               let workHours = '00:00';

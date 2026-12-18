@@ -843,7 +843,7 @@ export default function SettingsPage() {
           console.warn('Password reauthentication notice:', authErr?.message);
         }
       }
-      let photoURL: string | null = currentUserProfile?.photoURL || null;
+      const photoURL: string | null = currentUserProfile?.photoURL || null;
       try {
         await updateProfile(user, { displayName: data.name, photoURL: photoURL || undefined });
       } catch (_) {}
@@ -1358,7 +1358,7 @@ function TwoFactorSecurityCard() {
         });
       }
     } catch (err: any) {
-      let msg = err?.message || 'Error occurred while contacting Google SMTP gateway.';
+      const msg = err?.message || 'Error occurred while contacting Google SMTP gateway.';
       setTestFeedback({ success: false, message: msg });
       toast({ variant: 'destructive', title: 'Dispatch Error', description: msg });
     } finally {

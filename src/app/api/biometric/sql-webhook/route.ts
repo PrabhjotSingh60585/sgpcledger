@@ -1319,7 +1319,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 200 });
       }
 
-      let empQuery: any = adminDb.collection('employees').where('branchId', '==', branchId);
+      const empQuery: any = adminDb.collection('employees').where('branchId', '==', branchId);
       const empSnap = await empQuery.get();
       const employees: any[] = [];
       empSnap.forEach((d: any) => employees.push({ id: d.id, ...d.data() }));
@@ -1420,7 +1420,7 @@ export async function POST(req: Request) {
     else rawList = [body];
 
     let saved = 0;
-    let duplicates = 0;
+    const duplicates = 0;
     let invalid = 0;
     const processedDataTable: any[] = [];
 

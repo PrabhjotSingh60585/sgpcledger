@@ -389,7 +389,7 @@ const EditableSalaryRow = ({
     };
 
     const handleUpdateField = (field: string, value: any, isComponent?: boolean, componentId?: string) => {
-        let updated = { ...localSalary };
+        const updated = { ...localSalary };
         if (isComponent && componentId) {
             const listKey = field === 'earnings' ? 'earnings' : 'deductions';
             updated[listKey] = (updated[listKey] || []).map(c => c.id === componentId ? { ...c, value: Math.round(Number(value) || 0) } : c);

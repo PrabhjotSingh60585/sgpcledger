@@ -377,7 +377,7 @@ export async function POST(req: Request) {
 
       // 2. Import enforcement helpers
       const { enforceBoundaryConstraints, checkGranularPermission } = await import('@/lib/granular-permissions');
-      let sanitizedGranular = enforceBoundaryConstraints(granularPermissions, effectiveBoundary);
+      const sanitizedGranular = enforceBoundaryConstraints(granularPermissions, effectiveBoundary);
 
       // Student accounts are limited server-side to Academic Criteria and Fees Hub.
       // Keep the existing granular submodule keys so dashboard checks remain compatible.
