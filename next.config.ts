@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
       './node_modules/jwks-rsa/**/*',
       './node_modules/jose/**/*',
       './node_modules/lru-memoizer/**/*',
+      './node_modules/@js-sdsl/**/*',
+      './node_modules/google-auth-library/**/*',
       './node_modules/nodemailer/**/*',
     ],
   },
