@@ -41,16 +41,16 @@ export function useAuthorizedDesktopCommands() {
       const roleFlags = portal === 'branch' ? rolePermissions.branch : portal === 'auditor' ? rolePermissions.admin : undefined;
       if (enabledFeatures[slide] === false || roleFlags?.[slide] === false) return false;
       const feature = CENTRAL_SLIDE_REGISTRY.find(s => s.primaryRoute === path)?.features.find(f => f.route === command.path);
-      const module = GRANULAR_SYSTEM_MODULES.find(m => m.featureId === slide);
+      const mod = GRANULAR_SYSTEM_MODULES.find(m => m.featureId === slide);
       const sub = feature?.id ?? params.get('tab');
       const denyKeys = [slide, slide + '__read'];
-      if (module && sub) denyKeys.push(module.id + '.' + sub + '__read');
+      if (mod && sub) denyKeys.push(mod.id + '.' + sub + '__read');
       if (userKeys.some(k => k && denyKeys.some(key => userPermissionOverrides[k]?.[key] === false))) return false;
-      if (!module) return true;
+      if (!mod) return true;
       const boundaries = branchKeys.flatMap(k => k && branchPermissionBoundaries[k] ? [branchPermissionBoundaries[k]] : []);
       const permissions = [profile.granularPermissions, ...boundaries];
       return permissions.every(map => {
-        const entries = map?.[module.id] ?? map?.[slide];
+        const entries = map?.[mod.id] ?? map?.[slide];
         if (!entries) return true;
         if (sub && entries[sub]) return entries[sub].read === true;
         return Object.values(entries).some(capability => capability.read);

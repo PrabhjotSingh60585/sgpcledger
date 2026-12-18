@@ -79,10 +79,10 @@ function reply(data: object, status = 200) {
 export async function GET(request: NextRequest) {
   try {
     const audience = request.nextUrl.searchParams.get('audience');
-    const module = request.nextUrl.searchParams.get('module') || '';
+    const mod = request.nextUrl.searchParams.get('module') || '';
     if (audience !== 'staff' && audience !== 'student')
       return reply({ success: false, error: 'Invalid audience' }, 400);
-    const collection = (COLLECTIONS[audience] as Record<string, string>)[module];
+    const collection = (COLLECTIONS[audience] as Record<string, string>)[mod];
     if (!collection) return reply({ success: false, error: 'Unsupported module' }, 400);
     const authorization = request.headers.get('authorization') || '';
     if (!authorization.startsWith('Bearer '))
@@ -148,15 +148,15 @@ export async function GET(request: NextRequest) {
           leave_requests: { collection: 'leave_requests', foreignKey: 'employeeId' },
           salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
         };
-    const legacyTarget = legacy[module];
+    const legacyTarget = legacy[mod];
     // Class-wide assignments and materials: resolve the student solely through
     // explicit UID links, then enforce branch, class, section and target list.
     // This mirrors the production academic workflow's targeting rules without
     // permitting a caller to choose a different class or student.
-    if (audience === 'student' && (module === 'homework' || module === 'learning_resources')) {
+    if (audience === 'student' && (mod === 'homework' || mod === 'learning_resources')) {
       if (linked.size === 0)
         return reply({ success: false, error: 'Student account requires verified ERP linking' }, 409);
-      const source = module === 'homework' ? 'academic_assignments' : 'academic_chapter_materials';
+      const source = mod === 'homework' ? 'academic_assignments' : 'academic_chapter_materials';
       const all = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
       for (const studentDoc of linked.values()) {
         const student = studentDoc.data();
@@ -178,8 +178,8 @@ export async function GET(request: NextRequest) {
         for (const result of results) for (const doc of result.docs) {
           const item = doc.data();
           const publication = String(item.status || '').toLowerCase();
-          if (module === 'homework' && !['published', 'closed', 'completed'].includes(publication)) continue;
-          if (module === 'learning_resources' && publication !== 'published') continue;
+          if (mod === 'homework' && !['published', 'closed', 'completed'].includes(publication)) continue;
+          if (mod === 'learning_resources' && publication !== 'published') continue;
           if (String(item.branchId || '') !== branchId) continue;
           const matchingClass = (classId && String(item.classId || '') === classId) ||
             (className && String(item.className || '') === className);
@@ -198,9 +198,9 @@ export async function GET(request: NextRequest) {
       if (all.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...all.values()].map(doc => {
-        return mobileRecord(doc.id, doc.data(), module);
+        return mobileRecord(doc.id, doc.data(), mod);
       });
-      const payload = { success: true, uid: decoded.uid, audience, module, records,
+      const payload = { success: true, uid: decoded.uid, audience, module: mod, records,
         mapping: 'verified_class_section_and_target', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
@@ -208,7 +208,7 @@ export async function GET(request: NextRequest) {
     }
     // Staff workload is derived from the verified teacher's actual timetable
     // rather than a placeholder staffWorkloads collection. It is read-only.
-    if (audience === 'staff' && module === 'workload') {
+    if (audience === 'staff' && mod === 'workload') {
       if (linked.size === 0)
         return reply({ success: false, error: 'Employee account is not linked to a verified ERP record' }, 409);
       const results = await Promise.all([...linked.keys()].map(employeeId =>
@@ -237,7 +237,7 @@ export async function GET(request: NextRequest) {
         summary: group.summary + ' — ' + group.count + ' scheduled periods',
         status: 'scheduled',
       }));
-      const payload = { success: true, uid: decoded.uid, audience, module, records,
+      const payload = { success: true, uid: decoded.uid, audience, module: mod, records,
         mapping: 'timetable_derived_workload', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
@@ -246,7 +246,7 @@ export async function GET(request: NextRequest) {
     // Academic timetable uses the production academic_timetables collection.
     // A staff member may see only periods assigned to their explicitly linked
     // employee dossier. Students require an explicit class and branch match.
-    if (module === 'timetable') {
+    if (mod === 'timetable') {
       if (linked.size === 0)
         return reply({ success: false, error: 'Account is not linked to a verified ERP record' }, 409);
       const timetableQueries: Promise<FirebaseFirestore.QuerySnapshot>[] = [];
@@ -277,9 +277,9 @@ export async function GET(request: NextRequest) {
       if (recordsById.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...recordsById.values()].map(doc => {
-        return mobileRecord(doc.id, doc.data(), module);
+        return mobileRecord(doc.id, doc.data(), mod);
       });
-      const payload = { success: true, uid: decoded.uid, audience, module, records,
+      const payload = { success: true, uid: decoded.uid, audience, module: mod, records,
         mapping: 'verified_erp_timetable', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
@@ -287,7 +287,7 @@ export async function GET(request: NextRequest) {
     }
     // Exam results are only available after the official publication workflow.
     // Never expose draft, submitted, verified or merely approved marks.
-    if (audience === 'student' && module === 'results') {
+    if (audience === 'student' && mod === 'results') {
       if (linked.size === 0)
         return reply({ success: false, error: 'Student account is not linked to a verified ERP record' }, 409);
       const resultSnapshots = await Promise.all([...linked.keys()].map(studentId =>
@@ -314,9 +314,9 @@ export async function GET(request: NextRequest) {
           exams.some(exam => exam.id === data.examId &&
             String(exam.data()?.branchId || '') === String(data.branchId || ''));
       }).map(doc => {
-        return mobileRecord(doc.id, doc.data(), module);
+        return mobileRecord(doc.id, doc.data(), mod);
       });
-      const payload = { success: true, uid: decoded.uid, audience, module, records,
+      const payload = { success: true, uid: decoded.uid, audience, module: mod, records,
         mapping: 'published_exams_only', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
@@ -357,9 +357,9 @@ export async function GET(request: NextRequest) {
       if (documents.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...documents.values()].map(doc => {
-        return mobileRecord(doc.id, doc.data(), module);
+        return mobileRecord(doc.id, doc.data(), mod);
       });
-      const payload = { success: true, uid: decoded.uid, audience, module, records,
+      const payload = { success: true, uid: decoded.uid, audience, module: mod, records,
         mapping: 'explicit_uid_and_branch_link', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
@@ -373,9 +373,9 @@ export async function GET(request: NextRequest) {
     if (snapshot.size > 500)
       return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
     const records = snapshot.docs.map(doc => {
-      return mobileRecord(doc.id, doc.data(), module);
+      return mobileRecord(doc.id, doc.data(), mod);
     });
-    const payload = { success: true, uid: decoded.uid, audience, module, records };
+    const payload = { success: true, uid: decoded.uid, audience, module: mod, records };
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
       return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
     return reply(payload);

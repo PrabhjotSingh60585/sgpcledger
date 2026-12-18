@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseAttendanceFile: any = null;
+export const parseAttendanceFile: unknown = null;

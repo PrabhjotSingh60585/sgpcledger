@@ -75,7 +75,7 @@ export function AddExpenseToGrantDialog({ grant, onAdd }: { grant: Party; onAdd:
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Expense to "{grant.name}"</DialogTitle>
+          <DialogTitle>Add Expense to &quot;{grant.name}&quot;</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">

@@ -1,2 +1,2 @@
 // Decommissioned
-export const generateFeeReminder: any = null;
+export const generateFeeReminder: unknown = null;

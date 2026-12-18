@@ -1061,7 +1061,7 @@ export function StaffVerificationDashboard() {
                     </div>
                     {item.remarks && (
                       <div className="text-[11px] text-slate-700 italic bg-white p-1.5 rounded border mt-1">
-                        "{item.remarks}"
+                        &quot;{item.remarks}&quot;
                       </div>
                     )}
                   </div>

@@ -649,7 +649,7 @@ export function FeesHub() {
                         <Lock className="h-5 w-5 text-amber-600 shrink-0" />
                         <div>
                           <p className="font-black text-sm">Counter Settlement Closed - Receipts Locked</p>
-                          <p className="text-xs text-amber-700 mt-0.5">All receipts for today's settlement are now locked. You cannot delete or modify receipts without admin permission. Contact your administrator if you need to delete a receipt with an explanation.</p>
+                          <p className="text-xs text-amber-700 mt-0.5">All receipts for today&apos;s settlement are now locked. You cannot delete or modify receipts without admin permission. Contact your administrator if you need to delete a receipt with an explanation.</p>
                         </div>
                       </div>
                     )}
@@ -752,8 +752,8 @@ export function FeesHub() {
 
             {/* Operational snapshot: collection is shown only in the canonical analytics above. */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Today's receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.todayCollected)}</p></CardContent></Card>
-                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">This month's receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.thisMonthCollected)}</p></CardContent></Card>
+                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Today&apos;s receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.todayCollected)}</p></CardContent></Card>
+                <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">This month&apos;s receipts</p><p className="text-xl font-bold tabular-nums">{currencyFormatter.format(stats.thisMonthCollected)}</p></CardContent></Card>
                 <Card className="rounded-2xl"><CardContent className="p-4"><p className="text-xs text-slate-500">Pending online verification</p><p className="text-xl font-bold tabular-nums">{paymentSyncError ? 'Unavailable' : pendingOnlineCount}</p>{paymentSyncError && <div role="alert"><p className="text-sm text-red-700">Payment synchronization failed: {paymentSyncError}</p><Button variant="outline" onClick={() => setPaymentSyncRetry(value => value + 1)}>Retry</Button></div>}</CardContent></Card>
             </div>
             </TabsContent>

@@ -2918,7 +2918,7 @@ function UnmappedBiometricTab() {
               Unmapped Biometric Data & ID Mapping Center
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member's attendance sheet.
+              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member&apos;s attendance sheet.
             </p>
           </div>
 

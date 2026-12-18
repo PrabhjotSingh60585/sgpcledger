@@ -644,7 +644,7 @@ export function HardwarePrinterScannerService({
                           <span>DOCUMENT SCAN GUIDE [ALIGN CORNERS]</span>
                         </div>
                         <div className="text-center text-[11px] text-white/90 font-bold bg-black/60 px-3 py-1 rounded-full w-fit mx-auto shadow-md">
-                          Hold document steady and click "Capture Scan"
+                          Hold document steady and click &quot;Capture Scan&quot;
                         </div>
                       </div>
                     </>

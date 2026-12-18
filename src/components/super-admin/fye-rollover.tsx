@@ -60,7 +60,7 @@ export function FYERollover() {
           <CardContent className="p-5 space-y-2 text-xs text-muted-foreground">
             <p><strong>Step 1:</strong> Auto-reconcile unadjusted advances.</p>
             <p><strong>Step 2:</strong> Compute final party ledger balances.</p>
-            <p><strong>Step 3:</strong> Migrate net totals as 'Opening Balance' for {nextFY}.</p>
+            <p><strong>Step 3:</strong> Migrate net totals as &apos;Opening Balance&apos; for {nextFY}.</p>
           </CardContent>
         </Card>
 

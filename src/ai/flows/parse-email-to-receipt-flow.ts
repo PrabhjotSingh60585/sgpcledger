@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseEmailToReceipt: any = null;
+export const parseEmailToReceipt: unknown = null;

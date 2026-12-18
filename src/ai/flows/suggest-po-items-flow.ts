@@ -1,2 +1,2 @@
 // Decommissioned
-export const suggestPOItems: any = null;
+export const suggestPOItems: unknown = null;

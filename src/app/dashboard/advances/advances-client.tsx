@@ -1030,7 +1030,7 @@ export function AdvancesClient() {
                                 <div className="p-20 text-center border-2 border-dashed rounded-3xl bg-muted/5">
                                     <LayoutGrid className="h-12 w-12 mx-auto opacity-10 mb-4" />
                                     <p className="text-2xl font-black tracking-tight text-slate-900">No Active Budget Heads</p>
-                                    <p className="text-muted-foreground font-medium mt-1">Please define your budget heads in the 'My Budget' section to enable quick requests.</p>
+                                    <p className="text-muted-foreground font-medium mt-1">Please define your budget heads in the &apos;My Budget&apos; section to enable quick requests.</p>
                                 </div>
                             )}
                         </TabsContent>

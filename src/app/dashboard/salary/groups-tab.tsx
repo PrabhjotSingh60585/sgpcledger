@@ -220,7 +220,7 @@ export default function GroupsTab() {
                             <AlertDialogHeader>
                               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This will permanently delete the "{group.name}" group. Employees in this group will become ungrouped.
+                                This will permanently delete the &quot;{group.name}&quot; group. Employees in this group will become ungrouped.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>

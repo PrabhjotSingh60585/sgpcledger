@@ -514,7 +514,7 @@ export default function HolidayManagerDialog({
               <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">
                 <CalendarIcon className="h-10 w-10 text-muted-foreground/40 mb-2" />
                 <p className="font-semibold text-sm">No holidays found for {selectedYear}</p>
-                <p className="text-xs mt-1">Click "Punjab Govt" or "SGPC Gurpurabs" above to instantly populate official holidays.</p>
+                <p className="text-xs mt-1">Click &quot;Punjab Govt&quot; or &quot;SGPC Gurpurabs&quot; above to instantly populate official holidays.</p>
               </div>
             ) : (
               <table className="w-full text-xs text-left">

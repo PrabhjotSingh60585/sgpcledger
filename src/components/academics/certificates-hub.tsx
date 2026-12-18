@@ -706,7 +706,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
                   </div>
 
                   <div className="rounded-xl bg-muted/40 p-3 text-xs font-serif italic text-muted-foreground leading-relaxed line-clamp-3">
-                    "{tpl.bodyTemplate}"
+                    &quot;{tpl.bodyTemplate}&quot;
                   </div>
 
                   <div className="flex items-center justify-between text-xs pt-1">

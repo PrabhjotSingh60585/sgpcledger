@@ -276,7 +276,7 @@ export function TeacherSubjectMappingView({
             {filteredMappings.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-10 text-muted-foreground text-xs font-bold">
-                  No teacher-subject mappings found. Click "Add Teacher Mapping" to map staff.
+                  No teacher-subject mappings found. Click &quot;Add Teacher Mapping&quot; to map staff.
                 </TableCell>
               </TableRow>
             ) : (

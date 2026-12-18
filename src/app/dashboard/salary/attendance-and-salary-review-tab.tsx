@@ -12,7 +12,7 @@ export default function AttendanceAndSalaryReviewTab() {
       <CardHeader className="bg-primary/5 border-b py-6 px-8">
         <CardTitle className="text-xl font-black">Internal Branch Audit (Active Cycle)</CardTitle>
         <CardDescription className="font-medium text-sm text-muted-foreground">
-          Analyze and verify the current cycle's data. Note: Finalized/Approved records are visible in the global "Reports" hub.
+          Analyze and verify the current cycle&apos;s data. Note: Finalized/Approved records are visible in the global &quot;Reports&quot; hub.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-8">

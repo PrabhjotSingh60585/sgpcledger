@@ -2259,7 +2259,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                         </div>
                         {h.comments && (
                           <p className="text-slate-600 bg-slate-50 p-2 rounded-lg mt-1 italic border border-slate-100">
-                            "{h.comments}"
+                            &quot;{h.comments}&quot;
                           </p>
                         )}
                       </div>

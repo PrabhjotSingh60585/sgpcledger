@@ -1,2 +1,2 @@
 // Decommissioned
-export const analyzeSignatures: any = null;
+export const analyzeSignatures: unknown = null;

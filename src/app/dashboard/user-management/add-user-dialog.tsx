@@ -710,7 +710,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">
-                              User's Gmail / Email Address*
+                              User&apos;s Gmail / Email Address*
                             </FormLabel>
                             <FormControl>
                               <Input

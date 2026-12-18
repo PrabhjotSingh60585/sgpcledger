@@ -425,13 +425,13 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-slate-900">
                         <FormField control={form.control} name="fatherOrHusbandName" render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father's / Husband's Name*</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father&apos;s / Husband&apos;s Name*</FormLabel>
                                 <FormControl><Input {...field} value={field.value || ''} placeholder="e.g. S. Harbhajan Singh" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />
                         <FormField control={form.control} name="motherName" render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother's Name</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother&apos;s Name</FormLabel>
                                 <FormControl><Input {...field} value={field.value || ''} placeholder="Mother's name" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />

@@ -118,7 +118,7 @@ export default function ManageDiscountsTab() {
                                 <AlertDialogHeader>
                                 <AlertDialogTitle className="text-xl font-black">Archive Discount Rule?</AlertDialogTitle>
                                 <AlertDialogDescription className="font-medium text-sm">
-                                    This will remove the rule "{discount.name}". Historical applications to student ledgers will remain unaffected.
+                                    This will remove the rule &quot;{discount.name}&quot;. Historical applications to student ledgers will remain unaffected.
                                 </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
@@ -144,7 +144,7 @@ export default function ManageDiscountsTab() {
                   </TableRow>
                 ))
               ) : (
-                <TableRow><TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic">No discount rules identified yet. Click "ADD DISCOUNT" to begin.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic">No discount rules identified yet. Click &quot;ADD DISCOUNT&quot; to begin.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

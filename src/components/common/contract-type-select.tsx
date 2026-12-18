@@ -149,7 +149,7 @@ export function ContractTypeSelect({
                   }}
                   className="block mx-auto mt-2 text-xs font-black text-primary hover:underline"
                 >
-                  Create "{searchTerm}"
+                  Create &quot;{searchTerm}&quot;
                 </button>
               </div>
             )}

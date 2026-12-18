@@ -225,7 +225,7 @@ export function ImportEmployeesDialog() {
         <DialogHeader>
           <DialogTitle className="text-2xl font-black">Bulk Staff Import</DialogTitle>
           <DialogDescription className="font-medium">
-            Upload your staff directory from Excel. The "Identity Name" field handles both staff and van identifiers.
+            Upload your staff directory from Excel. The &quot;Identity Name&quot; field handles both staff and van identifiers.
           </DialogDescription>
         </DialogHeader>
         

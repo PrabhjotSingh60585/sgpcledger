@@ -109,9 +109,9 @@ export function isDashboardSlideHidden(staffSlideForRoute: string | null, {
       break;
     }
   }
-  const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
-  if (module && effectiveBoundary && !isBranchAccount) {
-    const moduleBoundary = effectiveBoundary[module.id] || effectiveBoundary[staffSlideForRoute];
+  const mod = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
+  if (mod && effectiveBoundary && !isBranchAccount) {
+    const moduleBoundary = effectiveBoundary[mod.id] || effectiveBoundary[staffSlideForRoute];
     if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
       return true;
     }

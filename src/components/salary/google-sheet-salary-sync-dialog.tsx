@@ -555,7 +555,7 @@ export function GoogleSheetSalarySyncDialog({
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      Paste the full link from your browser address bar or the Google Sheets "Share" button.
+                      Paste the full link from your browser address bar or the Google Sheets &quot;Share&quot; button.
                     </p>
                   </div>
 

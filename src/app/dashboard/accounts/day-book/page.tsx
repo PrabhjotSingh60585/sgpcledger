@@ -1291,7 +1291,7 @@ export default function DayBookPage() {
                 {dateEntries.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-bold">
-                      No transactions recorded in Day Book for the selected period. Click "Post Voucher" to add.
+                      No transactions recorded in Day Book for the selected period. Click &quot;Post Voucher&quot; to add.
                     </TableCell>
                   </TableRow>
                 ) : (

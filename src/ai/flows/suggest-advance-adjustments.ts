@@ -1,2 +1,2 @@
 // Decommissioned
-export const suggestAdvanceAdjustments: any = null;
+export const suggestAdvanceAdjustments: unknown = null;

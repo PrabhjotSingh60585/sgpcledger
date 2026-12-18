@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseManualCreditsFile: any = null;
+export const parseManualCreditsFile: unknown = null;

@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseStockReceiptFile: any = null;
+export const parseStockReceiptFile: unknown = null;

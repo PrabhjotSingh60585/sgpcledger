@@ -112,7 +112,7 @@ export default function StockCategoriesTab() {
                     <AlertDialog>
                         <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl text-destructive hover:bg-destructive/5"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
                         <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                            <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Category?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the "{cat.name}" category. Ensure no active stock items are linked before purging.</AlertDialogDescription></AlertDialogHeader>
+                            <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Category?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the &quot;{cat.name}&quot; category. Ensure no active stock items are linked before purging.</AlertDialogDescription></AlertDialogHeader>
                             <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteStockCategory(cat.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>

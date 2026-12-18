@@ -249,7 +249,7 @@ export function TwoFactorLoginDialog({
 
             {config.method === 'google_authenticator' ? (
               <div className="flex items-center justify-between pt-1 px-1 text-xs">
-                <span className="text-muted-foreground text-[11px]">Can't access Authenticator?</span>
+                <span className="text-muted-foreground text-[11px]">Can&apos;t access Authenticator?</span>
                 <Button
                   type="button"
                   variant="link"
@@ -268,7 +268,7 @@ export function TwoFactorLoginDialog({
               </div>
             ) : (
               <div className="flex items-center justify-between pt-1 px-1 text-xs">
-                <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
+                <span className="text-muted-foreground text-[11px]">Didn&apos;t receive email?</span>
                 <Button
                   type="button"
                   variant="link"

@@ -2235,7 +2235,7 @@ function MultiTierLeaveTable({
                             <TableCell className="max-w-[260px]">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
-                                        <p className="text-xs font-medium text-slate-600 italic truncate" title={r.reason}>"{r.reason}"</p>
+                                        <p className="text-xs font-medium text-slate-600 italic truncate" title={r.reason}>&quot;{r.reason}&quot;</p>
                                         {r.proofs && r.proofs.length > 0 && (
                                             <Popover>
                                                 <PopoverTrigger asChild>
@@ -2247,7 +2247,7 @@ function MultiTierLeaveTable({
                                                     <div className="space-y-4">
                                                         <div className="space-y-1">
                                                             <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Evidence Journal</h4>
-                                                            <p className="text-xs font-bold text-primary">{emp?.name}'s Attachments</p>
+                                                            <p className="text-xs font-bold text-primary">{emp?.name}&apos;s Attachments</p>
                                                         </div>
                                                         <div className="grid grid-cols-3 gap-2">
                                                             {r.proofs.map((p: any, i: number) => {
@@ -2579,7 +2579,7 @@ function BranchApproveDialog({
                     {leave.hrRemarks && (
                         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
                             <p className="text-[10px] font-black uppercase tracking-wider">HR Officer Remarks</p>
-                            <p className="text-xs font-medium mt-0.5">"{leave.hrRemarks}"</p>
+                            <p className="text-xs font-medium mt-0.5">&quot;{leave.hrRemarks}&quot;</p>
                             {leave.hrVerifiedBy && (
                                 <p className="text-[9px] font-bold text-amber-700 mt-1">Verified by: {leave.hrVerifiedBy}</p>
                             )}

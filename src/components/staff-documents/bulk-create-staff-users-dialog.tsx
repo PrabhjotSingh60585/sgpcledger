@@ -730,7 +730,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
                     <div>
                       <span className="text-xs font-bold block">Auto-Dispatch Gmail Invitation</span>
                       <span className="text-[10px] text-muted-foreground block">
-                        Deliver temporary password to user's real Gmail ID immediately
+                        Deliver temporary password to user&apos;s real Gmail ID immediately
                       </span>
                     </div>
                   </div>

@@ -277,7 +277,7 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
             Advance Summary & Dual-Signatory Financial Control
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Advances funded from institution's own management bank accounts with mandatory two-person independent approval.
+            Advances funded from institution&apos;s own management bank accounts with mandatory two-person independent approval.
           </p>
         </div>
 
@@ -354,7 +354,7 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
               <div className="space-y-1.5">
                 <Label className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-                  3. Institution's Own Funding Bank Account (Management Account)
+                  3. Institution&apos;s Own Funding Bank Account (Management Account)
                 </Label>
                 <Select value={selectedFundingBankId} onValueChange={setSelectedFundingBankId}>
                   <SelectTrigger className="h-10 rounded-xl text-xs font-bold bg-slate-50">
@@ -633,7 +633,7 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
                 {filteredPayments.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
-                      No advance disbursements found. Click <strong>"Prepare Advance Payment"</strong> to initiate a dual-signatory workflow.
+                      No advance disbursements found. Click <strong>&quot;Prepare Advance Payment&quot;</strong> to initiate a dual-signatory workflow.
                     </TableCell>
                   </TableRow>
                 )}

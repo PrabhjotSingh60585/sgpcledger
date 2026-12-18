@@ -394,7 +394,7 @@ export function MapExistingStaffAccountsDialog({ trigger }: { trigger?: React.Re
                   Confirmation & Verification
                 </p>
                 <p className="leading-relaxed">
-                  Review the account and staff dossier details below. Once confirmed, this login account will be permanently bound to this staff member's dossier, inheriting branch assignments and configured permissions.
+                  Review the account and staff dossier details below. Once confirmed, this login account will be permanently bound to this staff member&apos;s dossier, inheriting branch assignments and configured permissions.
                 </p>
               </div>
 

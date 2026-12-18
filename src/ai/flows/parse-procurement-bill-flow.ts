@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseProcurementBill: any = null;
+export const parseProcurementBill: unknown = null;

@@ -172,7 +172,7 @@ export function InactivityGuard() {
             </div>
           </div>
           <DialogDescription className="text-xs font-medium text-amber-100 mt-2">
-            No active interaction detected for 12 hours. Click 'Stay Logged In' to continue your work without interruption.
+            No active interaction detected for 12 hours. Click &apos;Stay Logged In&apos; to continue your work without interruption.
           </DialogDescription>
         </div>
 

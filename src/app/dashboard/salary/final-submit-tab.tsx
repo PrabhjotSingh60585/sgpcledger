@@ -76,7 +76,7 @@ function HoldSalaryDialog({ salary, onConfirm }: { salary: Salary, onConfirm: (r
                 <DialogHeader>
                     <DialogTitle>Hold Salary</DialogTitle>
                     <DialogDescription>
-                        Place this salary on hold. It will be moved to the "On Hold" section and attendance will be zeroed out.
+                        Place this salary on hold. It will be moved to the &quot;On Hold&quot; section and attendance will be zeroed out.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">

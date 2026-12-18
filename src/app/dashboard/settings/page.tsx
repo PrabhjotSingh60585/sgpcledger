@@ -1486,7 +1486,7 @@ function TwoFactorSecurityCard() {
                     <span>Google Authenticator is actively protecting this account.</span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Test your authenticator app below to verify that your phone's clock is synchronized with the server. A matching test confirms your login will never fail.
+                    Test your authenticator app below to verify that your phone&apos;s clock is synchronized with the server. A matching test confirms your login will never fail.
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-2.5 max-w-md">
