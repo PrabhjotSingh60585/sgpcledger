@@ -14,6 +14,30 @@ export function KeyboardShortcuts() {
     const { toast } = useToast();
     const { keyboardShortcuts } = useData();
     const [gatewayOpen, setGatewayOpen] = React.useState(false);
+    const [pinnedCodes, setPinnedCodes] = React.useState<string[]>(() => {
+        if (typeof window === 'undefined') return [];
+        try {
+            const raw = localStorage.getItem('sgpc_web_pinned_commands');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    });
+    const [recentCodes, setRecentCodes] = React.useState<string[]>(() => {
+        if (typeof window === 'undefined') return [];
+        try {
+            const raw = localStorage.getItem('sgpc_web_recent_commands');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    });
+
+    React.useEffect(() => {
+        const handleOpenSearch = () => setGatewayOpen(true);
+        window.addEventListener('sgpc:open-universal-search', handleOpenSearch);
+        return () => window.removeEventListener('sgpc:open-universal-search', handleOpenSearch);
+    }, []);
 
     React.useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -109,5 +133,27 @@ export function KeyboardShortcuts() {
         };
     }, [toggleSidebar, router, toast, pathname, keyboardShortcuts, gatewayOpen]);
 
-    return <SgpcGatewayDialog open={gatewayOpen} onOpenChange={setGatewayOpen} />;
+    return (
+        <SgpcGatewayDialog
+            open={gatewayOpen}
+            onOpenChange={setGatewayOpen}
+            pinnedCodes={pinnedCodes}
+            recentCodes={recentCodes}
+            onTogglePinCode={(code) => {
+                setPinnedCodes((prev) => {
+                    const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code];
+                    try { localStorage.setItem('sgpc_web_pinned_commands', JSON.stringify(next)); } catch {}
+                    return next;
+                });
+            }}
+            onSelectCommand={(cmd) => {
+                setRecentCodes((prev) => {
+                    const next = [cmd.code, ...prev.filter((c) => c !== cmd.code)].slice(0, 10);
+                    try { localStorage.setItem('sgpc_web_recent_commands', JSON.stringify(next)); } catch {}
+                    return next;
+                });
+                router.push(cmd.path);
+            }}
+        />
+    );
 }

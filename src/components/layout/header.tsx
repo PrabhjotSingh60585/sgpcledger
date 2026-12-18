@@ -36,6 +36,7 @@ import {
   FileDown,
   BookOpen,
   StickyNote,
+  Search,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
@@ -246,6 +247,22 @@ export function Header() {
 
             {/* Right: Redesigned Action Suite & Upper Corner Controls */}
             <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
+                {/* 0. UNIVERSAL SEARCH BAR (matches Desktop Ctrl+K Gateway) */}
+                {!isStudentPortal && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => window.dispatchEvent(new CustomEvent('sgpc:open-universal-search'))}
+                        className="h-10 px-2.5 md:px-3.5 rounded-2xl border border-primary/20 bg-card hover:bg-primary/5 text-slate-600 dark:text-slate-200 gap-2 shadow-sm"
+                        title="Universal Search — Go To / Search anything (Ctrl+K)"
+                        aria-label="Universal Search"
+                    >
+                        <Search className="h-4 w-4 text-primary shrink-0" />
+                        <span className="hidden lg:inline text-xs font-semibold text-muted-foreground">Search anything...</span>
+                        <kbd className="hidden md:inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-bold text-muted-foreground">Ctrl+K</kbd>
+                    </Button>
+                )}
+
                 {/* 1. LIVE SYNC / NETWORK STATUS INDICATOR */}
                 <NetworkStatusIndicator />
 
