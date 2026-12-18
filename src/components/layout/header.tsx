@@ -31,8 +31,6 @@ import {
   CalendarDays,
   MessageSquare,
   HelpCircle,
-  Plus,
-  SquarePen,
   FileDown,
   BookOpen,
   StickyNote,
@@ -346,49 +344,6 @@ export function Header() {
                     title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11)'}
                 >
                     {isFullscreen ? <Minimize className="h-4 w-4 text-primary" /> : <Maximize2 className="h-4 w-4" />}
-                </Button>
-
-                {/* 6c. HELP DESK & USER MANUAL QUICK LAUNCH */}
-                <Button
-                    variant="outline"
-                    size="icon"
-                    asChild
-                    className="hidden xl:inline-flex h-10 w-10 rounded-2xl border border-sky-500/20 bg-card hover:bg-sky-500/10 hover:border-sky-500/40 transition-all text-slate-700 dark:text-slate-200"
-                    title={isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਯੂਜ਼ਰ ਮੈਨੂਅਲ (Help Desk & User Manual)' : 'Help Desk & User Manual'}
-                >
-                    <Link href="/dashboard/help" aria-label="Help Desk">
-                        <HelpCircle className="h-4 w-4 text-sky-500" />
-                    </Link>
-                </Button>
-
-                {/* 6c1. NEW RECORD (Ctrl + N) */}
-                <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                        window.dispatchEvent(new CustomEvent('sgpc-new-record'));
-                        toast({ title: 'New Record', description: 'Open the create form for the current module.' });
-                    }}
-                    className="hidden xl:inline-flex h-10 w-10 rounded-2xl border border-emerald-500/20 bg-card hover:bg-emerald-500/10 hover:border-emerald-500/40 transition-all text-slate-700 dark:text-slate-200"
-                    title="New Record (Ctrl + N)"
-                    aria-label="New Record"
-                >
-                    <Plus className="h-4 w-4 text-emerald-600" />
-                </Button>
-
-                {/* 6c2. EDIT CURRENT (Alt + E) */}
-                <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                        window.dispatchEvent(new CustomEvent('sgpc-edit-record'));
-                        toast({ title: 'Edit Current', description: 'Enter edit mode for the current record/page.' });
-                    }}
-                    className="hidden xl:inline-flex h-10 w-10 rounded-2xl border border-blue-500/20 bg-card hover:bg-blue-500/10 hover:border-blue-500/40 transition-all text-slate-700 dark:text-slate-200"
-                    title="Edit Current (Alt + E)"
-                    aria-label="Edit Current"
-                >
-                    <SquarePen className="h-4 w-4 text-blue-600" />
                 </Button>
 
                 {/* 6d. STICKY DESK — shown only while the floating paper is hidden */}
