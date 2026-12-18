@@ -206,7 +206,7 @@ function LegacyTallyIntegrationPage() {
       : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
     return onSnapshot(journalsQuery, (snapshot) => {
       const rows = snapshot.docs.map((entryDoc) => {
-        const value = entryDoc.data() as Record<string, any>;
+        const value = entryDoc.data() as Record<string, unknown>;
         const lines = Array.isArray(value.lines)
           ? value.lines.map((line: any) => ({
               accountId: String(line.accountId || ''),
@@ -445,11 +445,11 @@ function LegacyTallyIntegrationPage() {
         }
       }
       setAnalysisResult(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'File Analysis Failed',
-        description: err.message || 'Could not analyze file structure.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not analyze file structure.',
       });
     } finally {
       processingFile.current = false;
@@ -637,11 +637,11 @@ function LegacyTallyIntegrationPage() {
         title: 'Chart of Accounts Reset 🟢',
         description: 'Default template accounts cleared. A safe backup was saved to storage. You can now import your fresh Tally Chart of Accounts.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Reset Failed',
-        description: e.message || 'Could not reset accounts in storage.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not reset accounts in storage.',
       });
     }
   };
@@ -893,11 +893,11 @@ function LegacyTallyIntegrationPage() {
             note: adoption.note || 'This record type cannot be re-dated automatically. Update the source document date manually; the ledger was not posted twice.',
           });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         resolved.push({
           ...adoption,
           applied: false,
-          note: error?.message || 'The linked record could not be re-dated. The ledger was not posted twice; retry from the reconciliation report.',
+          note: (error instanceof Error ? error.message : String(error)) || 'The linked record could not be re-dated. The ledger was not posted twice; retry from the reconciliation report.',
         });
       }
     }
@@ -967,11 +967,11 @@ function LegacyTallyIntegrationPage() {
           description: res.message,
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Commit Error',
-        description: e.message || 'Unexpected failure posting batch to accounting ledger.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Unexpected failure posting batch to accounting ledger.',
       });
     } finally {
       setIsPostingBatch(false);
@@ -1059,8 +1059,8 @@ function LegacyTallyIntegrationPage() {
         title: 'Tally import staged for review',
         description: `${chunks.length} batch(es): ${accepted} accepted, ${duplicates} duplicates. No journals were posted.`,
       });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Staging failed', description: error.message || 'Could not stage Tally vouchers.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Staging failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not stage Tally vouchers.' });
     } finally {
       setIsStagingBatch(false);
     }
@@ -1086,11 +1086,11 @@ function LegacyTallyIntegrationPage() {
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Rollback Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsRollingBack(false);
@@ -1172,11 +1172,11 @@ function LegacyTallyIntegrationPage() {
           aliases: Array.isArray(result.aliases) ? result.aliases : [],
         });
         setExportMappingStatus('ready');
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (cancelled) return;
         setExportServerProjection({ approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [] });
         setExportMappingStatus('error');
-        setExportMappingError(error?.message || 'Cannot verify approved mappings.');
+        setExportMappingError((error instanceof Error ? error.message : String(error)) || 'Cannot verify approved mappings.');
       }
     };
     void load();
@@ -2479,7 +2479,7 @@ ${bodyData}
                             Multi-Year Vouchers Detected ({detectedYears.join(', ')})
                           </h4>
                           <p className="text-xs text-amber-800 font-medium">
-                            Some transactions fall outside single FY {selectedFinancialYear}. Click to switch to "All Financial Years" and unlock all {validatedVouchers.length} vouchers for authorization.
+                            Some transactions fall outside single FY {selectedFinancialYear}. Click to switch to &quot;All Financial Years&quot; and unlock all {validatedVouchers.length} vouchers for authorization.
                           </p>
                         </div>
                       </div>
@@ -2984,7 +2984,7 @@ ${bodyData}
                   <p>Our 6-pass mapping algorithm links Tally ledgers to Chart of Accounts heads:</p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px]">
                     <li><strong>Exact (100%) & Normalized (95%):</strong> Matches cash, bank, salaries, utilities, and fee collections.</li>
-                    <li><strong>1-Click Fresh Setup:</strong> Click <em>"Import Fresh: Set All Tally Ledgers as Heads"</em> to replace pre-existing template accounts with your Tally Chart of Accounts.</li>
+                    <li><strong>1-Click Fresh Setup:</strong> Click <em>&quot;Import Fresh: Set All Tally Ledgers as Heads&quot;</em> to replace pre-existing template accounts with your Tally Chart of Accounts.</li>
                     <li><strong>Manual Adjustments:</strong> Select any specific account from the dropdown.</li>
                   </ul>
                 </div>
@@ -3319,7 +3319,7 @@ ${bodyData}
                   Proprietary Backup Folder (e.g. 010000)
                 </div>
                 <p className="text-slate-600 leading-relaxed">
-                  A ZIP containing Tally's proprietary company database cannot be imported directly here. Restore it using TallyPrime on an authorised computer, then export masters and vouchers as XML (Data Interchange) and upload those XML files. Do not rename or manually copy extracted files into the live data directory.
+                  A ZIP containing Tally&apos;s proprietary company database cannot be imported directly here. Restore it using TallyPrime on an authorised computer, then export masters and vouchers as XML (Data Interchange) and upload those XML files. Do not rename or manually copy extracted files into the live data directory.
                 </p>
               </div>
 

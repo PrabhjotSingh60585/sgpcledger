@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       .sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
     return NextResponse.json({ success: true, deposits }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Cash bank deposits GET]', error);
     return jsonError('Unable to load cash bank deposits.', 500);
   }

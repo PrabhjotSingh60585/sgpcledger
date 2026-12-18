@@ -59,7 +59,7 @@ export async function GET() {
       source: 'initial_seeded',
       schools: SGPC_SCHOOLS_DIRECTORY,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[schools-directory] GET error:', error);
     return NextResponse.json({
       success: true,
@@ -298,10 +298,10 @@ export async function POST(req: Request) {
       school: updatedSchool,
       schools: currentSchools,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[schools-directory] POST error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to update schools directory.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to update schools directory.' },
       { status: 500 }
     );
   }

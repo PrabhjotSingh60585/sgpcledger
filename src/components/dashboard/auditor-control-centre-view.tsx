@@ -454,8 +454,8 @@ export function AuditorControlCentrePage() {
         description: `Official discrepancy notice sent to ${noticeTarget.branchName}.`,
       });
       setNoticeTarget(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Dispatch Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Dispatch Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsDispatchingNotice(false);
     }
@@ -487,8 +487,8 @@ export function AuditorControlCentrePage() {
         db,
       });
       toast({ title: 'Branch Unlock Key Deployed', description: `Custom key saved for ${selectedBranchDisplayName}.` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Could Not Deploy Key', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Could Not Deploy Key', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSavingKey(false);
     }
@@ -526,8 +526,8 @@ export function AuditorControlCentrePage() {
         title: !currentUnlocked ? 'Branch Directly Unlocked' : 'Direct Unlock Revoked',
         description: 'Remote unlock status updated.',
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Action Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

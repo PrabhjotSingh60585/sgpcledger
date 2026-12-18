@@ -332,8 +332,8 @@ export function InAppExcelLedger() {
         title: 'Ledger Saved Locally 💾',
         description: `${dayBookRows.length} rows committed to local offline ledger storage.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSaving(false);
     }
@@ -359,7 +359,7 @@ export function InAppExcelLedger() {
         title: 'Synced to Firebase Cloud 🚀',
         description: `${Math.min(dayBookRows.length, 100)} records successfully committed to cloud database.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Cloud Sync Failed',
@@ -446,7 +446,7 @@ export function InAppExcelLedger() {
           title: 'Excel Import Successful! 📊',
           description: `Imported ${newRows.length} rows from ${file.name}. Calculated running balance: ${currencyFormatter.format(running)}`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Import Error',
@@ -526,8 +526,8 @@ export function InAppExcelLedger() {
         title: 'Excel Workbook Exported 📥',
         description: `Saved full financial workbook with 3 sheets to ${fileName}`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

@@ -141,7 +141,7 @@ export function authorizeCurrentDevice(trustDays = 30, email = 'prabhjotsinghmus
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY_TRUSTED_DEVICES);
-    const devices: Record<string, any> = raw ? JSON.parse(raw) : {};
+    const devices: Record<string, unknown> = raw ? JSON.parse(raw) : {};
     
     const now = new Date();
     const expiresAt = trustDays > 0 ? Date.now() + trustDays * 24 * 60 * 60 * 1000 : undefined;

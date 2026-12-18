@@ -227,7 +227,7 @@ export async function POST(request: Request) {
         });
         return { record, created: true };
       });
-    } catch (error: any) { return fail(error.message || 'Unable to reserve cash for handover.', 409); }
+    } catch (error: unknown) { return fail((error instanceof Error ? error.message : String(error)) || 'Unable to reserve cash for handover.', 409); }
     return NextResponse.json({ success: true, record: transactionResult.record, replayed: !transactionResult.created });
   }
 
@@ -289,7 +289,7 @@ export async function POST(request: Request) {
         });
       });
       return NextResponse.json({ success: true });
-    } catch (error: any) { return fail(error.message || 'Unable to link deposit.'); }
+    } catch (error: unknown) { return fail((error instanceof Error ? error.message : String(error)) || 'Unable to link deposit.'); }
   }
 
   if (action === 'set_bank_holidays') {
@@ -337,7 +337,7 @@ export async function POST(request: Request) {
         });
       });
       return NextResponse.json({ success: true });
-    } catch (error: any) { return fail(error.message || 'Waiver could not be recorded.'); }
+    } catch (error: unknown) { return fail((error instanceof Error ? error.message : String(error)) || 'Waiver could not be recorded.'); }
   }
   return fail('Unknown cash custody action.');
 }

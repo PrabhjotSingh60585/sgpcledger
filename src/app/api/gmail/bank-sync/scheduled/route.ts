@@ -68,10 +68,10 @@ export async function GET(request: NextRequest) {
   let connections;
   try {
     connections = await getBranchGmailConnections();
-  } catch (error: any) {
-    console.error('[Cron /api/gmail/bank-sync/scheduled] Connection lookup failed:', error?.message || error);
+  } catch (error: unknown) {
+    console.error('[Cron /api/gmail/bank-sync/scheduled] Connection lookup failed:', (error instanceof Error ? error.message : String(error)) || error);
     return NextResponse.json(
-      { enabled: true, success: false, error: error?.message || 'Gmail connections could not be read.' },
+      { enabled: true, success: false, error: (error instanceof Error ? error.message : String(error)) || 'Gmail connections could not be read.' },
       { status: 503 }
     );
   }
@@ -128,15 +128,15 @@ export async function GET(request: NextRequest) {
         errorsCount: result.errorsCount,
         message: result.message,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       failed += 1;
-      console.error('[Cron /api/gmail/bank-sync/scheduled] Branch sync failed:', branchId, error?.message || error);
+      console.error('[Cron /api/gmail/bank-sync/scheduled] Branch sync failed:', branchId, (error instanceof Error ? error.message : String(error)) || error);
       results.push({
         branchId,
         connectionId: connection.id,
         email: connection.email || null,
         success: false,
-        message: error?.message || 'Bank email sync failed.',
+        message: (error instanceof Error ? error.message : String(error)) || 'Bank email sync failed.',
       });
     }
   }

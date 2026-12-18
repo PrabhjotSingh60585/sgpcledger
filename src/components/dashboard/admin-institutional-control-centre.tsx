@@ -113,6 +113,18 @@ export function AdminInstitutionalControlCentre() {
   const users = data.allUsers?.length ? data.allUsers : data.safeNonAdminUsers || [];
   const requests = data.approvalRequests || [];
   const pending = requests.filter((r: any) => String(r.status || '').toLowerCase() === 'pending');
+  const openObjectionsCount = requests.filter((r: any) =>
+    ['returned_for_correction', 'sent back', 'objection', 'flagged'].includes(String(r.status || '').toLowerCase())
+  ).length;
+  const activeBranchId = String(data.currentBranchId || '').trim();
+  const activeBranchMatch = activeBranchId && activeBranchId !== 'central' && activeBranchId !== 'ALL'
+    ? branches.find((b: any) => b.id === activeBranchId || b.uid === activeBranchId || b.branchCode === activeBranchId)
+    : null;
+  const selectedScopeLabel = activeBranchMatch
+    ? String((activeBranchMatch as any).name || (activeBranchMatch as any).branchName || activeBranchId)
+    : activeBranchId && activeBranchId !== 'central' && activeBranchId !== 'ALL'
+      ? activeBranchId
+      : 'All Authorized Institutions';
   const activeBranchCount = branches.filter((b: any) => b.status !== 'inactive' && b.isActive !== false).length;
   const [activeTab, setActiveTab] = React.useState<AdminTab>('overview');
   const [itgDomain, setItgDomain] = React.useState<'inventory' | 'transport' | 'grant'>('inventory');
@@ -166,6 +178,10 @@ export function AdminInstitutionalControlCentre() {
           : 'command'
         }
         onSelectGroup={(group: AdminPortalGroupKey) => {
+          if (group === 'reports') {
+            router.push('/dashboard/reports');
+            return;
+          }
           const map: Record<AdminPortalGroupKey, string> = {
             command: 'overview',
             institutions: 'institution',
@@ -181,8 +197,8 @@ export function AdminInstitutionalControlCentre() {
         }}
         institutionCount={branches.length}
         pendingApprovalCount={pending.length}
-        openObjectionsCount={0}
-        selectedScopeLabel="All Authorized Institutions"
+        openObjectionsCount={openObjectionsCount}
+        selectedScopeLabel={selectedScopeLabel}
       />
 
       <Tabs value={activeTab} onValueChange={changeTab} className="space-y-5">

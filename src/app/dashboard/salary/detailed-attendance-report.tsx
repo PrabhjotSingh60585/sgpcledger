@@ -182,8 +182,8 @@ const formatTimeValue = (timeStr: any): string => {
     try {
         const parts = String(timeStr).split(':');
         if (parts.length >= 2) {
-            let h = parts[0].trim();
-            let m = parts[1].trim();
+            const h = parts[0].trim();
+            const m = parts[1].trim();
             if (m.toLowerCase().includes('am') || m.toLowerCase().includes('pm')) {
                 const d = parseTime(String(timeStr));
                 if (d) return format(d, 'HH:mm');
@@ -238,7 +238,7 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl max-w-md text-slate-900">
                 <DialogHeader>
                     <DialogTitle className="text-xl font-black">Identity Mapping</DialogTitle>
-                    <DialogDescription className="font-medium">Mapping machine record <b>'{nameFromFile}'</b> (ID: {biometricId})</DialogDescription>
+                    <DialogDescription className="font-medium">Mapping machine record <b>&apos;{nameFromFile}&apos;</b> (ID: {biometricId})</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                     <Input placeholder="Search staff by name or SR..." value={search} onChange={e => setSearch(e.target.value)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />
@@ -300,8 +300,8 @@ function ConfirmAttendanceDialog({
 
     const handleConfirm = async () => {
         setIsProcessing(true);
-        try { await onConfirm(0, stats.lwp); setOpen(false); } catch (error: any) {
-            toast({ title: 'Could not save attendance', description: error?.message || 'Please retry the save.', variant: 'destructive' });
+        try { await onConfirm(0, stats.lwp); setOpen(false); } catch (error: unknown) {
+            toast({ title: 'Could not save attendance', description: (error instanceof Error ? error.message : String(error)) || 'Please retry the save.', variant: 'destructive' });
         } finally { setIsProcessing(false); }
     };
 

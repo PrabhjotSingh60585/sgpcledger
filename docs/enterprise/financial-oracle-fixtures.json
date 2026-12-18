@@ -1,0 +1,117 @@
+{
+  "oracle_version": "1.0",
+  "purpose": "Independent golden oracle fixtures for Enterprise Stable 1.0 Gate G05 (Fees, Payroll, Inventory, Accounting)",
+  "fee_cases": [
+    {
+      "id": "fee_oracle_01_partial_and_pending_cheque",
+      "description": "12 months tuition (1200/mo) + transport (300/mo), 10% tuition discount, 9500 realized paid, 2000 pending cheque excluded",
+      "monthsElapsed": 12,
+      "student": {
+        "id": "stu-oracle-1",
+        "name": "Gurpreet Singh",
+        "classId": "class-5",
+        "branchId": "branch-oracle-1",
+        "discountId": "disc-oracle-1",
+        "status": "Active",
+        "feeStructureStartMonth": "April"
+      },
+      "feeStructures": [
+        {
+          "id": "fs-oracle-1",
+          "branchId": "branch-oracle-1",
+          "classId": "class-5",
+          "heads": [
+            {
+              "id": "head-tuition",
+              "name": "Tuition Fee",
+              "monthlyAmounts": {
+                "April": 1200, "May": 1200, "June": 1200, "July": 1200,
+                "August": 1200, "September": 1200, "October": 1200, "November": 1200,
+                "December": 1200, "January": 1200, "February": 1200, "March": 1200
+              }
+            },
+            {
+              "id": "head-transport",
+              "name": "Transport Fee",
+              "monthlyAmounts": {
+                "April": 300, "May": 300, "June": 300, "July": 300,
+                "August": 300, "September": 300, "October": 300, "November": 300,
+                "December": 300, "January": 300, "February": 300, "March": 300
+              }
+            }
+          ]
+        }
+      ],
+      "feeDiscounts": [
+        {
+          "id": "disc-oracle-1",
+          "name": "10% Merit Concession",
+          "branchId": "branch-oracle-1",
+          "discountType": "Percentage",
+          "value": 10,
+          "isActive": true
+        }
+      ],
+      "receipts": [
+        {
+          "id": "rcpt-oracle-1",
+          "studentId": "stu-oracle-1",
+          "branchId": "branch-oracle-1",
+          "mode": "Cash",
+          "amount": 9500,
+          "receivedOn": "2026-06-15",
+          "items": [
+            { "headName": "Tuition Fee", "paidAmount": 8000 },
+            { "headName": "Transport Fee", "paidAmount": 1500 }
+          ]
+        },
+        {
+          "id": "rcpt-oracle-2-pending",
+          "studentId": "stu-oracle-1",
+          "branchId": "branch-oracle-1",
+          "mode": "Cheque",
+          "amount": 2000,
+          "chequeStatus": "Pending Clearance",
+          "receivedOn": "2026-07-10",
+          "items": [
+            { "headName": "Tuition Fee", "paidAmount": 2000 }
+          ]
+        }
+      ],
+      "expected": {
+        "grossDues": 18000,
+        "approvedDiscount": 1440,
+        "paidAmount": 9500,
+        "netOutstanding": 7060
+      }
+    }
+  ],
+  "payroll_cases": [
+    {
+      "id": "payroll_oracle_01_lwp_and_halfday",
+      "employee": { "amount": 30000 },
+      "attendance": { "totalDays": 30, "cl": 0, "ml": 0, "lwp": 3, "breakDays": 0, "od": 0, "hd": 2 },
+      "monthKey": "2026-11-01",
+      "expected": { "payableDays": 26, "netSalary": 26000 }
+    },
+    {
+      "id": "payroll_oracle_02_zero_payable_days",
+      "employee": { "amount": 30000 },
+      "attendance": { "totalDays": 30, "cl": 0, "ml": 0, "lwp": 30, "breakDays": 0, "od": 0, "hd": 0 },
+      "monthKey": "2026-11-01",
+      "expected": { "payableDays": 0, "netSalary": 0 }
+    }
+  ],
+  "inventory_cases": [
+    {
+      "id": "inv_oracle_01_conservation",
+      "input": { "opening": 120, "receipts": 45, "issues": 30, "returns": 5, "adjustments": -2 },
+      "expected": { "closing": 138, "valid": true }
+    },
+    {
+      "id": "inv_oracle_02_negative_block",
+      "input": { "opening": 10, "receipts": 5, "issues": 20, "returns": 0, "adjustments": 0 },
+      "expected": { "closing": -5, "valid": false }
+    }
+  ]
+}

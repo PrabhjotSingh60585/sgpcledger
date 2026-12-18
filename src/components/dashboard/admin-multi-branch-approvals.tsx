@@ -328,10 +328,10 @@ export function AdminMultiBranchApprovalsHub() {
         description: `Request "${req.referenceTitle}" has been processed.`,
       });
       setActionModal(prev => ({ ...prev, open: false, request: null }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Action Failed',
-        description: err?.message || 'Could not process sanction action.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not process sanction action.',
         variant: 'destructive',
       });
     } finally {

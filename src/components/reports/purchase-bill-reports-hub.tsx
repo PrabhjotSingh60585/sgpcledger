@@ -129,7 +129,7 @@ export function PurchaseBillReportsHub() {
         title: 'Dossier Downloaded',
         description: `Exported complete audit dossier for Bill #${bill.billNumber || bill.id.slice(0, 8)}.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
       toast({
         variant: 'destructive',
@@ -179,12 +179,12 @@ export function PurchaseBillReportsHub() {
         title: 'Zip Archive Exported',
         description: `Successfully bundled ${selectedBills.length} purchase bill dossiers into ZIP.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       toast({
         variant: 'destructive',
         title: 'Zip Export Failed',
-        description: err?.message || 'Failed generating ZIP archive.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed generating ZIP archive.',
       });
     } finally {
       setIsExportingZip(false);

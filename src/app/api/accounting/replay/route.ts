@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(replayResult.payload, { status: replayResult.status });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Replay POST] Replay failed', err);
     return jsonError('Failed to execute replay transaction.', 500);
   }

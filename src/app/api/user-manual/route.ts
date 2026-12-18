@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         'Cache-Control': 'public, max-age=3600',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error serving user manual download:', error);
     return new NextResponse('Failed to download manual', { status: 500 });
   }

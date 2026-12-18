@@ -343,8 +343,8 @@ export function SchoolProgramsHub({
         return;
       }
       setRecords(j.records || []);
-    } catch (e: any) {
-      console.warn('[SchoolProgramsHub] Fetch error:', e?.message);
+    } catch (e: unknown) {
+      console.warn('[SchoolProgramsHub] Fetch error:', (e instanceof Error ? e.message : String(e)));
       setRecords([]);
     } finally {
       setLoading(false);
@@ -385,8 +385,8 @@ export function SchoolProgramsHub({
       });
       setActiveMainTab('register');
       await load();
-    } catch (e: any) {
-      toast({ title: 'Save Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -425,8 +425,8 @@ export function SchoolProgramsHub({
       setActionItem(null);
       setActionReason('');
       await load();
-    } catch (e: any) {
-      toast({ title: 'Update Failed', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Update Failed', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setActionSubmitting(false);
     }

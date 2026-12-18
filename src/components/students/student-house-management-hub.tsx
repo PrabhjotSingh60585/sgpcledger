@@ -146,8 +146,8 @@ export function StudentHouseManagementHub() {
       setIsNewHouseOpen(false);
       setHouseName('');
       setHouseCode('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -196,8 +196,8 @@ export function StudentHouseManagementHub() {
 
       setIsAwardPointsOpen(false);
       setPointReason('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -211,8 +211,8 @@ export function StudentHouseManagementHub() {
         houseName: h.name,
       });
       toast({ title: 'House Allocated', description: `Assigned to ${h.name}` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

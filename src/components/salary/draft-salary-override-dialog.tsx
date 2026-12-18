@@ -136,7 +136,7 @@ export function DraftSalaryOverrideDialog({
       // Sanitize: allow only numbers and basic math operators
       if (!/^[\d\s+\-*/.()]+$/.test(expr)) return null;
 
-      // eslint-disable-next-line no-new-func
+       
       const result = Function(`"use strict"; return (${expr});`)();
       return typeof result === 'number' && !isNaN(result) ? Math.round(Math.max(0, result)) : null;
     } catch {
@@ -521,10 +521,10 @@ export function DraftSalaryOverrideDialog({
 
       onSuccess?.();
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Save Failed',
-        description: err.message || 'Could not update draft salary record.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update draft salary record.',
         variant: 'destructive',
       });
     } finally {

@@ -88,7 +88,7 @@ export function TemplateLayoutStudio(props: TemplateLayoutStudioProps) {
         const data = await res.json();
         setTemplates(data.templates || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load templates:', e);
     } finally {
       setIsLoading(false);
@@ -164,8 +164,8 @@ export function TemplateLayoutStudio(props: TemplateLayoutStudioProps) {
       } else {
         toast({ variant: 'destructive', title: 'Error', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Network Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -182,8 +182,8 @@ export function TemplateLayoutStudio(props: TemplateLayoutStudioProps) {
         toast({ title: 'Template Deleted' });
         loadTemplates();
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Network Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

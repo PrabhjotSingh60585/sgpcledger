@@ -306,8 +306,8 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
       });
 
       setOpen(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error Recording Increment', description: err.message || 'Failed to commit increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error Recording Increment', description: (err instanceof Error ? err.message : String(err)) || 'Failed to commit increment.' });
     } finally {
       setIsSaving(false);
     }
@@ -565,7 +565,7 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
 
                 {extraBenefits.length === 0 ? (
                   <div className="p-4 text-center rounded-2xl bg-white/70 border border-dashed border-indigo-200 text-indigo-700/60 text-xs font-semibold">
-                    No extra allowances attached. Click <b>"Add Extra Benefit"</b> to record HRA, DA, Medical, Conveyance, or special perks.
+                    No extra allowances attached. Click <b>&quot;Add Extra Benefit&quot;</b> to record HRA, DA, Medical, Conveyance, or special perks.
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -799,8 +799,8 @@ export function EditIncrementDialog({
       await updateEmployeeIncrement(employee.id, increment.id, updates);
       toast({ title: 'Increment Record Updated', description: 'Changes saved to audit log.' });
       onOpenChange(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Error', description: err.message || 'Failed to update.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update.' });
     } finally {
       setIsSaving(false);
     }
@@ -1123,8 +1123,8 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
     try {
       await deleteEmployeeIncrement(employee.id, incrementId);
       toast({ title: 'Increment Rolled Back & Reverted', description: 'Incorrect entry deleted and base salary realigned.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Delete Error', description: err.message || 'Failed to remove increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Delete Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to remove increment.' });
     }
   };
 
@@ -1132,8 +1132,8 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
     try {
       await approveEmployeeIncrement(employee.id, incrementId);
       toast({ title: 'Increment Sanction Approved', description: 'Increment entry marked approved in institutional registry.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Approval Error', description: err.message || 'Failed to approve increment.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Approval Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to approve increment.' });
     }
   };
 
@@ -1361,7 +1361,7 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
                                       Are you sure you want to delete the increment effective <b>{formatDateSafe(inc.effectiveDate)}</b> ({currencyFormatter.format(inc.previousAmount || 0)} → {currencyFormatter.format(inc.newAmount || 0)})?
                                     </p>
                                     <p className="text-amber-700 font-bold bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                                      ℹ️ Deleting an incorrectly recorded entry will immediately revert <b>{employee.name}</b>'s base salary and allowances back to the previous values.
+                                      ℹ️ Deleting an incorrectly recorded entry will immediately revert <b>{employee.name}</b>&apos;s base salary and allowances back to the previous values.
                                     </p>
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
@@ -1420,7 +1420,7 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
 
                         {inc.remarks && (
                           <p className="text-[11px] font-medium text-slate-600 italic bg-slate-50/50 p-2 rounded-lg border border-slate-100">
-                            "{inc.remarks}"
+                            &quot;{inc.remarks}&quot;
                           </p>
                         )}
                       </div>

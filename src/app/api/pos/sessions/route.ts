@@ -71,10 +71,10 @@ export async function GET(req: Request) {
       authenticatedVia: auth.via,
       branchId: auth.branchId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS sessions list error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to list POS sessions.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to list POS sessions.' },
       { status: 500 }
     );
   }
@@ -164,10 +164,10 @@ export async function POST(req: Request) {
       message: 'POS session opened.',
       authenticatedVia: auth.via,
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS session open error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to open POS session.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to open POS session.' },
       { status: 500 }
     );
   }
@@ -245,10 +245,10 @@ export async function PATCH(req: Request) {
       message: 'POS session closed.',
       authenticatedVia: auth.via,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS session close error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to close POS session.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to close POS session.' },
       { status: 500 }
     );
   }

@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
       }
     });
     return NextResponse.json({ success: true, requestId });
-  } catch (error: any) {
-    const message = error instanceof Error ? error.message : 'Could not resubmit request.';
+  } catch (error: unknown) {
+    const message = error instanceof Error ? (error instanceof Error ? error.message : String(error)) : 'Could not resubmit request.';
     const forbidden = /original requester/i.test(message);
     return NextResponse.json({ success: false, error: message }, { status: forbidden ? 403 : 400 });
   }

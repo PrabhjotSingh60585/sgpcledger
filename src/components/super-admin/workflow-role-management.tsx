@@ -424,11 +424,11 @@ export function WorkflowRoleManagement() {
           });
         }
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: err.message || 'Error occurred while saving workflow matrix.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error occurred while saving workflow matrix.',
       });
     } finally {
       setIsSaving(false);

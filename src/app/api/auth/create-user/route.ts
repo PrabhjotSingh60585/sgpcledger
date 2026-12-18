@@ -106,8 +106,8 @@ export async function POST(req: Request) {
         });
         finalUid = userRecord.uid;
         adminSdkWorked = true;
-      } catch (authErr: any) {
-        if (authErr.code === 'auth/email-already-exists' || authErr.code === 'auth/email-already-in-use') {
+      } catch (authErr: unknown) {
+        if ((authErr as { code?: string }).code === 'auth/email-already-exists' || (authErr as { code?: string }).code === 'auth/email-already-in-use') {
           const userRecord = await auth.getUserByEmail(cleanEmail);
           const existingProfileSnapshot = await db.collection('users').doc(userRecord.uid).get();
           const existingProfile = existingProfileSnapshot.data() as UserProfile | undefined;
@@ -141,7 +141,7 @@ export async function POST(req: Request) {
         const finalBranchId = targetRole === 'branch' ? (finalBranchIdForRequest || finalUid) : finalBranchIdForRequest!;
 
         // Save profile in Firestore via Admin DB
-        const userProfileData: Record<string, any> = {
+        const userProfileData: Record<string, unknown> = {
           uid: finalUid,
           displayName: cleanName,
           email: cleanEmail,
@@ -268,8 +268,8 @@ export async function POST(req: Request) {
           }
         }
       }
-    } catch (adminErr: any) {
-      console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', adminErr?.message);
+    } catch (adminErr: unknown) {
+      console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', (adminErr instanceof Error ? adminErr.message : String(adminErr)));
     }
 
     // Fail closed if Firebase Admin SDK provisioning did not complete.
@@ -309,8 +309,8 @@ export async function POST(req: Request) {
           sender: res.sender,
           error: res.error,
         };
-      } catch (mailErr: any) {
-        emailDispatchResult = { sent: false, simulated: true, error: mailErr?.message };
+      } catch (mailErr: unknown) {
+        emailDispatchResult = { sent: false, simulated: true, error: (mailErr instanceof Error ? mailErr.message : String(mailErr)) };
       }
     }
 
@@ -334,13 +334,13 @@ export async function POST(req: Request) {
         headers: { 'Content-Type': 'application/json' },
       }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API create-user error]:', error);
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Failed to create user account on server backend',
-        code: error?.code,
+        error: (error as { message?: string; code?: string })?.message || 'Failed to create user account on server backend',
+        code: (error as { message?: string; code?: string })?.code,
       },
       {
         status: 200, // Return 200 with success: false so client receives clean JSON instead of HTTP 500 HTML page

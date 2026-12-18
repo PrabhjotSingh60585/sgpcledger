@@ -144,11 +144,11 @@ export function AddExpenseDialog() {
       setNewPartyName('');
       setNewPartyPhone('');
       setQuickAddPartyOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Could not add party',
-        description: err?.message || 'Failed to register party.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to register party.',
       });
     } finally {
       setIsSavingParty(false);
@@ -652,8 +652,8 @@ export function AddExpenseDialog() {
         fileName: bill.fileName || 'Expense evidence',
         status: bill.status,
       })))));
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Evidence upload failed', description: error?.message || 'Could not upload all bill pages. No expense was posted.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Evidence upload failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not upload all bill pages. No expense was posted.' });
       return;
     }
     

@@ -214,10 +214,10 @@ export function BranchApprovalDispatch() {
       });
       setDialogOpen(false);
       setSelectedItem(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Dispatch Failed',
-        description: err?.message || 'Could not submit approval request. Please try again.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not submit approval request. Please try again.',
         variant: 'destructive',
       });
     } finally {
@@ -373,7 +373,7 @@ export function BranchApprovalDispatch() {
               <AlertCircle className="h-10 w-10 mx-auto text-muted-foreground mb-3 opacity-40" />
               <p className="text-sm font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">No Requests Yet</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Use the "Send for Approval" tab to dispatch records.
+                Use the &quot;Send for Approval&quot; tab to dispatch records.
               </p>
             </div>
           ) : (
@@ -461,7 +461,7 @@ export function BranchApprovalDispatch() {
               <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-800">
                 <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0" />
                 <p className="text-[10px] text-amber-700 dark:text-amber-300 font-bold">
-                  Admin will receive this request in their approval inbox. You can track the status from the "Approval Status" tab.
+                  Admin will receive this request in their approval inbox. You can track the status from the &quot;Approval Status&quot; tab.
                 </p>
               </div>
             </div>

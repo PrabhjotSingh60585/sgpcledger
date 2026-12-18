@@ -16,7 +16,7 @@ export interface CustomExcelExportOptions {
 export function generateCustomExcel(
   template: ReportCustomizationTemplate,
   reportDef: ReportDefinition,
-  data: Array<Record<string, any>>,
+  data: Array<Record<string, unknown>>,
   options: CustomExcelExportOptions = {}
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
@@ -184,7 +184,7 @@ export function generateCustomExcel(
 export function downloadCustomExcelFile(
   template: ReportCustomizationTemplate,
   reportDef: ReportDefinition,
-  data: Array<Record<string, any>>,
+  data: Array<Record<string, unknown>>,
   options: CustomExcelExportOptions = {}
 ): void {
   const wb = generateCustomExcel(template, reportDef, data, options);

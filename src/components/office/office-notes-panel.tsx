@@ -86,8 +86,8 @@ export function OfficeNotesPanel() {
       setBody('');
       setPriority('Normal');
       setMessage(status === 'pending_approval' ? 'Office note sent to Secretary Education for approval.' : 'Office note saved as draft.');
-    } catch (error: any) {
-      setMessage(error?.message || 'Could not save the office note. Check access permissions.');
+    } catch (error: unknown) {
+      setMessage((error instanceof Error ? error.message : String(error)) || 'Could not save the office note. Check access permissions.');
     } finally {
       setBusyCreate(false);
     }
@@ -107,8 +107,8 @@ export function OfficeNotesPanel() {
         updatedAt: serverTimestamp(),
       });
       setMessage(status === 'approved' ? 'Office note approved.' : 'Office note returned / rejected with the recorded comment.');
-    } catch (error: any) {
-      setMessage(error?.message || 'Unable to update this office note.');
+    } catch (error: unknown) {
+      setMessage((error instanceof Error ? error.message : String(error)) || 'Unable to update this office note.');
     } finally {
       setBusyId('');
     }

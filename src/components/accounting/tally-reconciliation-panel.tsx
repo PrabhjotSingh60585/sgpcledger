@@ -81,9 +81,9 @@ export function TallyReconciliationPanel({ branchId, financialYear, accounts }: 
       }
       setTotals(Array.isArray(data.totals) ? data.totals : []);
       if (data.truncated) setLoadNote('The period has more posted entries than one read can cover — narrow the dates for a complete comparison.');
-    } catch (error: any) {
+    } catch (error: unknown) {
       setTotals([]);
-      setLoadNote(error?.message || 'Network error while reading ERP totals.');
+      setLoadNote((error instanceof Error ? error.message : String(error)) || 'Network error while reading ERP totals.');
     } finally {
       setIsLoading(false);
     }

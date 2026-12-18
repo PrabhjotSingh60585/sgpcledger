@@ -237,8 +237,8 @@ export function AccountMappingMatrix() {
       }
       setServerCount(result.data.length);
       mergeMappings(result.data);
-    } catch (error: any) {
-      setLoadError(error?.message || 'Could not load mappings.');
+    } catch (error: unknown) {
+      setLoadError((error instanceof Error ? error.message : String(error)) || 'Could not load mappings.');
       mergeMappings([]);
     } finally {
       setIsLoading(false);

@@ -376,11 +376,11 @@ function ClassFeeSummaryContent() {
         title: 'Excel Export Completed',
         description: `Exported SGPC official fee detail sheet for ${activeDataset.session}`
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Error',
-        description: e.message || 'Failed to export fee spreadsheet.'
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to export fee spreadsheet.'
       });
     }
   };
@@ -548,11 +548,11 @@ function ClassFeeSummaryContent() {
         title: 'PDF Export Ready',
         description: 'Landscape SGPC audit proforma PDF downloaded successfully.'
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'PDF Export Failed',
-        description: e.message
+        description: (e instanceof Error ? e.message : String(e))
       });
     }
   };

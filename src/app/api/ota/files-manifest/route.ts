@@ -31,7 +31,7 @@ export async function GET() {
         'Access-Control-Allow-Origin': '*',
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to read files manifest' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'Failed to read files manifest' }, { status: 500 });
   }
 }

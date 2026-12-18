@@ -132,8 +132,8 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton, initia
         description: `Successfully configured leave quotas (CL: ${clQuota}, ML: ${mlQuota}) for ${selectedEmployee?.name || 'Staff'}.`,
       });
       setOpen(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -206,9 +206,9 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton, initia
         description: `Updated leave quotas (CL: ${clQuota}, ML: ${mlQuota}) for ${targetEmployees.length} staff members.`,
       });
       setOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Bulk Leave Update Error]:', err);
-      toast({ variant: 'destructive', title: 'Bulk Update Failed', description: err.message || 'Error executing batch update.' });
+      toast({ variant: 'destructive', title: 'Bulk Update Failed', description: (err instanceof Error ? err.message : String(err)) || 'Error executing batch update.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -285,8 +285,8 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton, initia
         title: 'Template Exported! 🟢',
         description: `Exported pre-filled leave template with all ${sortedEmps.length} staff records.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: e.message || 'Could not export template.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not export template.' });
     }
   };
 
@@ -390,8 +390,8 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton, initia
           title: 'Excel File Parsed',
           description: `Loaded ${parsed.length} records. Matched ${parsed.filter(p => p.matched).length} staff members.`
         });
-      } catch (err: any) {
-        toast({ variant: 'destructive', title: 'Parse Failed', description: err.message || 'Could not parse Excel spreadsheet.' });
+      } catch (err: unknown) {
+        toast({ variant: 'destructive', title: 'Parse Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not parse Excel spreadsheet.' });
       } finally {
         setIsParsingExcel(false);
       }
@@ -468,8 +468,8 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton, initia
       setOpen(false);
       setParsedRows([]);
       setImportFileName('');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Batch Import Failed', description: err.message || 'Error committing leave batch.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Batch Import Failed', description: (err instanceof Error ? err.message : String(err)) || 'Error committing leave batch.' });
     } finally {
       setIsSubmitting(false);
     }

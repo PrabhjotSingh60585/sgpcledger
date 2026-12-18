@@ -86,8 +86,8 @@ export function UserSwitcher() {
           window.location.reload();
         }
       }, 300);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Switch Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Switch Failed', description: (e instanceof Error ? e.message : String(e)) });
       setIsSwitching(false);
     }
   };
@@ -110,8 +110,8 @@ export function UserSwitcher() {
           window.location.reload();
         }
       }, 300);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Switch Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Switch Failed', description: (e instanceof Error ? e.message : String(e)) });
       setIsSwitching(false);
     }
   };

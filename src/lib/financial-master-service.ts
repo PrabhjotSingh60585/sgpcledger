@@ -476,7 +476,7 @@ export interface RecordTransactionParams {
   paymentStatus?: UnifiedFinancialTransaction['paymentStatus'];
   user?: string;
   auditReason?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 /**

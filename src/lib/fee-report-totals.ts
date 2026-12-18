@@ -39,8 +39,8 @@ export function isFeeCountColumn(header: string): boolean {
 export function remapReportRowsToColumns<T extends { id: string }>(
   sourceColumns: T[],
   targetColumns: T[],
-  rows: Array<Record<string, any> | any[]>,
-): Array<Record<string, any> | any[]> {
+  rows: Array<Record<string, unknown> | any[]>,
+): Array<Record<string, unknown> | any[]> {
   const indexById = new Map(sourceColumns.map((column, index) => [column.id, index]));
   return rows.map((row) => {
     if (!Array.isArray(row)) return row;

@@ -90,10 +90,10 @@ function FeePortalLookupContent() {
         await videoRef.current.play();
         requestScanFrame();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera scanner access error:', err);
       setCameraScannerError(
-        err?.name === 'NotAllowedError'
+        (err as { name?: string })?.name === 'NotAllowedError'
           ? 'Camera permission was denied. Please allow camera permissions to scan fee QR codes.'
           : 'Unable to access device camera. Please type the 8-character access code manually.'
       );
@@ -178,8 +178,8 @@ function FeePortalLookupContent() {
       } else {
         router.push(`/pay/${encodeURIComponent(cleanCode)}`);
       }
-    } catch (err: any) {
-      setError(err.message || 'Unable to find student with this access code.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to find student with this access code.');
       setLoading(false);
     }
   };
@@ -233,8 +233,8 @@ function FeePortalLookupContent() {
         // Fallback: route with cleanCode which the backend resolves
         router.push(`/pay/${encodeURIComponent(cleanCode)}`);
       }
-    } catch (err: any) {
-      setError(err.message || 'Unable to find student with this access code.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to find student with this access code.');
       setLoading(false);
     }
   };

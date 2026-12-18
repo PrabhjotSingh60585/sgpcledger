@@ -63,8 +63,8 @@ export async function GET(req: Request) {
       .slice(0, 30);
 
     return NextResponse.json({ success: true, commands });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to load commands' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to load commands' }, { status: 500 });
   }
 }
 
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Command queue storage is unavailable.' }, { status: 503 });
     }
 
-    let cmdParamObj: Record<string, any> | null = null;
+    let cmdParamObj: Record<string, unknown> | null = null;
     if (cmdCode === 'SET_TIME') {
       cmdParamObj = { time: formatDeviceTimestamp(body?.time) };
     } else if (cmdCode === 'GET_LOG_DATA') {
@@ -149,8 +149,8 @@ export async function POST(req: Request) {
     await db.collection('biometric_commands').doc(id).set(docData);
 
     return NextResponse.json({ success: true, command: docData });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to queue command' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to queue command' }, { status: 500 });
   }
 }
 
@@ -171,7 +171,7 @@ export async function DELETE(req: Request) {
       await ref.delete();
     }
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Delete failed' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Delete failed' }, { status: 500 });
   }
 }

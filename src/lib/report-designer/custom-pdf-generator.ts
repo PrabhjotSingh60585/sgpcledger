@@ -49,7 +49,7 @@ function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138
 export async function generateCustomPdf(
   template: ReportCustomizationTemplate,
   reportDef: ReportDefinition,
-  data: Array<Record<string, any>>,
+  data: Array<Record<string, unknown>>,
   options: CustomPdfExportOptions = {}
 ): Promise<jsPDF> {
   const pdfConfig = template.pdf;
@@ -446,7 +446,7 @@ export async function generateCustomPdf(
 export async function downloadCustomPdfFile(
   template: ReportCustomizationTemplate,
   reportDef: ReportDefinition,
-  data: Array<Record<string, any>>,
+  data: Array<Record<string, unknown>>,
   options: CustomPdfExportOptions = {}
 ): Promise<void> {
   const doc = await generateCustomPdf(template, reportDef, data, options);

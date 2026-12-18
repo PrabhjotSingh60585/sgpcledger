@@ -76,11 +76,11 @@ export function MapExistingStaffAccountsDialog({ trigger }: { trigger?: React.Re
           description: data.error || 'Could not fetch unmapped accounts.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: err.message || 'Failed to connect to directory.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to connect to directory.',
       });
     } finally {
       setIsLoadingUsers(false);
@@ -137,8 +137,8 @@ export function MapExistingStaffAccountsDialog({ trigger }: { trigger?: React.Re
       } else {
         setCodeVerificationError(data.error || `Code "${cleanCode}" could not be verified.`);
       }
-    } catch (err: any) {
-      setCodeVerificationError(err.message || 'Error communicating with Staff Dossier registry.');
+    } catch (err: unknown) {
+      setCodeVerificationError((err instanceof Error ? err.message : String(err)) || 'Error communicating with Staff Dossier registry.');
     } finally {
       setIsVerifyingCode(false);
     }
@@ -176,11 +176,11 @@ export function MapExistingStaffAccountsDialog({ trigger }: { trigger?: React.Re
       // Refresh data
       void syncAllCloudDataToOffline();
       setOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Mapping Failed',
-        description: err.message || 'Could not commit staff account mapping.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not commit staff account mapping.',
       });
     } finally {
       setIsCommittingMapping(false);
@@ -394,7 +394,7 @@ export function MapExistingStaffAccountsDialog({ trigger }: { trigger?: React.Re
                   Confirmation & Verification
                 </p>
                 <p className="leading-relaxed">
-                  Review the account and staff dossier details below. Once confirmed, this login account will be permanently bound to this staff member's dossier, inheriting branch assignments and configured permissions.
+                  Review the account and staff dossier details below. Once confirmed, this login account will be permanently bound to this staff member&apos;s dossier, inheriting branch assignments and configured permissions.
                 </p>
               </div>
 

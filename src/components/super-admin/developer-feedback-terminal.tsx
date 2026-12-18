@@ -204,8 +204,8 @@ export function DeveloperFeedbackTerminal() {
       setAdminResponseText('');
       setResolutionAction('In Review');
       loadFeedbacks();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -539,7 +539,7 @@ export function DeveloperFeedbackTerminal() {
                 </Badge>
               </div>
               <p className="text-[10px] font-medium text-muted-foreground">
-                The reply is delivered to the submitter's notification feed along with this action. A written reply is
+                The reply is delivered to the submitter&apos;s notification feed along with this action. A written reply is
                 required — the ticket can never be closed silently.
               </p>
             </div>

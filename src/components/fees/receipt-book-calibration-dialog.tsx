@@ -183,8 +183,8 @@ export function ReceiptBookCalibrationDialog({
           return copy;
         });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Upload Error', description: err?.message || 'Could not process image.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Upload Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not process image.' });
     }
   };
 
@@ -249,11 +249,11 @@ export function ReceiptBookCalibrationDialog({
       });
       onCalibrated?.(record);
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Calibration Save Failed',
-        description: err?.message || 'Could not save receipt book setup.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save receipt book setup.',
       });
     } finally {
       setIsSaving(false);

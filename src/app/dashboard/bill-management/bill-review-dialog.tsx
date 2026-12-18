@@ -104,8 +104,8 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
             securityKeyExtracted: po.physicalVerificationKey,
           });
           accepted += 1;
-        } catch (error: any) {
-          toast({ variant: 'destructive', title: 'Document rejected', description: error?.message || `${file.name}: security key could not be verified.` });
+        } catch (error: unknown) {
+          toast({ variant: 'destructive', title: 'Document rejected', description: (error instanceof Error ? error.message : String(error)) || `${file.name}: security key could not be verified.` });
         }
       }
       if (accepted) toast({ title: 'Security key matched', description: `${accepted} page image(s) accepted after OCR verification.` });
@@ -154,8 +154,8 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       });
       toast({ title: 'Security key matched', description: 'Camera page accepted for this Purchase Order.' });
       stopCamera();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Document rejected', description: error?.message || 'Security key verification failed.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Document rejected', description: (error instanceof Error ? error.message : String(error)) || 'Security key verification failed.' });
     } finally {
       setIsVerifyingKeys(false);
     }
@@ -181,8 +181,8 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       toast({ title: 'Success', description: 'Bill reviewed and sent for final approval.' });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

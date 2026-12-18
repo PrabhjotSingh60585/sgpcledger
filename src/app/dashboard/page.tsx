@@ -58,28 +58,16 @@ export default function DashboardPage() {
     const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
     (sourceUsers || [])
       .filter((account: any) => {
-        const normEmail = String(account.email || '').toLowerCase().trim();
         const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) ||
-          normEmail === 'babaajapalsingh@gmail.com' || normEmail === 'babaajapalsingh@gamil.com';
+        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role);
       })
       .forEach((account: any) => {
-        const id = String(account.uid || account.id || account.branchId || account.email || '');
-        if (id) merged.set(id, { ...(merged.get(id) || {}), ...account, uid: id });
+        const canonicalId = String(account.branchId || account.uid || account.id || '').trim();
+        if (canonicalId) {
+          merged.set(canonicalId, { ...(merged.get(canonicalId) || {}), ...account, branchId: canonicalId });
+        }
       });
 
-    // Ensure Baba Ajapal Singh Khalsa Public School is explicitly indexed in Admin
-    if (!Array.from(merged.values()).some((b: any) => String(b.email || '').toLowerCase().includes('babaajapalsingh'))) {
-      merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', {
-        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        email: 'babaajapalsingh@gmail.com',
-        role: 'branch',
-      });
-    }
     return Array.from(merged.values()).sort((a, b) =>
       String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
     );
@@ -106,15 +94,8 @@ export default function DashboardPage() {
   const branchCanSeeBudgets = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'fiscalBudgets'));
   const branchCanSeeFees = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'studentReceipts'));
 
-  // Canonical Auditor routing: /dashboard/auditor is the dedicated Auditor Command Centre
-  React.useEffect(() => {
-    if (portalId === 'auditor') {
-      const requestedTab = searchParams.get('tab');
-      if (!requestedTab || requestedTab === 'overview') {
-        router.replace('/dashboard/auditor');
-      }
-    }
-  }, [portalId, searchParams, router]);
+  // Canonical Admin home: /dashboard renders AdminInstitutionalControlCentre for Auditor/Admin.
+  // /dashboard/auditor remains accessible as a direct deep-link audit workspace.
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');
@@ -386,7 +367,7 @@ export default function DashboardPage() {
                     onClick={() => setWhatsNewOpen(true)}
                     className="h-6 px-2 text-[10px] rounded-lg border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 font-bold gap-1"
                 >
-                    <Sparkles className="h-2.5 w-2.5 text-amber-500 animate-pulse" /> What's New 2.1
+                    <Sparkles className="h-2.5 w-2.5 text-amber-500 animate-pulse" /> What&apos;s New 2.1
                 </Button>
                 <Link href="/dashboard/help">
                     <Button

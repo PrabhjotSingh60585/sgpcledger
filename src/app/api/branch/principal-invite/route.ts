@@ -113,8 +113,8 @@ export async function POST(req: Request) {
       }, { merge: true });
     }
     return NextResponse.json({ success: true, accessCode: code, expiresAt, principalEmail, principalName: clean(branch.principalName) });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Principal Invite] Error:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Could not issue Principal access code.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not issue Principal access code.' }, { status: 500 });
   }
 }

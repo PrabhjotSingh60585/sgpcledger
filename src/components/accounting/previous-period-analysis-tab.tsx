@@ -96,10 +96,10 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
           variant: 'destructive',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Network Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {
@@ -243,7 +243,7 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
             <span className="text-xs text-slate-500 font-mono">Deterministic Comparative Trace</span>
           </div>
           <CardTitle className="text-lg font-black text-slate-900 mt-1">
-            "Why did this transaction post differently?" Inspector
+            &quot;Why did this transaction post differently?&quot; Inspector
           </CardTitle>
           <CardDescription className="text-xs text-slate-600">
             Compare two historical source events side-by-side to understand rule version drift, mapping variations, or approval differences.

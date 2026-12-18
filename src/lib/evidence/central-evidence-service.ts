@@ -43,7 +43,7 @@ export interface FinancialEvidenceRecord {
   evidenceType: FinancialEvidenceType;
   uploadedBy: string;
   uploadedAt: string;
-  extractedData: Record<string, any>;
+  extractedData: Record<string, unknown>;
   verificationStatus: FinancialEvidenceStatus;
   matchSummary?: {
     totalItems: number;
@@ -99,7 +99,7 @@ export function registerFinancialEvidence(input: {
   evidenceType: FinancialEvidenceType;
   uploadedBy: string;
   contentForHash?: string | Buffer;
-  extractedData?: Record<string, any>;
+  extractedData?: Record<string, unknown>;
   notes?: string;
 }): { success: boolean; evidence?: FinancialEvidenceRecord; message: string } {
   const existingRecords = getStoredEvidence();

@@ -9,6 +9,7 @@ import {
   invalidateCloudSmtpCache,
 } from '@/lib/smtp';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import { firebaseConfig } from '@/firebase/config';
 import fs from 'fs';
 import path from 'path';
@@ -32,17 +33,20 @@ const AUTHORIZED_SUPER_ADMIN_UIDS = [
   // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account and has been removed.
 ];
 
-function isAuthorizedSuperAdmin(email?: string, role?: string, uid?: string): boolean {
-  if (!email && !role && !uid) return true; // Internal server call fallback
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanRole = (role || '').trim().toLowerCase();
-  const cleanUid = (uid || '').trim();
-
-  if (cleanUid && AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid)) return true;
-  if (cleanEmail && AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)) return true;
-  if (cleanRole === 'superadmin' || cleanRole === 'super-admin' || cleanRole === 'admin') return true;
-
-  return false;
+function isAuthorizedVerifiedSuperAdmin(principal: {
+  uid: string;
+  authEmail?: string | null;
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+}): boolean {
+  const cleanEmail = (principal.authEmail || '').trim().toLowerCase();
+  const cleanUid = (principal.uid || '').trim();
+  return (
+    principal.isSuperAdmin ||
+    principal.isAdmin ||
+    AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid) ||
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)
+  );
 }
 
 function getBiometricConfigPath(): string {
@@ -61,12 +65,14 @@ function getBiometricConfigPath(): string {
 
 export async function GET(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const requesterEmail = searchParams.get('requesterEmail') || '';
-    const requesterRole = searchParams.get('requesterRole') || '';
-    const requesterUid = searchParams.get('requesterUid') || '';
-
-    if ((requesterEmail || requesterRole || requesterUid) && !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)) {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedSuperAdmin(principal)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
         { status: 403 }
@@ -98,8 +104,8 @@ export async function GET(req: Request) {
         if (vDoc.exists) {
           storedVercelConfig = vDoc.data();
         }
-      } catch (e: any) {
-        firestoreStatus = `Notice: ${e.message}`;
+      } catch (e: unknown) {
+        firestoreStatus = `Notice: ${(e instanceof Error ? e.message : String(e))}`;
       }
     }
 
@@ -160,13 +166,30 @@ export async function GET(req: Request) {
         vercelProjectId: effectiveProjectId,
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Server error loading SMTP status' }, { status: 200 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Server error loading SMTP status' }, { status: 200 });
   }
 }
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedSuperAdmin(principal)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
+        },
+        { status: 403 }
+      );
+    }
+
     const rawText = await req.text();
     let body: any = {};
     try {
@@ -189,23 +212,6 @@ export async function POST(req: Request) {
     const vercelProjectId = body.vercelProjectId || body.VERCEL_PROJECT_ID || '';
     const vercelTeamId = body.vercelTeamId || body.VERCEL_TEAM_ID || '';
     const saveVercelTokenInCloud = body.saveVercelTokenInCloud !== false;
-    const requesterEmail = body.requesterEmail || body.currentUserEmail || '';
-    const requesterRole = body.requesterRole || body.currentUserRole || '';
-    const requesterUid = body.requesterUid || body.currentUserId || '';
-
-    // Strict Super Admin Access Control for Setup & Testing
-    if (
-      (requesterEmail || requesterRole || requesterUid) &&
-      !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
-        },
-        { status: 403 }
-      );
-    }
 
     // ACTION: TEST DISPATCH ONLY (Super Admin Exclusive)
     if (action === 'test_dispatch') {
@@ -322,8 +328,8 @@ export async function POST(req: Request) {
         process.env.SGPC_FROM_NAME = cleanFromName;
       }
       syncResults.runtimeMemory = { success: true, details: 'Active in Node.js process runtime' };
-    } catch (e: any) {
-      syncResults.runtimeMemory = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.runtimeMemory = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 2. UPDATE LOCAL CONFIG ON DISK (Root and Standalone)
@@ -403,8 +409,8 @@ export async function POST(req: Request) {
       }
 
       syncResults.localFiles = { success: true, details: 'Synchronized local and standalone server configuration' };
-    } catch (e: any) {
-      syncResults.localFiles = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.localFiles = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 3. UPDATE FIREBASE FIRESTORE CLOUD CREDENTIALS
@@ -469,8 +475,8 @@ export async function POST(req: Request) {
           syncResults.firebase = { success: false, details: 'Firebase Admin not initialized' };
         }
       }
-    } catch (e: any) {
-      syncResults.firebase = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.firebase = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 4. UPDATE BIOMETRIC SYNC CONFIGURATION
@@ -503,8 +509,8 @@ export async function POST(req: Request) {
       }
 
       syncResults.biometricSync = { success: true, details: `Linked biometric alerts to ${cleanFromEmail}` };
-    } catch (e: any) {
-      syncResults.biometricSync = { success: false, details: e.message };
+    } catch (e: unknown) {
+      syncResults.biometricSync = { success: false, details: (e instanceof Error ? e.message : String(e)) };
     }
 
     // 5. VERCEL CLOUD SMART UPSERT (Prevents 409 Conflict Errors)
@@ -554,7 +560,7 @@ export async function POST(req: Request) {
         const teamParam = effectiveTeamId ? `?teamId=${effectiveTeamId}` : '';
 
         // Step A: Fetch existing Vercel environment variables to perform Smart Upsert
-        let existingMap = new Map<string, string>();
+        const existingMap = new Map<string, string>();
         try {
           const listRes = await fetch(
             `https://api.vercel.com/v9/projects/${effectiveProjectId}/env${teamParam}`,
@@ -636,8 +642,8 @@ export async function POST(req: Request) {
         vercelSynced = true;
         vercelMessage = `Vercel Cloud Smart Upsert Complete! (${updatedCount} updated, ${createdCount} created)`;
         syncResults.vercel = { success: true, details: vercelMessage };
-      } catch (vErr: any) {
-        syncResults.vercel = { success: false, details: `Vercel API notice: ${vErr.message}` };
+      } catch (vErr: unknown) {
+        syncResults.vercel = { success: false, details: `Vercel API notice: ${(vErr instanceof Error ? vErr.message : String(vErr))}` };
       }
     } else {
       syncResults.vercel = {
@@ -655,8 +661,8 @@ export async function POST(req: Request) {
         host: cleanHost,
         port: portNum,
       });
-    } catch (e: any) {
-      console.warn('[Root SMTP Verify Warning]:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Root SMTP Verify Warning]:', (e instanceof Error ? e.message : String(e)));
     }
 
     // 7. OPTIONAL AUTOMATIC VERIFICATION TEST DISPATCH
@@ -687,12 +693,12 @@ export async function POST(req: Request) {
       testDispatch: testDispatchResult,
       cliCommand: `vercel env add GMAIL_USER production <<< "${cleanUser}" && vercel env add GMAIL_APP_PASSWORD production <<< "${cleanPass}"`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Root SMTP Control Error:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Server error occurred during SMTP configuration sync.',
-      details: error?.stack || null,
+      error: (error as { message?: string; stack?: string })?.message || 'Server error occurred during SMTP configuration sync.',
+      details: (error as { message?: string; stack?: string })?.stack || null,
     });
   }
 }

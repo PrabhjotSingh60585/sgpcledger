@@ -363,10 +363,10 @@ export function DirectorateCommandDeck({
       setRaiseQueryModal({ open: false, branchId: '', branchName: '' });
       setQueryObservation('');
       setActiveDeckTab('queries');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Query Dispatch Failed',
-        description: err?.message || 'Could not record inquiry.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not record inquiry.',
         variant: 'destructive',
       });
     } finally {
@@ -429,10 +429,10 @@ export function DirectorateCommandDeck({
       setNoticeDirectives('');
       setFreezeHeads('');
       setActiveDeckTab('notices');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Failed to Serve Notice',
-        description: err?.message || 'Could not dispatch notice.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not dispatch notice.',
         variant: 'destructive',
       });
     } finally {
@@ -891,8 +891,8 @@ export function DirectorateCommandDeck({
                                         executiveActionRemarks: 'Satisfied and closed by Directorate review.',
                                       });
                                       toast({ title: 'Query Closed', description: `Inquiry ${q.referenceNo} marked as satisfied.` });
-                                    } catch (err: any) {
-                                      toast({ title: 'Failed to close', description: err.message, variant: 'destructive' });
+                                    } catch (err: unknown) {
+                                      toast({ title: 'Failed to close', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
                                     }
                                   }}
                                   className="h-7 px-2 text-[10px] font-bold text-emerald-700 border-emerald-300 hover:bg-emerald-50"

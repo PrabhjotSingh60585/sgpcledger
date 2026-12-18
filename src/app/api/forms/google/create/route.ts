@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
     }
     const result = await createGoogleFormForSurvey(survey, branchId);
     return NextResponse.json({ success: true, ...result });
-  } catch (error: any) {
-    const message = String(error?.message || 'Google Form creation failed.');
+  } catch (error: unknown) {
+    const message = String((error instanceof Error ? error.message : String(error)) || 'Google Form creation failed.');
     const status = /not authorized|missing|permission|connect/i.test(message) ? 409 : 400;
     return NextResponse.json({ success: false, error: message }, { status });
   }

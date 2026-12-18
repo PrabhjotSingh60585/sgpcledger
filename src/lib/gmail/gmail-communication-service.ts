@@ -124,8 +124,8 @@ export async function sendGmailMessage(
           success: false,
           error: res.error || 'Failed to dispatch email via SMTP service.',
         };
-      } catch (smtpErr: any) {
-        return { success: false, error: smtpErr.message || 'Gmail connection not authorised or token expired.' };
+      } catch (smtpErr: unknown) {
+        return { success: false, error: (smtpErr instanceof Error ? smtpErr.message : String(smtpErr)) || 'Gmail connection not authorised or token expired.' };
       }
     }
 
@@ -154,11 +154,11 @@ export async function sendGmailMessage(
       messageId: res.data.id || undefined,
       threadId: res.data.threadId || undefined,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Gmail Communication Service] Send error:', err);
     return {
       success: false,
-      error: err.response?.data?.error?.message || err.message || 'Failed to dispatch email via Gmail API.',
+      error: (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).response?.data?.error?.message || (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).message || 'Failed to dispatch email via Gmail API.',
     };
   }
 }
@@ -235,11 +235,11 @@ export async function listGmailMessages(
       messages,
       nextPageToken: listRes.data.nextPageToken || undefined,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Gmail Communication Service] List error:', err);
     return {
       messages: [],
-      error: err.response?.data?.error?.message || err.message || 'Failed to list Gmail messages.',
+      error: (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).response?.data?.error?.message || (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).message || 'Failed to list Gmail messages.',
     };
   }
 }
@@ -324,11 +324,11 @@ export async function getGmailMessageDetails(
       message: item,
       bodyHtml,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Gmail Communication Service] Details error:', err);
     return {
       success: false,
-      error: err.response?.data?.error?.message || err.message || 'Failed to read message details.',
+      error: (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).response?.data?.error?.message || (err as { response?: { data?: { error?: { message?: string } } }; message?: string }).message || 'Failed to read message details.',
     };
   }
 }

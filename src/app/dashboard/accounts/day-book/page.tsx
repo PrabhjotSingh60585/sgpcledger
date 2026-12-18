@@ -565,12 +565,12 @@ export default function DayBookPage() {
         title: 'Voucher PDF Downloaded',
         description: `Official voucher receipt for ${entry.voucherNumber} exported.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error generating voucher PDF:', err);
       toast({
         variant: 'destructive',
         title: 'PDF Generation Failed',
-        description: err.message || 'Could not build voucher PDF.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not build voucher PDF.',
       });
     }
   };
@@ -675,12 +675,12 @@ export default function DayBookPage() {
         title: 'Register PDF Downloaded',
         description: `Exported ${dateEntries.length} records to PDF.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error exporting register PDF:', err);
       toast({
         variant: 'destructive',
         title: 'Register PDF Failed',
-        description: err.message || 'Could not export register.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export register.',
       });
     }
   };
@@ -1291,7 +1291,7 @@ export default function DayBookPage() {
                 {dateEntries.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-bold">
-                      No transactions recorded in Day Book for the selected period. Click "Post Voucher" to add.
+                      No transactions recorded in Day Book for the selected period. Click &quot;Post Voucher&quot; to add.
                     </TableCell>
                   </TableRow>
                 ) : (

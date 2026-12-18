@@ -22,8 +22,8 @@ export default function StockItemsTab() {
     try {
       await deleteStockItem(itemId);
       toast({ title: 'Success', description: 'Stock item deleted.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -76,7 +76,7 @@ export default function StockItemsTab() {
                             <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
                                 <AlertDialogHeader>
                                     <AlertDialogTitle className="text-xl font-black">Purge SKU from Registry?</AlertDialogTitle>
-                                    <AlertDialogDescription className="font-medium text-sm">This will permanently remove "{item.name}" from the central stock database. Historical ledger logs will be retained.</AlertDialogDescription>
+                                    <AlertDialogDescription className="font-medium text-sm">This will permanently remove &quot;{item.name}&quot; from the central stock database. Historical ledger logs will be retained.</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>

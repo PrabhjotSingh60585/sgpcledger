@@ -34,8 +34,8 @@ export async function GET(request: NextRequest) {
       getAdminDb()!.collection('gmail_dak_senders').where('branchId', '==', branchId).get(),
     ]);
     return NextResponse.json({ success: true, records, senderConfigs: senderSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message || 'Unable to load Dak records.' }, { status: /Sign in|permission/.test(error.message) ? 403 : 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Unable to load Dak records.' }, { status: /Sign in|permission/.test((error instanceof Error ? error.message : String(error))) ? 403 : 500 });
   }
 }
 
@@ -157,8 +157,8 @@ export async function POST(request: NextRequest) {
           mailAttachments.push({ filename: String(attachment.filename || 'attachment'), mimeType: String(attachment.mimeType || 'application/octet-stream'), base64Content: bytes.toString('base64') });
           const [signedUrl] = await file.getSignedUrl({ action: 'read', expires: Date.now() + 7 * 24 * 60 * 60 * 1000 }).catch(() => ['']);
           supportingDocuments.push({ id: String(recordId) + '-source-' + index, name: String(attachment.filename || 'attachment'), url: signedUrl || '', size: Number(attachment.size || bytes.length), type: String(attachment.mimeType || ''), uploadedAt: nowIso, uploadedBy: principal.uid, storagePath: String(attachment.storagePath), source: 'GMAIL_DAK' });
-        } catch (error: any) {
-          return NextResponse.json({ success: false, error: 'Could not read attachment ' + String(attachment.filename || '') + ': ' + (error?.message || 'storage read failed') }, { status: 500 });
+        } catch (error: unknown) {
+          return NextResponse.json({ success: false, error: 'Could not read attachment ' + String(attachment.filename || '') + ': ' + ((error instanceof Error ? error.message : String(error)) || 'storage read failed') }, { status: 500 });
         }
       }
 
@@ -234,8 +234,8 @@ export async function POST(request: NextRequest) {
           emailError = result.error || null;
           transport = result.transport || 'SMTP';
         }
-      } catch (error: any) {
-        emailError = error?.message || 'Email delivery failed.';
+      } catch (error: unknown) {
+        emailError = (error instanceof Error ? error.message : String(error)) || 'Email delivery failed.';
       }
 
       const dispatchId = uuidv4();
@@ -343,7 +343,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, record: { ...snap.data(), ...update } });
     }
     return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message || 'Dak operation failed.' }, { status: /Sign in|permission/.test(error.message) ? 403 : 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Dak operation failed.' }, { status: /Sign in|permission/.test((error instanceof Error ? error.message : String(error))) ? 403 : 500 });
   }
 }

@@ -33,8 +33,8 @@ export async function POST(req: Request) {
         disabled: false,
         emailVerified: true
       });
-    } catch (error: any) {
-      if (error.code === 'auth/user-not-found') {
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'auth/user-not-found') {
         user = await auth.createUser({
           email: targetEmail,
           password,
@@ -61,10 +61,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, uid: user.uid, email: targetEmail });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Super Admin Setup Error:', error);
     return NextResponse.json(
-      { error: error.message || 'An internal server error occurred.' },
+      { error: (error instanceof Error ? error.message : String(error)) || 'An internal server error occurred.' },
       { status: 500 }
     );
   }

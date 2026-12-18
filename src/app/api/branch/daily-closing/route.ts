@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       exists: true,
       closing: { id: snap.id, ...(snap.data() as any) },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Daily closing GET] Failed', err);
     return jsonError('Failed to fetch daily closing record.', 500);
   }
@@ -245,7 +245,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, message: result.message });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Daily closing POST] Transaction failed', err);
     return jsonError('Unable to save daily closing record.', 500);
   }

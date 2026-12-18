@@ -112,9 +112,9 @@ export function DynamicUpiPaymentCard({
       currentSessionIdRef.current = data.paymentId;
       setSession(data);
       setPaymentStatus('pending');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[DynamicUpiPaymentCard Error]:', err);
-      setError(err.message || 'Unable to generate dynamic UPI QR code.');
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to generate dynamic UPI QR code.');
       setSession(null);
     } finally {
       setIsLoading(false);
@@ -255,10 +255,10 @@ export function DynamicUpiPaymentCard({
           amount: session.payableAmount,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Verification Failed',
-        description: err.message || 'Could not verify payment UTR.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not verify payment UTR.',
         variant: 'destructive',
       });
     } finally {

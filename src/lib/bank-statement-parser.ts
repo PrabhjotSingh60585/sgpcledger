@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx';
-// @ts-ignore
 import pako from 'pako';
 
 export interface ExtractedBankDetails {
@@ -116,7 +115,7 @@ export function parseBankStatementText(rawText: string, fileName?: string): Extr
   let detectedUpi = '';
   let detectedBranch = '';
   let closingBalance: number | null = null;
-  let openingBalance: number | null = null;
+  const openingBalance: number | null = null;
   let statementDate: string | null = null;
 
   const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -285,7 +284,7 @@ export async function parseBankStatementFile(file: File): Promise<ExtractedBankD
     // Default: TXT or plain text
     const text = await file.text();
     return parseBankStatementText(text, fileName);
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
       bankName: '',
@@ -294,7 +293,7 @@ export async function parseBankStatementFile(file: File): Promise<ExtractedBankD
       ifscCode: '',
       payeeName: '',
       upiId: '',
-      error: error?.message || 'Failed to parse bank statement file.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to parse bank statement file.',
     };
   }
 }

@@ -232,11 +232,11 @@ export function CoaGeneratorDesk() {
         title: 'Tally COA XML Exported',
         description: `Exported ${mode === 'missing_only' ? summary.newLedgersCount : ledgers.length} ledgers with Punjabi Unicode preservation.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: err.message || 'Could not export Tally XML.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export Tally XML.',
       });
     }
   };

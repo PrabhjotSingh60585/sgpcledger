@@ -73,10 +73,10 @@ export async function GET(req: Request) {
       authenticatedVia: auth.via,
       branchId: auth.branchId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS transactions list error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to list POS transactions.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to list POS transactions.' },
       { status: 500 }
     );
   }
@@ -182,10 +182,10 @@ export async function POST(req: Request) {
       message: 'POS transaction recorded.',
       authenticatedVia: auth.via,
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS transaction record error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to record POS transaction.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to record POS transaction.' },
       { status: 500 }
     );
   }

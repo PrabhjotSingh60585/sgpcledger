@@ -448,8 +448,8 @@ export function AuditRulesEngineDesk({
         title: `Rule ${nextEnabled ? 'Enabled' : 'Paused'}`,
         description: `${defaultDef.name} updated cleanly.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Config Update Failed', description: err?.message || 'Permission denied.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Config Update Failed', description: (err instanceof Error ? err.message : String(err)) || 'Permission denied.' });
     }
   };
 

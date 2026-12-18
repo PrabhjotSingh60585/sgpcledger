@@ -414,7 +414,7 @@ export function ExaminationCentre() {
   const persistRecord = async (
     colName: string,
     entityType: 'question' | 'paper_draft' | 'blueprint' | 'textbook' | 'conduct_log',
-    payload: Record<string, any>,
+    payload: Record<string, unknown>,
     localUpdater?: (id: string) => void
   ): Promise<string | null> => {
     const cleanPayload = { ...payload, branchId, createdBy: uid, schemaVersion: 1 };
@@ -471,8 +471,8 @@ export function ExaminationCentre() {
       setSelectedExam(ref.id);
       setForm((f) => ({ ...f, name: '', subject: '', examDate: '' }));
       setNotice('Examination saved as draft.');
-    } catch (e: any) {
-      setError(e?.message || 'Could not save examination.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Could not save examination.');
     } finally {
       setBusy(false);
     }
@@ -525,8 +525,8 @@ export function ExaminationCentre() {
       });
       setNotice('Examination timetable entry saved.');
       setTimetableForm((f) => ({ ...f, date: '', room: '', invigilator: '' }));
-    } catch (e: any) {
-      setError(e?.message || 'Unable to save timetable.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Unable to save timetable.');
     } finally {
       setBusy(false);
     }
@@ -557,7 +557,7 @@ export function ExaminationCentre() {
     );
   };
 
-  const handleSavePaperDraft = async (paper: Record<string, any>) => {
+  const handleSavePaperDraft = async (paper: Record<string, unknown>) => {
     await persistRecord('examination_question_papers', 'paper_draft', paper, (id) =>
       setPaperDrafts((prev) => [{ id, ...paper }, ...prev])
     );
@@ -580,8 +580,8 @@ export function ExaminationCentre() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Paper transition denied.');
       setNotice(`Paper workflow updated: ${result.status}`);
-    } catch (e: any) {
-      setError(e?.message || 'Paper workflow action failed.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Paper workflow action failed.');
     } finally {
       setBusy(false);
     }
@@ -616,8 +616,8 @@ export function ExaminationCentre() {
         });
       }
       setNotice(roster.length ? `Added ${roster.length} students to marks register.` : 'Marks register up to date.');
-    } catch (e: any) {
-      setError(e?.message || 'Could not create marks register.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Could not create marks register.');
     } finally {
       setBusy(false);
     }
@@ -649,8 +649,8 @@ export function ExaminationCentre() {
         updatedBy: uid,
       });
       setError('');
-    } catch (e: any) {
-      setError(e?.message || 'Unable to save marks.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Unable to save marks.');
     }
   };
 
@@ -663,8 +663,8 @@ export function ExaminationCentre() {
         updatedAt: serverTimestamp(),
         updatedBy: uid,
       });
-    } catch (e: any) {
-      setError(e?.message || 'Unable to update attendance.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Unable to update attendance.');
     }
   };
 
@@ -694,8 +694,8 @@ export function ExaminationCentre() {
         updatedAt: serverTimestamp(),
       });
       setNotice('Marks submitted for verification.');
-    } catch (e: any) {
-      setError(e?.message || 'Submission failed.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Submission failed.');
     } finally {
       setBusy(false);
     }
@@ -716,8 +716,8 @@ export function ExaminationCentre() {
         updatedAt: serverTimestamp(),
       });
       setNotice('Result approved. You may now publish the immutable result snapshot.');
-    } catch (e: any) {
-      setError(e?.message || 'Result approval failed.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Result approval failed.');
     } finally {
       setBusy(false);
     }
@@ -764,8 +764,8 @@ export function ExaminationCentre() {
         updatedAt: serverTimestamp(),
       });
       setNotice('Immutable result snapshot published.');
-    } catch (e: any) {
-      setError(e?.message || 'Result publication failed.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Result publication failed.');
     } finally {
       setBusy(false);
     }
@@ -896,8 +896,8 @@ export function ExaminationCentre() {
       }
       setQrImages((old) => ({ ...old, ...images }));
       setNotice(`Issued QR admit cards for ${classStudents.length} students.`);
-    } catch (e: any) {
-      setError(e?.message || 'Unable to issue admit cards.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Unable to issue admit cards.');
     } finally {
       setBusy(false);
     }
@@ -917,13 +917,13 @@ export function ExaminationCentre() {
     return result;
   };
 
-  const handleSaveConductLog = async (log: Record<string, any>) => {
+  const handleSaveConductLog = async (log: Record<string, unknown>) => {
     await persistRecord('examination_conduct_logs', 'conduct_log', log, (id) =>
       setConductLogs((prev) => [{ id, ...log }, ...prev])
     );
   };
 
-  const handleSaveIncident = async (inc: Record<string, any>) => {
+  const handleSaveIncident = async (inc: Record<string, unknown>) => {
     await persistRecord('examination_incidents', 'conduct_log', inc, (id) =>
       setIncidents((prev) => [{ id, ...inc }, ...prev])
     );
@@ -960,8 +960,8 @@ export function ExaminationCentre() {
         schemaVersion: 1,
       });
       setNotice(`Promotion proposal created for ${candidates.length} students.`);
-    } catch (e: any) {
-      setError(e?.message || 'Unable to create promotion proposal.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Unable to create promotion proposal.');
     } finally {
       setBusy(false);
     }
@@ -1011,8 +1011,8 @@ export function ExaminationCentre() {
       });
       await promotionWrite.commit();
       setNotice(`Promotion approved for ${candidates.length} students.`);
-    } catch (e: any) {
-      setError(e?.message || 'Promotion failed.');
+    } catch (e: unknown) {
+      setError((e instanceof Error ? e.message : String(e)) || 'Promotion failed.');
     } finally {
       setBusy(false);
     }

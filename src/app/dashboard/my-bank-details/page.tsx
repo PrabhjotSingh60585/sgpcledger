@@ -164,11 +164,11 @@ export default function MyBankDetailsPage() {
           internalCalculatedBalance: json.internalCalc?.calculatedLedgerBalance,
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Sync Failed',
-        description: e.message || 'Could not contact bank synchronization adapter.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not contact bank synchronization adapter.',
       });
     } finally {
       setSyncingMap((prev) => ({ ...prev, [detail.id]: false }));

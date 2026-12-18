@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     const emails = new Set<string>();
 
     studentsSnap.docs.forEach((doc) => {
-      const student = doc.data() as Record<string, any>;
+      const student = doc.data() as Record<string, unknown>;
       if (student.userId) targets.add(String(student.userId));
       [student.fatherEmail, student.parentEmail, student.email]
         .map((value) => String(value || '').trim().toLowerCase())
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
       notifiedAccounts: targets.size,
       delivered,
     });
-  } catch (error: any) {
-    return err(error?.message || 'Could not send holiday notices.', 500);
+  } catch (error: unknown) {
+    return err((error instanceof Error ? error.message : String(error)) || 'Could not send holiday notices.', 500);
   }
 }

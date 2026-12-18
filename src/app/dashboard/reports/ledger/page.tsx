@@ -48,7 +48,7 @@ function LedgerReportContent() {
   const partyLedgers = React.useMemo(() => {
     if (!currentUser) return [];
 
-    let userParties = parties.filter(p => p.type !== 'Budget Head' && p.userId === currentUser.uid);
+    const userParties = parties.filter(p => p.type !== 'Budget Head' && p.userId === currentUser.uid);
 
     // Ensure the current user is in the list to show their own ledger
     if (!userParties.some(p => p.id === currentUser.uid)) {
@@ -206,8 +206,8 @@ function LedgerReportContent() {
 
       await exportExcel(payload);
       toast({ title: 'Excel Downloaded', description: 'Party-wise ledger exported to formatted Excel.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not export Excel.', variant: 'destructive' });
     }
   };
 
@@ -268,8 +268,8 @@ function LedgerReportContent() {
 
       await exportPdf(payload);
       toast({ title: 'PDF Downloaded', description: 'Party-wise ledger exported to official PDF.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not export PDF.', variant: 'destructive' });
     }
   };
 

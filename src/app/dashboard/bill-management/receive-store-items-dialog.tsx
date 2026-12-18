@@ -132,8 +132,8 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
       const { data, error } = await listGoogleDriveFilesAction({ accessToken });
       if (error) throw new Error(error);
       setDriveFiles(data || []);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Failed to list Drive files.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) || 'Failed to list Drive files.' });
       setShowDrivePicker(false);
     } finally {
       setIsLoadingDrive(false);
@@ -156,8 +156,8 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
         toast({ title: 'Success', description: `Loaded file "${data.name}" from Google Drive.` });
         setShowDrivePicker(false);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Import Error', description: e.message || 'Failed to download file from Google Drive.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Import Error', description: (e instanceof Error ? e.message : String(e)) || 'Failed to download file from Google Drive.' });
     } finally {
       setIsDownloadingDriveFile(false);
     }
@@ -294,8 +294,8 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
 
       toast({ title: 'Success', description: 'Items received, store inventory updated, and moved to bill review. Initiator notified.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

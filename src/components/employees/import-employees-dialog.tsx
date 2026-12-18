@@ -199,12 +199,12 @@ export function ImportEmployeesDialog() {
                 description: 'No valid records found. Ensure "Identity Name", "Designation", and "Amount" are filled.',
             });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Import error:", error);
         toast({
           variant: 'destructive',
           title: 'Import Failed',
-          description: error.message || 'An error occurred while parsing the file.',
+          description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while parsing the file.',
         });
       } finally {
         setIsImporting(false);
@@ -225,7 +225,7 @@ export function ImportEmployeesDialog() {
         <DialogHeader>
           <DialogTitle className="text-2xl font-black">Bulk Staff Import</DialogTitle>
           <DialogDescription className="font-medium">
-            Upload your staff directory from Excel. The "Identity Name" field handles both staff and van identifiers.
+            Upload your staff directory from Excel. The &quot;Identity Name&quot; field handles both staff and van identifiers.
           </DialogDescription>
         </DialogHeader>
         

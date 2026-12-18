@@ -155,8 +155,8 @@ export function SaraiClient() {
       setGuestEmail('');
       setIdProofNumber('');
       setGuestAddress('');
-    } catch (err: any) {
-      toast({ title: 'Booking Failed', description: err.message || 'Could not complete booking', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Booking Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not complete booking', variant: 'destructive' });
     }
   };
 
@@ -181,8 +181,8 @@ export function SaraiClient() {
       toast({ title: 'Room Added', description: `Room ${roomNumber} added to inventory.` });
       setIsAddRoomOpen(false);
       setRoomNumber('');
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -271,8 +271,8 @@ export function SaraiClient() {
         title: 'Secure Slip Generated',
         description: 'Document generated with verifiable anti-counterfeit QR code.',
       });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -778,7 +778,7 @@ export function SaraiClient() {
                   {bookings?.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                        No bookings recorded yet. Click "New Booking" above to check in a guest.
+                        No bookings recorded yet. Click &quot;New Booking&quot; above to check in a guest.
                       </TableCell>
                     </TableRow>
                   ) : (

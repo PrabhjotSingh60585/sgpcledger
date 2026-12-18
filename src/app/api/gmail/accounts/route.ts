@@ -28,9 +28,9 @@ export async function GET(request: NextRequest) {
       accounts: safeAccounts,
       logs,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/accounts GET] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 
@@ -60,9 +60,9 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/accounts POST] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 
@@ -82,9 +82,9 @@ export async function DELETE(request: NextRequest) {
     if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can disconnect Gmail.' }, { status: 403 });
     const result = await disconnectGmailConnection(connectionId, principal.email || principal.uid);
     return NextResponse.json(result);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/accounts DELETE] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 

@@ -149,10 +149,10 @@ export function PeriodClosingTab({
       });
 
       setAuditReport(report);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Audit Failed',
-        description: err?.message || 'Error running period pre-closing audit.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error running period pre-closing audit.',
         variant: 'destructive',
       });
     } finally {

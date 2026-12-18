@@ -286,8 +286,8 @@ export function RequestLeaveDialog({ triggerButton }: { triggerButton?: React.Re
             ? 'Staff leave record has been authorized in registry.' 
             : 'Your request is forwarded to the HR & Payroll Officer for Stage 1 Verification. You will receive an automated email on status updates.' 
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Submission Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Submission Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

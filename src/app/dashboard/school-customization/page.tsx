@@ -124,8 +124,8 @@ export default function SchoolCustomizationPage() {
         description: `Public directory listing and fee portal for "${directoryForm.name}" successfully updated.`,
       });
       setLinkedDirectorySchool(data.school || null);
-    } catch (err: any) {
-      toast({ title: 'Directory Update Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Directory Update Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setSavingDirectory(false);
     }
@@ -151,7 +151,7 @@ export default function SchoolCustomizationPage() {
         const branchRecord = ((branches || []) as any[]).find((item) =>
           [item?.id, item?.branchId, item?.branchCode, item?.code].some((value) => value && String(value) === String(branchId))
         ) || {};
-        const branchSettings = (branchRecord.schoolSettings || branchRecord.settings || branchRecord.branding || {}) as Record<string, any>;
+        const branchSettings = (branchRecord.schoolSettings || branchRecord.settings || branchRecord.branding || {}) as Record<string, unknown>;
         const identityFromSettings: Partial<Customization> = {
           schoolName: branchRecord.schoolName || branchSettings.schoolName || branchRecord.branchName || branchRecord.name || currentUserProfile?.schoolName || currentUserProfile?.branchName || '',
           schoolCode: branchRecord.schoolCode || branchRecord.branchCode || branchRecord.code || branchSettings.schoolCode || currentUserProfile?.branchCode || '',
@@ -328,10 +328,10 @@ export default function SchoolCustomizationPage() {
         title: 'Branding Synced to All Reports 🟢',
         description: `Successfully applied school identity to ${updatedCount > 0 ? updatedCount : 'all standard'} report templates!`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Sync Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {
@@ -407,7 +407,7 @@ export default function SchoolCustomizationPage() {
 
         <TabsContent value="document_customization">
           <Card>
-            <CardHeader><CardTitle>ID Card & Certificate Designer</CardTitle><CardDescription>Customize the layout used for Bonafide, Transfer, Character, Student of the Month certificates and student ID cards. Settings are saved with this branch's school customization.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>ID Card & Certificate Designer</CardTitle><CardDescription>Customize the layout used for Bonafide, Transfer, Character, Student of the Month certificates and student ID cards. Settings are saved with this branch&apos;s school customization.</CardDescription></CardHeader>
             <CardContent className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="space-y-2"><Label>Accent colour</Label><Input type="color" value={form.documents.accentColor} onChange={e=>update('documents',{...form.documents,accentColor:e.target.value})}/></div>
@@ -567,7 +567,7 @@ export default function SchoolCustomizationPage() {
                   <Eye className="h-5 w-5" /> Letterhead & Identity Preview
                 </CardTitle>
                 <CardDescription>
-                  Real-time preview of this school's official header on letterheads and reports.
+                  Real-time preview of this school&apos;s official header on letterheads and reports.
                 </CardDescription>
               </CardHeader>
               <CardContent>

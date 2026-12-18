@@ -46,7 +46,7 @@ function ToneChip({ value, tone }: { value: string; tone: 'risk' | 'state' }) {
 }
 
 function cellRenderer(column: SyntheticColumn) {
-  return ({ getValue }: { getValue: () => unknown }) => {
+  return function InfraCell({ getValue }: { getValue: () => unknown }) {
     const value = getValue();
     if (column.type === 'status') return <ToneChip value={String(value)} tone="state" />;
     if (column.type === 'risk') return <ToneChip value={String(value)} tone="risk" />;

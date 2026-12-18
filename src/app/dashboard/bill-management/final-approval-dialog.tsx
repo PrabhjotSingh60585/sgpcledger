@@ -114,8 +114,8 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
       });
       toast({ title: 'Success', description: 'Purchase Order rejected.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

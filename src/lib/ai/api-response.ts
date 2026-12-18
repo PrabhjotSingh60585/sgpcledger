@@ -1,3 +1,14 @@
+export class AiApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'AiApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 /** Parse AI API responses without exposing HTML error pages or raw response bodies. */
 export async function readAiApiJson(response: Response) {
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -14,7 +25,7 @@ export async function readAiApiJson(response: Response) {
             : response.redirected
               ? 'The AI service redirected the request. Sign in again and retry.'
               : 'The AI service returned an invalid response. Please retry.';
-  const error = () => new Error(fallback + ' (HTTP ' + response.status + ')');
+  const error = () => new AiApiError(fallback + ' (HTTP ' + response.status + ')', response.status);
   if (type !== 'application/json' && !type.endsWith('+json')) throw error();
   let data;
   try {
@@ -26,7 +37,8 @@ export async function readAiApiJson(response: Response) {
   if (!response.ok) {
     const message = typeof data.error === 'string' && data.error.trim() ? data.error
       : typeof data.message === 'string' && data.message.trim() ? data.message : null;
-    throw message ? new Error(message) : error();
+    const code = typeof data.code === 'string' && data.code.trim() ? data.code : undefined;
+    throw message ? new AiApiError(message, response.status, code) : error();
   }
   return data;
 }

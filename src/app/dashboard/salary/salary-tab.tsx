@@ -374,7 +374,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             }
         }
 
-        let proratedBasic = selectedEmployee.calculationSource === 'Daily Wage' ? roundValue(effectiveBaseAmount * payableDays) : roundValue(prorate(effectiveBaseAmount, true));
+        const proratedBasic = selectedEmployee.calculationSource === 'Daily Wage' ? roundValue(effectiveBaseAmount * payableDays) : roundValue(prorate(effectiveBaseAmount, true));
         const payrollDate = `${watchedValues.year}-${String(watchedValues.month).padStart(2, '0')}-01`;
         const resolveCeiling = (component: any) => {
             const activeRule = (component.ceilingRules || []).find((rule: any) =>
@@ -385,7 +385,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                 rate: Number(activeRule?.percentage ?? component.value) || 0,
             };
         };
-        let calculatedEarnings: { name: string, value: number }[] = [];
+        const calculatedEarnings: { name: string, value: number }[] = [];
         let appliedEarningsSum = 0;
 
         (watchedValues.earnings || []).forEach(e => {
@@ -456,7 +456,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
         const totalEarningsVal = roundValue(proratedBasic + appliedEarningsSum + employerEpf + employerEsi + computedArrears);
 
-        let calculatedDeductions: { name: string, value: number }[] = [];
+        const calculatedDeductions: { name: string, value: number }[] = [];
         let epfD = 0;
 
         (watchedValues.deductions || []).forEach(d => {
@@ -891,7 +891,7 @@ async function saveSalary(status: 'draft' | 'approved') {
         } else {
             cycleEmployee('next');
         }
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); } finally { setIsProcessing(false); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) }); } finally { setIsProcessing(false); }
 }
 
 return (

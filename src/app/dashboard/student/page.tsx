@@ -120,8 +120,8 @@ export default function StudentParentPortalPage() {
       setPortalPassword('');
       setPortalPasswordConfirm('');
       toast({ title: 'Dashboard Lock Enabled', description: 'Your password is separate from your student access code and protects future dashboard access.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Password not saved', description: error?.message || 'Please try again.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Password not saved', description: (error instanceof Error ? error.message : String(error)) || 'Please try again.' });
     } finally {
       setIsSavingPortalPassword(false);
     }
@@ -223,8 +223,8 @@ export default function StudentParentPortalPage() {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load academic history.');
         if (!cancelled) setAcademicRecords({ results: payload.results || [], progression: payload.progression || [], loading: false, error: '' });
-      } catch (error: any) {
-        if (!cancelled) setAcademicRecords(previous => ({ ...previous, loading: false, error: error?.message || 'Academic history is unavailable.' }));
+      } catch (error: unknown) {
+        if (!cancelled) setAcademicRecords(previous => ({ ...previous, loading: false, error: (error instanceof Error ? error.message : String(error)) || 'Academic history is unavailable.' }));
       }
     };
     loadAcademicRecords();
@@ -269,8 +269,8 @@ export default function StudentParentPortalPage() {
           records = payload.records || [];
         }
         if (!cancelled) setStudentServiceData({ loading: false, error: '', records });
-      } catch (error: any) {
-        if (!cancelled) setStudentServiceData({ loading: false, error: error?.message || 'Unable to load this student service.', records: [] });
+      } catch (error: unknown) {
+        if (!cancelled) setStudentServiceData({ loading: false, error: (error instanceof Error ? error.message : String(error)) || 'Unable to load this student service.', records: [] });
       }
     };
     loadService();

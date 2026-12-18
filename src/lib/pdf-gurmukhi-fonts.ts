@@ -28,10 +28,10 @@ async function loadFontBase64(url: string, fsRelativePath: string): Promise<stri
   }
 
   // 2. Node / SSR filesystem read
-  if (typeof require !== 'undefined') {
+  if (typeof window === 'undefined') {
     try {
-      const fs = require('fs');
-      const path = require('path');
+      const fs = await import(/* webpackIgnore: true */ 'fs');
+      const path = await import(/* webpackIgnore: true */ 'path');
       const fullPath = path.resolve(process.cwd(), fsRelativePath);
       if (fs.existsSync(fullPath)) {
         return fs.readFileSync(fullPath).toString('base64');

@@ -244,11 +244,11 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           title: 'File Parsed Successfully! 🟢',
           description: `Loaded ${parsedRows.length} user records from ${file.name}.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           variant: 'destructive',
           title: 'Parsing Error',
-          description: err.message || 'Could not parse Excel/CSV spreadsheet.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not parse Excel/CSV spreadsheet.',
         });
       }
     };
@@ -271,7 +271,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
     const parsed: UserImportRow[] = lines.map((line, idx) => {
       const parts = line.split(/[,;\t|]/).map((p) => p.trim());
       const name = parts[0] || `User ${idx + 1}`;
-      let email = parts[1] || `${cleanStringForEmail(name)}@${emailDomain}`;
+      const email = parts[1] || `${cleanStringForEmail(name)}@${emailDomain}`;
       const rawRole = (parts[2] || defaultRole).toLowerCase();
       const role: 'admin' | 'branch' | 'user' = rawRole === 'admin' ? 'admin' : rawRole === 'branch' ? 'branch' : 'user';
       const designation = parts[3] || (role === 'branch' ? 'Branch Manager' : 'Staff');
@@ -430,7 +430,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           status,
           emailDispatched: emailSent,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         creationResults.push({
           name: row.name,
           email: targetEmail,
@@ -439,7 +439,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           tempPassword: tempPassword,
           status: 'Failed',
           emailDispatched: false,
-          message: err.message || 'Creation error',
+          message: (err instanceof Error ? err.message : String(err)) || 'Creation error',
         });
       }
     }
@@ -730,7 +730,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
                     <div>
                       <span className="text-xs font-bold block">Auto-Dispatch Gmail Invitation</span>
                       <span className="text-[10px] text-muted-foreground block">
-                        Deliver temporary password to user's real Gmail ID immediately
+                        Deliver temporary password to user&apos;s real Gmail ID immediately
                       </span>
                     </div>
                   </div>

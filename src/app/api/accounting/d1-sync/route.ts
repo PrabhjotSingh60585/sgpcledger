@@ -1,8 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
+
+function isAuthorizedForBranch(
+  principal: NonNullable<Awaited<ReturnType<typeof getRequestPrincipal>>>,
+  requestedBranchId: string
+): boolean {
+  if (principal.isAdmin || principal.isExecutive) return true;
+  const callerBranch = String(principal.branchId || principal.profile?.branchId || principal.profile?.branchCode || '').trim();
+  return Boolean(callerBranch && requestedBranchId && callerBranch === requestedBranchId);
+}
 
 export async function GET(req: NextRequest) {
-  const branchId = req.nextUrl.searchParams.get('branchId') || 'DEFAULT';
+  const principal = await getRequestPrincipal(req);
+  if (!principal) {
+    return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+  }
+
+  const branchId = (req.nextUrl.searchParams.get('branchId') || principal.branchId || '').trim();
   const financialYear = req.nextUrl.searchParams.get('financialYear') || '2026-27';
+  if (!branchId || !isAuthorizedForBranch(principal, branchId)) {
+    return NextResponse.json({ success: false, error: 'Forbidden: Cross-branch D1 status access denied.' }, { status: 403 });
+  }
 
   const configured = Boolean(
     process.env.CLOUDFLARE_D1_ACCOUNT_ID &&
@@ -23,7 +41,22 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, mode: 'firebase_fallback', insertedVouchers: 0, skippedDuplicates: 0, message: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
+    const branchId = String(body?.branchId || principal.branchId || '').trim();
+    if (!branchId || !isAuthorizedForBranch(principal, branchId)) {
+      return NextResponse.json(
+        { success: false, mode: 'firebase_fallback', insertedVouchers: 0, skippedDuplicates: 0, message: 'Forbidden: Cross-branch D1 sync denied.' },
+        { status: 403 }
+      );
+    }
     const vouchers = Array.isArray(body?.vouchers) ? body.vouchers : [];
     const configured = Boolean(
       process.env.CLOUDFLARE_D1_ACCOUNT_ID &&

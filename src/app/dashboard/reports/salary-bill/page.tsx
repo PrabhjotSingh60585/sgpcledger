@@ -389,7 +389,7 @@ const EditableSalaryRow = ({
     };
 
     const handleUpdateField = (field: string, value: any, isComponent?: boolean, componentId?: string) => {
-        let updated = { ...localSalary };
+        const updated = { ...localSalary };
         if (isComponent && componentId) {
             const listKey = field === 'earnings' ? 'earnings' : 'deductions';
             updated[listKey] = (updated[listKey] || []).map(c => c.id === componentId ? { ...c, value: Math.round(Number(value) || 0) } : c);
@@ -934,7 +934,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const updated = { ...pdfSettings, showRemarks, salaryBoxSize: boxSize };
             await updateUserProfile({ salaryPdfSettings: updated });
             toast({ title: "Logic & formatting preferences applied" });
-        } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); }
+        } catch (e: unknown) { toast({ variant: 'destructive', title: "Error", description: (e instanceof Error ? e.message : String(e)) }); }
     };
 
     const today = new Date();
@@ -1185,7 +1185,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 description: updated.description || ''
             });
             toast({ title: "Authorized", description: "Ledger entry updated." });
-        } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); }
+        } catch (e: unknown) { toast({ variant: 'destructive', title: "Error", description: (e instanceof Error ? e.message : String(e)) }); }
     };
 
     const handleCommitAll = async () => {
@@ -1194,7 +1194,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         try {
             await approveAllSalaries();
             toast({ title: "Batch Authorized", description: `Successfully processed ${filteredSalaries.length} records.` });
-        } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); } finally { setIsSavingAll(false); }
+        } catch (e: unknown) { toast({ variant: 'destructive', title: "Error", description: (e instanceof Error ? e.message : String(e)) }); } finally { setIsSavingAll(false); }
     };
     const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;

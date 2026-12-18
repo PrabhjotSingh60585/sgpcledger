@@ -72,8 +72,8 @@ export function ReceiptDesigner() {
             }, { merge: true });
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
-        } catch (error: any) {
-            setLoadError(error?.message || 'Could not save receipt template.');
+        } catch (error: unknown) {
+            setLoadError((error instanceof Error ? error.message : String(error)) || 'Could not save receipt template.');
         } finally {
             setIsSaving(false);
         }

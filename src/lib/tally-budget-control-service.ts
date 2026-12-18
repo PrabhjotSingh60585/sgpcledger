@@ -1386,14 +1386,14 @@ export async function finalizeAndPostAdvancePayment(
         secondSignatory: payment.secondSignatory,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     payment.status = 'Posting_Failed' as any;
     payment.tallyReconciled = false;
     payment.updatedAt = new Date().toISOString();
     saveInstitutionalAdvancePayments(payments);
     return {
       success: false,
-      error: err?.message || 'Unified accounting voucher posting failed. Payment was NOT marked finalized or reconciled.',
+      error: (err instanceof Error ? err.message : String(err)) || 'Unified accounting voucher posting failed. Payment was NOT marked finalized or reconciled.',
     };
   }
 

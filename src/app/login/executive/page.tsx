@@ -182,7 +182,7 @@ export default function ExecutiveLoginPage() {
         description: `Welcome, ${profile.displayName || cleanEmail}. Secretary Education portal access active.`
       });
       router.push('/dashboard/executive');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Executive login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

@@ -225,8 +225,8 @@ export function FeeReconciliationReportsPanel({
           setJournals(data.entries);
         }
       }
-    } catch (err: any) {
-      setServerError(err?.message || 'Using local cache while offline');
+    } catch (err: unknown) {
+      setServerError((err instanceof Error ? err.message : String(err)) || 'Using local cache while offline');
       setHandovers(localHandovers);
       setDeposits(localDeposits);
     } finally {
@@ -367,8 +367,8 @@ export function FeeReconciliationReportsPanel({
             ? 'Exported side-by-side Cash (left) & Online (right) register with dynamic fee heads and live SUM formulas.'
             : `${report.title} exported cleanly.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Excel Export Failed', description: err?.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Excel Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -376,8 +376,8 @@ export function FeeReconciliationReportsPanel({
     try {
       await exportEnhancedFeeReportToPdf(report, resolvedBranchId);
       toast({ title: 'PDF Generated', description: `${report.title} prepared using SGPC institutional template.` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'PDF Export Failed', description: err?.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'PDF Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

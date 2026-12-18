@@ -170,8 +170,8 @@ export function OtpPasswordResetDialog({
         workCategory: 'faculty_password_reset',
       });
       return res;
-    } catch (apiErr: any) {
-      return { success: false, error: apiErr?.message || 'Could not contact verification server.' };
+    } catch (apiErr: unknown) {
+      return { success: false, error: (apiErr instanceof Error ? apiErr.message : String(apiErr)) || 'Could not contact verification server.' };
     }
   };
 
@@ -204,12 +204,12 @@ export function OtpPasswordResetDialog({
         title: 'Google SMTP Code Dispatched 🟢',
         description: `6-digit verification code sent to ${cleanEmail}. Please check your Gmail inbox (and Spam folder).`,
       });
-    } catch (error: any) {
-      setErrorMessage(error.message || 'Could not send verification code.');
+    } catch (error: unknown) {
+      setErrorMessage((error instanceof Error ? error.message : String(error)) || 'Could not send verification code.');
       toast({
         variant: 'destructive',
         title: 'Dispatch Error',
-        description: error.message || 'Could not send verification code.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not send verification code.',
       });
     } finally {
       setIsLoading(false);
@@ -238,8 +238,8 @@ export function OtpPasswordResetDialog({
         title: 'New Code Dispatched 🟢',
         description: `A fresh 6-digit verification code has been sent to ${cleanEmail}. Please check your Gmail.`,
       });
-    } catch (error: any) {
-      setErrorMessage(error.message || 'Could not resend code.');
+    } catch (error: unknown) {
+      setErrorMessage((error instanceof Error ? error.message : String(error)) || 'Could not resend code.');
     } finally {
       setIsResending(false);
     }
@@ -408,12 +408,12 @@ export function OtpPasswordResetDialog({
       if (onResetComplete) {
         onResetComplete(cleanEmail, newPassword);
       }
-    } catch (error: any) {
-      setErrorMessage(error.message || 'Could not reset password.');
+    } catch (error: unknown) {
+      setErrorMessage((error instanceof Error ? error.message : String(error)) || 'Could not reset password.');
       toast({
         variant: 'destructive',
         title: 'Reset Failed',
-        description: error.message || 'Could not reset password.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not reset password.',
       });
     } finally {
       setIsLoading(false);

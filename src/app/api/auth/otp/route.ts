@@ -99,11 +99,11 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: `Invalid action: ${action || body.type}` }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('OTP API Error:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Internal server error while processing verification code.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Internal server error while processing verification code.',
     }, { status: 500 });
   }
 }

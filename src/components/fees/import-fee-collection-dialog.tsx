@@ -329,7 +329,7 @@ export function ImportFeeCollectionDialog({
         return score;
       };
 
-      type RawRow = { data: Record<string, any>; sheetName: string };
+      type RawRow = { data: Record<string, unknown>; sheetName: string };
       const rawRows: RawRow[] = [];
 
       workbook.SheetNames.forEach(sheetName => {
@@ -352,7 +352,7 @@ export function ImportFeeCollectionDialog({
 
         const headerCells = (matrix[headerIndex] || []).map(cell => String(cell ?? '').trim());
         matrix.slice(headerIndex + 1).forEach(cells => {
-          const record: Record<string, any> = {};
+          const record: Record<string, unknown> = {};
           headerCells.forEach((header, columnIndex) => {
             if (header) record[header] = cells[columnIndex] ?? '';
           });
@@ -449,7 +449,7 @@ export function ImportFeeCollectionDialog({
       rawRows.forEach((entry, index) => {
         const row = entry.data;
         // Clean and normalize keys
-        const mappedRow: Record<string, any> = {};
+        const mappedRow: Record<string, unknown> = {};
         Object.keys(row).forEach(k => {
           const cleanK = k.toLowerCase().replace(/[^a-z0-9]/g, '');
           mappedRow[cleanK] = row[k];
@@ -651,8 +651,8 @@ export function ImportFeeCollectionDialog({
         title: 'Report Parsed Successfully 📊',
         description: `Parsed ${parsed.length} rows across ${workbook.SheetNames.length} sheet(s). ${parsed.filter(p => p.matchedStudent).length} matched students${duplicateCount ? `, ${duplicateCount} duplicate receipt number(s) skipped` : ''}.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'File Parsing Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'File Parsing Error', description: (err instanceof Error ? err.message : String(err)) });
       setParsedRows([]);
     } finally {
       setIsParsing(false);
@@ -780,8 +780,8 @@ export function ImportFeeCollectionDialog({
       setOpen(false);
       setParsedRows([]);
       setFile(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Import Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsImporting(false);
     }

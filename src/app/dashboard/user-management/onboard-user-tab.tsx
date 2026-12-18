@@ -570,12 +570,12 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       });
 
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Onboarding failed:', err);
       toast({
         variant: 'destructive',
         title: 'Onboarding Error',
-        description: err?.message || 'Could not provision account. Please check network and try again.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not provision account. Please check network and try again.',
       });
     } finally {
       setIsSubmitting(false);
@@ -636,8 +636,8 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
           description: res.error || 'SMTP gateway in simulated mode. Credentials copied.',
         });
       }
-    } catch (err: any) {
-      const rawMessage = err?.message || '';
+    } catch (err: unknown) {
+      const rawMessage = (err instanceof Error ? err.message : String(err)) || '';
       const description = rawMessage.includes('Server Components render') || rawMessage.includes('digest property')
         ? 'The invitation service failed on the cloud server. Check Gmail SMTP secrets in the cloud deployment and try again.'
         : rawMessage || 'Could not send email. Please copy credentials manually.';

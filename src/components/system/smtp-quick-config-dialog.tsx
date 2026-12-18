@@ -79,13 +79,20 @@ export function SmtpQuickConfigDialog({
         res = await testEmailDispatchAction({ toEmail: cleanTo });
       } catch (_) {
         try {
+          const token =
+            currentUser && typeof currentUser.getIdToken === 'function'
+              ? await currentUser.getIdToken().catch(() => '')
+              : '';
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then((r) => r.json());
-        } catch (apiErr: any) {
-          res = { success: false, isLiveEmailSent: false, error: apiErr?.message };
+        } catch (apiErr: unknown) {
+          res = { success: false, isLiveEmailSent: false, error: (apiErr instanceof Error ? apiErr.message : String(apiErr)) };
         }
       }
 
@@ -103,8 +110,8 @@ export function SmtpQuickConfigDialog({
           description: res?.error || 'SMTP gateway error. Check server logs.',
         });
       }
-    } catch (e: any) {
-      setTestResult({ success: false, isLiveEmailSent: false, error: e?.message });
+    } catch (e: unknown) {
+      setTestResult({ success: false, isLiveEmailSent: false, error: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsTesting(false);
     }

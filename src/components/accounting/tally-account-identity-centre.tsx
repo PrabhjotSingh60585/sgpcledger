@@ -405,7 +405,7 @@ export function TallyAccountIdentityCentre({
         const workbook = XLSX.read(arrayBuffer, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet);
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
 
         for (const row of rows) {
           const keys = Object.keys(row);
@@ -473,11 +473,11 @@ export function TallyAccountIdentityCentre({
         title: '✨ Basic Mapping Imported Successfully',
         description: `Imported ${imported.length} ledger mapping(s) from ${file.name}. All ledgers are actively mapped 1:1.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Import Failed',
-        description: err.message || 'Could not parse basic mapping file.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not parse basic mapping file.',
       });
     } finally {
       setIsImportingFile(false);
@@ -533,7 +533,7 @@ export function TallyAccountIdentityCentre({
 
   // ── Apply Basic 1:1 Auto-Map ──────────────────────────────────────────────
   const handleApplyBasic1to1 = useCallback(() => {
-    let sourceLedgers = importedLedgers.length > 0
+    const sourceLedgers = importedLedgers.length > 0
       ? importedLedgers
       : mappings.map(m => ({ name: m.tallyLedgerName, group: m.tallyGroup }));
 

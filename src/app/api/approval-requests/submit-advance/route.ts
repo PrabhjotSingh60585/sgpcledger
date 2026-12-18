@@ -88,8 +88,8 @@ export async function POST(request: NextRequest) {
       transaction.create(auditRef, { approvalId, sourceRecordId: advanceRef.id, sourceCollection: `users/${branchId}/advances`, branchId, module: 'Advance', action: 'SUBMIT', actorUid: caller.uid, timestamp: now, amount });
     });
     return NextResponse.json({ success: true, approvalId });
-  } catch (error: any) {
-    const message = error instanceof Error ? error.message : 'Advance approval submission failed.';
+  } catch (error: unknown) {
+    const message = error instanceof Error ? (error instanceof Error ? error.message : String(error)) : 'Advance approval submission failed.';
     const forbidden = /different or unresolved institution/i.test(message);
     return NextResponse.json({ success: false, error: message }, { status: forbidden ? 403 : 400 });
   }

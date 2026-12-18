@@ -136,11 +136,11 @@ export function StaffVerificationDashboard() {
         title: 'Staff Verification Desk Saved & Locked 🛡️',
         description: `${employees.length} staff records secured. ${unverifiedCount} record(s) still pending verification. Editing and status modifications are now locked on this station.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDeskLock(true);
       toast({
         title: 'Desk Locked',
-        description: `Desk has been locked against changes. (${err?.message || 'Local lock enforced'})`,
+        description: `Desk has been locked against changes. (${(err instanceof Error ? err.message : String(err)) || 'Local lock enforced'})`,
       });
     }
   };
@@ -170,8 +170,8 @@ export function StaffVerificationDashboard() {
       } else {
         toast({ variant: 'destructive', title: 'Authorization Failed', description: result.reason || 'Invalid administrative credential or passkey.' });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Unlock Error', description: err?.message || 'Could not verify authorization key.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Unlock Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not verify authorization key.' });
     } finally {
       setIsUnlocking(false);
     }
@@ -339,8 +339,8 @@ export function StaffVerificationDashboard() {
       });
       setAssigningStaffIdEmp(null);
       setStaffIdInput('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Action Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Action Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -390,8 +390,8 @@ export function StaffVerificationDashboard() {
       } catch {
         toast({ title: 'Invitation Prepared', description: `Status recorded for ${emp.name}. Share the staff signup code and login instructions manually.` });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -480,8 +480,8 @@ export function StaffVerificationDashboard() {
       });
       setActionEmp(null);
       setActionRemarks('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1061,7 +1061,7 @@ export function StaffVerificationDashboard() {
                     </div>
                     {item.remarks && (
                       <div className="text-[11px] text-slate-700 italic bg-white p-1.5 rounded border mt-1">
-                        "{item.remarks}"
+                        &quot;{item.remarks}&quot;
                       </div>
                     )}
                   </div>

@@ -70,10 +70,10 @@ export async function GET(req: Request) {
       authenticatedVia: auth.via,
       branchId: auth.branchId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS devices list error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to list POS devices.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to list POS devices.' },
       { status: 500 }
     );
   }
@@ -135,10 +135,10 @@ export async function POST(req: Request) {
       message: 'POS device registered. Save the API key — it will not be shown again.',
       authenticatedVia: auth.via,
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS device register error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to register POS device.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to register POS device.' },
       { status: 500 }
     );
   }

@@ -149,10 +149,10 @@ export function InstitutionalBudgetControlCentre({
           })),
           message: 'Budget utilisation names are verified against central approved mappings.',
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (!cancelled) setCentralApprovedAliases({
           scope: mappingScope, names: [], status: 'unavailable',
-          message: error.message || 'Central approved mappings unavailable; legacy aliases are excluded.',
+          message: (error instanceof Error ? error.message : String(error)) || 'Central approved mappings unavailable; legacy aliases are excluded.',
         });
       }
     };

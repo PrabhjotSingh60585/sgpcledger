@@ -270,11 +270,11 @@ export function LearningGroupsManager({
         title: 'Learning Groups Saved',
         description: `Updated groups and student allocations for ${targetClass}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Failed to Save Groups',
-        description: err?.message || 'Could not save to database.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save to database.',
       });
     } finally {
       setIsSaving(false);
@@ -386,11 +386,11 @@ export function LearningGroupsManager({
       setIsScheduleRemedialOpen(false);
       setRemedialTopic('');
       setRemedialGaps('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Failed to Schedule Session',
-        description: err?.message || 'Network error.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Network error.',
       });
     }
   };
@@ -419,7 +419,7 @@ export function LearningGroupsManager({
           description: `Updated status for ${targetSession.topic}.`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Could not update status:', err);
     }
   };

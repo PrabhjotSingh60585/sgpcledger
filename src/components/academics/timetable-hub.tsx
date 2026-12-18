@@ -281,8 +281,8 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         }),
       });
       toast({ title: 'Mapping Deleted', description: 'Subject mapping removed.' });
-    } catch (err: any) {
-      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Delete Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -937,10 +937,10 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           title: 'Timetable Spreadsheet Imported 🎉',
           description: `Successfully loaded ${importedPeriods.length} period slots into the master database.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           title: 'Import Failed',
-          description: err.message || 'Unable to parse spreadsheet file.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Unable to parse spreadsheet file.',
           variant: 'destructive',
         });
       }

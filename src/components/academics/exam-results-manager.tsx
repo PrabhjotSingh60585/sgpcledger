@@ -74,7 +74,7 @@ export function ExamResultsManager() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Publication action denied.');
       setMessage(`Examination moved to ${payload.publicationStatus}.`);
-    } catch (error: any) { setMessage(error?.message || 'Publication action failed.'); }
+    } catch (error: unknown) { setMessage((error instanceof Error ? error.message : String(error)) || 'Publication action failed.'); }
     finally { setPublishing(false); }
   };
 
@@ -111,8 +111,8 @@ export function ExamResultsManager() {
       });
       await batch.commit();
       setMessage('Saved results for ' + entries.length + ' students.');
-    } catch (error: any) {
-      setMessage(error?.message || 'Could not save results. Check Firestore permissions.');
+    } catch (error: unknown) {
+      setMessage((error instanceof Error ? error.message : String(error)) || 'Could not save results. Check Firestore permissions.');
     } finally { setSaving(false); }
   };
 

@@ -206,8 +206,8 @@ export function AcademicPlannerHub() {
       setPlanHomework('');
       setIsNewPlanOpen(false);
       toast({ title: 'Lesson plan saved', description: `${item.className} ${item.section} · ${item.subjectName} · ${item.planDate}` });
-    } catch (error: any) {
-      toast({ title: 'Could not save lesson plan', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Could not save lesson plan', description: (error instanceof Error ? error.message : String(error)) || 'Please try again.', variant: 'destructive' });
     } finally {
       setIsSavingPlan(false);
     }

@@ -42,8 +42,8 @@ export const GrantExpenseRegister = ({ grant, dateRange }: { grant?: Party; date
         try {
             await deleteExpense(expenseId, userId);
             toast({ title: "Success", description: "Expense has been deleted." });
-        } catch (e: any) {
-            toast({ variant: "destructive", title: "Error", description: e.message || "Could not delete expense." });
+        } catch (e: unknown) {
+            toast({ variant: "destructive", title: "Error", description: (e instanceof Error ? e.message : String(e)) || "Could not delete expense." });
         }
     };
 
@@ -51,8 +51,8 @@ export const GrantExpenseRegister = ({ grant, dateRange }: { grant?: Party; date
         try {
             await updateExpense(expense.id, expense.userId, { isLocked: lock });
             toast({ title: "Success", description: `Expense has been ${lock ? 'locked' : 'unlocked'}.` });
-        } catch (e: any) {
-            toast({ variant: "destructive", title: "Error", description: e.message || "Could not update lock status." });
+        } catch (e: unknown) {
+            toast({ variant: "destructive", title: "Error", description: (e instanceof Error ? e.message : String(e)) || "Could not update lock status." });
         }
     };
 

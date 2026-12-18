@@ -67,7 +67,7 @@ export function CentralExceptionControlDesk() {
         reason: String(item.reason || 'Review required'), timestamp: String(item.updatedAt || ''),
         status: 'Quarantined' as const,
       })));
-    } catch (error: any) { setLiveError(error?.message || 'Unable to load live integrity data.'); }
+    } catch (error: unknown) { setLiveError((error instanceof Error ? error.message : String(error)) || 'Unable to load live integrity data.'); }
     finally { setLoadingLive(false); }
   }, [currentUser]);
   React.useEffect(() => { void loadLiveIntegrity(); }, [loadLiveIntegrity]);
@@ -133,8 +133,8 @@ export function CentralExceptionControlDesk() {
           description: data.error || 'Retry could not satisfy all accounting constraints.',
         });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsRetrying(null);
     }

@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
         },
       }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'OTA check failed' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'OTA check failed' }, { status: 500 });
   }
 }

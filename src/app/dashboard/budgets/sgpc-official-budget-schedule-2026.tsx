@@ -245,11 +245,11 @@ export function SgpcOfficialBudgetSchedule2026() {
         title: 'Budget Proforma Workbook Exported',
         description: 'Multi-sheet official SGPC budget schedules generated in Excel format.'
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: e.message
+        description: (e instanceof Error ? e.message : String(e))
       });
     }
   };

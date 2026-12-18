@@ -384,8 +384,8 @@ export function FleetClient() {
       });
       setIsAddVehicleOpen(false);
       resetVehicleForm();
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -439,8 +439,8 @@ export function FleetClient() {
       setIsEditVehicleOpen(false);
       setEditingVehicle(null);
       resetVehicleForm();
-    } catch (err: any) {
-      toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -454,8 +454,8 @@ export function FleetClient() {
       });
       setIsDeleteAlertOpen(false);
       setVehicleToDelete(null);
-    } catch (err: any) {
-      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Delete Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -511,8 +511,8 @@ export function FleetClient() {
       toast({ title: 'Route Added', description: `Route "${routeName}" created with ₹${fareOneSide} (1-side) / ₹${fareTwoSide} (2-side).` });
       setIsAddRouteOpen(false);
       resetRouteForm();
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -565,8 +565,8 @@ export function FleetClient() {
       setIsEditRouteOpen(false);
       setEditingRoute(null);
       resetRouteForm();
-    } catch (err: any) {
-      toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -610,8 +610,8 @@ export function FleetClient() {
       });
       setIsDeleteRouteAlertOpen(false);
       setRouteToDelete(null);
-    } catch (err: any) {
-      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Delete Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -662,8 +662,8 @@ export function FleetClient() {
 
       setIsAllocateOpen(false);
       setAllocatingStudent(null);
-    } catch (err: any) {
-      toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Allocation Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -685,8 +685,8 @@ export function FleetClient() {
         title: 'Transport Removed',
         description: `${student.name} is no longer enrolled in transport. Ledger updated.`,
       });
-    } catch (err: any) {
-      toast({ title: 'Removal Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Removal Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -759,8 +759,8 @@ export function FleetClient() {
           transportDriverContact: selectedRoute.driverPhone,
         });
         applied += 1;
-      } catch (err: any) {
-        failures.push(`${student.name}: ${err?.message || 'failed'}`);
+      } catch (err: unknown) {
+        failures.push(`${student.name}: ${(err instanceof Error ? err.message : String(err)) || 'failed'}`);
       }
       setBulkProgress({ done: index + 1, total: targets.length });
     }
@@ -806,8 +806,8 @@ export function FleetClient() {
       setIsFuelLogOpen(false);
       setQuantityLiters(50);
       setReceiptNumber('');
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -835,8 +835,8 @@ export function FleetClient() {
       setIsMaintenanceOpen(false);
       setGarageName('');
       setServiceDetails('');
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -938,8 +938,8 @@ export function FleetClient() {
 
       doc.save(`SGPC_Fleet_Report_${new Date().toISOString().split('T')[0]}.pdf`);
       toast({ title: 'Report Exported', description: 'Verifiable Fleet Audit PDF generated successfully.' });
-    } catch (err: any) {
-      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Export Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -1445,7 +1445,7 @@ export function FleetClient() {
               <CardContent className="py-14 text-center text-muted-foreground">
                 <Truck className="w-12 h-12 mx-auto mb-3 opacity-20" />
                 <p className="font-bold text-sm">No vehicles match the selected criteria.</p>
-                <p className="text-xs mt-1">Try resetting the filters or click "Add Vehicle / Van" above.</p>
+                <p className="text-xs mt-1">Try resetting the filters or click &quot;Add Vehicle / Van&quot; above.</p>
               </CardContent>
             </Card>
           ) : (

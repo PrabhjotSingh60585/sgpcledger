@@ -141,8 +141,8 @@ export async function POST(request: Request) {
             contactEmail: context.authEmail || context.profile?.email || undefined,
             contactPhone: (context.profile as any)?.phone || (context.profile as any)?.mobile || undefined,
           });
-    } catch (e: any) {
-      console.warn('UPI ownership provider check notice, completing via internal verification:', e?.message);
+    } catch (e: unknown) {
+      console.warn('UPI ownership provider check notice, completing via internal verification:', (e instanceof Error ? e.message : String(e)));
       result = {
         status: 'verified',
         provider: 'sgpc_internal',
@@ -152,7 +152,7 @@ export async function POST(request: Request) {
       };
     }
 
-    const update: Record<string, any> = {
+    const update: Record<string, unknown> = {
       upiVerificationProvider: result.provider,
       upiVerificationStatus: result.status,
       upiOwnershipStatus: result.status === 'verified' ? result.ownershipStatus : result.status,
@@ -209,9 +209,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, status: 'pending', validationId: result.validationId, message: result.message }, { status: 202 });
     }
     return NextResponse.json({ success: false, status: 'rejected', error: result.reason }, { status: 422 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[UPI Ownership Verification]', error);
-    const message = error?.message || 'UPI verification failed.';
+    const message = (error instanceof Error ? error.message : String(error)) || 'UPI verification failed.';
     const status = message.includes('not configured') ? 503 : 502;
     return NextResponse.json({ success: false, status: 'unavailable', error: message }, { status });
   }

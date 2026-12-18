@@ -217,8 +217,8 @@ export function OnlinePaymentPortal({
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not load POS devices.');
       setPosDevices(result.devices || []);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'POS setup unavailable', description: error.message || 'Could not load POS devices.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'POS setup unavailable', description: (error instanceof Error ? error.message : String(error)) || 'Could not load POS devices.' });
     } finally {
       setIsLoadingPosDevices(false);
     }
@@ -255,8 +255,8 @@ export function OnlinePaymentPortal({
         ...current,
       ]);
       toast({ title: 'POS device registered', description: 'Copy and securely save its API key. It will only be shown now.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'POS setup failed', description: error.message || 'Could not register the device.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'POS setup failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not register the device.' });
     } finally {
       setIsSavingPosDevice(false);
     }
@@ -274,8 +274,8 @@ export function OnlinePaymentPortal({
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not update the device.');
       setPosDevices((current) => current.map((item) => item.deviceId === device.deviceId ? { ...item, status } : item));
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Device update failed', description: error.message || 'Could not update the device.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Device update failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not update the device.' });
     }
   };
 
@@ -309,8 +309,8 @@ export function OnlinePaymentPortal({
       } else {
         throw new Error(data.error || 'Failed to save config');
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save Razorpay settings.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not save Razorpay settings.' });
     } finally {
       setIsSavingRazorpay(false);
     }
@@ -348,8 +348,8 @@ export function OnlinePaymentPortal({
       } else {
         throw new Error(data.error || 'Failed to save settings');
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save settings.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not save settings.' });
     } finally {
       setIsSavingCoupi(false);
     }
@@ -382,7 +382,7 @@ export function OnlinePaymentPortal({
       } else {
         await activateBuiltinMode();
       }
-    } catch (_err: any) {
+    } catch (_err: unknown) {
       await activateBuiltinMode();
     } finally {
       setIsTestingCoupi(false);
@@ -468,9 +468,9 @@ export function OnlinePaymentPortal({
         description: `${payment.studentName} — ${INR(payment.amount)} fee record updated.`,
       });
       await loadPayments();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Update payment error:', err);
-      toast({ variant: 'destructive', title: 'Update Failed', description: err.message || 'Could not update payment status.' });
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not update payment status.' });
     } finally {
       setUpdatingId(null);
     }
@@ -642,7 +642,7 @@ export function OnlinePaymentPortal({
                 Stage 1: Branch Digital Payment Gateway &amp; Channel Configuration
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Manage your branch's zero-fee SGPC Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
+                Manage your branch&apos;s zero-fee SGPC Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
               </p>
             </div>
             {onNavigateToVerification && (

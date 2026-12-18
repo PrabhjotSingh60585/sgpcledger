@@ -73,9 +73,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         if (accessToken && email) {
           await authorizeGmail(accessToken, email);
           try {
+            const token =
+              currentUser && typeof currentUser.getIdToken === 'function'
+                ? await currentUser.getIdToken().catch(() => '')
+                : '';
             await fetch('/api/settings/smtp', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({ action: 'oauth', accessToken, email }),
             });
           } catch (_) {}
@@ -103,9 +110,9 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         setStep('connecting');
         await launchDesktopGoogleOAuth(currentUser, currentBranchId || currentUserProfile?.branchId || 'central', 'both');
         setWaitingForDesktopOAuth(true);
-      } catch (error: any) {
+      } catch (error: unknown) {
         setStep('intro');
-        toast({ variant: 'destructive', title: 'Google connection unavailable', description: error?.message || 'Unable to start Google authorization.' });
+        toast({ variant: 'destructive', title: 'Google connection unavailable', description: (error instanceof Error ? error.message : String(error)) || 'Unable to start Google authorization.' });
       }
       return;
     }
@@ -136,9 +143,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         if (accessToken && email) {
           await authorizeGmail(accessToken, email);
           try {
+            const token =
+              currentUser && typeof currentUser.getIdToken === 'function'
+                ? await currentUser.getIdToken().catch(() => '')
+                : '';
             await fetch('/api/settings/smtp', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({ action: 'oauth', accessToken, email }),
             });
           } catch (_) {}
@@ -156,16 +170,16 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
         // This will navigate away and then return to the app
         await signInWithRedirect(auth, provider);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Google Auth Error:", error);
       setStep('intro');
       
       let description = "Could not connect to Google services.";
-      if (error.code === 'auth/popup-blocked') {
+      if ((error as { code?: string }).code === 'auth/popup-blocked') {
           description = "The login popup was blocked by your browser. Please allow popups or try 'Redirect Mode' below.";
-      } else if (error.code === 'auth/popup-closed-by-user') {
+      } else if ((error as { code?: string }).code === 'auth/popup-closed-by-user') {
           description = "Login window was closed before completion.";
-      } else if (error.code === 'auth/operation-not-allowed') {
+      } else if ((error as { code?: string }).code === 'auth/operation-not-allowed') {
           description = "Google sign-in is not enabled in your Firebase Console.";
       }
       
@@ -200,7 +214,7 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 <AlertTitle className="text-amber-800 text-xs font-bold uppercase">{isElectronDesktopRuntime() ? 'Secure desktop sign-in' : 'Chrome Blocking Fix'}</AlertTitle>
                 <AlertDescription className="text-amber-700 text-xs space-y-2">
-                  <p>{isElectronDesktopRuntime() ? 'Google authorization opens in your default browser. Return to SGPC Ledger when consent is complete.' : <>If standard sign-in is blocked, click <strong>"Use Redirect Mode"</strong>. This handles authorization without using popups.</>}</p>
+                  <p>{isElectronDesktopRuntime() ? 'Google authorization opens in your default browser. Return to SGPC Ledger when consent is complete.' : <>If standard sign-in is blocked, click <strong>&quot;Use Redirect Mode&quot;</strong>. This handles authorization without using popups.</>}</p>
                   <p>Ensure project <strong>{googleAuthConfig.projectId}</strong> has the Gmail API enabled.</p>
                 </AlertDescription>
               </Alert>

@@ -394,8 +394,8 @@ export function LeaveHubClient() {
                 title: 'Stage 1 Complete: HR Verified & Forwarded',
                 description: `Requisition for ${emp?.name || 'staff'} has been forwarded to the Branch for final authorization.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Verification Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -437,8 +437,8 @@ export function LeaveHubClient() {
                 title: 'Leave Authorized & Recorded',
                 description: `Requisition for ${emp?.name || 'staff'} finalized. Email alert dispatched to staff member.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Approval Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -513,8 +513,8 @@ export function LeaveHubClient() {
                     });
                 }
             );
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Override Action Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Override Action Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -556,8 +556,8 @@ export function LeaveHubClient() {
                 title: 'Leave Application Declined',
                 description: `Application has been marked Rejected. Automated notification sent to ${emp?.name || 'staff'}.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Rejection Action Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Rejection Action Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -636,8 +636,8 @@ export function LeaveHubClient() {
                 title: "Leaves Synced to Payroll",
                 description: `Successfully synchronized leave deductions for ${syncedCount} staff members for ${format(new Date(selectedYear, selectedMonth - 1), 'MMMM yyyy')}.`
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: "Sync Failed", description: e?.message || "Could not sync leaves to attendance." });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: "Sync Failed", description: (e instanceof Error ? e.message : String(e)) || "Could not sync leaves to attendance." });
         } finally {
             setIsSyncingWithPayroll(false);
         }
@@ -2235,7 +2235,7 @@ function MultiTierLeaveTable({
                             <TableCell className="max-w-[260px]">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
-                                        <p className="text-xs font-medium text-slate-600 italic truncate" title={r.reason}>"{r.reason}"</p>
+                                        <p className="text-xs font-medium text-slate-600 italic truncate" title={r.reason}>&quot;{r.reason}&quot;</p>
                                         {r.proofs && r.proofs.length > 0 && (
                                             <Popover>
                                                 <PopoverTrigger asChild>
@@ -2247,7 +2247,7 @@ function MultiTierLeaveTable({
                                                     <div className="space-y-4">
                                                         <div className="space-y-1">
                                                             <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Evidence Journal</h4>
-                                                            <p className="text-xs font-bold text-primary">{emp?.name}'s Attachments</p>
+                                                            <p className="text-xs font-bold text-primary">{emp?.name}&apos;s Attachments</p>
                                                         </div>
                                                         <div className="grid grid-cols-3 gap-2">
                                                             {r.proofs.map((p: any, i: number) => {
@@ -2579,7 +2579,7 @@ function BranchApproveDialog({
                     {leave.hrRemarks && (
                         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
                             <p className="text-[10px] font-black uppercase tracking-wider">HR Officer Remarks</p>
-                            <p className="text-xs font-medium mt-0.5">"{leave.hrRemarks}"</p>
+                            <p className="text-xs font-medium mt-0.5">&quot;{leave.hrRemarks}&quot;</p>
                             {leave.hrVerifiedBy && (
                                 <p className="text-[9px] font-bold text-amber-700 mt-1">Verified by: {leave.hrVerifiedBy}</p>
                             )}

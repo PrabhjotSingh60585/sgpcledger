@@ -85,10 +85,10 @@ export function GlobalBroadcastManager() {
           ? 'Urgent banner is now visible across all connected branch terminals.'
           : 'Active broadcast banner has been deactivated.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Error Saving Broadcast',
-        description: err.message || 'Could not update broadcast settings.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update broadcast settings.',
         variant: 'destructive',
       });
     } finally {

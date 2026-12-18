@@ -948,8 +948,8 @@ export function StudentFeeLedger({
         title: 'Concession Saved to Profile 🟢',
         description: `Permanently saved ${tVal}${tType === 'Percentage' ? '%' : ' INR'} transport concession for ${currentStudent.name}.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save concession.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not save concession.' });
     } finally {
       setIsSavingTransportToProfile(false);
     }
@@ -1072,8 +1072,8 @@ export function StudentFeeLedger({
       setNarration(''); 
       setReferenceNo(''); 
       setReceiptProofs([]);
-    } catch (e: any) { 
-      toast({ variant: 'destructive', title: 'Receipt Failed', description: e.message }); 
+    } catch (e: unknown) { 
+      toast({ variant: 'destructive', title: 'Receipt Failed', description: (e instanceof Error ? e.message : String(e)) }); 
     } finally { 
       setIsProcessing(false); 
     }
@@ -1140,8 +1140,8 @@ export function StudentFeeLedger({
           ? `${receipt.receiptNo} is now locked and cannot be edited or deleted.`
           : `${receipt.receiptNo} can be edited or deleted again.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Lock Change Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Lock Change Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -1198,8 +1198,8 @@ export function StudentFeeLedger({
       setCancelTargetReceipt(null);
       setCancelReasonInput('');
       setCancelPhotoProof(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Cancel Failed', description: err?.message || 'Unable to cancel receipt.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Cancel Failed', description: (err instanceof Error ? err.message : String(err)) || 'Unable to cancel receipt.' });
     } finally {
       setIsCancellingReceipt(false);
     }

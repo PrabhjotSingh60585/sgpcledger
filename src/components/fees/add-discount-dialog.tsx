@@ -92,8 +92,8 @@ export function AddDiscountDialog({ discount, trigger }: { discount?: FeeDiscoun
       }
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

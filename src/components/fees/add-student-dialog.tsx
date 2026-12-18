@@ -338,13 +338,13 @@ export function AddStudentDialog({
               title: 'Student Portal User Created! 🟢',
               description: `User ID created with ${data.loginIdentifierType === 'phone' ? 'Phone ' + data.phoneNumber : authEmail}. Password set successfully.`,
             });
-          } catch (authErr: any) {
+          } catch (authErr: unknown) {
             console.warn('Student auth provisioning notice:', authErr);
             toast({
               title: 'Admission Saved, Notice for Portal ID',
-              description: authErr.code === 'auth/email-already-in-use' 
+              description: (authErr as { code?: string; message?: string }).code === 'auth/email-already-in-use' 
                 ? 'Student admission recorded. User ID already exists for this email/phone.' 
-                : `Admission recorded. User account: ${authErr.message}`,
+                : `Admission recorded. User account: ${(authErr as { code?: string; message?: string }).message}`,
             });
           } finally {
             if (tempApp) {
@@ -358,8 +358,8 @@ export function AddStudentDialog({
       setOpen(false);
       form.reset();
       setPhotoPreview(null);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Registry Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Registry Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -608,10 +608,10 @@ export function AddStudentDialog({
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <FormField control={form.control} name="fatherName" render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father's Name*</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
+                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father&apos;s Name*</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                             <FormField control={form.control} name="motherName" render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother's Name</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
+                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother&apos;s Name</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                         </div>
                       </div>

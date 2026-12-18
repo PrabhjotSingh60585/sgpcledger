@@ -199,8 +199,8 @@ export async function POST(request: NextRequest) {
       if (employeeRef && employeeSnapshot?.exists && Object.keys(employeeUpdates).length) transaction.update(employeeRef, employeeUpdates);
     });
     return NextResponse.json({ success: true, requestId, status: finalStatus });
-  } catch (error: any) {
-    const message = error instanceof Error ? error.message : 'Approval action failed.';
+  } catch (error: unknown) {
+    const message = error instanceof Error ? (error instanceof Error ? error.message : String(error)) : 'Approval action failed.';
     const forbidden = /prohibited|authority|awaiting|assigned institution|requester can cancel/i.test(message);
     return NextResponse.json({ success: false, error: message }, { status: forbidden ? 403 : 400 });
   }

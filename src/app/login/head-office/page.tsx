@@ -196,7 +196,7 @@ export default function HeadOfficeLoginPage() {
         description: `Welcome, ${profile.displayName || cleanEmail}. Head Office portal access active.`
       });
       router.push('/dashboard/head-office');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Head office login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

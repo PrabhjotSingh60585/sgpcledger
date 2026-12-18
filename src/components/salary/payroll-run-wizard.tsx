@@ -383,7 +383,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                   <CardTitle className="text-xl font-black text-slate-900">₹{grossSalary.toLocaleString('en-IN')}</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0 text-xs text-slate-600">
-                  Calculated from the selected period's salary records only.
+                  Calculated from the selected period&apos;s salary records only.
                 </CardContent>
               </Card>
 

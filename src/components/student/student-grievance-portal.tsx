@@ -124,8 +124,8 @@ export function StudentGrievancePortal({ currentStudent, userEmail, userUid }: S
       setSubject('');
       setDescription('');
       loadStudentTickets();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Submission Error', description: err.message || 'Failed to submit feedback.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Submission Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to submit feedback.' });
     } finally {
       setIsSubmitting(false);
     }

@@ -90,9 +90,13 @@ export function canManageUserProfile(requester: AdminRequestContext, target: Use
   return isBranchOwnerOfUser(requester, target);
 }
 
+function extractBearerToken(authorization: string | null): string {
+  const match = String(authorization || '').trim().match(/^Bearer\s+(\S+)$/i);
+  return match ? match[1] : '';
+}
+
 export async function getAdminRequestContext(req: Request): Promise<AdminRequestContext | null> {
-  const authorization = req.headers.get('authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const token = extractBearerToken(req.headers.get('authorization'));
   if (!token) return null;
 
   try {
@@ -124,7 +128,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
         createdAt: new Date().toISOString(),
       };
       try {
-        await adminDb.collection('users').doc(decodedToken.uid).set(profile as Record<string, any>, { merge: true });
+        await adminDb.collection('users').doc(decodedToken.uid).set(profile as Record<string, unknown>, { merge: true });
       } catch (_) {}
     }
 
@@ -209,8 +213,7 @@ export type RequestPrincipal = {
 };
 
 export async function getRequestPrincipal(req: Request): Promise<RequestPrincipal | null> {
-  const authorization = req.headers.get('authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const token = extractBearerToken(req.headers.get('authorization'));
   if (!token) return null;
 
   try {
@@ -288,8 +291,8 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
       isSelfService,
       branchId: profile.branchId || profile.branchCode || undefined,
     };
-  } catch (err: any) {
-    console.error('[getRequestPrincipal] Fatal error:', err?.message || err);
+  } catch (err: unknown) {
+    console.error('[getRequestPrincipal] Fatal error:', (err instanceof Error ? err.message : String(err)) || err);
     return null;
   }
 }

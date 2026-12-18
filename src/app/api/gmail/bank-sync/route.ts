@@ -24,9 +24,9 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(result);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/bank-sync POST] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 
@@ -43,9 +43,9 @@ export async function GET(request: NextRequest) {
     await authorizeGmailBranch(request, branchId);
     const logs = await getGmailSyncLogs(branchId, { startDate, endDate });
     return NextResponse.json({ success: true, logs });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/bank-sync GET] Error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
   }
 }
 

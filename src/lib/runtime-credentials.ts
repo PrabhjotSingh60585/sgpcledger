@@ -196,10 +196,10 @@ export function setEnvValues(updates: Record<string, string>, sourceDir?: string
   try {
     if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
     fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
-  } catch (err: any) {
+  } catch (err: unknown) {
     // The in-memory values above are still applied, so a read-only filesystem
     // degrades to "works until restart" rather than "silently unconfigured".
-    console.warn(`[Credentials] Could not persist to ${envPath}: ${err?.message}`);
+    console.warn(`[Credentials] Could not persist to ${envPath}: ${(err instanceof Error ? err.message : String(err))}`);
   }
 
   return envPath;

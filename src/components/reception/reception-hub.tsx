@@ -194,7 +194,7 @@ export function ReceptionHub() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load school enquiries');
       setPublicSchoolEnquiries(data.inquiries || []);
-    } catch (error: any) { setPublicEnquiriesError(error?.message || 'Unable to load school enquiries'); }
+    } catch (error: unknown) { setPublicEnquiriesError((error instanceof Error ? error.message : String(error)) || 'Unable to load school enquiries'); }
     finally { setPublicEnquiriesLoading(false); }
   }, [user]);
   React.useEffect(() => { loadPublicSchoolEnquiries(); }, [loadPublicSchoolEnquiries]);
@@ -208,7 +208,7 @@ export function ReceptionHub() {
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to update enquiry');
       setPublicSchoolEnquiries(rows => rows.map(row => row.id === item.id ? { ...row, status } : row));
       toast({ title: 'Enquiry updated', description: (item.inquiryNo || item.studentName) + ': ' + status });
-    } catch (error: any) { toast({ variant: 'destructive', title: 'Update failed', description: error?.message || 'Unable to update enquiry' }); }
+    } catch (error: unknown) { toast({ variant: 'destructive', title: 'Update failed', description: (error instanceof Error ? error.message : String(error)) || 'Unable to update enquiry' }); }
   };
 
   // Handle Create Enquiry
@@ -262,8 +262,8 @@ export function ReceptionHub() {
       setEmail('');
       setPreviousSchool('');
       setEnquiryNotes('');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Failed to save', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Failed to save', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -326,8 +326,8 @@ export function ReceptionHub() {
         title: existingStudent ? 'Admission link repaired' : 'Student record created',
         description: `${enquiry.candidateName} is linked to admission number ${admissionNo}.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Enrollment Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Enrollment Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -362,8 +362,8 @@ export function ReceptionHub() {
       setVisitorPhone('');
       setVisitorPurpose('');
       setWhomToMeet('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -376,8 +376,8 @@ export function ReceptionHub() {
         checkOutTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
       toast({ title: 'Visitor Checked Out' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -417,8 +417,8 @@ export function ReceptionHub() {
       setPassReason('');
       setPassClassName('');
       setPassReturnTime('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -450,8 +450,8 @@ export function ReceptionHub() {
       setCallPhone('');
       setCallPurpose('');
       setCallNotes('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -482,8 +482,8 @@ export function ReceptionHub() {
       setCompName('');
       setCompPhone('');
       setCompDesc('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

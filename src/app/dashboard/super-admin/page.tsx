@@ -513,11 +513,11 @@ function SuperAdminPageContent() {
               ? 'ਕੇਂਦਰੀ ਸੁਰੱਖਿਆ ਨਿਯਮ ਸਫਲਤਾਪੂਰਵਕ ਲਾਗੂ ਹੋ ਗਏ ਹਨ।'
               : 'Developer Universal 2FA policies are now active across the institution.',
           });
-        } catch (error: any) {
+        } catch (error: unknown) {
           toast({
             variant: 'destructive',
             title: isPunjabi ? 'ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਹੋ ਸਕਿਆ' : 'Save failed',
-            description: error?.message || 'Could not save configuration.',
+            description: (error instanceof Error ? error.message : String(error)) || 'Could not save configuration.',
           });
         } finally {
           setIsSaving(false);

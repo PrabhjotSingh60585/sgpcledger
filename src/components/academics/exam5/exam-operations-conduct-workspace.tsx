@@ -36,8 +36,8 @@ interface ExamOperationsConductWorkspaceProps {
   onGenerateSeating: (roomId: string, invigilator: string) => Promise<void>;
   onIssueAdmitCards: () => Promise<void>;
   onVerifyAdmitToken: (token: string) => Promise<any>;
-  onSaveConductLog: (log: Record<string, any>) => Promise<void>;
-  onSaveIncident: (inc: Record<string, any>) => Promise<void>;
+  onSaveConductLog: (log: Record<string, unknown>) => Promise<void>;
+  onSaveIncident: (inc: Record<string, unknown>) => Promise<void>;
   busy: boolean;
   onNotice: (msg: string) => void;
   onError: (msg: string) => void;

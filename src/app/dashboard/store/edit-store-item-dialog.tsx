@@ -39,8 +39,8 @@ export function EditStoreItemDialog({ item }: { item: StoreItem }) {
         await updateStoreItem(item.id, data);
         toast({ title: 'Success', description: 'Store item updated.' });
         setOpen(false);
-      } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
+      } catch (e: unknown) {
+        toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
       }
     }
   

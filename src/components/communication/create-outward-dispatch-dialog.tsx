@@ -429,11 +429,11 @@ export function CreateOutwardDispatchDialog({
 
       onOpenChange(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Dispatch Registration Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsSubmitting(false);

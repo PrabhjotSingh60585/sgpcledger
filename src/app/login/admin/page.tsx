@@ -162,7 +162,7 @@ export default function AdminLoginPage() {
       });
       toast({ title: 'Auditor Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Auditor clearance granted.` });
       router.push('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Admin login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

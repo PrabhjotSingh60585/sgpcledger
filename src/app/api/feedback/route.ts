@@ -12,8 +12,8 @@ export async function GET(req: Request) {
     if (adminAuth) {
       try {
         decoded = await adminAuth.verifyIdToken(token);
-      } catch (error: any) {
-        console.warn('[Feedback GET] verifyIdToken failed, trying payload fallback:', error?.message);
+      } catch (error: unknown) {
+        console.warn('[Feedback GET] verifyIdToken failed, trying payload fallback:', (error instanceof Error ? error.message : String(error)));
       }
     }
     if (!decoded) {
@@ -56,8 +56,8 @@ export async function GET(req: Request) {
           snapshot = await grievances.limit(500).get();
         }
         snapshotDocs = snapshot ? snapshot.docs : [];
-      } catch (queryErr: any) {
-        console.warn('[Feedback GET] Firestore collection query notice:', queryErr?.message);
+      } catch (queryErr: unknown) {
+        console.warn('[Feedback GET] Firestore collection query notice:', (queryErr instanceof Error ? queryErr.message : String(queryErr)));
       }
     }
 
@@ -73,7 +73,7 @@ export async function GET(req: Request) {
       : tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
 
     return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Feedback GET] Notice:', error);
     return NextResponse.json({
       success: true,
@@ -182,11 +182,11 @@ export async function POST(req: Request) {
       ticketNo: ticketNumber,
       message: 'Feedback/Grievance registered successfully.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[staff_grievances] Submission failed:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Could not record feedback or grievance.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Could not record feedback or grievance.',
     }, { status: 500 });
   }
 }
@@ -251,7 +251,7 @@ export async function PATCH(req: Request) {
       });
       return NextResponse.json({ success: true, message: 'Ticket forwarded to the higher authority.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
-    const patch: Record<string, any> = {
+    const patch: Record<string, unknown> = {
       status: allowedStatuses.includes(String(body.status)) ? String(body.status) : 'Under Review',
       adminRemarks: reply,
       resolutionSummary: reply,
@@ -264,8 +264,8 @@ export async function PATCH(req: Request) {
     };
     await ticketRef.update(patch);
     return NextResponse.json({ success: true, message: 'Official reply and supporting evidence saved.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Feedback PATCH] Failed:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Could not save official reply.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not save official reply.' }, { status: 500 });
   }
 }

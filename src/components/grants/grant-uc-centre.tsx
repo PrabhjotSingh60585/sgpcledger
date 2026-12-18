@@ -130,8 +130,8 @@ export function GrantUcCentre({ grants, breakdowns, expenses, purchaseOrders }: 
       a.click();
       URL.revokeObjectURL(url);
       toast({ title: 'Official SGPC UC PDF Generated', description: `${ucData.certificateNo}.pdf downloaded.` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'PDF Export Error', description: err.message || 'Could not generate UC PDF.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'PDF Export Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not generate UC PDF.' });
     } finally {
       setIsExporting(false);
     }

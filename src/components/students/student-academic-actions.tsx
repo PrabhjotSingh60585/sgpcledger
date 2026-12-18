@@ -54,7 +54,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         const snapshot = await getDoc(doc(db, 'system_settings', 'school_customization_' + branchId));
         if (cancelled || !snapshot.exists()) return;
         const settings = snapshot.data().settings || {};
-        setDocumentSettings((previous: Record<string, any>) => ({ ...previous, ...(settings.documents || {}) }));
+        setDocumentSettings((previous: Record<string, unknown>) => ({ ...previous, ...(settings.documents || {}) }));
         setSchoolName(String(settings.schoolName || currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
         setSchoolAddress(String(settings.address || ''));
         setSchoolPhone(String(settings.phone || ''));
@@ -77,7 +77,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         promotionPreviousAcademicYear: student.academicYear || '', promotionDate: new Date().toISOString(),
       } as Partial<Student>);
       toast({ title: 'Student promoted', description: `${student.name} updated to ${next.name} · ${targetSection || 'A'} · ${academicYear}.` });
-    } catch (error: any) { toast({ variant: 'destructive', title: 'Promotion failed', description: error?.message || 'Could not update student.' }); }
+    } catch (error: unknown) { toast({ variant: 'destructive', title: 'Promotion failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not update student.' }); }
     finally { setBusy(false); }
   };
 
@@ -142,7 +142,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     <Card className="rounded-2xl border-slate-200 shadow-sm">
       <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileBadge className="h-5 w-5 text-indigo-700"/>Student Documents & Certificates</CardTitle><CardDescription>Download student-specific PDFs directly from this profile.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
-        <div className="rounded-xl bg-slate-50 p-3 text-sm"><p className="text-xs text-slate-500">School details are loaded from School Customization. Student name, father's name, class, section, admission number and academic year are filled from this profile.</p><p className="mt-1 font-semibold">{schoolName} · {student.name} · {currentClass?.name || student.className || 'Class not set'} {student.section ? '- ' + student.section : ''}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3 text-sm"><p className="text-xs text-slate-500">School details are loaded from School Customization. Student name, father&apos;s name, class, section, admission number and academic year are filled from this profile.</p><p className="mt-1 font-semibold">{schoolName} · {student.name} · {currentClass?.name || student.className || 'Class not set'} {student.section ? '- ' + student.section : ''}</p></div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CERTIFICATES.map(cert=><div key={cert.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-bold">{cert.title}</p><p className="text-xs text-slate-500">{cert.description}</p></div><Button size="sm" variant="outline" onClick={()=>download(cert.id)} className="shrink-0"><Download className="mr-1.5 h-3.5 w-3.5"/>PDF</Button></div>)}</div>
         <div className="flex flex-wrap gap-2 border-t pt-3">
           <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/student-ranking?tab=sotm', '_blank', 'noopener,noreferrer')}><Award className="mr-2 h-4 w-4" />Student of the Month & Rankings</Button>

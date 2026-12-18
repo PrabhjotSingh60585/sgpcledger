@@ -128,8 +128,8 @@ export function UploadReceiptDialog() {
       toast({ title: 'Success', description: 'Incoming letter logged in receipt register.' });
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

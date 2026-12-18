@@ -84,8 +84,8 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
       if (json.success && Array.isArray(json.requests)) {
         setRequests(json.requests);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Failed to fetch workflow requests' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) || 'Failed to fetch workflow requests' });
     } finally {
       setIsLoading(false);
     }
@@ -131,8 +131,8 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
       setDecisionModalOpen(false);
       fetchWorkflow();
       onRefreshKpis?.();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsVerifyingResponse(false);
     }
@@ -165,8 +165,8 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
       setCompletionModalOpen(false);
       fetchWorkflow();
       onRefreshKpis?.();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Submission Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Submission Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmittingCompletion(false);
     }
@@ -199,8 +199,8 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
       setVerifyCompletionModalOpen(false);
       fetchWorkflow();
       onRefreshKpis?.();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Close Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Close Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsVerifyingCompletion(false);
     }

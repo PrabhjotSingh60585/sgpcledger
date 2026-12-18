@@ -190,10 +190,10 @@ export function StatutoryPaymentDialog({
 
       setChallanRef('');
       setChequeNo('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Logging Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {

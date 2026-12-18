@@ -197,10 +197,10 @@ export async function GET(req: Request) {
       },
       { status: 404 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Document verification error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Verification service failed.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Verification service failed.' },
       { status: 500 }
     );
   }
@@ -240,10 +240,10 @@ export async function POST(req: Request) {
       message: 'Secure document registered successfully.',
       id: docId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Document registration error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to register document.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to register document.' },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   getWorkflowSmtpSettings,
   saveWorkflowSmtpSettings,
@@ -12,6 +13,13 @@ import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp
 
 export async function GET(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!principal.isSuperAdmin && !principal.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Super Admin or Admin required.' }, { status: 403 });
+    }
     const settings = await getWorkflowSmtpSettings();
     const logs = await getRecentWorkflowEmailLogs(60);
 
@@ -22,10 +30,10 @@ export async function GET(req: Request) {
       logs,
       serverTime: new Date().toISOString(),
     });
-  } catch (err: any) {
-    console.warn('[WorkflowSmtp GET Warning]:', err?.message || err);
+  } catch (err: unknown) {
+    console.warn('[WorkflowSmtp GET Warning]:', (err instanceof Error ? err.message : String(err)) || err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to fetch workflow SMTP settings' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to fetch workflow SMTP settings' },
       { status: 200 }
     );
   }
@@ -33,6 +41,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!principal.isSuperAdmin && !principal.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Super Admin or Admin required.' }, { status: 403 });
+    }
     const body = await req.json();
     const { action, payload } = body;
 
@@ -218,10 +233,10 @@ export async function POST(req: Request) {
       default:
         return NextResponse.json({ success: false, error: `Unsupported action: ${action}` }, { status: 400 });
     }
-  } catch (err: any) {
-    console.warn('[WorkflowSmtp POST Warning]:', err?.message || err);
+  } catch (err: unknown) {
+    console.warn('[WorkflowSmtp POST Warning]:', (err instanceof Error ? err.message : String(err)) || err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Internal server error processing workflow SMTP action.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Internal server error processing workflow SMTP action.' },
       { status: 200 }
     );
   }

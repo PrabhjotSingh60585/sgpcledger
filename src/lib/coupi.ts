@@ -22,7 +22,7 @@ export interface CoupiCheckoutOptions {
     phone?: string;
     phoneNumber?: string;
   };
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   apiUrl?: string;
   portalUrl?: string;
   key?: string;

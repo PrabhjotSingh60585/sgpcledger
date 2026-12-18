@@ -637,12 +637,12 @@ export function ReportsHub({
         title: 'Excel Export Ready',
         description: `Exported ${reportData.title} to Excel (.xlsx) format.`,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Fee report Excel download failed:', error);
       toast({
         variant: 'destructive',
         title: 'Excel Export Failed',
-        description: error?.message || 'Could not export fee report to Excel.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Could not export fee report to Excel.',
       });
     } finally {
       setDownloadingExcelReportId(null);

@@ -179,8 +179,8 @@ export function FinancialReconciliationCentre() {
     action: ReconciliationAuditLog['action'],
     importedId: string,
     ledgerId?: string,
-    previousValues?: Record<string, any>,
-    updatedValues?: Record<string, any>
+    previousValues?: Record<string, unknown>,
+    updatedValues?: Record<string, unknown>
   ) => {
     const newLog: ReconciliationAuditLog = {
       id: `audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,

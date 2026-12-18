@@ -3,7 +3,7 @@ import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 
 /**
  * POST /api/staff/update
- * Body: { employeeId: string, updates: Record<string, any> }
+ * Body: { employeeId: string, updates: Record<string, unknown> }
  * 
  * Authoritative, server-side resilient employee update endpoint.
  * Acts as a failsafe when client-side Firestore throws internal assertion errors
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
 
     // Clean undefined and invalid fields
-    const cleanUpdates: Record<string, any> = {};
+    const cleanUpdates: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(updates)) {
       if (value !== undefined) {
         cleanUpdates[key] = value;
@@ -96,10 +96,10 @@ export async function POST(req: Request) {
       employeeId: cleanId,
       updatedFields: Object.keys(cleanUpdates),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error in /api/staff/update:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to update employee record on server.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to update employee record on server.' },
       { status: 500 }
     );
   }

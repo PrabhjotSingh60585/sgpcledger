@@ -166,7 +166,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                             <AlertDialogHeader>
                                 <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">System Termination</AlertDialogTitle>
                                 <AlertDialogDescription className="font-medium text-sm text-slate-600">
-                                    You are about to halt this institutional procurement. The branch will be notified that order "<b>{po.purpose}</b>" failed management audit.
+                                    You are about to halt this institutional procurement. The branch will be notified that order &quot;<b>{po.purpose}</b>&quot; failed management audit.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -191,7 +191,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                             <AlertDialogHeader>
                                 <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Purge Requisition?</AlertDialogTitle>
                                 <AlertDialogDescription className="font-medium text-sm text-slate-600 leading-relaxed">
-                                    Permanently erase purchase order "{po.purpose}" ({poNumber}). This record has not been approved and can be cleared from system records.
+                                    Permanently erase purchase order &quot;{po.purpose}&quot; ({poNumber}). This record has not been approved and can be cleared from system records.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -233,7 +233,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                     <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
                         <AlertDialogHeader>
                             <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Reject Requisition?</AlertDialogTitle>
-                            <AlertDialogDescription className="font-medium text-slate-600">This will terminate the cycle for "{po.purpose}" and notify the requester.</AlertDialogDescription>
+                            <AlertDialogDescription className="font-medium text-slate-600">This will terminate the cycle for &quot;{po.purpose}&quot; and notify the requester.</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
@@ -330,7 +330,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                         <AlertDialogHeader>
                             <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Purge Audit Record?</AlertDialogTitle>
                             <AlertDialogDescription className="font-medium text-sm text-slate-600 leading-relaxed">
-                                Permanently erase purchase order "{po.purpose}" ({poNumber}). This requisition is not yet approved by admin and can be safely deleted.
+                                Permanently erase purchase order &quot;{po.purpose}&quot; ({poNumber}). This requisition is not yet approved by admin and can be safely deleted.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

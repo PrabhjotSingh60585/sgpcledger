@@ -315,8 +315,8 @@ export function settleAdvanceAgainstBill(params: AdvanceSettlementParams): {
       journalVoucherId: jvId,
       transactionId: txnId,
     };
-  } catch (err: any) {
-    return { success: false, message: err.message || 'Settlement failed.' };
+  } catch (err: unknown) {
+    return { success: false, message: (err instanceof Error ? err.message : String(err)) || 'Settlement failed.' };
   }
 }
 
@@ -531,7 +531,7 @@ export function disbursePayrollViaBank(params: {
       message: `Payroll disbursed successfully: ₹${netDisbursement.toLocaleString('en-IN')} deducted from ${bankAccount.name}. Balanced JV #${jvId} posted.`,
       journalVoucherId: jvId,
     };
-  } catch (err: any) {
-    return { success: false, message: err.message || 'Disbursement failed.' };
+  } catch (err: unknown) {
+    return { success: false, message: (err instanceof Error ? err.message : String(err)) || 'Disbursement failed.' };
   }
 }

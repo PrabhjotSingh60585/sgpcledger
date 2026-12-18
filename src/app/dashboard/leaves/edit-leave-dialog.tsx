@@ -145,8 +145,8 @@ export function EditLeaveDialog({ leave }: { leave: LeaveRequest }) {
       });
       toast({ title: 'Record Updated', description: 'Staff leave details have been corrected.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

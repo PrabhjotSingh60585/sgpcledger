@@ -177,13 +177,13 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, userIds: existingUserIds });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[verify-users] Account verification failed:', error);
     // CRITICAL: Always return JSON response with appropriate status, NEVER crash with HTML error
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Could not verify directory accounts.',
+        error: (error instanceof Error ? error.message : String(error)) || 'Could not verify directory accounts.',
         userIds: [],
       },
       { status: 200 }

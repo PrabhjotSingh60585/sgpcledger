@@ -617,11 +617,11 @@ function BiometricUploadCard({
         title: 'Attendance Queued for Payroll 🟢',
         description: `Saved and locked attendance for ${summary.employee.name}. The background calculator will create the draft salary (${summary.payableDays}/${summary.totalDays} payable days).`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: err.message || 'Could not update employee attendance.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not update employee attendance.',
       });
     } finally {
       setIsUpdatingSingleEmp(null);
@@ -724,8 +724,8 @@ function BiometricUploadCard({
         try {
           await setDoc(doc(db, 'system_settings', `biometric_policy_${currentBranchId}`), policy, { merge: true });
           await setDoc(doc(db, 'system_settings', `biometric_config_${currentBranchId}`), { timeLimits: policy }, { merge: true });
-        } catch (dbErr: any) {
-          console.warn('Firestore time limits notice:', dbErr?.message);
+        } catch (dbErr: unknown) {
+          console.warn('Firestore time limits notice:', (dbErr instanceof Error ? dbErr.message : String(dbErr)));
         }
       }
 
@@ -749,11 +749,11 @@ function BiometricUploadCard({
           ? `Policy active: Morning cutoff ${maxInTime}, Half-day arrival ${halfDayInTimeCutoff}, Min out ${minOutTime}, Full-day ${minFullDayHours}h, Half-day ${minHalfDayHours}h.`
           : 'Enforce Time Limits is turned OFF. Standard attendance presence will be compiled.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Warning',
-        description: e.message || 'Saved to browser cache.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Saved to browser cache.',
       });
     } finally {
       setIsSavingTimeLimits(false);
@@ -871,8 +871,8 @@ function BiometricUploadCard({
       } else {
         throw new Error(data?.error || 'Failed to save configuration');
       }
-    } catch(e:any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch(e:unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSavingLocal(false);
     }
@@ -928,8 +928,8 @@ function BiometricUploadCard({
           toast({ variant: 'destructive', title: 'Ping Failed', description: data?.error || 'Ping failed' });
         }
       }
-    } catch (e:any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e:unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsTestingLocal(false);
     }
@@ -1058,11 +1058,11 @@ function BiometricUploadCard({
           description: 'Unmapped punch records detected. Switch to the Unmapped Biometric Data tab to link them to employees.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Live Pull Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsLivePulling(false);
@@ -1092,8 +1092,8 @@ function BiometricUploadCard({
         status: 'active',
       });
       toast({ title: 'API key generated', description: 'Copy and store this key now; it cannot be retrieved again.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error.message || error}` });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${(error instanceof Error ? error.message : String(error)) || error}` });
     } finally {
       setIsGeneratingKey(false);
     }
@@ -1119,8 +1119,8 @@ function BiometricUploadCard({
         } else {
             toast({ variant: 'destructive', title: 'Test Failed', description: `Server returned HTTP ${res.status}` });
         }
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Test Error', description: error?.message || String(error) });
+    } catch (error: unknown) {
+        toast({ variant: 'destructive', title: 'Test Error', description: (error instanceof Error ? error.message : String(error)) || String(error) });
     } finally {
         setIsTestingKey(false);
     }
@@ -1152,8 +1152,8 @@ function BiometricUploadCard({
         title: 'Punjab Govt Holidays Synced',
         description: `Imported ${pb.length} official Punjab Govt gazetted holidays for ${year}.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Sync Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1178,8 +1178,8 @@ function BiometricUploadCard({
         title: 'SGPC Gurpurabs Synced',
         description: `Imported ${sgpc.length} official SGPC sacred Gurpurabs for ${year}.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Sync Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1222,8 +1222,8 @@ function BiometricUploadCard({
         title: 'Google Calendar Synced',
         description: `Imported holiday events from Google Calendar for ${year}.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Calendar Sync Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Calendar Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSyncingGoogleHolidays(false);
     }
@@ -1401,8 +1401,8 @@ function BiometricUploadCard({
       } else {
         toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate} from any source.` });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: "Sync Failure", description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSyncing(false);
     }
@@ -1475,11 +1475,11 @@ function BiometricUploadCard({
         title: "Attendance Processed 🟢",
         description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.${unmatchedMap.size > 0 ? ` (${unmatchedMap.size} unknown hardware IDs detected)` : ''}`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: "Processing Failed",
-        description: err.message || "Failed to parse the attendance document.",
+        description: (err instanceof Error ? err.message : String(err)) || "Failed to parse the attendance document.",
       });
     } finally {
       setIsProcessing(false);
@@ -1514,8 +1514,8 @@ function BiometricUploadCard({
          setIsSavingMapping(false);
       }, 500);
 
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: "Mapping Failed", description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: "Mapping Failed", description: (e instanceof Error ? e.message : String(e)) });
       setIsSavingMapping(false);
     }
   };
@@ -1689,11 +1689,11 @@ function BiometricUploadCard({
       setConfirmOpen(false);
       setParseResult(null);
       setFile(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: "Sync Failed",
-        description: e.message || "Failed to commit attendance changes to the database.",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to commit attendance changes to the database.",
       });
     } finally {
       setIsCommitting(false);
@@ -2774,8 +2774,8 @@ function UnmappedBiometricTab() {
         setMappedCount(data.mappedCount || 0);
         setUnmappedPunchesCount(data.unmappedPunchesCount || 0);
       }
-    } catch (err: any) {
-      console.warn('fetchUnmappedData notice:', err.message);
+    } catch (err: unknown) {
+      console.warn('fetchUnmappedData notice:', (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsLoading(false);
     }
@@ -2817,11 +2817,11 @@ function UnmappedBiometricTab() {
       } else {
         throw new Error(data?.error || 'Failed to map ID');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Mapping Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setMappingId(null);
@@ -2855,11 +2855,11 @@ function UnmappedBiometricTab() {
       } else {
         throw new Error(data?.error || 'Failed to auto-map records');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Auto-Match Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsAutoMapping(false);
@@ -2881,8 +2881,8 @@ function UnmappedBiometricTab() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not unmap this employee.');
       toast({ title: 'Unmapped', description: 'Biometric ID detached from employee.' });
       fetchUnmappedData();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Unmap Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Unmap Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -2918,7 +2918,7 @@ function UnmappedBiometricTab() {
               Unmapped Biometric Data & ID Mapping Center
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member's attendance sheet.
+              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member&apos;s attendance sheet.
             </p>
           </div>
 
@@ -3389,8 +3389,8 @@ function LiveLogsTab() {
 
       toast({ title: 'Mapped Successfully', description: `Assigned Biometric ID ${biometricId} to staff member.` });
       setLogs(logs.map(l => l.id === logId ? { ...l, employeeId } : l));
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Mapping Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Mapping Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 

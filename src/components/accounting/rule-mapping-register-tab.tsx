@@ -123,10 +123,10 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
           variant: 'destructive',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Network Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {
@@ -151,10 +151,10 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
       if (data.success) {
         setSimulationResult(data.simulation);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Simulation Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     }
@@ -186,10 +186,10 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
           variant: 'destructive',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Network Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     }

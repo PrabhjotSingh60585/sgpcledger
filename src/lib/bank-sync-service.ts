@@ -287,7 +287,7 @@ export async function executeBankSync(params: {
       lastSuccessfulSync: null,
       provider: 'MANUAL',
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       success: false,
       bankAccountId,
@@ -301,7 +301,7 @@ export async function executeBankSync(params: {
       bankDataTimestamp: null,
       lastSuccessfulSync: null,
       provider,
-      errorMessage: err.message || 'Remote bank inquiry failed.',
+      errorMessage: (err instanceof Error ? err.message : String(err)) || 'Remote bank inquiry failed.',
     };
   }
 }

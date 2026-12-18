@@ -83,8 +83,8 @@ export function DesignationSelect({
       toast({ title: 'Designation Added', description: `"${trimmed}" is now available across the entire app.` });
       setNewDesignation('');
       setIsAddOpen(false);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: error.message || 'Could not save designation.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not save designation.' });
     } finally {
       setIsSaving(false);
     }
@@ -152,7 +152,7 @@ export function DesignationSelect({
                   }}
                   className="block mx-auto mt-2 text-xs font-black text-primary hover:underline"
                 >
-                  Create "{searchTerm}"
+                  Create &quot;{searchTerm}&quot;
                 </button>
               </div>
             )}

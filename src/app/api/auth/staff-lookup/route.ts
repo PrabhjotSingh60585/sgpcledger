@@ -157,11 +157,11 @@ export async function POST(req: Request) {
       success: false,
       error: `No registered staff account found matching Staff ID "${rawIdentifier}". Please verify your ID or enter your registered email address.`,
     }, { status: 404 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Lookup API Error]:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Error looking up staff credentials.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Error looking up staff credentials.',
     }, { status: 500 });
   }
 }

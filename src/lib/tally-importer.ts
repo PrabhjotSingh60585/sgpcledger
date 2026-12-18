@@ -449,7 +449,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
         for (const f of fileNames) {
           const zipEntry = zip.files[f];
           if (!zipEntry.dir) {
-            // @ts-ignore JSZip exposes uncompressedSize on its internal data record.
+            // @ts-expect-error JSZip exposes uncompressedSize on its internal data record.
             const size = zipEntry._data?.uncompressedSize || 0;
             totalBytes += size;
             filesList.push({ name: f, size });
@@ -510,13 +510,13 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
           extractedExcelData: rows,
         };
       }
-    } catch (zipErr: any) {
+    } catch (zipErr: unknown) {
       return {
         format: 'UNSUPPORTED_OR_CORRUPT',
         title: 'Corrupted or Unreadable Archive',
-        summary: `Could not parse ZIP file: ${zipErr.message}`,
+        summary: `Could not parse ZIP file: ${(zipErr instanceof Error ? zipErr.message : String(zipErr))}`,
         canDirectImport: false,
-        error: zipErr.message,
+        error: (zipErr instanceof Error ? zipErr.message : String(zipErr)),
       };
     }
   }
@@ -845,9 +845,9 @@ export function parseTallyXml(xmlContent: string): {
       });
     }
 
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('XML parsing error:', err);
-    throw new Error(err?.message || 'Could not parse this Tally XML file.');
+    throw new Error((err instanceof Error ? err.message : String(err)) || 'Could not parse this Tally XML file.');
   }
 
   // 2c. Fallback to Direct Regex Stream Parser if DOMParser extracted 0 records
@@ -1153,7 +1153,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     };
     const rawDate = find(['date', 'dateyyyymmdd', 'voucherdate', 'entrydate', 'txndate', 'postingdate', 'transactiondate', 'dt']);
     let vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid', 'chequeno', 'refno', 'referenceno', 'instrumentno', 'receiptno', 'docno']) || '').trim();
-    let vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
+    const vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
     const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited', 'draccount', 'inflowaccount', 'debitaccountinflow']) || '').trim();
     const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited', 'craccount', 'outflowaccount', 'creditaccountsource', 'counterpartaccount']) || '').trim();
     const cashOrBankAcc = String(find(['cashaccount', 'bankaccount', 'cashorbank', 'cashorbankaccount']) || '').trim();

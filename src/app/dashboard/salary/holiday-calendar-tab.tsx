@@ -89,8 +89,8 @@ export default function HolidayCalendarTab() {
       } else {
         toast({ title: 'Sync Complete', description: 'No events matching holiday keywords found in your Google Calendar for this year.' });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Sync Error', description: e.message || 'Failed to sync calendar.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Sync Error', description: (e instanceof Error ? e.message : String(e)) || 'Failed to sync calendar.' });
     } finally {
       setIsSyncingCalendar(false);
     }
@@ -146,7 +146,7 @@ export default function HolidayCalendarTab() {
       const dateStrings = selectedDays.map(date => format(date, 'yyyy-MM-dd'));
       await updateHolidays(dateStrings);
       toast({ title: 'Success', description: 'Holiday calendar has been saved.' });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({ variant: 'destructive', title: 'Error', description: 'Could not save holidays.' });
     } finally {
       setIsSaving(false);

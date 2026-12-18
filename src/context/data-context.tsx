@@ -545,11 +545,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         description: `Successfully fetched and cached ${totalSynced} records from Firebase for 100% offline usage.`,
       });
       return totalSynced;
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Sync Notice',
-        description: err.message || 'Could not complete cloud data fetch.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not complete cloud data fetch.',
       });
       return totalSynced;
     } finally {
@@ -2016,7 +2016,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }, { merge: true });
         return;
       }
-    } catch (clientErr: any) {
+    } catch (clientErr: unknown) {
       console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
     }
     if (!user) throw new Error('Sign in again before saving biometric data.');
@@ -2206,7 +2206,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       try {
         await updateDoc(doc(db, 'employees', id), cleanUpdates);
         clientSucceeded = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         clientError = err;
         console.warn('[updateEmployee] Client Firestore write failed, attempting resilient server fallback API...', err);
       }
@@ -2227,8 +2227,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         if (!res.ok || !data.success) {
           throw new Error(data.error || clientError?.message || 'Failed to update employee record on server.');
         }
-      } catch (fallbackErr: any) {
-        throw new Error(fallbackErr.message || clientError?.message || 'Failed to update employee record.');
+      } catch (fallbackErr: unknown) {
+        throw new Error((fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)) || clientError?.message || 'Failed to update employee record.');
       }
     }
   }, [db, user, sanitizeUpdate]);
@@ -2432,7 +2432,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user, branchRootId]);
 
-  const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.url || b.dataUrl, fileType: b.fileType, fileName: b.fileName || 'Expense evidence', uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: ['branch', 'branch_manager', 'user', 'staff'].includes(String(currentUserProfile?.role || currentUserRole || '').toLowerCase()) ? 'Draft' : 'Pending', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START, currentUserProfile, currentUserRole]);
+  const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; const bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.url || b.dataUrl, fileType: b.fileType, fileName: b.fileName || 'Expense evidence', uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: ['branch', 'branch_manager', 'user', 'staff'].includes(String(currentUserProfile?.role || currentUserRole || '').toLowerCase()) ? 'Draft' : 'Pending', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START, currentUserProfile, currentUserRole]);
   const updateExpense = React.useCallback(async (id: string, uid: string, updates: Partial<Expense>, options?: { requireUnlocked: boolean; branchId: string }) => {
     const owner = options?.branchId || branchRootId;
     if (!owner || !db) throw new Error('Branch session not initialized.');
@@ -2712,7 +2712,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         });
         await batch.commit();
         clientSucceeded = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         clientError = err;
         console.warn('[addEmployeesBatch] Client Firestore batch failed, attempting resilient server fallback API...', err);
       }
@@ -2733,8 +2733,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         if (!res.ok || !data.success) {
           throw new Error(data.error || clientError?.message || 'Failed to enroll staff on server.');
         }
-      } catch (fallbackErr: any) {
-        throw new Error(fallbackErr.message || clientError?.message || 'Failed to save staff records.');
+      } catch (fallbackErr: unknown) {
+        throw new Error((fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)) || clientError?.message || 'Failed to save staff records.');
       }
     }
   }, [db, branchRootId, branches, employees, user, sanitizeUpdate]);
@@ -3255,8 +3255,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
       const text = await res.text();
       return { success: false, error: text.slice(0, 100) || 'Non-JSON server response' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to connect to auth cleanup backend' };
+    } catch (err: unknown) {
+      return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to connect to auth cleanup backend' };
     }
   }, [user]);
 
@@ -3296,9 +3296,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await Promise.all(batchList);
 
       return { success: true, count: totalUpdated };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Bulk 2FA Error]:', err);
-      return { success: false, count: 0, error: err?.message || 'Failed to bulk update 2FA' };
+      return { success: false, count: 0, error: (err instanceof Error ? err.message : String(err)) || 'Failed to bulk update 2FA' };
     }
   }, [db]);
 
@@ -4342,8 +4342,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       } else {
         apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
       }
-    } catch (networkOrFetchErr: any) {
-      apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
+    } catch (networkOrFetchErr: unknown) {
+      apiErrorMessage = (networkOrFetchErr instanceof Error ? networkOrFetchErr.message : String(networkOrFetchErr)) || 'Network request failed.';
     }
 
     if (!apiSuccess) {

@@ -207,10 +207,10 @@ export function GoogleSheetSalarySyncDialog({
         title: 'Live Salary & Biometric Sheet Exported 🟢',
         description: `Exported ${(employees || []).length} staff with biometric attendance, active advances (₹${advanceStats.totalOutstanding.toLocaleString('en-IN')}), and live formulas (EPF 24%).`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Export Failed',
-        description: err.message || 'Could not export live sheet.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export live sheet.',
         variant: 'destructive',
       });
     }
@@ -265,10 +265,10 @@ export function GoogleSheetSalarySyncDialog({
         title: 'Google Sheet Loaded 🟢',
         description: `Retrieved ${report.totalRows} row(s). ${report.validRowsCount} valid, ${report.errorRowsCount} with errors.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Google Sheet Connection Failed',
-        description: err.message || 'Could not connect to Google Sheet. Check permissions.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not connect to Google Sheet. Check permissions.',
         variant: 'destructive',
       });
     } finally {
@@ -555,7 +555,7 @@ export function GoogleSheetSalarySyncDialog({
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      Paste the full link from your browser address bar or the Google Sheets "Share" button.
+                      Paste the full link from your browser address bar or the Google Sheets &quot;Share&quot; button.
                     </p>
                   </div>
 

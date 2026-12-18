@@ -31,7 +31,7 @@ function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): 
     ...tableData,
     rows: tableData.rows.filter((row) => {
       const values = balanceColumns.map(({ column, index }) =>
-        Array.isArray(row) ? row[index] : (row as Record<string, any>)[column.id]
+        Array.isArray(row) ? row[index] : (row as Record<string, unknown>)[column.id]
       );
       return !values.every((value) => {
         if (value === null || value === undefined || value === '') return true;
@@ -162,12 +162,12 @@ export function useReportContext(): ReportContextState {
         title: 'PDF Export Complete 🟢',
         description: `Downloaded official certified ${fullMetadata.title} statement.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('PDF export error:', err);
       toast({
         variant: 'destructive',
         title: 'PDF Export Failed',
-        description: err.message || 'Could not generate certified PDF report.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not generate certified PDF report.',
       });
     }
   };
@@ -275,12 +275,12 @@ export function useReportContext(): ReportContextState {
         title: 'Excel Export Complete 🟢',
         description: `Downloaded structured ${fullMetadata.title} workbook with formulas and filters.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Excel export error:', err);
       toast({
         variant: 'destructive',
         title: 'Excel Export Failed',
-        description: err.message || 'Could not generate structured Excel report.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not generate structured Excel report.',
       });
     }
   };

@@ -411,9 +411,9 @@ export function FinancialManagementCentre() {
           conflicts: Array.isArray(result.conflicts) ? result.conflicts : [],
           aliases: Array.isArray(result.aliases) ? result.aliases : [],
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (!cancelled) setBudgetMappingFeed({
-          status: 'error', message: error.message || 'Mapping registry unavailable.',
+          status: 'error', message: (error instanceof Error ? error.message : String(error)) || 'Mapping registry unavailable.',
           approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [],
         });
       }
@@ -874,11 +874,11 @@ export function FinancialManagementCentre() {
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Posting Error',
-        description: err.message || 'Failed to post transaction.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to post transaction.',
       });
     } finally {
       setIsSubmittingTx(false);
@@ -911,11 +911,11 @@ export function FinancialManagementCentre() {
           description: res.message,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Reversal Error',
-        description: err.message || 'Failed to reverse transaction.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to reverse transaction.',
       });
     } finally {
       setIsReversing(false);
@@ -964,8 +964,8 @@ export function FinancialManagementCentre() {
       } else {
         toast({ variant: 'destructive', title: 'Settlement Failed', description: res.message });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSettlingAdvance(false);
     }
@@ -1001,8 +1001,8 @@ export function FinancialManagementCentre() {
       } else {
         toast({ variant: 'destructive', title: 'Disbursement Blocked', description: res.message });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Payroll Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Payroll Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsDisbursingPayroll(false);
     }

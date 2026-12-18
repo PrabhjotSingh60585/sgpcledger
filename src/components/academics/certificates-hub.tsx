@@ -178,7 +178,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
         const data = await res.json();
         setIssuedCerts(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load certificates:', e);
     } finally {
       setIsLoading(false);
@@ -242,7 +242,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
       }
     }
 
-    let rendered = tpl.bodyTemplate
+    const rendered = tpl.bodyTemplate
       .replace(/\[StudentName\]/g, issueData.recipientName)
       .replace(/\[StaffName\]/g, issueData.recipientName)
       .replace(/\[FatherName\]/g, issueData.fatherName || 'S. Guardian Singh')
@@ -316,11 +316,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
 
       setIsIssueOpen(false);
       setSelectedCertForPrint(resData.record);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Issuance Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -357,11 +357,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
       });
       setIsEditOpen(false);
       setEditingCert(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -397,11 +397,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
         title: 'Certificate Revoked',
         description: `Certificate ${certNum} removed from active registry.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Revocation Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -706,7 +706,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
                   </div>
 
                   <div className="rounded-xl bg-muted/40 p-3 text-xs font-serif italic text-muted-foreground leading-relaxed line-clamp-3">
-                    "{tpl.bodyTemplate}"
+                    &quot;{tpl.bodyTemplate}&quot;
                   </div>
 
                   <div className="flex items-center justify-between text-xs pt-1">

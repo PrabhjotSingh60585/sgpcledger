@@ -147,7 +147,7 @@ export function calculateAssetDepreciation(asset: FixedAsset): AssetDepreciation
 
   if (asset.depreciationMethod === 'Straight Line (SLM)') {
     const annualDep = depreciableAmount / usefulLife;
-    let accumulated = Math.min(annualDep * ageYears, depreciableAmount);
+    const accumulated = Math.min(annualDep * ageYears, depreciableAmount);
     const nbv = Math.max(salvage, cost - accumulated);
 
     // Build schedule
@@ -528,8 +528,8 @@ export function FixedAssetsTab() {
         toast({ title: 'Fixed Asset Registered', description: `New asset ${assetTag} successfully added.` });
       }
       setIsAddDialogOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not persist asset record.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not persist asset record.' });
     }
   };
 
@@ -573,12 +573,12 @@ export function FixedAssetsTab() {
           description: 'All asset purchase costs and dates are reconciled with authentic Tally records.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!silent) {
         toast({
           variant: 'destructive',
           title: 'Sync Failed',
-          description: err.message || 'Could not synchronize Tally transactions.',
+          description: (err instanceof Error ? err.message : String(err)) || 'Could not synchronize Tally transactions.',
         });
       }
     } finally {
@@ -694,11 +694,11 @@ export function FixedAssetsTab() {
         console.warn('[Repair Challan] Asset status restore failed:', statusErr);
       }
       toast({ title: 'Inward Challan Issued', description: `${inward.inwardChallanNumber} logged for ${inward.assetTag}.` });
-    } catch (logErr: any) {
+    } catch (logErr: unknown) {
       toast({
         variant: 'destructive',
         title: 'Maintenance Log Failed',
-        description: logErr?.message || 'The inward challan was saved but its maintenance log could not be written.',
+        description: (logErr instanceof Error ? logErr.message : String(logErr)) || 'The inward challan was saved but its maintenance log could not be written.',
       });
     }
   };
@@ -713,8 +713,8 @@ export function FixedAssetsTab() {
           ? `${asset.name} is now protected from deletion and from delete-all.`
           : `${asset.name} can be deleted again.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Lock Change Failed', description: e.message || 'Could not change the lock.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Lock Change Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not change the lock.' });
     }
   };
 
@@ -780,8 +780,8 @@ export function FixedAssetsTab() {
       await deleteFixedAsset(assetId);
       if (activeAssetSheet?.id === assetId) setActiveAssetSheet(null);
       toast({ title: 'Asset Deleted', description: `${assetName} was removed from the registry.` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Delete Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -911,8 +911,8 @@ export function FixedAssetsTab() {
       setReceiptNumber('');
       setSelectedStoreItemId('');
       setSelectedBillId('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Failed to Record Log', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Failed to Record Log', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -934,8 +934,8 @@ export function FixedAssetsTab() {
       if (activeAssetSheet?.id === activeDisposalDialog.id) {
         setActiveAssetSheet((prev) => (prev ? { ...prev, status: 'Disposed / Sold' } : null));
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Disposal Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Disposal Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

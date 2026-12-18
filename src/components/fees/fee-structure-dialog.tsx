@@ -137,8 +137,8 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
       }
       setOpen(false);
       form.reset();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -155,8 +155,8 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
       await deleteFeeStructure(structure.id);
       toast({ title: 'Deleted', description: 'Fee structure template removed.' });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }

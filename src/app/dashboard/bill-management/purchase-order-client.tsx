@@ -673,8 +673,8 @@ export function PurchaseOrderClient() {
                                                     budgetHeadName: selectedPO.budgetHeadId ? getEntityName(selectedPO.budgetHeadId) : undefined,
                                                 });
                                                 openDocument(dataUrl);
-                                            } catch (err: any) {
-                                                toast({ variant: 'destructive', title: 'PDF Error', description: err.message });
+                                            } catch (err: unknown) {
+                                                toast({ variant: 'destructive', title: 'PDF Error', description: (err instanceof Error ? err.message : String(err)) });
                                             }
                                         }}
                                         className="h-12 px-4 rounded-2xl font-bold text-xs border-purple-300 text-purple-700 hover:bg-purple-50 gap-2 shadow-sm"

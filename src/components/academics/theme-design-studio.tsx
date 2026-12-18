@@ -373,8 +373,8 @@ export function ThemeDesignStudio({
         toast({ title: 'Template Duplicated', description: `Created copy: ${duplicateData.name}` });
         loadTemplates();
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -439,8 +439,8 @@ export function ThemeDesignStudio({
       } else {
         toast({ variant: 'destructive', title: 'Save Failed', description: data.error });
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Network Error', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSaving(false);
     }
@@ -460,8 +460,8 @@ export function ThemeDesignStudio({
         toast({ title: 'Template Removed' });
         loadTemplates();
       }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Deletion Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Deletion Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -1231,7 +1231,7 @@ export function ThemeDesignStudio({
                 <Badge className="bg-emerald-600 text-white text-[10px]">Ready for PDF</Badge>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                All candidates will be stamped with unique verification QR credentials and rendered onto the "{bulkTemplate?.layout}" layout.
+                All candidates will be stamped with unique verification QR credentials and rendered onto the &quot;{bulkTemplate?.layout}&quot; layout.
               </p>
             </div>
           </div>

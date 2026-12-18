@@ -44,8 +44,8 @@ export default function PrincipalRegistrationPage() {
       await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
       toast({ title: 'Principal account activated', description: 'Your verified Principal Portal account is ready.' });
       router.replace('/dashboard/principal');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration failed', description: error?.message || 'Please verify your access code and registered email.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Registration failed', description: (error instanceof Error ? error.message : String(error)) || 'Please verify your access code and registered email.' });
     } finally {
       setSubmitting(false);
     }

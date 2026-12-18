@@ -23,8 +23,8 @@ export default function StoreItemsTab() {
     try {
       await deleteStoreItem(itemId);
       toast({ title: 'Success', description: 'Store item deleted.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -42,8 +42,8 @@ export default function StoreItemsTab() {
           ? `"${item.name}" approved by admin. Branch modifications and deletions are now locked.` 
           : `"${item.name}" unlocked. Branch users can now edit or delete this item.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -123,7 +123,7 @@ export default function StoreItemsTab() {
                                     <AlertDialogHeader>
                                         <AlertDialogTitle className="text-xl font-black">Decommission SKU?</AlertDialogTitle>
                                         <AlertDialogDescription className="font-medium text-sm">
-                                          This item has not yet been approved by admin. This will permanently remove "{item.name}" from this store's registry.
+                                          This item has not yet been approved by admin. This will permanently remove &quot;{item.name}&quot; from this store&apos;s registry.
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>

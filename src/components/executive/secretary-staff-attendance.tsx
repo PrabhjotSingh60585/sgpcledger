@@ -76,9 +76,9 @@ export function SecretaryStaffAttendance() {
       }
       setData(result as AttendanceResponse);
       setError(null);
-    } catch (loadError: any) {
-      if (loadError?.name !== 'AbortError') {
-        setError(loadError?.message || 'Unable to load attendance.');
+    } catch (loadError: unknown) {
+      if ((loadError as { name?: string; message?: string })?.name !== 'AbortError') {
+        setError((loadError as { name?: string; message?: string })?.message || 'Unable to load attendance.');
       }
     } finally {
       setLoading(false);

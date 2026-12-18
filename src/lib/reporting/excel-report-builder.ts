@@ -142,7 +142,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   if (totalsRow || (title && title === metadata?.['Report Title'] && false)) {
     const totalRowValues: any[] = [];
     const isArrayTotals = Array.isArray(totalsRow);
-    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
+    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, unknown>);
 
     columns.forEach((col, cIdx) => {
       if (cIdx === 0 && (!totalsObj || !totalsObj[col.id])) {
@@ -150,7 +150,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
         return;
       }
 
-      let val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
+      const val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
       if (val === undefined || val === null || val === '') {
         // Auto-sum numeric column if not explicitly supplied
         if (col.type === 'currency' || col.type === 'number') {

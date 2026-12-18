@@ -69,8 +69,8 @@ export function DesktopReleaseManager() {
         }));
       }
       setHistory(Array.isArray(data.history) ? data.history : []);
-    } catch (err: any) {
-      setError(err?.message || 'Unable to load desktop releases.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to load desktop releases.');
     } finally {
       setLoading(false);
     }
@@ -153,8 +153,8 @@ export function DesktopReleaseManager() {
       setNotice(
         `Uploaded ${file.name} (${sizeMb}${sha256Hex ? `, SHA-256: ${sha256Hex.slice(0, 12)}…` : ''}). Click "Publish Release" below to make it live.`
       );
-    } catch (err: any) {
-      setError(err?.message || 'Installer upload failed.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Installer upload failed.');
     } finally {
       setUploading(false);
     }
@@ -181,8 +181,8 @@ export function DesktopReleaseManager() {
       if (!res.ok || !json.success) throw new Error(json.error || 'Publish failed.');
       setNotice(`Published SGPC Ledger Desktop v${json.activeRelease.version} to sgpcledger.org/download and desktop notifications.`);
       await loadReleases();
-    } catch (err: any) {
-      setError(err?.message || 'Unable to publish release.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Unable to publish release.');
     } finally {
       setBusy(false);
     }
@@ -208,8 +208,8 @@ export function DesktopReleaseManager() {
       if (!res.ok || !json.success) throw new Error(json.error || 'Rollback failed.');
       setNotice(`Rolled back active download to v${json.activeRelease.version}.`);
       await loadReleases();
-    } catch (err: any) {
-      setError(err?.message || 'Rollback failed.');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Rollback failed.');
     } finally {
       setBusy(false);
     }

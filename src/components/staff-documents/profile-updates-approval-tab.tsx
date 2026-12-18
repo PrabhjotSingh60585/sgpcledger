@@ -130,8 +130,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Stage 1 Complete: HR Verified & Forwarded',
         description: `Profile updates for ${req?.employeeName || 'staff'} have been forwarded to the Branch Admin for final database update.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -165,8 +165,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Profile Updates Authorized & Live',
         description: `Employee database updated successfully for ${req?.employeeName || 'staff'}. Email notice dispatched.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Approval Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -200,8 +200,8 @@ export function ProfileUpdatesApprovalTab() {
         title: 'Requisition Declined',
         description: `Profile update declined. Notice emailed to ${req?.employeeName || 'staff'}.`
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Rejection Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Rejection Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -424,7 +424,7 @@ function ProfileUpdatesTable({
             <TableCell className="max-w-[400px]">
               <div className="space-y-1.5">
                 {Object.entries(r.proposedChanges || {}).map(([key, val]) => {
-                  const prev = (r.previousValues as Record<string, any>)?.[key] ?? 'N/A';
+                  const prev = (r.previousValues as Record<string, unknown>)?.[key] ?? 'N/A';
                   return (
                     <div key={key} className="text-xs font-mono p-2 rounded-xl bg-slate-50 border border-slate-200">
                       <span className="font-bold text-slate-600 uppercase text-[9px] block tracking-wider">{key}:</span>
@@ -440,7 +440,7 @@ function ProfileUpdatesTable({
             </TableCell>
             <TableCell className="max-w-[260px]">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-slate-600 italic">"{r.reason}"</p>
+                <p className="text-xs font-medium text-slate-600 italic">&quot;{r.reason}&quot;</p>
                 {r.hrRemarks && (
                   <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                     HR Note: {r.hrRemarks} ({r.hrVerifiedBy})
@@ -617,7 +617,7 @@ function BranchApproveProfileDialog({
           {request.hrRemarks && (
             <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
               <p className="text-[10px] font-black uppercase tracking-wider">HR Officer Remarks</p>
-              <p className="text-xs font-medium mt-0.5">"{request.hrRemarks}"</p>
+              <p className="text-xs font-medium mt-0.5">&quot;{request.hrRemarks}&quot;</p>
               {request.hrVerifiedBy && (
                 <p className="text-[9px] font-bold text-amber-700 mt-1">Verified by: {request.hrVerifiedBy}</p>
               )}

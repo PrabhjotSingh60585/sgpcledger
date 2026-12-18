@@ -207,9 +207,9 @@ export async function GET(request: Request) {
       accounts: safeAccounts,
       observers: observerData,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to retrieve receiving accounts' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to retrieve receiving accounts' },
       { status: 500 }
     );
   }
@@ -260,7 +260,7 @@ export async function POST(request: Request) {
           (data.branchIdentifier === branchIdentifier || data.branchIdentifier === 'GLOBAL') &&
           data.source !== 'tally_chart_of_accounts';
       });
-      const existingByTallyId = new Map<string, { id: string; data: Record<string, any> }>();
+      const existingByTallyId = new Map<string, { id: string; data: Record<string, unknown> }>();
       existingSnap.forEach((item) => {
         const data = item.data();
         if (data.tallyAccountId && data.branchIdentifier === branchIdentifier) {
@@ -404,8 +404,8 @@ export async function POST(request: Request) {
           },
           targetBranchId
         );
-      } catch (err: any) {
-        console.warn('[Coupi Remote Engine Offline, saving locally]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Remote Engine Offline, saving locally]:', (err instanceof Error ? err.message : String(err)));
         const localId = `acc_${Date.now()}`;
         created = {
           id: localId,
@@ -483,7 +483,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Insufficient permissions to confirm bank account details.' }, { status: 403 });
       }
 
-      const accountUpdates: Record<string, any> = {
+      const accountUpdates: Record<string, unknown> = {
         updatedAt: new Date().toISOString(),
       };
 
@@ -536,8 +536,8 @@ export async function POST(request: Request) {
       let updated: any = null;
       try {
         updated = await updateCoupiReceivingAccount(accountId, accountUpdates, targetBranchId);
-      } catch (err: any) {
-        console.warn('[Coupi Server update fallback to local Firestore]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Server update fallback to local Firestore]:', (err instanceof Error ? err.message : String(err)));
       }
 
       if (db) {
@@ -625,8 +625,8 @@ export async function POST(request: Request) {
       let active: any = null;
       try {
         active = await activateCoupiReceivingAccount(accountId, targetBranchId);
-      } catch (err: any) {
-        console.warn('[Coupi Server activate fallback to local Firestore]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Server activate fallback to local Firestore]:', (err instanceof Error ? err.message : String(err)));
       }
 
       if (db) {
@@ -677,8 +677,8 @@ export async function POST(request: Request) {
       let toggled: any = null;
       try {
         toggled = await toggleCoupiReceivingAccount(accountId, targetBranchId);
-      } catch (err: any) {
-        console.warn('[Coupi Server toggle fallback to local Firestore]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Server toggle fallback to local Firestore]:', (err instanceof Error ? err.message : String(err)));
       }
 
       if (db) {
@@ -712,8 +712,8 @@ export async function POST(request: Request) {
       let result: any = null;
       try {
         result = await verifyCoupiReceivingAccount(accountId, targetBranchId);
-      } catch (err: any) {
-        console.warn('[Coupi Server verify fallback to local verification]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Server verify fallback to local verification]:', (err instanceof Error ? err.message : String(err)));
       }
 
       const now = new Date().toISOString();
@@ -763,8 +763,8 @@ export async function POST(request: Request) {
 
       try {
         await deleteCoupiReceivingAccount(accountId, targetBranchId);
-      } catch (err: any) {
-        console.warn('[Coupi Server delete fallback to local Firestore]:', err.message);
+      } catch (err: unknown) {
+        console.warn('[Coupi Server delete fallback to local Firestore]:', (err instanceof Error ? err.message : String(err)));
       }
 
       if (db) {
@@ -786,9 +786,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: `Invalid action "${action}"` }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Receiving account operation failed' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Receiving account operation failed' },
       { status: 500 }
     );
   }

@@ -97,8 +97,8 @@ export async function GET(req: Request) {
         unmappedUsers,
         total: unmappedUsers.length,
       });
-    } catch (err: any) {
-      return NextResponse.json({ success: false, error: err.message || 'Could not fetch unmapped users.' }, { status: 500 });
+    } catch (err: unknown) {
+      return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) || 'Could not fetch unmapped users.' }, { status: 500 });
     }
   }
 
@@ -168,8 +168,8 @@ export async function GET(req: Request) {
           phone: empData.phoneNumber || empData.phone,
         },
       });
-    } catch (err: any) {
-      return NextResponse.json({ success: false, error: err.message || 'Verification failed.' }, { status: 500 });
+    } catch (err: unknown) {
+      return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) || 'Verification failed.' }, { status: 500 });
     }
   }
 
@@ -365,10 +365,10 @@ export async function POST(req: Request) {
       message: `Account "${result.userEmail}" has been successfully mapped to ${result.staffName} (${result.canonicalStaffId}).`,
       mapping: result,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Map Staff Account API Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to map staff account.' },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to map staff account.' },
       { status: 500 }
     );
   }

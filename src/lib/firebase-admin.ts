@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { initializeApp, getApps, cert, getApp, App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -54,8 +56,6 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
 
     if (!clientEmail || !privateKey) {
       try {
-        const fs = require('fs');
-        const path = require('path');
         const candidateFiles = [
           path.resolve(process.cwd(), 'studio-2642813347-1f8c4-firebase-adminsdk-fbsvc-c0a3465cd5.json'),
           path.resolve(process.cwd(), 'serviceAccountKey.json'),
@@ -111,8 +111,8 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
       db,
     };
     return cachedAdminResult;
-  } catch (err: any) {
-    console.warn('[Firebase Admin Initialization Notice]:', err?.message || err);
+  } catch (err: unknown) {
+    console.warn('[Firebase Admin Initialization Notice]:', (err instanceof Error ? err.message : String(err)) || err);
     return null;
   }
 }

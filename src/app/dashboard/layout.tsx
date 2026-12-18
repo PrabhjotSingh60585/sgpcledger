@@ -224,9 +224,17 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           if (smtpSnap.exists() && !isCancelled) {
             const sd = smtpSnap.data();
             if (sd.user && sd.pass) {
+              const token =
+                currentUser && typeof (currentUser as any).getIdToken === 'function'
+                  ? await (currentUser as any).getIdToken().catch(() => '')
+                  : '';
+              if (!token) return;
               await fetch('/api/settings/smtp', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
                 body: JSON.stringify({
                   gmailUser: sd.user,
                   appPassword: sd.pass,

@@ -129,8 +129,8 @@ export function RolesTab({ records }: RolesTabProps) {
       toast({ title: 'Designation Added', description: `Added "${newRoleName.trim()}" to staff dictionary.` });
       setNewRoleName('');
       setNewRoleDesc('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could Not Add', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could Not Add', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -148,8 +148,8 @@ export function RolesTab({ records }: RolesTabProps) {
       setEditingRoleId(null);
       setEditingRoleName('');
       setEditingRoleDesc('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could Not Update', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could Not Update', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -160,8 +160,8 @@ export function RolesTab({ records }: RolesTabProps) {
     try {
       await seedDefaultRoles();
       toast({ title: 'Standards Seeded', description: 'Standard institutional designations recorded successfully.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Seeding Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Seeding Failed', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSeeding(false);
     }
@@ -403,8 +403,8 @@ export function RolesTab({ records }: RolesTabProps) {
                                     try {
                                       await deleteRole(r.id);
                                       toast({ title: 'Designation Removed', description: `Deleted "${r.name}".` });
-                                    } catch (err: any) {
-                                      toast({ variant: 'destructive', title: 'Could Not Delete', description: err.message });
+                                    } catch (err: unknown) {
+                                      toast({ variant: 'destructive', title: 'Could Not Delete', description: (err instanceof Error ? err.message : String(err)) });
                                     }
                                   }}
                                   className="rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white"

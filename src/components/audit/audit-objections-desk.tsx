@@ -126,8 +126,8 @@ export function AuditObjectionsDesk({
       setResponseText('');
       setEvidenceRef('');
       setActiveObjection(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Response Failed', description: err?.message || 'Permission denied.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Response Failed', description: (err instanceof Error ? err.message : String(err)) || 'Permission denied.' });
     } finally {
       setIsUpdating(false);
     }
@@ -199,8 +199,8 @@ export function AuditObjectionsDesk({
       setResponseText('');
       setResolutionRemarks('');
       setActiveObjection(null);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err?.message || 'Permission denied.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) || 'Permission denied.' });
     } finally {
       setIsUpdating(false);
     }

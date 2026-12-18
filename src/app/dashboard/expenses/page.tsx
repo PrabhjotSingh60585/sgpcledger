@@ -103,8 +103,8 @@ function ManualExpenseEntryDialog({ onExpenseAdded }: { onExpenseAdded?: () => v
       setDescription('');
       setBillNo('');
       if (onExpenseAdded) onExpenseAdded();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error Booking Expense', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error Booking Expense', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -348,8 +348,8 @@ function MyExpensesTab() {
     try {
       await lockAllExpenses();
       toast({ title: 'All History Locked', description: 'All direct expense ledger records across history are now locked against editing or deletion.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Lock Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Lock Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsLocking(false);
     }
@@ -360,8 +360,8 @@ function MyExpensesTab() {
     try {
       await unlockAllExpenses();
       toast({ title: 'All History Unlocked', description: 'All direct expense ledger records across history have been unlocked.' });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Unlock Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Unlock Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsLocking(false);
     }
@@ -376,8 +376,8 @@ function MyExpensesTab() {
         description: `Unlocked direct expense entries deleted. ${lockedCount > 0 ? `(${lockedCount} locked entries were preserved)` : ''}`
       });
       setSelectedIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsDeletingAll(false);
     }
@@ -393,8 +393,8 @@ function MyExpensesTab() {
       });
       setSelectedIds(new Set());
       setWipeEntireHistoryConfirmed(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Wipe History Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Wipe History Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsDeletingAll(false);
     }
@@ -407,8 +407,8 @@ function MyExpensesTab() {
         title: expense.isLocked ? 'Expense Unlocked' : 'Expense Locked',
         description: `Voucher for ₹${expense.amount.toLocaleString('en-IN')} has been ${expense.isLocked ? 'unlocked' : 'locked'}.`
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Lock Toggle Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Lock Toggle Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -1032,7 +1032,7 @@ function PendingPaymentsTab() {
     
     const pendingExpenses = React.useMemo(() => {
         if (!currentUser) return [];
-        let filtered = expenses.filter(e => e.paymentMode === 'To be Paid' && e.userId === currentUser.uid);
+        const filtered = expenses.filter(e => e.paymentMode === 'To be Paid' && e.userId === currentUser.uid);
         return filtered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }, [expenses, currentUser]);
 

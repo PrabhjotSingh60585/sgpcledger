@@ -37,7 +37,7 @@ export interface ImportedTransactionRow {
   accountCode?: string;
   description?: string;
   branchId?: string;
-  rawPayload?: Record<string, any>;
+  rawPayload?: Record<string, unknown>;
 }
 
 export interface LedgerRecordedTransaction {
@@ -83,8 +83,8 @@ export interface ReconciliationAuditLog {
   actorRole?: string;
   reason: string;
   timestamp: string;
-  previousValues?: Record<string, any>;
-  updatedValues?: Record<string, any>;
+  previousValues?: Record<string, unknown>;
+  updatedValues?: Record<string, unknown>;
 }
 
 function normalizeRef(val?: string): string {

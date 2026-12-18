@@ -192,8 +192,8 @@ export function ForwardDakToOfficeDialog({
       });
       onOpenChange(false);
       onForwarded?.();
-    } catch (error: any) {
-      toast({ title: 'Forwarding failed', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Forwarding failed', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSending(false);
     }

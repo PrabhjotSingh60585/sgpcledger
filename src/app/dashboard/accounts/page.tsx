@@ -366,10 +366,10 @@ export default function AccountsHubPage() {
       });
 
       setNoticeTarget(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Dispatch Failed',
-        description: err.message || 'Could not dispatch notice.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not dispatch notice.',
         variant: 'destructive',
       });
     } finally {

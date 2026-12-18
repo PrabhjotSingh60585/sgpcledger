@@ -533,7 +533,7 @@ export function validateAndParseGoogleSheetRows(
     const remAdvBalance = Math.max(0, outstandingAdv - advanceDeduction);
 
     // Applied Structure lookup
-    let appliedStructureName = foundStruct ? foundStruct.name : (matchedEmployee?.salaryStructureId || 'Direct Pay (No Structure)');
+    const appliedStructureName = foundStruct ? foundStruct.name : (matchedEmployee?.salaryStructureId || 'Direct Pay (No Structure)');
 
     const earningsList: EarningComponent[] = [
       { id: 'basic', name: 'Basic Salary', isCustom: false, calculationType: 'Fixed', value: baseAmount, isAttendanceBased: true },
@@ -863,7 +863,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
     // Days & Attendance (computed from biometric punches if available, or existing record)
     let empCl = Number(existing?.cl || 0);
     let empMl = Number(existing?.ml || 0);
-    let empBreakDays = Number(existing?.breakDays || 0);
+    const empBreakDays = Number(existing?.breakDays || 0);
     let empLwp = Number(existing?.lwp || 0);
     let empPayableDays = existing?.payableDays !== undefined ? Number(existing.payableDays) : undefined;
 
@@ -946,7 +946,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
       }
     }
 
-    let otherAllowancesInitial = existing?.otherAllowances !== undefined ? Number(existing.otherAllowances) : 0;
+    const otherAllowancesInitial = existing?.otherAllowances !== undefined ? Number(existing.otherAllowances) : 0;
 
     const grossInitial =
       proratedInitial +

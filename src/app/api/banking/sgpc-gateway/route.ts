@@ -125,11 +125,11 @@ export async function GET(request: Request) {
       isConfigured: true,
       config: institutionalConfig,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[SGPC Gateway GET Error]:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Failed to fetch SGPC Gateway settings',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to fetch SGPC Gateway settings',
     }, { status: 500 });
   }
 }
@@ -251,11 +251,11 @@ export async function POST(request: Request) {
         secretKey: undefined,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[SGPC Gateway POST Error]:', error);
     return NextResponse.json({
       success: false,
-      error: error?.message || 'Failed to save SGPC Gateway account',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to save SGPC Gateway account',
     }, { status: 500 });
   }
 }

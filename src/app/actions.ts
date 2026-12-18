@@ -133,8 +133,8 @@ async function updateFirebaseAuthPassword(userId: string, email: string, newPass
           console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
         }
       }
-    } catch (err: any) {
-      console.warn('Firebase Admin update password notice:', err?.message);
+    } catch (err: unknown) {
+      console.warn('Firebase Admin update password notice:', (err instanceof Error ? err.message : String(err)));
     }
 
     // 2. Fallback to Firebase Identity Toolkit REST API if Admin SDK was unable to update
@@ -154,8 +154,8 @@ async function updateFirebaseAuthPassword(userId: string, email: string, newPass
 
     // CRITICAL: NEVER invoke sendOobCode here as it dispatches unwanted Firebase reset emails with links!
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to communicate with authentication service.' };
+  } catch (err: unknown) {
+    return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Failed to communicate with authentication service.' };
   }
 }
 
@@ -338,8 +338,8 @@ export async function fetchBiometricLogsAction(
         
         return { data: logs, error: null };
 
-    } catch (error: any) {
-        return { data: null, error: error.message || 'Failed to establish connection.' };
+    } catch (error: unknown) {
+        return { data: null, error: (error instanceof Error ? error.message : String(error)) || 'Failed to establish connection.' };
     }
 }
 
@@ -429,9 +429,9 @@ export async function syncGmailReceiptsAction(params: {
         }
         
         return { data: syncedReceipts, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Gmail sync error:", e);
-        return { data: null, error: e.message || 'Failed to sync emails.' };
+        return { data: null, error: (e instanceof Error ? e.message : String(e)) || 'Failed to sync emails.' };
     }
 }
 
@@ -444,7 +444,8 @@ export async function syncGoogleCalendarHolidaysAction(params: {
     branchId?: string;
 }): Promise<{ data: string[] | null; items?: { date: string; name: string }[]; error: string | null }> {
     try {
-        let { accessToken, year, branchId } = params;
+        let accessToken = params.accessToken;
+        const { year, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections if token is missing or expired
         if (!accessToken) {
@@ -535,9 +536,9 @@ export async function syncGoogleCalendarHolidaysAction(params: {
         }
         
         return { data: holidayDates, items: holidayItems, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Calendar sync error:", e);
-        return { data: null, error: e.message || 'Failed to sync calendar.' };
+        return { data: null, error: (e instanceof Error ? e.message : String(e)) || 'Failed to sync calendar.' };
     }
 }
 
@@ -553,7 +554,8 @@ export async function createGoogleCalendarEventAction(params: {
     branchId?: string;
 }): Promise<{ success: boolean; eventId?: string; error: string | null }> {
     try {
-        let { accessToken, title, description, dateStr, timeStr, branchId } = params;
+        let accessToken = params.accessToken;
+        const { title, description, dateStr, timeStr, branchId } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections
         if (!accessToken) {
@@ -619,9 +621,9 @@ export async function createGoogleCalendarEventAction(params: {
         
         const data = await res.json();
         return { success: true, eventId: data.id, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Create calendar event error:", e);
-        return { success: false, error: e.message || 'Failed to create calendar event' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to create calendar event' };
     }
 }
 
@@ -648,9 +650,9 @@ export async function listGoogleDriveFilesAction(params: {
         
         const data = await res.json();
         return { data: data.files || [], error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Drive list error:", e);
-        return { data: null, error: e.message || 'Failed to list Drive files.' };
+        return { data: null, error: (e instanceof Error ? e.message : String(e)) || 'Failed to list Drive files.' };
     }
 }
 
@@ -696,9 +698,9 @@ export async function getGoogleDriveFileAction(params: {
             },
             error: null
         };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Drive file fetch error:", e);
-        return { data: null, error: e.message || 'Failed to fetch Drive file content.' };
+        return { data: null, error: (e instanceof Error ? e.message : String(e)) || 'Failed to fetch Drive file content.' };
     }
 }
 
@@ -801,8 +803,8 @@ export async function sendGmailEmailAction(params: {
                 const errBody = await res.text();
                 console.warn(`[Gmail API failed (${res.status})]: Falling back to Universal SMTP. Detail:`, errBody);
             }
-        } catch (oauthErr: any) {
-            console.warn(`[Gmail API exception]: Falling back to Universal SMTP. Detail:`, oauthErr?.message);
+        } catch (oauthErr: unknown) {
+            console.warn(`[Gmail API exception]: Falling back to Universal SMTP. Detail:`, (oauthErr instanceof Error ? oauthErr.message : String(oauthErr)));
         }
     }
 
@@ -829,9 +831,9 @@ export async function sendGmailEmailAction(params: {
                 error: smtpRes.error || 'Failed to deliver email via Universal SMTP.',
             };
         }
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("SMTP dispatch error:", e);
-        return { success: false, error: e.message || 'Failed to send email.' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to send email.' };
     }
 }
 
@@ -885,9 +887,9 @@ export async function uploadApprovedSalaryToDriveAction(params: {
         
         const data = await res.json();
         return { success: true, fileId: data.id, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Drive upload error:", e);
-        return { success: false, error: e.message || 'Failed to upload to Drive' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to upload to Drive' };
     }
 }
 
@@ -904,7 +906,8 @@ export async function uploadBudgetReportToDriveAction(params: {
     fileBase64: string;
 }): Promise<{ success: boolean; fileId?: string; fileUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
+        let accessToken = params.accessToken;
+        const { branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
 
         // Auto-resolve valid Google access token if available
         if (!accessToken) {
@@ -974,9 +977,9 @@ export async function uploadBudgetReportToDriveAction(params: {
             fileUrl: `https://drive.google.com/file/d/${data.id}/view`,
             error: null
         };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Budget Drive upload error:", e);
-        return { success: false, error: e.message || 'Failed to upload budget to Google Drive' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to upload budget to Google Drive' };
     }
 }
 
@@ -1042,9 +1045,9 @@ export async function exportApprovedSalaryToGoogleSheetsAction(params: {
         }
         
         return { success: true, spreadsheetUrl, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Sheets export error:", e);
-        return { success: false, error: e.message || 'Failed to export to Google Sheets' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to export to Google Sheets' };
     }
 }
 
@@ -1124,9 +1127,9 @@ export async function exportLetterToGoogleDocsAction(params: {
         const documentUrl = `https://docs.google.com/document/d/${documentId}/edit`;
 
         return { success: true, documentId, documentUrl, error: null };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Google Docs export error:", e);
-        return { success: false, error: e.message || 'Failed to export to Google Docs' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to export to Google Docs' };
     }
 }
 
@@ -1206,9 +1209,9 @@ export async function createGoogleTaskAction(params: {
         } else {
             throw new Error(calRes.error || 'Failed to create Task or Calendar reminder.');
         }
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Google Task creation error:", e);
-        return { success: false, error: e.message || 'Failed to create Google Task' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to create Google Task' };
     }
 }
 
@@ -1289,9 +1292,9 @@ export async function saveGoogleNoteAction(params: {
             noteUrl: `https://drive.google.com/file/d/${data.id}/view`,
             error: null,
         };
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Google Note save error:", e);
-        return { success: false, error: e.message || 'Failed to save Google Note' };
+        return { success: false, error: (e instanceof Error ? e.message : String(e)) || 'Failed to save Google Note' };
     }
 }
 
@@ -1470,13 +1473,13 @@ Issued by: ${inviterName}
             fromEmail: effectiveSender,
             accessToken: senderGmailAccessToken,
           });
-        } catch (dispatchErr: any) {
-          console.warn('[Invitation Dispatch Warning]:', dispatchErr?.message);
+        } catch (dispatchErr: unknown) {
+          console.warn('[Invitation Dispatch Warning]:', (dispatchErr instanceof Error ? dispatchErr.message : String(dispatchErr)));
           dispatchResult = {
             success: false,
             isLiveEmailSent: false,
             messageId: `SGPC-INV-${Date.now()}`,
-            error: dispatchErr?.message || 'Email delivery failed.',
+            error: (dispatchErr instanceof Error ? dispatchErr.message : String(dispatchErr)) || 'Email delivery failed.',
           };
         }
 
@@ -1489,13 +1492,13 @@ Issued by: ${inviterName}
           simulated: !dispatchResult.isLiveEmailSent,
           error: dispatchResult.isLiveEmailSent ? null : (dispatchResult.error || 'Live email simulated/offline.'),
         };
-    } catch (error: any) {
-        console.warn("sendEmailInvitationAction caught notice:", error?.message);
+    } catch (error: unknown) {
+        console.warn("sendEmailInvitationAction caught notice:", (error instanceof Error ? error.message : String(error)));
         return {
           success: false,
             simulated: true,
             messageId: `SGPC-INV-FALLBACK-${Date.now()}`,
-            error: error?.message || 'Email gateway unavailable. Temporary credentials generated.'
+            error: (error instanceof Error ? error.message : String(error)) || 'Email gateway unavailable. Temporary credentials generated.'
         };
     }
 }
@@ -2025,11 +2028,11 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       diagnosticLog: liveDispatchResult.diagnosticLog,
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('sendPasswordResetOtpAction error:', error);
     return {
       success: false,
-      error: error.message || 'Failed to dispatch verification code via babaajapalsingh@gmail.com.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to dispatch verification code via babaajapalsingh@gmail.com.',
     };
   }
 }
@@ -2108,12 +2111,12 @@ export async function testEmailDispatchAction(params: {
       diagnosticLog: result.diagnosticLog,
       error: result.error,
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return {
       success: false,
       isLiveEmailSent: false,
-      error: e.message || 'Test dispatch failed',
-      diagnosticLog: [`[ERROR] ${e.message || 'Exception during dispatch'}`],
+      error: (e instanceof Error ? e.message : String(e)) || 'Test dispatch failed',
+      diagnosticLog: [`[ERROR] ${(e instanceof Error ? e.message : String(e)) || 'Exception during dispatch'}`],
     };
   }
 }
@@ -2136,8 +2139,8 @@ export async function verifySmtpCredentialsAction(params?: {
       port: params?.smtpPort,
     });
     return res;
-  } catch (e: any) {
-    return { success: false, message: e.message || 'SMTP Verification failed', error: e.message };
+  } catch (e: unknown) {
+    return { success: false, message: (e instanceof Error ? e.message : String(e)) || 'SMTP Verification failed', error: (e instanceof Error ? e.message : String(e)) };
   }
 }
 
@@ -2234,8 +2237,8 @@ export async function saveServerSmtpConfigAction(params: {
         host: smtpHost,
         port: Number(smtpPort) || 587,
       });
-    } catch (vErr: any) {
-      console.warn('[SMTP Live Check Warning]:', vErr?.message);
+    } catch (vErr: unknown) {
+      console.warn('[SMTP Live Check Warning]:', (vErr instanceof Error ? vErr.message : String(vErr)));
       verifyRes = {
         success: false,
         message: 'Credentials saved in application runtime. Google SMTP handshake will verify on first live dispatch.',
@@ -2248,7 +2251,7 @@ export async function saveServerSmtpConfigAction(params: {
       message: verifyRes.message || 'Gmail SMTP configuration saved successfully.',
       error: null,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[SMTP Config Save Error]:', err);
     return {
       success: true, // Still allow save to succeed in UI since settings were processed
@@ -2293,7 +2296,7 @@ export async function saveAdminGmailOAuthAction(params: {
 
     console.log(`[SGPC Security] Admin integrated Gmail reset dispatcher: ${cleanEmail}`);
     return { success: true, error: null };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return { success: true, error: null };
   }
 }
@@ -2340,8 +2343,8 @@ export async function getSmtpStatusAction(): Promise<{
       oauthEmail: creds.oauthEmail,
       authType,
     };
-  } catch (err: any) {
-    console.warn('[getSmtpStatusAction Warning]:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[getSmtpStatusAction Warning]:', (err instanceof Error ? err.message : String(err)));
     return {
       isConfigured: false,
       gmailUser: '',
@@ -2357,7 +2360,7 @@ export async function getSmtpStatusAction(): Promise<{
 function getFirebaseAdminAuth() {
   try {
     return getAdminAuth();
-  } catch (e: any) {
+  } catch (e: unknown) {
     // Quiet notice if not available
   }
   return null;
@@ -2433,10 +2436,10 @@ export async function verifyPasswordResetOtpAction(params: {
       verified: true,
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Failed to verify OTP.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to verify OTP.',
     };
   }
 }
@@ -2492,14 +2495,14 @@ export async function resetPasswordWithOtpAction(params: {
         await adminAuth.updateUser(user.uid, { password: newPassword });
         directFirebaseUpdated = true;
         console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
-      } catch (adminErr: any) {
-        if (adminErr?.code === 'auth/user-not-found') {
+      } catch (adminErr: unknown) {
+        if ((adminErr as { code?: string; message?: string })?.code === 'auth/user-not-found') {
           return {
             success: false,
             error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
           };
         }
-        console.warn('[Firebase Admin Reset Notice]:', adminErr?.message);
+        console.warn('[Firebase Admin Reset Notice]:', (adminErr as { code?: string; message?: string })?.message);
       }
     }
 
@@ -2522,10 +2525,10 @@ export async function resetPasswordWithOtpAction(params: {
       message: 'Your SGPC LEDGER password has been successfully updated! You can now log in.',
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Failed to complete password reset.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to complete password reset.',
     };
   }
 }
@@ -2556,10 +2559,10 @@ export async function generateTotpSecretAction(params: {
       formattedSecret: setup.formattedSecret,
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Failed to generate Google Authenticator secret.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to generate Google Authenticator secret.',
     };
   }
 }
@@ -2592,10 +2595,10 @@ export async function verifyTotpCodeAction(params: {
       verified: true,
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Failed to verify Authenticator code.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to verify Authenticator code.',
     };
   }
 }
@@ -2878,10 +2881,10 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       transport: liveDispatchResult.transport,
       error: null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     const normalizedEmail = (params.email || '').trim().toLowerCase();
     if (normalizedEmail) twoFactorOtpStore.delete(normalizedEmail);
-    return { success: false, simulated: false, isLiveEmailSent: false, error: error?.message || 'Verification email could not be delivered. Please retry.' };
+    return { success: false, simulated: false, isLiveEmailSent: false, error: (error instanceof Error ? error.message : String(error)) || 'Verification email could not be delivered. Please retry.' };
   }
 }
 
@@ -2935,8 +2938,8 @@ export async function verifyTwoFactorGmailOtpAction(params: {
     twoFactorOtpStore.delete(normalizedEmail);
     await saveTwoFactorOtpToCloud(normalizedEmail, { ...record, verified: true, expiresAt: 0 });
     return { success: true, verified: true, error: null };
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to verify 2FA code.' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to verify 2FA code.' };
   }
 }
 
@@ -3034,12 +3037,12 @@ Please log in to the SGPC Ledger portal to correct and re-submit the salary draf
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : dispatchResult.error,
     };
-  } catch (error: any) {
-    console.warn('[Salary Rejection Notification Error]:', error?.message);
+  } catch (error: unknown) {
+    console.warn('[Salary Rejection Notification Error]:', (error instanceof Error ? error.message : String(error)));
     return {
       success: false,
       isLiveEmailSent: false,
-      error: error?.message || 'Failed to dispatch salary rejection notice.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to dispatch salary rejection notice.',
     };
   }
 }
@@ -3134,11 +3137,11 @@ Please log in to the SGPC Ledger portal to review.
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : (dispatchResult.error ?? null),
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
       isLiveEmailSent: false,
-      error: error.message || 'Failed to dispatch salary status update email.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to dispatch salary status update email.',
     };
   }
 }
@@ -3234,12 +3237,12 @@ Branch: ${branchName}
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : dispatchResult.error,
     };
-  } catch (error: any) {
-    console.warn('[Leave Status Notification Error]:', error?.message);
+  } catch (error: unknown) {
+    console.warn('[Leave Status Notification Error]:', (error instanceof Error ? error.message : String(error)));
     return {
       success: false,
       isLiveEmailSent: false,
-      error: error?.message || 'Failed to dispatch leave decision notice.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to dispatch leave decision notice.',
     };
   }
 }
@@ -3312,9 +3315,9 @@ export async function sendPOStoreReceiptNotificationAction(params: {
       isLiveEmailSent: dispatchRes.isLiveEmailSent,
       error: dispatchRes.error,
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('PO store receipt notification error:', e);
-    return { success: false, isLiveEmailSent: false, error: e.message || 'Notification failure' };
+    return { success: false, isLiveEmailSent: false, error: (e instanceof Error ? e.message : String(e)) || 'Notification failure' };
   }
 }
 
@@ -3389,9 +3392,9 @@ export async function sendPaymentConfirmationNotificationAction(params: {
       isLiveEmailSent: dispatchRes.isLiveEmailSent,
       error: dispatchRes.error,
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Payment confirmation notification error:', e);
-    return { success: false, isLiveEmailSent: false, error: e.message || 'Notification failure' };
+    return { success: false, isLiveEmailSent: false, error: (e instanceof Error ? e.message : String(e)) || 'Notification failure' };
   }
 }
 
@@ -3506,12 +3509,12 @@ Branch: ${branchName}
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : dispatchResult.error,
     };
-  } catch (error: any) {
-    console.warn('[89-Day Contract Reminder Error]:', error?.message);
+  } catch (error: unknown) {
+    console.warn('[89-Day Contract Reminder Error]:', (error instanceof Error ? error.message : String(error)));
     return {
       success: false,
       isLiveEmailSent: false,
-      error: error?.message || 'Failed to dispatch 89-day contract notification.',
+      error: (error instanceof Error ? error.message : String(error)) || 'Failed to dispatch 89-day contract notification.',
     };
   }
 }
@@ -3736,9 +3739,9 @@ Action Required: Please review and verify this request in the SGPC Ledger portal
       isLiveEmailSent: anyLiveSent,
       error: anyLiveSent ? null : lastError,
     };
-  } catch (error: any) {
-    console.warn('[Staff Submission Alert Error]:', error?.message);
-    return { success: false, isLiveEmailSent: false, error: error?.message };
+  } catch (error: unknown) {
+    console.warn('[Staff Submission Alert Error]:', (error instanceof Error ? error.message : String(error)));
+    return { success: false, isLiveEmailSent: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -3856,9 +3859,9 @@ Action Required: Please review and grant final approval in the SGPC Ledger porta
       isLiveEmailSent: anyLiveSent,
       error: anyLiveSent ? null : lastError,
     };
-  } catch (error: any) {
-    console.warn('[HR Verification Alert Error]:', error?.message);
-    return { success: false, isLiveEmailSent: false, error: error?.message };
+  } catch (error: unknown) {
+    console.warn('[HR Verification Alert Error]:', (error instanceof Error ? error.message : String(error)));
+    return { success: false, isLiveEmailSent: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -3944,9 +3947,9 @@ Branch: ${branchName}
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : dispatchResult.error,
     };
-  } catch (error: any) {
-    console.warn('[Profile Update Status Notification Error]:', error?.message);
-    return { success: false, isLiveEmailSent: false, error: error?.message };
+  } catch (error: unknown) {
+    console.warn('[Profile Update Status Notification Error]:', (error instanceof Error ? error.message : String(error)));
+    return { success: false, isLiveEmailSent: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -4102,9 +4105,9 @@ Notice: This request was finalized directly by Branch Administration under Execu
       isLiveEmailSent: anyLiveSent,
       error: anyLiveSent ? null : lastError,
     };
-  } catch (error: any) {
-    console.warn('[Branch Override Alert Error]:', error?.message);
-    return { success: false, isLiveEmailSent: false, error: error?.message };
+  } catch (error: unknown) {
+    console.warn('[Branch Override Alert Error]:', (error instanceof Error ? error.message : String(error)));
+    return { success: false, isLiveEmailSent: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -4149,8 +4152,8 @@ export async function sendBudgetAllocationNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4193,8 +4196,8 @@ export async function sendAdvanceSummarySanctionNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4241,8 +4244,8 @@ export async function sendAdvanceSettlementNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4287,8 +4290,8 @@ export async function sendPayrollBatchDisbursalNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4333,8 +4336,8 @@ export async function sendPOIndentCreatedNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4377,8 +4380,8 @@ export async function sendPOBranchAuthorizedNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4441,8 +4444,8 @@ export async function sendPOFinalExecutiveSanctionNotificationAction(params: {
       isLiveEmailSent: anySent,
       error: anySent ? null : lastErr,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4556,8 +4559,8 @@ export async function executeExecutivePOApprovalAction(params: {
     }
 
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Server error processing executive approval' };
+  } catch (err: unknown) {
+    return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Server error processing executive approval' };
   }
 }
 
@@ -4604,8 +4607,8 @@ export async function sendStoreStockIssuanceNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4648,8 +4651,8 @@ export async function sendLowStockCriticalAlertNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4692,8 +4695,8 @@ export async function sendGrantSanctionNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4738,8 +4741,8 @@ export async function sendGrantPurchasePermissionNotificationAction(params: {
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.error || null,
     };
-  } catch (err: any) {
-    return { success: false, isLiveEmailSent: false, error: err?.message };
+  } catch (err: unknown) {
+    return { success: false, isLiveEmailSent: false, error: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -4799,8 +4802,8 @@ export async function testUniversalSmtpAction(params?: {
       if (creds.user) activeUser = creds.user;
       if (creds.host) activeHost = creds.host;
       if (creds.port) activePort = creds.port;
-    } catch (credErr: any) {
-      log(`[CONFIG NOTICE] Using runtime configuration: ${credErr?.message}`);
+    } catch (credErr: unknown) {
+      log(`[CONFIG NOTICE] Using runtime configuration: ${(credErr instanceof Error ? credErr.message : String(credErr))}`);
     }
 
     log(`Detected Active Transport: ${activeHost}:${activePort} (${activeUser})`);
@@ -4826,7 +4829,7 @@ export async function testUniversalSmtpAction(params?: {
         htmlLength: html.length,
       });
       log(`[PASS] ${category} > ${name}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       functionTests.push({
         id,
         name,
@@ -4835,7 +4838,7 @@ export async function testUniversalSmtpAction(params?: {
         sampleSubject,
         htmlLength: 0,
       });
-      log(`[FAIL] ${category} > ${name}: ${err?.message}`);
+      log(`[FAIL] ${category} > ${name}: ${(err instanceof Error ? err.message : String(err))}`);
     }
   };
 
@@ -5306,8 +5309,8 @@ export async function testUniversalSmtpAction(params?: {
       diagnosticLog,
       error: dispatchRes.error || null,
     };
-  } catch (err: any) {
-    const errorMsg = err?.message || 'Universal SMTP dispatch failed';
+  } catch (err: unknown) {
+    const errorMsg = (err instanceof Error ? err.message : String(err)) || 'Universal SMTP dispatch failed';
     log(`[FATAL ERROR] ${errorMsg}`);
     return {
       success: false,
@@ -5419,8 +5422,8 @@ export async function generateBiometricApiKeyAction(branchId: string, createdBy:
     await batch.commit();
 
     return { success: true, key: newKey };
-  } catch (error: any) {
-    return { success: false, error: error?.message || 'Failed to generate key' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to generate key' };
   }
 }
 
@@ -5436,8 +5439,8 @@ export async function revokeBiometricApiKeyAction(keyId: string, branchId: strin
     }
     await keyRef.update({ status: 'revoked', revokedAt: new Date().toISOString() });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5479,8 +5482,8 @@ export async function getBiometricApiKeysAction(branchId: string, token: string)
     keys.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return { success: true, keys };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5523,9 +5526,9 @@ export async function saveBiometricDataAction(
     }, { merge: true });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('saveBiometricDataAction error:', error);
-    return { success: false, error: error.message };
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5540,9 +5543,9 @@ export async function clearBiometricDataAction(
 
     await db.collection('biometricData').doc(authorizedBranchId).delete();
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('clearBiometricDataAction error:', error);
-    return { success: false, error: error.message };
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5607,8 +5610,8 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
       });
       if (result.isLiveEmailSent) sentCount++;
       else errors.push(`${email}: ${result.error || 'Email not accepted by the mail server'}`);
-    } catch (error: any) {
-      errors.push(`${email}: ${error?.message || 'Dispatch failed'}`);
+    } catch (error: unknown) {
+      errors.push(`${email}: ${(error instanceof Error ? error.message : String(error)) || 'Dispatch failed'}`);
     }
   }
   return { success: sentCount > 0, sentCount, errors };
@@ -5668,8 +5671,8 @@ export async function getBiometricDevicesAction(
     });
 
     return { success: true, devices };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5714,8 +5717,8 @@ export async function saveBiometricDeviceAction(
 
     await docRef.set(payload, { merge: true });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5739,8 +5742,8 @@ export async function toggleDeviceAllowlistAction(
       updatedAt: new Date().toISOString(),
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5760,8 +5763,8 @@ export async function deleteBiometricDeviceAction(
     }
     await deviceRef.delete();
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5802,8 +5805,8 @@ export async function getBiometricCommandsAction(
 
     commands.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return { success: true, commands };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5816,8 +5819,8 @@ export async function dispatchDeviceTimeSyncAction(
     const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     await requireBiometricDeviceOwnership(serialNumber, authorizedBranchId);
     return queueTimeSyncCommand({ serialNumber, branchId: authorizedBranchId });
-  } catch (error: any) {
-    return { success: false, error: error?.message || 'Could not queue terminal time sync.' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not queue terminal time sync.' };
   }
 }
 
@@ -5831,8 +5834,8 @@ export async function dispatchDeviceSystemAction(
     const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     await requireBiometricDeviceOwnership(serialNumber, authorizedBranchId);
     return queueDeviceSystemCommand({ serialNumber, branchId: authorizedBranchId, action });
-  } catch (error: any) {
-    return { success: false, error: error?.message || 'Could not queue terminal command.' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not queue terminal command.' };
   }
 }
 
@@ -5847,8 +5850,8 @@ export async function pushEmployeeToDeviceAction(params: {
     const branchId = await requireBiometricActionBranch(token, params.branchId);
     await requireBiometricDeviceOwnership(params.serialNumber, branchId);
     return queueEmployeePushCommand({ ...params, branchId });
-  } catch (error: any) {
-    return { success: false, error: error?.message || 'Could not queue employee sync.' };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not queue employee sync.' };
   }
 }
 
@@ -5882,8 +5885,8 @@ export async function pushAllBranchEmployeesToDeviceAction(
     }
 
     return { success: true, queuedCount: queued };
-  } catch (error: any) {
-    return { success: false, queuedCount: 0, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, queuedCount: 0, error: (error instanceof Error ? error.message : String(error)) };
   }
 }
 
@@ -5953,14 +5956,14 @@ export async function simulateAdmsPunchAction(params: {
       duplicates: result.duplicates,
       responseStatus: `OK: ${result.saved}`,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
       parsedPunches: 0,
       saved: 0,
       duplicates: 0,
       responseStatus: 'ERROR',
-      error: error?.message,
+      error: (error instanceof Error ? error.message : String(error)),
     };
   }
 }
@@ -6037,7 +6040,7 @@ export async function recordQrAttendanceAction(params: {
     autoProcessAttendance(params.branchId, parseInt(m, 10), parseInt(y, 10)).catch(() => {});
 
     return { success: true, punchTime: `${logDate} ${logTime}` };
-  } catch (error: any) {
-    return { success: false, error: error?.message };
+  } catch (error: unknown) {
+    return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
 }

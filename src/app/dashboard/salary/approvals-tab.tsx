@@ -301,8 +301,8 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
           }
         }
         toast({ variant: 'destructive', title: 'Salary returned for correction', description: `The request was sent back to its authorized previous stage${targetEmail ? ` and ${employee?.name} was notified` : ''}.` });
-      }    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+      }    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

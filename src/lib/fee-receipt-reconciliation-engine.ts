@@ -1039,7 +1039,7 @@ export function generateReconciliationReport(
   const viewMode = filters.viewMode || 'combined';
   let headers: string[] = [];
   let rows: (string | number)[][] = [];
-  let rowReceiptIds: Array<string | null> = [];
+  const rowReceiptIds: Array<string | null> = [];
 
   const includeStudent = filters.includeStudentName !== false;
   const includeClass = filters.includeClassSection !== false;

@@ -257,8 +257,8 @@ export function AdvancesClient() {
                 title: isLocked ? 'Summary Locked' : 'Summary Unlocked',
                 description: `${group.items.length} advance record(s) for ${group.period} have been ${isLocked ? 'locked' : 'unlocked'}.`
             });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Lock Error', description: err.message || 'Failed to update lock status.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Lock Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update lock status.' });
         }
     };
 
@@ -273,8 +273,8 @@ export function AdvancesClient() {
                 title: isLocked ? 'All Advances Locked' : 'All Advances Unlocked',
                 description: `${allItems.length} advance record(s) have been ${isLocked ? 'locked' : 'unlocked'}.`
             });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Bulk Lock Error', description: err.message || 'Failed to update lock status.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Bulk Lock Error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to update lock status.' });
         }
     };
 
@@ -587,7 +587,7 @@ export function AdvancesClient() {
         if (!currentUser) return [];
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
         const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
-        let drafts = advances.filter(a => a.status === 'Draft' && (
+        const drafts = advances.filter(a => a.status === 'Draft' && (
             a.userId === currentUser.uid ||
             (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||
@@ -602,7 +602,7 @@ export function AdvancesClient() {
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
         const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
         const pendingStatuses: Advance['status'][] = ['IN_SUMMARY', 'Pending'];
-        let pending = advances.filter(a => pendingStatuses.includes(a.status) && (
+        const pending = advances.filter(a => pendingStatuses.includes(a.status) && (
             a.userId === currentUser.uid ||
             (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||
@@ -1030,7 +1030,7 @@ export function AdvancesClient() {
                                 <div className="p-20 text-center border-2 border-dashed rounded-3xl bg-muted/5">
                                     <LayoutGrid className="h-12 w-12 mx-auto opacity-10 mb-4" />
                                     <p className="text-2xl font-black tracking-tight text-slate-900">No Active Budget Heads</p>
-                                    <p className="text-muted-foreground font-medium mt-1">Please define your budget heads in the 'My Budget' section to enable quick requests.</p>
+                                    <p className="text-muted-foreground font-medium mt-1">Please define your budget heads in the &apos;My Budget&apos; section to enable quick requests.</p>
                                 </div>
                             )}
                         </TabsContent>

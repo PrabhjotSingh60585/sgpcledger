@@ -272,7 +272,7 @@ export function Security2FATab({
                   No accounts match the selected filter.
                 </p>
                 <p className="text-xs text-slate-500">
-                  Try clearing your search query or switching to 'All'.
+                  Try clearing your search query or switching to &apos;All&apos;.
                 </p>
               </div>
             ) : (

@@ -129,7 +129,7 @@ export const calculateSalaryForEmployee = (
     (globalStructure.earnings || []).forEach((earning) => {
       const { cap, rate } = resolveCeiling(earning);
       const earningBase = cap > 0 ? Math.min(baseAmount, cap) : baseAmount;
-      let earningAmount = earning.calculationType === 'Percentage' ? earningBase * (rate / 100) : rate;
+      const earningAmount = earning.calculationType === 'Percentage' ? earningBase * (rate / 100) : rate;
       const proratedAmount = roundValue(prorate(earningAmount, earning.isAttendanceBased));
       if (!['employer epf', 'employer esi', 'basic salary'].includes(earning.name.toLowerCase())) {
         appliedEarningsSum += proratedAmount;
@@ -142,7 +142,7 @@ export const calculateSalaryForEmployee = (
     if (employerEpfEarning) {
         const { cap, rate } = resolveCeiling(employerEpfEarning);
         const epfBase = cap > 0 ? Math.min(calculatedBasic, cap) : calculatedBasic;
-        let epfAmount = calculatedBasic > 0 ? epfBase * ((rate || 12) / 100) : 0;
+        const epfAmount = calculatedBasic > 0 ? epfBase * ((rate || 12) / 100) : 0;
         employerEpf = roundValue(epfAmount);
         calculatedEarnings.push({ ...employerEpfEarning, name: 'Employer EPF', value: employerEpf, calculationType: 'Fixed' });
     }
@@ -152,7 +152,7 @@ export const calculateSalaryForEmployee = (
     if (employerEsiEarning) {
         const { cap, rate } = resolveCeiling(employerEsiEarning);
         const esiRate = (rate || 4) / 100;
-        let esiAmount = cap > 0 && calculatedBasic > cap ? 0 : employerEsiEarning.calculationType === 'Percentage' ? (calculatedBasic * esiRate) : rate;
+        const esiAmount = cap > 0 && calculatedBasic > cap ? 0 : employerEsiEarning.calculationType === 'Percentage' ? (calculatedBasic * esiRate) : rate;
         employerEsi = roundValue(esiAmount);
         calculatedEarnings.push({ ...employerEsiEarning, name: 'Employer ESI', value: employerEsi, calculationType: 'Fixed' });
     }

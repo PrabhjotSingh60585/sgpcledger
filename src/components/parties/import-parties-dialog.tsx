@@ -81,11 +81,11 @@ export function ImportPartiesDialog() {
         });
         setOpen(false);
         setFile(null);
-      } catch (error: any) {
+      } catch (error: unknown) {
         toast({
           variant: 'destructive',
           title: 'Import Failed',
-          description: error.message || 'An error occurred while parsing the file.',
+          description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while parsing the file.',
         });
       } finally {
         setIsImporting(false);
@@ -106,7 +106,7 @@ export function ImportPartiesDialog() {
           <DialogTitle>Import Parties</DialogTitle>
           <DialogDescription>
             Upload a JSON file with an array of parties to import them.
-            Each party object should have a 'name' (string) and 'type' ('Staff', 'Vendor', or 'Department').
+            Each party object should have a &apos;name&apos; (string) and &apos;type&apos; (&apos;Staff&apos;, &apos;Vendor&apos;, or &apos;Department&apos;).
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">

@@ -428,12 +428,12 @@ export function DefaultersDemandNoticesTab() {
         title: 'Demand Notice PDF Downloaded',
         description: `Official fee demand notice with payment portal QR exported for ${student.name}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error generating Demand Notice PDF:', err);
       toast({
         variant: 'destructive',
         title: 'PDF Generation Failed',
-        description: err.message || 'Could not build demand notice PDF.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not build demand notice PDF.',
       });
     } finally {
       setIsGeneratingPdf(false);

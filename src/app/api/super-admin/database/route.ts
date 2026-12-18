@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,34 +20,44 @@ const AUTHORIZED_SUPER_ADMIN_UIDS = [
   // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account and has been removed.
 ];
 
-function isAuthorizedOwner(email?: string, uid?: string, role?: string): boolean {
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanUid = (uid || '').trim();
-  const cleanRole = (role || '').trim().toLowerCase();
+const SAFE_COLLECTION_REGEX = /^[a-zA-Z0-9_-]{1,80}$/;
 
+function isAuthorizedVerifiedOwner(principal: {
+  uid: string;
+  authEmail?: string | null;
+  isSuperAdmin: boolean;
+}): boolean {
+  const cleanEmail = (principal.authEmail || '').trim().toLowerCase();
+  const cleanUid = (principal.uid || '').trim();
   return (
-    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
-    AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid) ||
-    cleanRole === 'superadmin' ||
-    cleanRole === 'super-admin'
+    principal.isSuperAdmin &&
+    (AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
+      AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid))
   );
 }
 
 export async function GET(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const collectionName = searchParams.get('collection') || 'users';
-    const limitNum = Math.min(Number(searchParams.get('limit')) || 60, 200);
-    const requesterEmail = searchParams.get('requesterEmail') || '';
-    const requesterUid = searchParams.get('requesterUid') || '';
-    const requesterRole = searchParams.get('requesterRole') || '';
-
-    if (!isAuthorizedOwner(requesterEmail, requesterUid, requesterRole)) {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedOwner(principal)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Database Console is restricted to Root Super Administrator.' },
         { status: 403 }
       );
     }
+
+    const { searchParams } = new URL(req.url);
+    const collectionName = searchParams.get('collection') || 'users';
+    if (!SAFE_COLLECTION_REGEX.test(collectionName)) {
+      return NextResponse.json({ success: false, error: 'Invalid collection name.' }, { status: 400 });
+    }
+    const limitNum = Math.min(Math.max(Number(searchParams.get('limit')) || 60, 1), 200);
 
     const adminDb = getAdminDb();
     if (!adminDb) {
@@ -65,14 +76,28 @@ export async function GET(req: Request) {
       totalCount: snap.size,
       docs,
     });
-  } catch (error: any) {
-    console.warn('[Database API GET Warning]:', error?.message || error);
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to query database collection.' }, { status: 200 });
+  } catch (error: unknown) {
+    console.warn('[Database API GET Warning]:', (error instanceof Error ? error.message : String(error)) || error);
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to query database collection.' }, { status: 200 });
   }
 }
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Valid authentication token is required.' },
+        { status: 401 }
+      );
+    }
+    if (!isAuthorizedVerifiedOwner(principal)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Action restricted to Root Super Administrator.' },
+        { status: 403 }
+      );
+    }
+
     const rawText = await req.text().catch(() => '');
     let body: any = {};
     try {
@@ -83,13 +108,12 @@ export async function POST(req: Request) {
       } catch (_) {}
     }
 
-    const { action, collection: collectionName, docId, data, requesterEmail, requesterUid, requesterRole } = body;
-
-    if (!isAuthorizedOwner(requesterEmail, requesterUid, requesterRole)) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Action restricted to Root Super Administrator.' },
-        { status: 403 }
-      );
+    const { action, collection: collectionName, docId, data } = body;
+    if (collectionName && !SAFE_COLLECTION_REGEX.test(String(collectionName))) {
+      return NextResponse.json({ success: false, error: 'Invalid collection name.' }, { status: 400 });
+    }
+    if (docId && (String(docId).includes('/') || String(docId).length > 180)) {
+      return NextResponse.json({ success: false, error: 'Invalid document ID.' }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
@@ -114,9 +138,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Unknown action specified.' }, { status: 400 });
-  } catch (error: any) {
-    console.warn('[Database API POST Warning]:', error?.message || error);
-    return NextResponse.json({ success: false, error: error?.message || 'Server error processing database operation.' }, { status: 200 });
+  } catch (error: unknown) {
+    console.warn('[Database API POST Warning]:', (error instanceof Error ? error.message : String(error)) || error);
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Server error processing database operation.' }, { status: 200 });
   }
 }
 

@@ -361,9 +361,9 @@ export default function IndividualAttendanceTab() {
         title: 'Report Compiled',
         description: `Loaded ${uniquePunches.length} biometric logs across ${dayRecords.length} days for ${selectedEmployee.name}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error compiling individual report:', err);
-      toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Could not compile report.' });
+      toast({ variant: 'destructive', title: 'Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not compile report.' });
     } finally {
       setIsLoadingReport(false);
     }
@@ -643,8 +643,8 @@ export default function IndividualAttendanceTab() {
       } else {
         toast({ title: 'No Data', description: 'No attendance records found for this period.' });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Pull Failed', description: e.message || 'Could not pull attendance.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Pull Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not pull attendance.' });
     } finally {
       setIsSaving(false);
     }

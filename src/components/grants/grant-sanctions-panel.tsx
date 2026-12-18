@@ -212,8 +212,8 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
       setOwnFunds('0');
       setDonationsAndOthers('0');
       setOcrLetterText('');
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Error', description: err.message || 'Could not register sanction.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Save Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not register sanction.' });
     } finally {
       setIsSaving(false);
     }

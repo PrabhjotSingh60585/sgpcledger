@@ -63,12 +63,12 @@ export async function checkAccountEligibilityForEmail(
           reason: 'This account has been disabled or suspended. Please contact your branch administrator.',
         };
       }
-    } catch (authErr: any) {
+    } catch (authErr: unknown) {
       authChecked = true;
-      if (authErr?.code === 'auth/user-not-found') {
+      if ((authErr as { code?: string; message?: string })?.code === 'auth/user-not-found') {
         authUserNotFound = true;
       } else {
-        console.warn('[Account Eligibility Auth Check Notice]:', authErr?.message || authErr);
+        console.warn('[Account Eligibility Auth Check Notice]:', (authErr as { code?: string; message?: string })?.message || authErr);
       }
     }
   }
@@ -92,8 +92,8 @@ export async function checkAccountEligibilityForEmail(
           foundUserData = userByUidSnap.data();
         }
       }
-    } catch (err: any) {
-      console.warn('[Account Eligibility Users Check Notice]:', err?.message || err);
+    } catch (err: unknown) {
+      console.warn('[Account Eligibility Users Check Notice]:', (err instanceof Error ? err.message : String(err)) || err);
     }
 
     try {
@@ -111,8 +111,8 @@ export async function checkAccountEligibilityForEmail(
           break;
         }
       }
-    } catch (err: any) {
-      console.warn('[Account Eligibility Employees Check Notice]:', err?.message || err);
+    } catch (err: unknown) {
+      console.warn('[Account Eligibility Employees Check Notice]:', (err instanceof Error ? err.message : String(err)) || err);
     }
 
     try {
@@ -126,8 +126,8 @@ export async function checkAccountEligibilityForEmail(
           foundTeamData = tmByUidSnap.data();
         }
       }
-    } catch (err: any) {
-      console.warn('[Account Eligibility Team Check Notice]:', err?.message || err);
+    } catch (err: unknown) {
+      console.warn('[Account Eligibility Team Check Notice]:', (err instanceof Error ? err.message : String(err)) || err);
     }
   }
 

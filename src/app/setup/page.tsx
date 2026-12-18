@@ -50,11 +50,11 @@ export default function SetupPage() {
       });
 
       router.push('/login');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Setup Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
       });
     } finally {
       setIsSubmitting(false);

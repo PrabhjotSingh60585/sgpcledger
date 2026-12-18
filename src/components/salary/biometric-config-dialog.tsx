@@ -85,8 +85,8 @@ export function BiometricConfigDialog() {
       } else {
         toast({ title: "Error", description: json.error, variant: "destructive" });
       }
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } catch (e: unknown) {
+      toast({ title: "Error", description: (e instanceof Error ? e.message : String(e)), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -104,8 +104,8 @@ export function BiometricConfigDialog() {
       } else {
         toast({ title: "Test Failed", description: json.error, variant: "destructive" });
       }
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } catch (e: unknown) {
+      toast({ title: "Error", description: (e instanceof Error ? e.message : String(e)), variant: "destructive" });
     } finally {
       setIsTesting(false);
     }

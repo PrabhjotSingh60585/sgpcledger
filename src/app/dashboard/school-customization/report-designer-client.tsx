@@ -301,10 +301,10 @@ export function ReportDesignerClient({
         title: 'Template Saved Successfully 🟢',
         description: `Customized settings for ${template.name} are active for this school.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Failed to Save Template',
-        description: err.message || 'Database rejected template update.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Database rejected template update.',
         variant: 'destructive',
       });
     } finally {
@@ -325,10 +325,10 @@ export function ReportDesignerClient({
           title: 'Reset to Factory Defaults',
           description: 'Original report layout has been restored.',
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           title: 'Reset Failed',
-          description: err.message,
+          description: (err instanceof Error ? err.message : String(err)),
           variant: 'destructive',
         });
       } finally {
@@ -353,10 +353,10 @@ export function ReportDesignerClient({
         title: 'Sample PDF Exported 🟢',
         description: `Verified ${template.pdf.paperSize} (${template.pdf.orientation}) document generated.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'PDF Generation Error',
-        description: err.message || 'Failed to render sample PDF.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to render sample PDF.',
         variant: 'destructive',
       });
     }
@@ -374,10 +374,10 @@ export function ReportDesignerClient({
         title: 'Sample Excel Exported 🟢',
         description: `Structured workbook with formulas and filters downloaded.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Excel Generation Error',
-        description: err.message || 'Failed to generate workbook.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Failed to generate workbook.',
         variant: 'destructive',
       });
     }
@@ -398,10 +398,10 @@ export function ReportDesignerClient({
         title: 'Templates Exported',
         description: 'Saved complete template configuration bundle JSON.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Export Failed',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     }
@@ -432,10 +432,10 @@ export function ReportDesignerClient({
             variant: 'destructive',
           });
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast({
           title: 'Import Error',
-          description: err.message,
+          description: (err instanceof Error ? err.message : String(err)),
           variant: 'destructive',
         });
       }

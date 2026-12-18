@@ -900,11 +900,11 @@ export function BRSClient() {
         title: 'Batch Auto-Reconciliation Complete',
         description: `Successfully reconciled ${reconciledCount} verified transaction pairs across Student Fees, Payroll, Bills, and Cheques.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Batch reconciliation error:', err);
       toast({
         title: 'Reconciliation Error',
-        description: err.message || 'Could not complete batch reconciliation.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not complete batch reconciliation.',
         variant: 'destructive',
       });
     } finally {
@@ -944,10 +944,10 @@ export function BRSClient() {
         title: 'Transaction Reconciled',
         description: `Successfully reconciled ${currencyFormatter.format(Math.abs(matchDetails.bankTransaction.amount))}.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         title: 'Reconciliation Error',
-        description: e.message || 'Could not reconcile entry.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not reconcile entry.',
         variant: 'destructive',
       });
     }
@@ -1119,7 +1119,7 @@ export function BRSClient() {
                 runningBalance: row.balance,
             }));
             setStagedTransactions(transactions);
-        } catch (error: any) { toast({ variant: 'destructive', title: 'Statement Parsing Error', description: error?.message || 'Could not read this bank statement. Check its columns and file format.' }); }
+        } catch (error: unknown) { toast({ variant: 'destructive', title: 'Statement Parsing Error', description: (error instanceof Error ? error.message : String(error)) || 'Could not read this bank statement. Check its columns and file format.' }); }
     };
     reader.readAsArrayBuffer(file);
   };
@@ -1985,8 +1985,8 @@ export function BRSClient() {
                                         await refreshServerBrsLocks();
                                     }
                                     toast({ title: isZeroVariance ? 'Audit Session Saved & Server Locked' : 'Audit Session Saved', description: isZeroVariance ? 'Reconciliation log committed and period locked on server.' : 'Reconciliation draft saved to history (resolve variance to lock on server).' });
-                                } catch (e: any) {
-                                    toast({ variant: 'destructive', title: 'Commit Failed', description: e.message || 'Failed to save reconciliation log.' });
+                                } catch (e: unknown) {
+                                    toast({ variant: 'destructive', title: 'Commit Failed', description: (e instanceof Error ? e.message : String(e)) || 'Failed to save reconciliation log.' });
                                 } finally {
                                     setIsLockingServerPeriod(false);
                                 }

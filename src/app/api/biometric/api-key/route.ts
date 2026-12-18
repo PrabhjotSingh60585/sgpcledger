@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 function getSafeAdminDb() {
   try {
     return getAdminDb();
-  } catch (err: any) {
-    console.warn('[Biometric API Key] Admin DB init notice:', err?.message);
+  } catch (err: unknown) {
+    console.warn('[Biometric API Key] Admin DB init notice:', (err instanceof Error ? err.message : String(err)));
     return null;
   }
 }
@@ -68,8 +68,8 @@ export async function GET(req: Request) {
             keys,
           });
         }
-      } catch (dbErr: any) {
-        console.warn('[Biometric API Key] Firestore query notice:', dbErr?.message);
+      } catch (dbErr: unknown) {
+        console.warn('[Biometric API Key] Firestore query notice:', (dbErr instanceof Error ? dbErr.message : String(dbErr)));
         keyCollectionReadFailed = true;
       }
 
@@ -90,8 +90,8 @@ export async function GET(req: Request) {
             },
           });
         }
-      } catch (configErr: any) {
-        console.error('[Biometric API Key] Config lookup failed:', configErr?.message);
+      } catch (configErr: unknown) {
+        console.error('[Biometric API Key] Config lookup failed:', (configErr instanceof Error ? configErr.message : String(configErr)));
         return NextResponse.json({ success: false, error: 'Could not load biometric key status.' }, { status: 503 });
       }
     }
@@ -100,9 +100,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Could not load biometric key status.' }, { status: 503 });
     }
     return NextResponse.json({ success: true, key: null, keys: [] });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Biometric API Key GET Error]:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -170,8 +170,8 @@ export async function POST(req: Request) {
         createdBy,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Biometric API Key POST Error]:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to generate key' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to generate key' }, { status: 500 });
   }
 }

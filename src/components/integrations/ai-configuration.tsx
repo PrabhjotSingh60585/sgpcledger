@@ -87,19 +87,43 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
   const [verified, setVerified] = useState(false);
   const endpoint = useRef<string | undefined>(undefined);
   const autoConnectedRef = useRef(false);
+  const reqGenRef = useRef(0);
   const call = useCallback(async (body?: unknown) => {
     const token = await user.getIdToken();
-    const response = await requestAiApi('settings', {
-      method: body ? 'POST' : 'GET', cache: 'no-store',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    }, endpoint.current);
+    if (!token || token === 'offline-token') {
+      throw new Error('Online Firebase sign-in required. Offline or anonymous sessions cannot access cloud AI settings.');
+    }
+    const doFetch = (bearer: string) =>
+      requestAiApi('settings', {
+        method: body ? 'POST' : 'GET', cache: 'no-store',
+        headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      }, endpoint.current);
+
+    let response;
+    try {
+      response = await doFetch(token);
+    } catch (err) {
+      // A04: On GET 401, force-refresh the Firebase ID token once and retry the same route.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!body && /authentication required|expired|401/i.test(msg)) {
+        const refreshed = await user.getIdToken(true);
+        if (!refreshed || refreshed === 'offline-token') {
+          throw new Error('Online Firebase sign-in required.');
+        }
+        response = await doFetch(refreshed);
+      } else {
+        throw err;
+      }
+    }
     endpoint.current = response.endpoint;
     return response.data;
   }, [user]);
   const reload = useCallback(async (replaceDraft: boolean) => {
+    const gen = ++reqGenRef.current;
     setVerified(false);
     const data: Snapshot = await call();
+    if (gen !== reqGenRef.current) return;
     if (!data.settings || !data.configured || !data.health || !Array.isArray(data.activity) || !Array.isArray(data.functions)) {
       throw new Error('AI configuration response is incomplete. Please retry.');
     }

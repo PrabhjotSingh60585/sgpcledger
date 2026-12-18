@@ -122,7 +122,7 @@ export async function POST(req: Request) {
       branchId,
       message: institutionType === 'college' ? 'Your college enquiry has been submitted to the admissions team.' : 'Your enquiry has been submitted. The school office and administration have received your admission enquiry.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[School enquiry] Submission failed:', error);
     return NextResponse.json({ success: false, error: 'Unable to submit your enquiry right now. Please try again.' }, { status: 500 });
   }
@@ -214,9 +214,9 @@ export async function GET(req: Request) {
     }, { 
       headers: { 'Cache-Control': 'no-store, max-age=0' } 
     });
-  } catch (error: any) {
-    console.error('[School enquiry GET] Failed:', error?.stack || error);
-    const detail = String(error?.message || 'Unknown server error').slice(0, 240);
+  } catch (error: unknown) {
+    console.error('[School enquiry GET] Failed:', (error as { stack?: string; message?: string })?.stack || error);
+    const detail = String((error as { stack?: string; message?: string })?.message || 'Unknown server error').slice(0, 240);
     return NextResponse.json({
       success: false,
       error: 'Could not load enquiries.',
@@ -284,7 +284,7 @@ export async function PATCH(req: Request) {
     });
 
     return NextResponse.json({ success: true, message: 'Enquiry status updated successfully.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[School enquiry PATCH] Failed:', error);
     return NextResponse.json({ success: false, error: 'Could not update enquiry.' }, { status: 500 });
   }

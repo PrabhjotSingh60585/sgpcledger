@@ -39,8 +39,8 @@ async function portalAlreadyClaimed(role: PortalRole) {
         try {
           await auth.getUserByEmail(data.email);
           authUserExists = true;
-        } catch (error: any) {
-          if (error?.code !== 'auth/user-not-found') throw error;
+        } catch (error: unknown) {
+          if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
         }
       }
       if (authUserExists) {
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let reservationId = randomUUID();
+  const reservationId = randomUUID();
   let reservedRole: PortalRole | null = null;
   let createdUid: string | null = null;
   try {
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
       reservationId, claimedAt: FieldValue.serverTimestamp(),
     });
     return NextResponse.json({ success: true, message: 'Account created. Please sign in with your new credentials.' }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (reservedRole) {
       const { auth, db } = adminServices();
       const slotRef = db.collection('portal_signup_slots').doc(reservedRole);
@@ -161,10 +161,10 @@ export async function POST(request: NextRequest) {
         }).catch(() => undefined);
       }
     }
-    if (error?.message === 'PORTAL_ALREADY_CLAIMED') {
+    if ((error as { message?: string; code?: string })?.message === 'PORTAL_ALREADY_CLAIMED') {
       return NextResponse.json({ error: 'Signup for this portal has already been used. Only one account is allowed.' }, { status: 409 });
     }
-    if (error?.code === 'auth/email-already-exists') {
+    if ((error as { message?: string; code?: string })?.code === 'auth/email-already-exists') {
       return NextResponse.json({ error: 'This email is already registered. Use another email address.' }, { status: 409 });
     }
     console.error('[portal-signup] account creation failed', error);

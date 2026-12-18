@@ -103,10 +103,10 @@ export async function POST(request: Request) {
       portalUrl: session.portalUrl,
       merchantId: session.merchantId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Coupi Session Creation Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to initialize COUPI payment session.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to initialize COUPI payment session.' },
       { status: 500 }
     );
   }

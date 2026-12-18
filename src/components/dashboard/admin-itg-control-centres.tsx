@@ -54,13 +54,19 @@ export function AdminItgControlCentres({ initialDomain = 'inventory' }: AdminItg
   const { selectedFinancialYear } = useFinancialYear();
 
   const [domain, setDomain] = React.useState<'inventory' | 'transport' | 'grant'>(initialDomain);
-  const [selectedBranchId, setSelectedBranchId] = React.useState<string>('ALL');
+  const globalBranchId = String(data.currentBranchId || '').trim();
+  const normalizedGlobalBranch = globalBranchId && globalBranchId !== 'central' && globalBranchId !== 'ALL' ? globalBranchId : 'ALL';
+  const [selectedBranchId, setSelectedBranchId] = React.useState<string>(normalizedGlobalBranch);
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [issueOnly, setIssueOnly] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     setDomain(initialDomain);
   }, [initialDomain]);
+
+  React.useEffect(() => {
+    setSelectedBranchId(normalizedGlobalBranch);
+  }, [normalizedGlobalBranch]);
 
   const branches = React.useMemo(() => data.branches || [], [data.branches]);
   const rawData = data as unknown as Record<string, unknown>;

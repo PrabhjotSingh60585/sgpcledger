@@ -306,10 +306,10 @@ export default function VerifyClient() {
         await videoRef.current.play();
         requestScanFrame();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera access error:', err);
       setCameraError(
-        err?.name === 'NotAllowedError'
+        (err as { name?: string })?.name === 'NotAllowedError'
           ? 'Camera access denied. Please grant camera permission in your browser settings to scan document QR codes.'
           : 'Unable to access device camera. Please enter the Document ID manually or upload a QR image.'
       );

@@ -105,7 +105,7 @@ export function AttachBillAndDocumentsDialog({
       return;
     }
     try { setPrimaryInvoiceFile(await readEvidenceFile(file)); }
-    catch (error: any) { toast({ variant: 'destructive', title: 'File could not be read', description: error.message }); }
+    catch (error: unknown) { toast({ variant: 'destructive', title: 'File could not be read', description: (error instanceof Error ? error.message : String(error)) }); }
   };
 
   const handleSupportingDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,8 +121,8 @@ export function AttachBillAndDocumentsDialog({
         type: selectedDocType,
         label: selectedDocType.replace('_', ' ').toUpperCase(),
       }))]);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'File could not be read', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'File could not be read', description: (error instanceof Error ? error.message : String(error)) });
     }
   };
 
@@ -234,12 +234,12 @@ export function AttachBillAndDocumentsDialog({
 
       setOpen(false);
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       toast({
         variant: 'destructive',
         title: 'Upload Failed',
-        description: err?.message || 'Could not save bill dossier.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save bill dossier.',
       });
     } finally {
       setIsSubmitting(false);

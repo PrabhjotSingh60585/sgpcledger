@@ -480,8 +480,8 @@ export function ChequeRegisterClient() {
           matches.filter((m) => m.confidence === 'AMBIGUOUS').length
         } flagged for manual review.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Reconciliation Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Reconciliation Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsReconciling(false);
     }

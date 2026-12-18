@@ -136,7 +136,7 @@ export function ensureEmployeeSignupCodes(
 
   let changedCount = 0;
   const updatedEmployees = employees.map((emp) => {
-    let currentCode = (emp.signupCode || '').trim().toUpperCase();
+    const currentCode = (emp.signupCode || '').trim().toUpperCase();
     const branch = emp.branchId ? branchMap.get(emp.branchId) : null;
     const branchPrefix = extractBranchPrefix(emp.branchId, branch);
 

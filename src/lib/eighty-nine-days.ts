@@ -152,7 +152,7 @@ export function calculate89DayCycle({
   const end = addDays(start, 88); // 89 calendar days inclusive
 
   const breakDetails: EightyNineDayBreakDetail[] = [];
-  let breakStart = addDays(end, 1);
+  const breakStart = addDays(end, 1);
   let currentBreakDay = new Date(breakStart);
   let workingDaysCounted = 0;
   let breakEnd = currentBreakDay;

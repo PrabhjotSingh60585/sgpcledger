@@ -425,13 +425,13 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-slate-900">
                         <FormField control={form.control} name="fatherOrHusbandName" render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father's / Husband's Name*</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father&apos;s / Husband&apos;s Name*</FormLabel>
                                 <FormControl><Input {...field} value={field.value || ''} placeholder="e.g. S. Harbhajan Singh" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />
                         <FormField control={form.control} name="motherName" render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother's Name</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother&apos;s Name</FormLabel>
                                 <FormControl><Input {...field} value={field.value || ''} placeholder="Mother's name" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />
@@ -932,8 +932,8 @@ function AddEmployeeDialog({ nextSrNo, employeeGroups, salaryStructures, shifts,
       await addEmployeesBatch([newEmployee as any]);
       toast({ title: "Onboarding Success", description: `${data.name} enrolled in registry.` });
       form.reset(); setOpen(false);
-    } catch (e: any) { 
-      toast({ variant: "destructive", title: "Onboarding Error", description: e.message || "Failed to add employee." }); 
+    } catch (e: unknown) { 
+      toast({ variant: "destructive", title: "Onboarding Error", description: (e instanceof Error ? e.message : String(e)) || "Failed to add employee." }); 
     } finally {
       setIsSaving(false);
     }
@@ -1040,8 +1040,8 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
             await updateEmployee(employee.id, updates as any);
             toast({ title: "Record Updated", description: `${data.name}'s details have been updated.` }); 
             setOpen(false);
-        } catch (e: any) { 
-            toast({ variant: "destructive", title: "Update Error", description: e.message || "Failed to update employee record." }); 
+        } catch (e: unknown) { 
+            toast({ variant: "destructive", title: "Update Error", description: (e instanceof Error ? e.message : String(e)) || "Failed to update employee record." }); 
         } finally {
             setIsSaving(false);
         }
@@ -1103,11 +1103,11 @@ function StaffDirectoryTab() {
         description: `${statusDialogEmp.name} status is now ${newStatus}.`,
       });
       setStatusDialogEmp(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Status Update Failed",
-        description: e?.message || "Failed to update employee status",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to update employee status",
       });
     }
   };
@@ -1121,11 +1121,11 @@ function StaffDirectoryTab() {
         description: `Record for ${employeeToDelete.name} has been removed.`,
       });
       setEmployeeToDelete(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: "destructive",
         title: "Delete Failed",
-        description: e?.message || "Failed to remove staff record",
+        description: (e instanceof Error ? e.message : String(e)) || "Failed to remove staff record",
       });
     }
   };

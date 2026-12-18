@@ -123,11 +123,11 @@ export function ImportAdvancesDialog({ onImport, allUsers }: ImportAdvancesDialo
         setOpen(false);
         setFile(null);
         setDate(new Date());
-      } catch (error: any) {
+      } catch (error: unknown) {
         toast({
           variant: 'destructive',
           title: 'Import Failed',
-          description: error.message || 'An error occurred while parsing the file.',
+          description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while parsing the file.',
         });
       } finally {
         setIsImporting(false);

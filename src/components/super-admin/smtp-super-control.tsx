@@ -58,16 +58,24 @@ export function SmtpSuperControl() {
   const [diagnosticOutput, setDiagnosticOutput] = useState<string>('');
   const [cliCommand, setCliCommand] = useState<string>('');
 
+  const getAuthHeaders = async (withJson = false): Promise<Record<string, string>> => {
+    const token =
+      currentUser && typeof currentUser.getIdToken === 'function'
+        ? await currentUser.getIdToken().catch(() => '')
+        : '';
+    return {
+      ...(withJson ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   // Fetch status on mount
   const fetchStatus = async () => {
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (currentUser?.email) params.set('requesterEmail', currentUser.email);
-      if (currentUserRole) params.set('requesterRole', currentUserRole);
-      if (currentUser?.uid) params.set('requesterUid', currentUser.uid);
-
-      const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
+      const res = await fetch('/api/super-admin/smtp-root-control', {
+        headers: await getAuthHeaders(false),
+      });
       const rawText = await res.text();
       let data: any;
       try {
@@ -89,7 +97,7 @@ export function SmtpSuperControl() {
           }
         }
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Failed to fetch root SMTP status:', e);
     } finally {
       setIsLoading(false);
@@ -126,7 +134,7 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(true),
         body: JSON.stringify({
           action: 'save_and_sync',
           gmailUser,
@@ -139,9 +147,6 @@ export function SmtpSuperControl() {
           vercelToken,
           vercelProjectId,
           saveVercelTokenInCloud,
-          requesterEmail: currentUser?.email,
-          requesterRole: currentUserRole,
-          requesterUid: currentUser?.uid,
         }),
       });
 
@@ -188,11 +193,11 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [NETWORK ERROR]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [NETWORK ERROR]: ${(e instanceof Error ? e.message : String(e))}`);
       toast({
         title: 'Network Error',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
         variant: 'destructive',
       });
     } finally {
@@ -218,7 +223,7 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(true),
         body: JSON.stringify({
           action: 'test_dispatch',
           gmailUser,
@@ -226,9 +231,6 @@ export function SmtpSuperControl() {
           smtpHost,
           smtpPort: Number(smtpPort) || 587,
           testRecipient: target,
-          requesterEmail: currentUser?.email,
-          requesterRole: currentUserRole,
-          requesterUid: currentUser?.uid,
         }),
       });
 
@@ -269,8 +271,8 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [EXCEPTION]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [EXCEPTION]: ${(e instanceof Error ? e.message : String(e))}`);
     } finally {
       setIsTesting(false);
     }
@@ -288,12 +290,10 @@ export function SmtpSuperControl() {
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(true),
         body: JSON.stringify({
           action: 'test_universal',
           testRecipient: target,
-          requesterEmail: currentUser?.email,
-          requesterRole: currentUserRole,
         }),
       });
 
@@ -335,8 +335,8 @@ export function SmtpSuperControl() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      setDiagnosticOutput(`🔴 [UNIVERSAL EXCEPTION]: ${e.message}`);
+    } catch (e: unknown) {
+      setDiagnosticOutput(`🔴 [UNIVERSAL EXCEPTION]: ${(e instanceof Error ? e.message : String(e))}`);
     } finally {
       setIsTestingUniversal(false);
     }

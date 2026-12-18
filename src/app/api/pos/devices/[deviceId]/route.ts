@@ -70,10 +70,10 @@ export async function GET(
       device,
       authenticatedVia: auth.via,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS device get error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to get POS device.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to get POS device.' },
       { status: 500 }
     );
   }
@@ -148,10 +148,10 @@ export async function PUT(
       message: 'POS device updated.',
       authenticatedVia: auth.via,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS device update error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to update POS device.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to update POS device.' },
       { status: 500 }
     );
   }
@@ -207,10 +207,10 @@ export async function DELETE(
       message: 'POS device blocked (soft-deleted).',
       authenticatedVia: auth.via,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POS device delete error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to delete POS device.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to delete POS device.' },
       { status: 500 }
     );
   }

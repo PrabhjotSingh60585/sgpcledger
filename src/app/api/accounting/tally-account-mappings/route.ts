@@ -184,8 +184,8 @@ export async function POST(request: Request) {
     if (!branchId || branchId.length > 180 || branchId.includes('/')) {
       return errorResponse('A valid branch ID is required.', 400);
     }
-  } catch (error: any) {
-    return errorResponse(error.message || 'Invalid branch ID.', 400);
+  } catch (error: unknown) {
+    return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid branch ID.', 400);
   }
 
   const branchRootId = resolveBranchRootId(branchId, principal.uid, isBranchRole, ownBranch);
@@ -225,8 +225,8 @@ export async function POST(request: Request) {
       erpAccountId   = String(body.erpAccountId || body.erpTargetId || '').trim();
       if (!tallyLedgerName) throw new Error('tallyLedgerName is required.');
       if (!erpAccountId)    throw new Error('erpAccountId or erpTargetId is required.');
-    } catch (error: any) {
-      return errorResponse(error.message || 'Invalid mapping payload.', 400);
+    } catch (error: unknown) {
+      return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid mapping payload.', 400);
     }
 
     const docRef = collectionRef.doc(mappingId);
@@ -270,8 +270,8 @@ export async function POST(request: Request) {
     let mappingId: string;
     try {
       mappingId = safeId(body.id, 'Mapping ID');
-    } catch (error: any) {
-      return errorResponse(error.message || 'Invalid mapping ID.', 400);
+    } catch (error: unknown) {
+      return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid mapping ID.', 400);
     }
 
     const docRef = collectionRef.doc(mappingId);
@@ -333,8 +333,8 @@ export async function POST(request: Request) {
     let mappingId: string;
     try {
       mappingId = safeId(body.id, 'Mapping ID');
-    } catch (error: any) {
-      return errorResponse(error.message || 'Invalid mapping ID.', 400);
+    } catch (error: unknown) {
+      return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid mapping ID.', 400);
     }
 
     const docRef = collectionRef.doc(mappingId);
@@ -434,8 +434,8 @@ export async function POST(request: Request) {
     let mappingId: string;
     try {
       mappingId = safeId(body.id, 'Mapping ID');
-    } catch (error: any) {
-      return errorResponse(error.message || 'Invalid mapping ID.', 400);
+    } catch (error: unknown) {
+      return errorResponse((error instanceof Error ? error.message : String(error)) || 'Invalid mapping ID.', 400);
     }
 
     const docRef = collectionRef.doc(mappingId);

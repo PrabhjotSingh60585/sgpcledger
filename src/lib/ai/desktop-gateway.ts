@@ -23,10 +23,19 @@ export async function forwardDesktopAiRequest(request: Request, path: string, al
   const authorization = request.headers.get('authorization') || '';
   if (!/^Bearer\s+\S+$/i.test(authorization)) return error('Authentication required.',401);
   const target = new URL(path, CLOUD_ORIGIN);
+  const incomingUrl = new URL(request.url);
   if (path === '/api/ai-centre') {
-    const section = new URL(request.url).searchParams.get('section');
+    const section = incomingUrl.searchParams.get('section');
     if (section !== 'diagnostics' && section !== 'settings') return error('Select diagnostics or settings.',400);
     target.searchParams.set('section',section);
+  }
+  if (path === '/api/ai-centre' || path === '/api/settings/ai') {
+    for (const key of ['module', 'model', 'branch', 'period', 'limit'] as const) {
+      const val = incomingUrl.searchParams.get(key)?.trim();
+      if (val && val.length <= 80 && /^[a-zA-Z0-9._:@/-]+$/.test(val)) {
+        target.searchParams.set(key, val);
+      }
+    }
   }
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > MAX_BODY_BYTES) return error('AI request is too large.',413);

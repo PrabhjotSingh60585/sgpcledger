@@ -239,11 +239,11 @@ export function SeedDemoBranchButton() {
         title: 'Demo Branch & Executive Account Ready 🟢',
         description: 'Created "Guru Nanak Khalsa College (Demo Campus)" with live fee receipts, payroll, expenses, and pending approvals. Executive login: secretaryeducationsgpc@gmail.com / Secretary@123',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Demo Seeding Notice',
-        description: err.message || 'Offline credentials prepared. Firestore write completed where authorized.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Offline credentials prepared. Firestore write completed where authorized.',
       });
     } finally {
       setIsSeeding(false);

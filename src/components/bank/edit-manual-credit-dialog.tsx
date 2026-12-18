@@ -139,7 +139,7 @@ export function EditManualCreditDialog({ advance }: EditManualCreditDialogProps)
         
         setOpen(false);
 
-    } catch (e: any) {
+    } catch (e: unknown) {
         console.error("Error updating manual credit:", e);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update opening advance.' });
     }

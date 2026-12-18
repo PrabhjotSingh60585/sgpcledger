@@ -194,8 +194,8 @@ export function BranchTaxEntryDialog({
         description: `Gross: ₹${grossBillTotal.toLocaleString('en-IN')} | TDS: ₹${tdsAmount.toLocaleString('en-IN')} | Net: ₹${netPayable.toLocaleString('en-IN')}. Forwarded to Store Keeper.`,
       });
       setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not save tax details.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not save tax details.' });
     } finally {
       setIsSubmitting(false);
     }

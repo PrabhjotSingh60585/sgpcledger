@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     }
     const result = await syncGoogleFormResponses(surveyId);
     return NextResponse.json({ success: true, ...result });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Response synchronization failed.' }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Response synchronization failed.' }, { status: 400 });
   }
 }

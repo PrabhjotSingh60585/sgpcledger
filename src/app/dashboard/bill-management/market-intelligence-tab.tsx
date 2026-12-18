@@ -46,7 +46,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export function MarketIntelligenceTab() {
   const { toast } = useToast();
-  const { purchaseOrders = [], bills = [] } = useData();
+  const { purchaseOrders = [], bills = [], currentUser } = useData();
 
   const realOrderItems = useMemo(() => {
     const entries: Array<{
@@ -221,9 +221,16 @@ export function MarketIntelligenceTab() {
           isCredible: true,
         }));
 
+      const token =
+        currentUser && typeof currentUser.getIdToken === 'function'
+          ? await currentUser.getIdToken().catch(() => '')
+          : '';
       const res = await fetch('/api/procurement/market-rate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ query: itemQuery, historicalOffers, fetchOnline: true }),
       });
       const data = await res.json();

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   dispatchRealLiveEmail,
   buildSalaryRejectionEmailHtml,
@@ -32,6 +33,10 @@ import {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required.' }, { status: 401 });
+    }
     const body = await req.json();
     const { action, params } = body;
 
@@ -481,7 +486,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(dispatchResult);
 
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message || 'Internal API Error' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal API Error' }, { status: 500 });
   }
 }

@@ -95,8 +95,8 @@ export function BudgetRegistryTable({
       });
       setRevisionTarget(null);
       setRevisionRemarks('');
-    } catch (err: any) {
-      toast({ title: 'Revision Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Revision Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsRevising(false);
     }

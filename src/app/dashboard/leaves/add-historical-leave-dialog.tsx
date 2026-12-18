@@ -138,8 +138,8 @@ export function AddHistoricalLeaveDialog({ initialEmployeeId, triggerButton }: A
       setReason('Historical leave record imported from legacy register');
       setReferenceDocNo('');
       setIsManualCount(false);
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error Saving Record', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Error Saving Record', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsSubmitting(false);
     }

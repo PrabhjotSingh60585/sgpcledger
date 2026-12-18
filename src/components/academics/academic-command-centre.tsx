@@ -381,7 +381,7 @@ export function AcademicCommandCentre() {
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-amber-600" />
-                  <h3 className="text-base font-black text-slate-900">Today's Relief Queue</h3>
+                  <h3 className="text-base font-black text-slate-900">Today&apos;s Relief Queue</h3>
                 </div>
                 <Badge variant="outline" className="text-[10px] font-black uppercase bg-amber-50 text-amber-800 border-amber-200">
                   {todayStr}

@@ -108,7 +108,7 @@ export function IdCardsHub() {
         const data = await res.json();
         setCards(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load ID cards:', e);
     } finally {
       setIsLoading(false);
@@ -233,11 +233,11 @@ export function IdCardsHub() {
         validUpto: '2027-03-31',
         address: 'Amritsar, Punjab',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Generation Failed',
-        description: e.message || 'Error occurred while saving ID card.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Error occurred while saving ID card.',
       });
     }
   };
@@ -274,11 +274,11 @@ export function IdCardsHub() {
       });
       setIsEditOpen(false);
       setEditingCard(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Error',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -314,11 +314,11 @@ export function IdCardsHub() {
         title: 'Record Removed',
         description: `ID Card for ${name} has been deleted from the registry.`,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Deletion Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };

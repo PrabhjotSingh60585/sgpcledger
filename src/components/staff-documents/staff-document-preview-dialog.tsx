@@ -139,11 +139,11 @@ export function StaffDocumentPreviewDialog({
       setShowVerifyModal(false);
       onOpenChange(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Verification Failed',
-        description: err.message || 'Could not verify document.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not verify document.',
       });
     } finally {
       setIsProcessing(false);
@@ -179,11 +179,11 @@ export function StaffDocumentPreviewDialog({
       setShowRejectModal(false);
       onOpenChange(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Action Failed',
-        description: err.message || 'Could not reject document.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not reject document.',
       });
     } finally {
       setIsProcessing(false);
@@ -200,11 +200,11 @@ export function StaffDocumentPreviewDialog({
       });
       onOpenChange(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Delete Failed',
-        description: err.message || 'Could not delete document.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not delete document.',
       });
     } finally {
       setIsProcessing(false);

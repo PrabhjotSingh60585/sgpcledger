@@ -386,10 +386,10 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       setAccounts(feeEligibleAccounts);
       setFeeActiveAccountIds(feeVoucherBankIds);
       setUpiValues(Object.fromEntries(feeEligibleAccounts.map((account) => [account.id, account.upiId || ''])));
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[CoupiBankAccountsManager Error]:', error);
-      setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');
-      toast({ variant: 'destructive', title: 'Fee Hub sync notification', description: error?.message || 'Unable to load accounts.' });
+      setLoadError((error instanceof Error ? error.message : String(error)) || 'Unable to load Fee Hub bank accounts.');
+      toast({ variant: 'destructive', title: 'Fee Hub sync notification', description: (error instanceof Error ? error.message : String(error)) || 'Unable to load accounts.' });
     } finally {
       requestInFlightRef.current = false;
       setIsLoading(false);
@@ -444,11 +444,11 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         title: 'ðŸ¦ Statement Details Auto-Fetched',
         description: `Extracted ${extracted.bankName || 'Bank'} A/C ${extracted.accountNumber ? `â€¢â€¢â€¢â€¢${extracted.accountNumber.slice(-4)}` : ''} from ${file.name}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Could not auto-fetch statement',
-        description: err.message || 'Please check the file format or enter details manually.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Please check the file format or enter details manually.',
       });
     } finally {
       setIsParsingStatement(false);
@@ -530,8 +530,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
 
       setStatementDialogOpen(false);
       await loadData();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Confirmation error', description: err?.message || 'Failed to save confirmed details.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Confirmation error', description: (err instanceof Error ? err.message : String(err)) || 'Failed to save confirmed details.' });
     } finally {
       setIsSavingConfirmedDetails(false);
     }
@@ -576,9 +576,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         title: 'âœ… Bank Account Type Updated',
         description: `${account.payeeName} is now classified as "${newType}".`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Update account type error:', err);
-      toast({ variant: 'destructive', title: 'Could not update type', description: err?.message || 'Update failed.' });
+      toast({ variant: 'destructive', title: 'Could not update type', description: (err instanceof Error ? err.message : String(err)) || 'Update failed.' });
     }
   };
 
@@ -676,8 +676,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         description: `${account.payeeName} is now the active fee collection bank with UPI ID ${upiId}.`,
       });
       await loadData();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not activate fee collection', description: error?.message || 'Please try again.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could not activate fee collection', description: (error instanceof Error ? error.message : String(error)) || 'Please try again.' });
       await loadData();
     } finally {
       setSavingId(null);

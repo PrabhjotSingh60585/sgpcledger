@@ -32,8 +32,8 @@ export function GoogleFormsIntegrationCard() {
       });
       const data = await response.json();
       setStatus({ connected: Boolean(data.connected), email: data.email || null, error: data.success ? undefined : data.error });
-    } catch (error: any) {
-      setStatus({ connected: false, error: error?.message || 'Unable to check Google Forms connection.' });
+    } catch (error: unknown) {
+      setStatus({ connected: false, error: (error instanceof Error ? error.message : String(error)) || 'Unable to check Google Forms connection.' });
     } finally {
       setLoading(false);
     }
@@ -53,8 +53,8 @@ export function GoogleFormsIntegrationCard() {
         throw new Error(data.error || 'Google OAuth is not configured for this deployment.');
       }
       window.location.assign(data.url);
-    } catch (error: any) {
-      setStatus(previous => ({ ...previous, error: error?.message || 'Could not start Google authorization.' }));
+    } catch (error: unknown) {
+      setStatus(previous => ({ ...previous, error: (error instanceof Error ? error.message : String(error)) || 'Could not start Google authorization.' }));
       setConnecting(false);
     }
   };

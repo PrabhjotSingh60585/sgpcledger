@@ -82,13 +82,13 @@ export async function GET(req: Request) {
           }
         });
       }
-    } catch (firestoreErr: any) {
-      console.warn('[Biometric Logs] Firestore fetch notice:', firestoreErr.message);
+    } catch (firestoreErr: unknown) {
+      console.warn('[Biometric Logs] Firestore fetch notice:', (firestoreErr instanceof Error ? firestoreErr.message : String(firestoreErr)));
     }
 
     // 2. Fetch from the local JSON cache when available
     try {
-      const { getLocalPunches } = require('@/lib/local-biometric-db');
+      const { getLocalPunches } = await import('@/lib/local-biometric-db');
       const localPunches: RawBiometricPunch[] = await getLocalPunches();
       for (const lp of localPunches) {
         const lpBranch = (lp as RawBiometricPunch & { branchId?: string }).branchId;
@@ -165,8 +165,8 @@ export async function GET(req: Request) {
       data: records,
       total: records.length,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Failed to get biometric logs:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }
 }

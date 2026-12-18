@@ -110,7 +110,7 @@ export function ArchivedEmailsHub({ onComposeClick }: ArchivedEmailsHubProps) {
       if (data.success && Array.isArray(data.archives)) {
         setArchives(data.archives);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to fetch archives', err);
     } finally {
       setIsLoading(false);
@@ -194,8 +194,8 @@ export function ArchivedEmailsHub({ onComposeClick }: ArchivedEmailsHubProps) {
       setFormNotes('');
       setFormSnippet('');
       fetchArchives();
-    } catch (err: any) {
-      toast({ title: 'Archive Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Archive Error', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     } finally {
       setIsSubmitting(false);
     }

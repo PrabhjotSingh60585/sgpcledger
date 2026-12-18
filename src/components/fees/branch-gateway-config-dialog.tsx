@@ -106,7 +106,7 @@ export function BranchGatewayConfigDialog({
           setPayeeName(firstBank.accountHolderName || branchName);
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Could not load branch gateway config:', err);
     } finally {
       setLoading(false);
@@ -217,11 +217,11 @@ export function BranchGatewayConfigDialog({
         onConfigSaved(data.config || payload);
       }
       setOpen(false);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: e.message || 'Could not save branch gateway settings.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not save branch gateway settings.',
       });
     } finally {
       setSaving(false);

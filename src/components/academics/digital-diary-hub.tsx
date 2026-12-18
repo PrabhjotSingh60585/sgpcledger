@@ -108,7 +108,7 @@ export function DigitalDiaryHub() {
         const data = await res.json();
         setEntries(data.records || []);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Could not load diary entries:', e);
     } finally {
       setIsLoading(false);
@@ -191,11 +191,11 @@ export function DigitalDiaryHub() {
         remarks: '',
         status: 'published',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Publish Error',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -232,11 +232,11 @@ export function DigitalDiaryHub() {
       });
       setIsEditOpen(false);
       setEditingEntry(null);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Update Error',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };
@@ -272,11 +272,11 @@ export function DigitalDiaryHub() {
         title: 'Entry Removed',
         description: 'Homework record removed from the classroom feed.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Delete Failed',
-        description: e.message,
+        description: (e instanceof Error ? e.message : String(e)),
       });
     }
   };

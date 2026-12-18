@@ -286,11 +286,11 @@ export function UploadStaffDocumentDialog({
 
       setOpen(false);
       if (onSuccess) onSuccess();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Upload Failed',
-        description: error.message || 'An error occurred while saving the document.',
+        description: (error instanceof Error ? error.message : String(error)) || 'An error occurred while saving the document.',
       });
     } finally {
       setIsSubmitting(false);

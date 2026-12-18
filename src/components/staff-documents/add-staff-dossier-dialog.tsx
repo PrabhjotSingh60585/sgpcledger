@@ -798,11 +798,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       }
 
       setOpen(false);
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: e.message || 'Failed to save staff profile.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to save staff profile.',
       });
     } finally {
       setIsSaving(false);
@@ -1201,7 +1201,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">
-                      Father's Name <span className="text-destructive">*</span>
+                      Father&apos;s Name <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       value={formData.fatherOrHusbandName}
@@ -1213,7 +1213,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">
-                      Mother's Name <span className="text-destructive">*</span>
+                      Mother&apos;s Name <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       value={formData.motherName}

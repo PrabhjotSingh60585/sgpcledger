@@ -57,8 +57,8 @@ export default function GroupsTab() {
       setNewGroupName('');
       setNewGroupSrNo(nextSrNo + 1);
       setNewGroupCalcSource('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -81,8 +81,8 @@ export default function GroupsTab() {
       setEditingGroupName('');
       setEditingGroupSrNo('');
       setEditingGroupCalcSource('');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (error instanceof Error ? error.message : String(error)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -220,7 +220,7 @@ export default function GroupsTab() {
                             <AlertDialogHeader>
                               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This will permanently delete the "{group.name}" group. Employees in this group will become ungrouped.
+                                This will permanently delete the &quot;{group.name}&quot; group. Employees in this group will become ungrouped.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>

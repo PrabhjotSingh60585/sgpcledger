@@ -119,8 +119,8 @@ export function GoogleDriveHub() {
         ]);
         setFiles(storedFiles);
         if (storage) setQuota(storage);
-      } catch (e: any) {
-        setError(e?.message || 'Could not reach Google Drive.');
+      } catch (e: unknown) {
+        setError((e instanceof Error ? e.message : String(e)) || 'Could not reach Google Drive.');
       } finally {
         setIsLoading(false);
       }
@@ -157,8 +157,8 @@ export function GoogleDriveHub() {
         description: `${uploaded} file(s) saved to “${APP_DRIVE_FOLDER}” using ${connectedEmail || 'your Google account'}.`,
       });
       await refresh(search);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Drive upload failed', description: e?.message || 'Could not upload to Google Drive.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Drive upload failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not upload to Google Drive.' });
     } finally {
       setUploadQueue([]);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -172,8 +172,8 @@ export function GoogleDriveHub() {
       await deleteDriveFile(accessToken, file.id);
       setFiles((prev) => prev.filter((item) => item.id !== file.id));
       toast({ title: 'File deleted', description: `${file.name} was removed from Drive.` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Delete failed', description: e?.message || 'Could not delete the Drive file.' });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Delete failed', description: (e instanceof Error ? e.message : String(e)) || 'Could not delete the Drive file.' });
     } finally {
       setDeletingId(null);
     }

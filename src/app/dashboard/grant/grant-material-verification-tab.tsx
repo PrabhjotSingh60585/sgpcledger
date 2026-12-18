@@ -307,11 +307,11 @@ export function GrantMaterialVerificationTab() {
         title: 'Audit Certificate Exported',
         description: 'Verifiable Grant Material Purchases Certificate with QR Code generated successfully.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Failed',
-        description: err?.message || 'Could not export certificate.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not export certificate.',
       });
     }
   };
@@ -525,7 +525,7 @@ export function GrantMaterialVerificationTab() {
                   <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
                     <FileCheck className="h-10 w-10 mx-auto opacity-30 mb-2" />
                     <p className="font-bold text-sm">No material purchase records found for {periodLabel}.</p>
-                    <p className="text-xs mt-0.5">Click "Record Purchase Bill" to log materials purchased under this grant, or switch the financial year.</p>
+                    <p className="text-xs mt-0.5">Click &quot;Record Purchase Bill&quot; to log materials purchased under this grant, or switch the financial year.</p>
                   </TableCell>
                 </TableRow>
               ) : (

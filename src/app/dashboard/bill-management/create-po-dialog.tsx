@@ -328,7 +328,7 @@ export function CreatePurchaseOrderDialog({
           });
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Requisition OCR error:', err);
       toast({ title: 'Order Form Attached', description: 'Enter the purpose, budget head, items, quantities, and estimates in the form.' });
     } finally {
@@ -444,8 +444,8 @@ export function CreatePurchaseOrderDialog({
         documents: [],
       });
       setIsManualBudget(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 

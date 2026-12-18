@@ -1058,7 +1058,7 @@ export interface GenerateBudgetPdfOptions {
   metadataOverrides?: BudgetMetadataOverrides;
 }
 
-let cachedRaaviBase64: string | null = null;
+const cachedRaaviBase64: string | null = null;
 
 async function ensureRaaviFont(doc: jsPDF): Promise<boolean> {
   return await ensureGurmukhiPdfFonts(doc);
@@ -1464,7 +1464,7 @@ export async function generateBudgetSummaryPdf(
   const totalRequestedWidth = requestedWidths.reduce((sum, width) => sum + width, 0);
   const fitScale = Math.min(1, availableWidth / Math.max(1, totalRequestedWidth));
   const customWidthsExist = visibleColumns.some(c => columnFormats[c.key]?.widthPt !== undefined);
-  const budgetColumnStyles: Record<number, Record<string, any>> = {};
+  const budgetColumnStyles: Record<number, Record<string, unknown>> = {};
   visibleColumns.forEach((column, index) => {
     const format = columnFormats[column.key];
     budgetColumnStyles[index] = {

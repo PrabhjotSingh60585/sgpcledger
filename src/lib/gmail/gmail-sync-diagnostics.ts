@@ -196,7 +196,7 @@ export async function runGmailSyncDiagnostics(request: DiagnosticsRequest): Prom
     try {
       const list = await gmail.users.messages.list({ userId: 'me', q: queries[direction], maxResults });
       listed = list.data.messages || [];
-    } catch (error: any) {
+    } catch (error: unknown) {
       rows.push({
         direction,
         messageId: '',
@@ -205,7 +205,7 @@ export async function runGmailSyncDiagnostics(request: DiagnosticsRequest): Prom
         receivedAt: new Date().toISOString(),
         verdict: 'SKIPPED',
         reasonCode: 'MAILBOX_QUERY_FAILED',
-        reason: error?.message || 'Gmail rejected the diagnostic search query.',
+        reason: (error instanceof Error ? error.message : String(error)) || 'Gmail rejected the diagnostic search query.',
         attachmentCount: 0,
         allowedAttachmentCount: 0,
       });
@@ -275,7 +275,7 @@ export async function runGmailSyncDiagnostics(request: DiagnosticsRequest): Prom
         else if (evaluation.verdict === 'DUPLICATE') summary[direction].duplicates += 1;
         else summary[direction].skipped += 1;
         summary[direction].byReason[evaluation.reasonCode] = (summary[direction].byReason[evaluation.reasonCode] || 0) + 1;
-      } catch (error: any) {
+      } catch (error: unknown) {
         rows.push({
           direction,
           messageId,
@@ -284,7 +284,7 @@ export async function runGmailSyncDiagnostics(request: DiagnosticsRequest): Prom
           receivedAt: new Date().toISOString(),
           verdict: 'SKIPPED',
           reasonCode: 'READ_ERROR',
-          reason: error?.message || 'Gmail returned an error while reading this message.',
+          reason: (error instanceof Error ? error.message : String(error)) || 'Gmail returned an error while reading this message.',
           attachmentCount: 0,
           allowedAttachmentCount: 0,
         });

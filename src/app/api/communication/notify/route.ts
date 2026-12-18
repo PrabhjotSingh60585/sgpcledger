@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required.' }, { status: 401 });
+    }
     const body = await req.json().catch(() => ({}));
     const { action, recipientEmail, subject, content, senderName, senderEmail, senderGmailAccessToken } = body;
 
@@ -89,8 +94,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: 'Notification queued via SMTP.' });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Communication API error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal server error.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal server error.' }, { status: 500 });
   }
 }

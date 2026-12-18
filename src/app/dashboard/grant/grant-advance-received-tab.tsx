@@ -114,8 +114,8 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
         title: 'Receipt Bank-Verified 🟢',
         description: `${money.format(amt)} recognised into grant cash and accounting ledger.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: err.message || 'Could not verify receipt.' });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not verify receipt.' });
     } finally {
       setVerifyingId(null);
     }
@@ -572,7 +572,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                 {rows.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={9} className="py-12 text-center text-muted-foreground text-xs">
-                      No grant-linked advances found for {periodLabel} with the selected filter. Click <strong>"Record Grant Advance"</strong> to receive an advance, or switch the financial year.
+                      No grant-linked advances found for {periodLabel} with the selected filter. Click <strong>&quot;Record Grant Advance&quot;</strong> to receive an advance, or switch the financial year.
                     </TableCell>
                   </TableRow>
                 )}

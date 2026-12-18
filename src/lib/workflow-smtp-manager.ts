@@ -36,7 +36,7 @@ export interface WorkflowEmailLog {
   text?: string;
   status: 'SENT' | 'FAILED' | 'MUTED' | 'EDITED_RESENT';
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   editedBy?: string;
   editedAt?: string;
   error?: string | null;
@@ -420,7 +420,7 @@ let cachedLogs: WorkflowEmailLog[] = [];
 export async function getWorkflowSmtpSettings(): Promise<WorkflowSmtpSettings> {
   if (cachedSettings) return cachedSettings;
 
-  let settings: WorkflowSmtpSettings = {
+  const settings: WorkflowSmtpSettings = {
     globalSmtpEnabled: true,
     templates: { ...DEFAULT_WORKFLOW_TEMPLATES },
   };
@@ -506,7 +506,7 @@ export async function saveWorkflowSmtpSettings(
  */
 export function interpolateWorkflowTemplate(
   templateStr: string,
-  params: Record<string, any>
+  params: Record<string, unknown>
 ): string {
   if (!templateStr) return '';
   return templateStr.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {

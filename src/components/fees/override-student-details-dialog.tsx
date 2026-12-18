@@ -319,11 +319,11 @@ export function OverrideStudentDetailsDialog({
       }
 
       setOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Override Failed',
-        description: err?.message || 'Could not save fee and transport overrides to the database.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not save fee and transport overrides to the database.',
       });
     } finally {
       setIsSubmitting(false);

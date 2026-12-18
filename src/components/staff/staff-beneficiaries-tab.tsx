@@ -158,11 +158,11 @@ export function StaffBeneficiariesTab({ branchId }: StaffBeneficiariesTabProps) 
         title: 'Staff Beneficiary Deleted',
         description: 'The staff beneficiary record was removed successfully.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Delete Failed',
-        description: e?.message || 'Could not remove staff beneficiary.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not remove staff beneficiary.',
       });
     }
   };

@@ -131,8 +131,8 @@ export function BiometricSqlConsole() {
           }
         }
       }
-    } catch (e: any) {
-      console.warn('[Biometric SQL Console] Query notice:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Biometric SQL Console] Query notice:', (e instanceof Error ? e.message : String(e)));
     } finally {
       setIsLoading(false);
     }
@@ -189,8 +189,8 @@ export function BiometricSqlConsole() {
       } else {
         toast({ title: 'Save Failed', description: data?.error || 'Failed to save configuration', variant: 'destructive' });
       }
-    } catch (e: any) {
-      toast({ title: 'Network Error', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Network Error', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -232,8 +232,8 @@ export function BiometricSqlConsole() {
           variant: 'destructive',
         });
       }
-    } catch (e: any) {
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    } catch (e: unknown) {
+      toast({ title: 'Error', description: (e instanceof Error ? e.message : String(e)), variant: 'destructive' });
     } finally {
       setIsTesting(false);
     }

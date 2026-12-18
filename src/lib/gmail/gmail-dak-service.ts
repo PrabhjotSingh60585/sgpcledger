@@ -207,9 +207,9 @@ export async function syncGmailDak(params: {
             try {
               await bucket.file(storagePath).save(bytes, { resumable: false, metadata: { contentType: part.mimeType, metadata: { gmailMessageId: item.id!, branchId, direction } } });
               stored = true;
-            } catch (error: any) {
+            } catch (error: unknown) {
               attachmentStorageErrors++;
-              console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, error?.message || error);
+              console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, (error instanceof Error ? error.message : String(error)) || error);
             }
           } else {
             attachmentStorageErrors++;
@@ -246,10 +246,10 @@ export async function syncGmailDak(params: {
         if (!existing.exists) tx.create(recordRef, record);
       });
       records.push(record);
-    } catch (error: any) {
+    } catch (error: unknown) {
       skipped++;
       skippedStorageOrReadError++;
-      console.error('[Gmail Dak Sync] Message processing failed', item.id, error?.message || error);
+      console.error('[Gmail Dak Sync] Message processing failed', item.id, (error instanceof Error ? error.message : String(error)) || error);
     }
   }
 
@@ -265,7 +265,7 @@ export async function syncGmailDak(params: {
 export async function listGmailDak(params: { branchId: string; direction?: DakDirection; startDate: string; endDate: string }) {
   const db = getAdminDb();
   if (!db) throw new Error('Firestore Admin is unavailable.');
-  let query: any = db.collection('gmail_dak_documents').where('branchId', '==', params.branchId);
+  const query: any = db.collection('gmail_dak_documents').where('branchId', '==', params.branchId);
 
   const snapshot = await query.get();
   const admin = initFirebaseAdmin();

@@ -41,7 +41,7 @@ const TransactionRow = React.memo(({ tx, getEntityName, allUsers }: { tx: Transa
       <div className="grid gap-0.5 flex-1 min-w-0">
         <p className="text-xs md:text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white truncate">{partyName}</p>
         <div className="flex flex-col">
-            <p className="text-[10px] md:text-[11px] text-muted-foreground font-medium truncate leading-tight italic">"{description}"</p>
+            <p className="text-[10px] md:text-[11px] text-muted-foreground font-medium truncate leading-tight italic">&quot;{description}&quot;</p>
             <div className="mt-1 flex items-center gap-2">
                 <span className="text-[8px] md:text-[9px] font-black uppercase text-primary/40 tracking-widest whitespace-nowrap">
                     {isValid(txDate) ? format(txDate, 'dd MMM yy') : 'N/A'}

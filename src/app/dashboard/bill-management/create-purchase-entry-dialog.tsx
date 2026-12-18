@@ -355,11 +355,11 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
           ? 'Invoice, item, tax, TDS and total fields were populated from the bill QR. Compare them with the original before saving.'
           : 'The bill page matches this Purchase Order and is ready to submit.',
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Bill loaded; security key not verified',
-        description: `${error?.message || 'The QR/security key could not be verified.'} You may use attach this PO’s QR to the original bill and upload or scan it again before submitting.`,
+        description: `${(error instanceof Error ? error.message : String(error)) || 'The QR/security key could not be verified.'} You may use attach this PO’s QR to the original bill and upload or scan it again before submitting.`,
       });
     }
   };
@@ -379,10 +379,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         reader.readAsDataURL(file);
       });
       await loadAndVerifyBillDocument(dataUrl, file.type, file.name);
-    } catch (error: any) {
+    } catch (error: unknown) {
       form.setValue('billDocument', undefined);
       setBillDocumentVerified(false);
-      toast({ variant: 'destructive', title: 'Bill upload rejected', description: error?.message || 'The security key could not be verified.' });
+      toast({ variant: 'destructive', title: 'Bill upload rejected', description: (error instanceof Error ? error.message : String(error)) || 'The security key could not be verified.' });
     } finally {
       setIsVerifyingKey(false);
       if (event.target) event.target.value = '';
@@ -414,8 +414,8 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       const dataUrl = canvas.toDataURL('image/jpeg');
       await loadAndVerifyBillDocument(dataUrl, 'image/jpeg', `bill-capture-${Date.now()}.jpg`);
       stopCamera();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Bill capture rejected', description: error?.message || 'The security key could not be verified.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Bill capture rejected', description: (error instanceof Error ? error.message : String(error)) || 'The security key could not be verified.' });
     } finally {
       setIsVerifyingKey(false);
     }
@@ -506,8 +506,8 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         setOpen(false);
         setBillDocumentVerified(false);
         form.reset();
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+        toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   }
 

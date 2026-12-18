@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, connectors }, {
       headers: { 'Cache-Control': 'no-store' }
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Connectors GET] Error reading connectors', err);
     return jsonError('Could not retrieve connector configurations.', 500);
   }
@@ -131,9 +131,9 @@ export async function POST(request: Request) {
       clearTimeout(timeout);
       pingSuccess = pingRes.ok;
       message = pingSuccess ? 'Connection to Tally/ERP endpoint verified.' : `Endpoint returned HTTP ${pingRes.status}`;
-    } catch (e: any) {
+    } catch (e: unknown) {
       pingSuccess = false;
-      message = e.name === 'AbortError' ? 'Connection timed out (4s).' : `Cannot reach endpoint: ${e.message || 'Network unreachable'}`;
+      message = (e as { name?: string; message?: string }).name === 'AbortError' ? 'Connection timed out (4s).' : `Cannot reach endpoint: ${(e as { name?: string; message?: string }).message || 'Network unreachable'}`;
     }
 
     return NextResponse.json({
@@ -190,8 +190,8 @@ export async function POST(request: Request) {
       connector: connectorRecord,
       message: `Connector "${name}" configured successfully.`
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Accounting Connectors POST] Error saving connector', err);
-    return jsonError(`Failed to save connector: ${err.message}`, 500);
+    return jsonError(`Failed to save connector: ${(err instanceof Error ? err.message : String(err))}`, 500);
   }
 }

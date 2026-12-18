@@ -197,25 +197,25 @@ async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
 
   // 1. Try direct match on signupCode across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('signupCode', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('signupCode', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 2. Try employeeId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('employeeId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('employeeId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 3. Try staffId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('staffId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('staffId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
   // 4. Try biometricId match across candidate variations
   for (const c of candidateCodes) {
-    let snap = await adminDb.collection('employees').where('biometricId', '==', c).limit(1).get();
+    const snap = await adminDb.collection('employees').where('biometricId', '==', c).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
 
@@ -423,7 +423,7 @@ export async function GET(req: Request) {
       dateOfBirth: data.dateOfBirth || '',
       appointmentDate: data.appointmentDate || '',
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Staff Signup Verification API Error]:', err);
     return NextResponse.json(
       { success: false, error: 'Staff verification service failed. Please retry shortly.' },
@@ -568,8 +568,8 @@ export async function POST(req: Request) {
             phoneNumber: cleanPhone ? (cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`) : undefined,
           });
           finalUid = userRecord.uid;
-        } catch (createErr: any) {
-          if (createErr?.code === 'auth/email-already-exists' || createErr?.message?.includes('email-already-in-use')) {
+        } catch (createErr: unknown) {
+          if ((createErr as { code?: string; message?: string })?.code === 'auth/email-already-exists' || (createErr as { code?: string; message?: string })?.message?.includes('email-already-in-use')) {
             // Check if this Auth user has NO profile or is linked to this exact employee
             const existingUser = await adminAuth.getUserByEmail(cleanEmail);
             const userDocSnap = await adminDb.collection('users').doc(existingUser.uid).get();
@@ -597,8 +597,8 @@ export async function POST(req: Request) {
           }
         }
       }
-    } catch (authErr: any) {
-      console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', authErr?.message);
+    } catch (authErr: unknown) {
+      console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', (authErr instanceof Error ? authErr.message : String(authErr)));
     }
 
     // REST API fallback
@@ -864,9 +864,9 @@ export async function POST(req: Request) {
         text: `Welcome to SGPC Ledger, ${cleanName}. Your staff account has been created successfully and linked to ${branchName}. Sign in using your registered email and the password you created. Two-factor verification is enabled. For assistance, contact ${branchName} Administration.`,
       });
       welcomeEmail = welcomeResult.isLiveEmailSent ? { sent: true } : { sent: false, error: welcomeResult.error || 'SMTP delivery was not confirmed.' };
-    } catch (mailError: any) {
+    } catch (mailError: unknown) {
       console.error('[Staff Signup Welcome Email Error]:', mailError);
-      welcomeEmail = { sent: false, error: mailError?.message || 'Welcome email could not be sent.' };
+      welcomeEmail = { sent: false, error: (mailError instanceof Error ? mailError.message : String(mailError)) || 'Welcome email could not be sent.' };
     }
 
     return NextResponse.json({
@@ -889,10 +889,10 @@ export async function POST(req: Request) {
         photoUrl: employeeData.photoUrl || '',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Staff Signup Code API Error]:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'An error occurred during staff signup.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'An error occurred during staff signup.' },
       { status: 500 }
     );
   }

@@ -222,8 +222,8 @@ export async function ingestBiometricPunches(params: {
   if (!db) {
     try {
       db = getAdminDb();
-    } catch (e: any) {
-      console.warn('[Attendance Ingest] Database initialization notice:', e.message);
+    } catch (e: unknown) {
+      console.warn('[Attendance Ingest] Database initialization notice:', (e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -252,8 +252,8 @@ export async function ingestBiometricPunches(params: {
           employeeMap.set(e.replace(/^0+/, ''), doc.id);
         }
       });
-    } catch (err: any) {
-      console.warn('[Attendance Ingest] Employee lookup notice:', err.message);
+    } catch (err: unknown) {
+      console.warn('[Attendance Ingest] Employee lookup notice:', (err instanceof Error ? err.message : String(err)));
     }
 
     // 2. Batch commit in chunks of 400 (within Firestore 500 operation limit)
@@ -274,8 +274,8 @@ export async function ingestBiometricPunches(params: {
       let existingDocs: any[] = [];
       try {
         existingDocs = await db.getAll(...entries.map((e) => e.docRef));
-      } catch (readErr: any) {
-        console.warn('[Attendance Ingest] Existing check notice:', readErr.message);
+      } catch (readErr: unknown) {
+        console.warn('[Attendance Ingest] Existing check notice:', (readErr instanceof Error ? readErr.message : String(readErr)));
       }
 
       for (let j = 0; j < entries.length; j++) {
@@ -326,8 +326,8 @@ export async function ingestBiometricPunches(params: {
         try {
           const [y, m] = period.split('-');
           await autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10));
-        } catch (calcErr: any) {
-          console.error('[Attendance Ingest] Auto process calculation notice for period', period, calcErr.message);
+        } catch (calcErr: unknown) {
+          console.error('[Attendance Ingest] Auto process calculation notice for period', period, (calcErr instanceof Error ? calcErr.message : String(calcErr)));
         }
       }
     }
@@ -336,7 +336,7 @@ export async function ingestBiometricPunches(params: {
   // 4. Save to local JSON DB if available (desktop standalone mode)
   try {
     if (sourceConnectionType === 'cloud_fk') throw new Error('Cloud storage only');
-    const { saveLocalPunches } = require('@/lib/local-biometric-db');
+    const { saveLocalPunches } = await import('@/lib/local-biometric-db');
     saveLocalPunches(
       validPunches.map((p) => ({
         biometricId: p.biometricId,
@@ -345,7 +345,7 @@ export async function ingestBiometricPunches(params: {
         direction: p.direction,
         deviceNo: p.deviceNo,
         staffName: p.staffName,
-        source: sourceConnectionType,
+        source: sourceConnectionType === 'desktop_direct_tcp' ? 'DIRECT_PULL' : 'API_PUSH',
       }))
     );
   } catch (_) {

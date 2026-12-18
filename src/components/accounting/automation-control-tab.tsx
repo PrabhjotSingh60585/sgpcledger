@@ -91,10 +91,10 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
           }
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setModules([]);
       setRecentEvents([]);
-      setConnectionError(err?.message || 'Unable to load accounting automation metrics.');
+      setConnectionError((err instanceof Error ? err.message : String(err)) || 'Unable to load accounting automation metrics.');
     } finally {
       setIsLoading(false);
     }
@@ -134,10 +134,10 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
           variant: 'destructive',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Network Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     } finally {
@@ -163,8 +163,8 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
       if (!res.ok || !data.success) throw new Error(data.error || 'Retry could not be queued.');
       toast({ title: 'Automation Retry Queued', description: `Retry ${data.retryCount || 1}/3 is pending verification.` });
       await fetchStatus();
-    } catch (err: any) {
-      toast({ title: 'Retry Blocked', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Retry Blocked', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
     }
   };
 
@@ -188,10 +188,10 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
           description: `Evaluated ${data.dryRunResult?.evaluatedCandidatesCount || 0} candidate events with 0 ledger writes.`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Dry-Run Error',
-        description: err.message,
+        description: (err instanceof Error ? err.message : String(err)),
         variant: 'destructive',
       });
     }

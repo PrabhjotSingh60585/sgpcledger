@@ -198,8 +198,8 @@ export function BulkOperationsDialog({
         description: `Applied fee structure '${structureName}' to ${updates.length} students.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }
@@ -228,8 +228,8 @@ export function BulkOperationsDialog({
         description: `Reset fee structure mapping for ${updates.length} students.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Reset Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Reset Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }
@@ -288,8 +288,8 @@ export function BulkOperationsDialog({
         description: `Applied '${discountName}' (${discountValue}${discountType === 'Percentage' ? '%' : ' INR'}) to ${updates.length} students.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Discount Application Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Discount Application Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }
@@ -320,8 +320,8 @@ export function BulkOperationsDialog({
         description: `Cleared discount allocations from ${updates.length} students.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Clear Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Clear Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }
@@ -364,8 +364,8 @@ export function BulkOperationsDialog({
         description: `Assigned route '${route.routeName}' (${targetTripType}, ₹${transportFare}/mo) to ${updates.length} students.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Transport Assignment Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Transport Assignment Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }
@@ -398,8 +398,8 @@ export function BulkOperationsDialog({
         description: `Unenrolled ${updates.length} students from transport service.`,
       });
       setSelectedStudentIds(new Set());
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Unenroll Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Unenroll Failed', description: (err instanceof Error ? err.message : String(err)) });
     } finally {
       setIsProcessing(false);
     }

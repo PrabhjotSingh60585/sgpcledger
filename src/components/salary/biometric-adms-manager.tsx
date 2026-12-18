@@ -129,8 +129,8 @@ export default function BiometricAdmsManager({
       if (cmdRes.success && cmdRes.commands) {
         setCommands(cmdRes.commands);
       }
-    } catch (err: any) {
-      console.warn('Load biometric data notice:', err?.message);
+    } catch (err: unknown) {
+      console.warn('Load biometric data notice:', (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -168,8 +168,8 @@ export default function BiometricAdmsManager({
       } else {
         throw new Error(res.error);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Registration Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Registration Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -188,8 +188,8 @@ export default function BiometricAdmsManager({
             : 'Device has been blocked from ingesting punches.',
         });
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -204,8 +204,8 @@ export default function BiometricAdmsManager({
         });
         loadData();
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Dispatch Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Dispatch Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -221,8 +221,8 @@ export default function BiometricAdmsManager({
         });
         loadData();
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Sync Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -234,8 +234,8 @@ export default function BiometricAdmsManager({
         toast({ title: 'Reboot Queued 🔄', description: `Sent REBOOT command to terminal ${sn}.` });
         loadData();
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Dispatch Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Dispatch Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -248,8 +248,8 @@ export default function BiometricAdmsManager({
         toast({ title: 'Device Removed', description: 'Device registration cleared.' });
         loadData();
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -260,8 +260,8 @@ export default function BiometricAdmsManager({
       const res = await simulateAdmsHandshakeAction(simSn, branchId, await getToken());
       setSimHandshakeResult(res);
       toast({ title: 'Handshake Successful 🟢', description: 'Terminal negotiated ADMS wire parameters.' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Handshake Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Handshake Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSimulating(false);
     }
@@ -287,8 +287,8 @@ export default function BiometricAdmsManager({
       } else {
         throw new Error(res.error);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Simulation Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Simulation Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSimulating(false);
     }
@@ -328,8 +328,8 @@ export default function BiometricAdmsManager({
       } else {
         throw new Error(res.error);
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'QR Logging Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'QR Logging Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsRecordingQr(false);
     }

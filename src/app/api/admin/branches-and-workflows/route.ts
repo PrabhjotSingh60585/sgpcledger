@@ -67,9 +67,9 @@ export async function GET(req: NextRequest) {
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to load admin branches and workflows.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to load admin branches and workflows.' },
       { status: 500 }
     );
   }
@@ -138,9 +138,9 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported action.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to update workflow definition.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to update workflow definition.' },
       { status: 500 }
     );
   }

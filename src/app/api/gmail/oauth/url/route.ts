@@ -33,9 +33,9 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured, error: result.error });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[API /api/gmail/oauth/url] Error:', err);
-    const message = String(err?.message || 'Failed to generate OAuth URL.');
+    const message = String((err instanceof Error ? err.message : String(err)) || 'Failed to generate OAuth URL.');
     const isQuotaError = /resource_exhausted|quota exceeded|too many requests/i.test(message);
     return NextResponse.json(
       {

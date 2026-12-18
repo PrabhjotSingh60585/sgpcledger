@@ -279,12 +279,12 @@ export function ClearAdvanceBillDialog({
       form.reset();
       setProofs([]);
       if (onSuccess) onSuccess();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error submitting advance clearance bill:', error);
       toast({
         variant: 'destructive',
         title: 'Submission Failed',
-        description: error.message || 'Failed to submit clearance request. Please try again.',
+        description: (error instanceof Error ? error.message : String(error)) || 'Failed to submit clearance request. Please try again.',
       });
     } finally {
       setIsSubmitting(false);

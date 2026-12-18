@@ -152,7 +152,7 @@ export function safeLocalStorageSet(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
     return true;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (isQuotaOrAssertionError(err)) {
       pruneBloatedLocalStorageKeys(true);
       try {
@@ -204,7 +204,7 @@ export function installLocalStorageSafetyGuard(): void {
     window.localStorage.setItem = function (key: string, value: string) {
       try {
         originalSetItem.call(window.localStorage, key, value);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isQuotaOrAssertionError(err)) {
           console.warn(`[StorageSafety] QuotaExceededError writing "${key.slice(0, 45)}...". Purging caches...`);
           pruneBloatedLocalStorageKeys(true);

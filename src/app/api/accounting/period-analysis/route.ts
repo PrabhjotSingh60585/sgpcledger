@@ -102,7 +102,7 @@ export async function GET(request: Request) {
             : `${differences.length} structural differences identified between these postings.`,
         },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Period Analysis] Comparison failed', err);
       return jsonError('Failed to compare events.', 500);
     }
@@ -157,7 +157,7 @@ export async function GET(request: Request) {
         },
       },
     }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Period Analysis] Query failed', err);
     return jsonError('Failed to calculate period comparative analytics.', 500);
   }

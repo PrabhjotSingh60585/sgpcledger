@@ -151,8 +151,8 @@ function ShortcutsCard() {
                 title: 'Shortcuts Synced with Staff ID ⚡',
                 description: `All navigation hotkeys and Ctrl+K (Staff Profile #${staffId}) are actively bound and enabled.`,
             });
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Sync Failed', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
         }
     };
 
@@ -274,11 +274,11 @@ function BranchExecutiveOverrideCard() {
         title: 'Override Policies Saved 🟢',
         description: 'Branch Executive Override & HR notification preferences have been recorded.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Save Failed',
-        description: e.message || 'Could not save override policies.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Could not save override policies.',
       });
     } finally {
       setIsSaving(false);
@@ -323,11 +323,11 @@ function BranchExecutiveOverrideCard() {
           description: res.error || 'Failed to dispatch email alert to HR email.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Dispatch Error',
-        description: err.message || 'Error occurred while contacting SMTP gateway.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error occurred while contacting SMTP gateway.',
       });
     } finally {
       setIsTestingAlert(false);
@@ -655,11 +655,11 @@ function CacheOptimizationCard() {
                 title: 'System Purge Executed',
                 description: 'Memory cleared. Refreshing application...',
             });
-        } catch (e: any) {
+        } catch (e: unknown) {
             toast({
                 variant: 'destructive',
                 title: 'Purge Failed',
-                description: e.message || 'Could not purge memory cache.',
+                description: (e instanceof Error ? e.message : String(e)) || 'Could not purge memory cache.',
             });
             setIsQuickPurging(false);
         }
@@ -793,8 +793,8 @@ export default function SettingsPage() {
       setPrincipalAccessCode(result.accessCode || '');
       setPrincipalCodeExpiry(result.expiresAt || '');
       toast({ title: 'Principal access code generated', description: 'Share this one-time code only with the verified Principal.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Principal registration unavailable', description: error?.message || 'Could not generate access code.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Principal registration unavailable', description: (error instanceof Error ? error.message : String(error)) || 'Could not generate access code.' });
     }
   };
 
@@ -839,11 +839,11 @@ export default function SettingsPage() {
         try {
           const credential = EmailAuthProvider.credential(user.email, data.currentPassword);
           await reauthenticateWithCredential(user, credential);
-        } catch (authErr: any) {
-          console.warn('Password reauthentication notice:', authErr?.message);
+        } catch (authErr: unknown) {
+          console.warn('Password reauthentication notice:', (authErr instanceof Error ? authErr.message : String(authErr)));
         }
       }
-      let photoURL: string | null = currentUserProfile?.photoURL || null;
+      const photoURL: string | null = currentUserProfile?.photoURL || null;
       try {
         await updateProfile(user, { displayName: data.name, photoURL: photoURL || undefined });
       } catch (_) {}
@@ -867,7 +867,7 @@ export default function SettingsPage() {
           throw new Error('Please enter a valid official email address for the Branch Coordinator.');
         }
       }
-      const profileUpdates: Record<string, any> = {
+      const profileUpdates: Record<string, unknown> = {
         displayName: data.name, photoURL: photoURL || undefined, subheader: data.subheader,
         reportLanguage: data.reportLanguage, autoApplySignatures: data.autoApplySignatures,
         defaultFinancialYear: data.defaultFinancialYear,
@@ -902,8 +902,8 @@ export default function SettingsPage() {
         } as any);
       }
       toast({ title: 'Profile Updated! 🟢', description: isBranchProfile ? 'Branch profile and leadership contact details have been saved.' : 'Your institutional profile settings have been saved.' });
-    } catch (error: any) {
-       toast({ variant: 'destructive', title: 'Update Notice', description: error?.message || 'Could not update profile.' });
+    } catch (error: unknown) {
+       toast({ variant: 'destructive', title: 'Update Notice', description: (error instanceof Error ? error.message : String(error)) || 'Could not update profile.' });
     } finally { setIsProfileLoading(false); }
   }
   
@@ -1185,8 +1185,8 @@ function TwoFactorSecurityCard() {
         title: 'Google Authenticator Setup Ready',
         description: 'Scan the QR code in Google Authenticator or enter the manual secret key, then enter the current 6-digit code.',
       });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Setup Failed', description: error.message || 'Could not generate authenticator setup.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Setup Failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not generate authenticator setup.' });
     } finally {
       setTotpBusy(false);
     }
@@ -1209,8 +1209,8 @@ function TwoFactorSecurityCard() {
         description: 'Google Authenticator is now active. You will be prompted for your 6-digit code on every login session.',
       });
       window.location.reload();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Verification Failed', description: error.message || 'Enter the current six-digit authenticator code.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: (error instanceof Error ? error.message : String(error)) || 'Enter the current six-digit authenticator code.' });
     } finally {
       setTotpBusy(false);
     }
@@ -1226,12 +1226,12 @@ function TwoFactorSecurityCard() {
         message: 'Google Authenticator code verified successfully! Your clock is synchronized and verification will never fail on login.',
       });
       toast({ title: 'Verification Succeeded ✅', description: 'The 6-digit code matched perfectly.' });
-    } catch (error: any) {
+    } catch (error: unknown) {
       setTestTotpResult({
         success: false,
-        message: error.message || 'Code failed. Please check the current 6-digit code in your app.',
+        message: (error instanceof Error ? error.message : String(error)) || 'Code failed. Please check the current 6-digit code in your app.',
       });
-      toast({ variant: 'destructive', title: 'Code Mismatch', description: error.message || 'Invalid code.' });
+      toast({ variant: 'destructive', title: 'Code Mismatch', description: (error instanceof Error ? error.message : String(error)) || 'Invalid code.' });
     } finally {
       setTotpBusy(false);
     }
@@ -1244,8 +1244,8 @@ function TwoFactorSecurityCard() {
       setDisableTotpCode('');
       toast({ title: 'Authenticator Disabled', description: 'Google Authenticator protection has been deactivated.' });
       window.location.reload();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could Not Disable', description: error.message || 'Enter a valid current 6-digit code.' });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Could Not Disable', description: (error instanceof Error ? error.message : String(error)) || 'Enter a valid current 6-digit code.' });
     } finally {
       setTotpBusy(false);
     }
@@ -1328,8 +1328,8 @@ function TwoFactorSecurityCard() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail, isTest: true }),
         }).then((r) => r.json());
-      } catch (apiErr: any) {
-        res = { success: false, error: apiErr?.message };
+      } catch (apiErr: unknown) {
+        res = { success: false, error: (apiErr instanceof Error ? apiErr.message : String(apiErr)) };
       }
 
       let errMessage = res?.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.';
@@ -1357,8 +1357,8 @@ function TwoFactorSecurityCard() {
           description: errMessage,
         });
       }
-    } catch (err: any) {
-      let msg = err?.message || 'Error occurred while contacting Google SMTP gateway.';
+    } catch (err: unknown) {
+      const msg = (err instanceof Error ? err.message : String(err)) || 'Error occurred while contacting Google SMTP gateway.';
       setTestFeedback({ success: false, message: msg });
       toast({ variant: 'destructive', title: 'Dispatch Error', description: msg });
     } finally {
@@ -1486,7 +1486,7 @@ function TwoFactorSecurityCard() {
                     <span>Google Authenticator is actively protecting this account.</span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Test your authenticator app below to verify that your phone's clock is synchronized with the server. A matching test confirms your login will never fail.
+                    Test your authenticator app below to verify that your phone&apos;s clock is synchronized with the server. A matching test confirms your login will never fail.
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-2.5 max-w-md">
@@ -1784,6 +1784,17 @@ function InstitutionalEmailSmtpCard() {
   const isBranch = currentUserRole === 'branch';
   const canManageSmtp = isAdmin || isSuperAdmin; // Branch users cannot manage SMTP settings
 
+  const getSmtpAuthHeaders = async (): Promise<Record<string, string>> => {
+    const token =
+      currentUser && typeof currentUser.getIdToken === 'function'
+        ? await currentUser.getIdToken().catch(() => '')
+        : '';
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   // Active integration state
   const [isConfigured, setIsConfigured] = React.useState(false);
   const [authType, setAuthType] = React.useState<'oauth' | 'smtp' | 'none'>('none');
@@ -1908,7 +1919,7 @@ function InstitutionalEmailSmtpCard() {
         try {
           await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'disconnect_oauth' }),
           });
         } catch (_) {}
@@ -1923,8 +1934,8 @@ function InstitutionalEmailSmtpCard() {
         description: 'You can now connect another Gmail account or use SMTP.',
       });
       await loadStatus();
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Disconnect Failed', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Disconnect Failed', description: (e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1971,8 +1982,8 @@ function InstitutionalEmailSmtpCard() {
           }, { merge: true });
 
           dbSaved = true;
-        } catch (dbErr: any) {
-          console.warn('Firestore settings notice:', dbErr.message);
+        } catch (dbErr: unknown) {
+          console.warn('Firestore settings notice:', (dbErr instanceof Error ? dbErr.message : String(dbErr)));
         }
 
         // Also save reference in user profile for redundancy
@@ -1995,13 +2006,13 @@ function InstitutionalEmailSmtpCard() {
           smtpHost,
           smtpPort: Number(smtpPort) || 587,
         });
-      } catch (actionErr: any) {
-        console.warn('Server Action Notice:', actionErr.message);
+      } catch (actionErr: unknown) {
+        console.warn('Server Action Notice:', (actionErr instanceof Error ? actionErr.message : String(actionErr)));
         // Fallback to dedicated REST API route
         try {
           saveRes = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({
               gmailUser: cleanUser,
               appPassword: cleanPass,
@@ -2036,8 +2047,8 @@ function InstitutionalEmailSmtpCard() {
       setAuthType('smtp');
       setActiveEmail(cleanUser);
       await loadStatus();
-    } catch (err: any) {
-      let errMsg = err?.message || '';
+    } catch (err: unknown) {
+      let errMsg = (err instanceof Error ? err.message : String(err)) || '';
       if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
         errMsg = `Settings recorded for ${cleanUser}.`;
       }
@@ -2076,17 +2087,17 @@ function InstitutionalEmailSmtpCard() {
         res = await testEmailDispatchAction({
           toEmail: cleanTo,
         });
-      } catch (actionErr: any) {
-        console.warn('[Server Action Test Notice]:', actionErr?.message);
+      } catch (actionErr: unknown) {
+        console.warn('[Server Action Test Notice]:', (actionErr instanceof Error ? actionErr.message : String(actionErr)));
         // Fallback to REST API route
         try {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then(r => r.json());
-        } catch (apiErr: any) {
-          res = { success: false, isLiveEmailSent: false, error: apiErr?.message };
+        } catch (apiErr: unknown) {
+          res = { success: false, isLiveEmailSent: false, error: (apiErr instanceof Error ? apiErr.message : String(apiErr)) };
         }
       }
 
@@ -2108,8 +2119,8 @@ function InstitutionalEmailSmtpCard() {
           description: errDesc,
         });
       }
-    } catch (e: any) {
-      let errMsg = e?.message || 'Test exception occurred.';
+    } catch (e: unknown) {
+      let errMsg = (e instanceof Error ? e.message : String(e)) || 'Test exception occurred.';
       if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
         errMsg = 'Server connection timed out. Please verify your 16-character Google App Password in Settings.';
       }
@@ -2141,19 +2152,19 @@ function InstitutionalEmailSmtpCard() {
           targetEmail: 'babaajapalsingh@gmail.com',
           mode: 'demo',
         });
-      } catch (actionErr: any) {
-        console.warn('[Universal Test Server Action Warning]:', actionErr?.message);
+      } catch (actionErr: unknown) {
+        console.warn('[Universal Test Server Action Warning]:', (actionErr instanceof Error ? actionErr.message : String(actionErr)));
         // Fallback to REST API route if Server Action failed or was redacted
         try {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getSmtpAuthHeaders(),
             body: JSON.stringify({ action: 'test_universal', toEmail: 'babaajapalsingh@gmail.com' }),
           }).then(r => r.json());
-        } catch (apiErr: any) {
+        } catch (apiErr: unknown) {
           res = {
             success: false,
-            error: actionErr?.message || apiErr?.message || 'SMTP service temporarily unreachable.',
+            error: (actionErr instanceof Error ? actionErr.message : String(actionErr)) || (apiErr instanceof Error ? apiErr.message : String(apiErr)) || 'SMTP service temporarily unreachable.',
           };
         }
       }
@@ -2190,8 +2201,8 @@ function InstitutionalEmailSmtpCard() {
           description: errDesc || 'Failed to dispatch demo email.',
         });
       }
-    } catch (e: any) {
-      let errMsg = e?.message || 'Error occurred while contacting SMTP gateway.';
+    } catch (e: unknown) {
+      let errMsg = (e instanceof Error ? e.message : String(e)) || 'Error occurred while contacting SMTP gateway.';
       if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
         errMsg = 'SMTP handshake timed out. Please verify your Google App Password and host settings.';
       }

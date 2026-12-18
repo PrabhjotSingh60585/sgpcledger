@@ -119,11 +119,11 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
         title: 'Excel Generated',
         description: 'SGPC Pending Salary Proforma (.xlsx) downloaded successfully.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Error',
-        description: e.message || 'Failed to export excel.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to export excel.',
       });
     }
   };
@@ -148,11 +148,11 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
         title: 'PDF Generated',
         description: 'Official SGPC Pending Salary Proforma (PDF) downloaded successfully.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast({
         variant: 'destructive',
         title: 'Export Error',
-        description: e.message || 'Failed to generate PDF.',
+        description: (e instanceof Error ? e.message : String(e)) || 'Failed to generate PDF.',
       });
     }
   };

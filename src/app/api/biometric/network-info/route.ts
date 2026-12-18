@@ -84,10 +84,10 @@ function probeTcpSocket(
 
     try {
       socket.connect(port, ip);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!settled) {
         settled = true;
-        resolve({ success: false, error: err?.message || 'Socket connect failed' });
+        resolve({ success: false, error: (err instanceof Error ? err.message : String(err)) || 'Socket connect failed' });
       }
     }
   });
@@ -153,8 +153,8 @@ export async function GET(req: Request) {
       recommendedPushUrl,
       localMachine: localMachine || (diskConfig as any)?.machine || null,
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Could not inspect network info' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Could not inspect network info' }, { status: 500 });
   }
 }
 
@@ -215,8 +215,8 @@ export async function POST(req: Request) {
           savedCount = ingestRes.saved;
           duplicateCount = ingestRes.duplicates;
         }
-      } catch (err: any) {
-        pullError = err?.message || 'TCP connected, but ZKTeco pull protocol returned no readable buffer.';
+      } catch (err: unknown) {
+        pullError = (err instanceof Error ? err.message : String(err)) || 'TCP connected, but ZKTeco pull protocol returned no readable buffer.';
       }
     }
 
@@ -229,7 +229,7 @@ export async function POST(req: Request) {
           const snap = await ref.get();
           if (snap.exists && snap.data()?.branchId === authorization.branchId) {
             const now = new Date().toISOString();
-            const updateFields: Record<string, any> = {
+            const updateFields: Record<string, unknown> = {
               status: result.success ? 'online' : 'offline',
               ipAddress: ip,
               updatedAt: now,
@@ -267,7 +267,7 @@ export async function POST(req: Request) {
           : result.error,
       error: result.error,
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, connected: false, error: error?.message || 'Probe failed' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, connected: false, error: (error instanceof Error ? error.message : String(error)) || 'Probe failed' }, { status: 500 });
   }
 }

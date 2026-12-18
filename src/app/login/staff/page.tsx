@@ -328,10 +328,10 @@ export default function StaffLoginPage() {
           : `Verification failed (HTTP ${res.status}). Please try again.`)
       );
       return;
-    } catch (err: any) {
+    } catch (err: unknown) {
       setVerifiedStaffInfo(null);
       setIsCodeVerified(false);
-      setCodeLookupError(err?.message || 'Error validating signup code.');
+      setCodeLookupError((err instanceof Error ? err.message : String(err)) || 'Error validating signup code.');
     } finally {
       setIsValidatingCode(false);
     }
@@ -381,7 +381,7 @@ export default function StaffLoginPage() {
           return;
         }
         cleanEmail = lookupData.email.toLowerCase();
-      } catch (lookupErr: any) {
+      } catch (lookupErr: unknown) {
         toast({
           variant: 'destructive',
           title: 'Lookup Error',
@@ -570,9 +570,9 @@ export default function StaffLoginPage() {
               description: apiMessage || `Welcome to SGPC Ledger, ${officialDisplayName}.`,
             });
             router.push('/dashboard');
-        } catch (err: any) {
-            let friendlyError = err.message || 'Could not create account.';
-            if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || err?.code === 'auth/email-already-in-use') {
+        } catch (err: unknown) {
+            let friendlyError = (err as { message?: string; code?: string }).message || 'Could not create account.';
+            if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || (err as { message?: string; code?: string })?.code === 'auth/email-already-in-use') {
               friendlyError = 'An account with this email address already exists. Please sign in instead.';
             } else {
               friendlyError = friendlyError.replace(/Firebase.*?: /ig, '');
@@ -738,7 +738,7 @@ export default function StaffLoginPage() {
       });
       toast({ title: 'Staff Portal Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
       router.push('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Staff login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
 

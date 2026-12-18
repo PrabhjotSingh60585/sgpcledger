@@ -35,7 +35,7 @@ export default function ApplyGroupsTab() {
   const [groupFilter, setGroupFilter] = React.useState('all');
 
   const filteredEmployees = React.useMemo(() => {
-    let sortedEmployees = [...employees].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
+    const sortedEmployees = [...employees].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
     if (groupFilter === 'all') {
       return sortedEmployees;
     }
@@ -72,8 +72,8 @@ export default function ApplyGroupsTab() {
         description: toastDescription,
       });
       setSelectedEmployeeIds([]);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } catch (e: unknown) {
+      toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsSubmitting(false);
     }
@@ -94,7 +94,7 @@ export default function ApplyGroupsTab() {
       <CardHeader>
         <CardTitle>Assign Employees to Group</CardTitle>
         <CardDescription>
-          Select a group and then choose which employees belong to it. The employee's salary calculation source will be automatically updated.
+          Select a group and then choose which employees belong to it. The employee&apos;s salary calculation source will be automatically updated.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

@@ -184,11 +184,11 @@ export function FetchTallyDataDialog({
 
       setOpen(false);
       onSyncComplete?.(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Tally Sync Failed',
-        description: err.message || 'Could not fetch Tally financial data.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Could not fetch Tally financial data.',
       });
     } finally {
       setIsSyncing(false);

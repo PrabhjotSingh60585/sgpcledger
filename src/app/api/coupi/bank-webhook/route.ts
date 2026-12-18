@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       }
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
-      const obj: Record<string, any> = {};
+      const obj: Record<string, unknown> = {};
       formData.forEach((val, key) => {
         obj[key] = typeof val === 'string' ? val : val.name;
       });
@@ -505,10 +505,10 @@ export async function POST(request: Request) {
       utr: extractedUtr,
       message: `Bank credit of ₹${extractedAmount.amountStr} logged. No active pending student payment matched this exact amount/UTR.`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[COUPI Bank Webhook Error]:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Bank email parsing failed.' },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || 'Bank email parsing failed.' },
       { status: 500 }
     );
   }

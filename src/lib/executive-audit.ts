@@ -21,8 +21,8 @@ export async function logExecutiveAction(params: {
   module: string;
   resourceId: string;
   resourceType: string;
-  previousValue?: Record<string, any> | null;
-  updatedValue?: Record<string, any> | null;
+  previousValue?: Record<string, unknown> | null;
+  updatedValue?: Record<string, unknown> | null;
   remarks?: string;
 }): Promise<void> {
   const {

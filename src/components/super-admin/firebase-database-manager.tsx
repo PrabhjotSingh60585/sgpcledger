@@ -103,15 +103,17 @@ export function FirebaseDatabaseManager() {
     setIsLoadingDocs(true);
     try {
       // 1. First attempt via Server-Side Admin SDK (bypasses client security rule restrictions for root owner)
+      const token = currentUser && typeof currentUser.getIdToken === 'function'
+        ? await currentUser.getIdToken().catch(() => '')
+        : '';
       const params = new URLSearchParams({
         collection: colId,
         limit: '60',
-        requesterEmail: currentUser?.email || currentUserProfile?.email || '',
-        requesterUid: currentUser?.uid || currentUserProfile?.uid || '',
-        requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
       });
 
-      const res = await fetch(`/api/super-admin/database?${params.toString()}`);
+      const res = await fetch(`/api/super-admin/database?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (res.ok) {
         const json = await res.json().catch(() => null);
         if (json?.success && Array.isArray(json.docs)) {
@@ -131,11 +133,11 @@ export function FirebaseDatabaseManager() {
         });
         setCollectionDocs(docs);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Query Failed',
-        description: err?.message || `Could not read documents from ${colId}`,
+        description: (err instanceof Error ? err.message : String(err)) || `Could not read documents from ${colId}`,
       });
     } finally {
       setIsLoadingDocs(false);
@@ -183,17 +185,20 @@ export function FirebaseDatabaseManager() {
           setIsSavingDoc(true);
           try {
             // Attempt server admin update first
+            const token = currentUser && typeof currentUser.getIdToken === 'function'
+              ? await currentUser.getIdToken().catch(() => '')
+              : '';
             const res = await fetch('/api/super-admin/database', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
               body: JSON.stringify({
                 action: 'save_doc',
                 collection: selectedCollection,
                 docId: inspectDoc.id,
                 data: parsed,
-                requesterEmail: currentUser?.email || currentUserProfile?.email,
-                requesterUid: currentUser?.uid || currentUserProfile?.uid,
-                requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
               }),
             });
 
@@ -220,22 +225,22 @@ export function FirebaseDatabaseManager() {
               setInspectDoc(null);
               loadCollectionDocs(selectedCollection);
             }
-          } catch (err: any) {
+          } catch (err: unknown) {
             toast({
               variant: 'destructive',
               title: 'Save Failed',
-              description: err?.message || 'Could not update document.',
+              description: (err instanceof Error ? err.message : String(err)) || 'Could not update document.',
             });
           } finally {
             setIsSavingDoc(false);
           }
         }
       );
-    } catch (parseErr: any) {
+    } catch (parseErr: unknown) {
       toast({
         variant: 'destructive',
         title: 'Invalid JSON Syntax',
-        description: parseErr?.message || 'Please verify the JSON formatting.',
+        description: (parseErr instanceof Error ? parseErr.message : String(parseErr)) || 'Please verify the JSON formatting.',
       });
     }
   };
@@ -250,16 +255,19 @@ export function FirebaseDatabaseManager() {
       async () => {
         try {
           // Attempt server admin delete first
+          const token = currentUser && typeof currentUser.getIdToken === 'function'
+            ? await currentUser.getIdToken().catch(() => '')
+            : '';
           const res = await fetch('/api/super-admin/database', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({
               action: 'delete_doc',
               collection: selectedCollection,
               docId,
-              requesterEmail: currentUser?.email || currentUserProfile?.email,
-              requesterUid: currentUser?.uid || currentUserProfile?.uid,
-              requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
             }),
           });
 
@@ -286,11 +294,11 @@ export function FirebaseDatabaseManager() {
             loadCollectionDocs(selectedCollection);
             if (inspectDoc?.id === docId) setInspectDoc(null);
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           toast({
             variant: 'destructive',
             title: 'Delete Failed',
-            description: err?.message || 'Could not delete document.',
+            description: (err instanceof Error ? err.message : String(err)) || 'Could not delete document.',
           });
         }
       }
@@ -352,11 +360,11 @@ export function FirebaseDatabaseManager() {
         title: 'Database Auto-Heal Complete 🟢',
         description: `Verified schema consistency across active Firestore collections.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         variant: 'destructive',
         title: 'Auto-Heal Check Failed',
-        description: err?.message || 'Error occurred during database repair.',
+        description: (err instanceof Error ? err.message : String(err)) || 'Error occurred during database repair.',
       });
     } finally {
       setIsRunningHeal(false);

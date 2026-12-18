@@ -103,10 +103,10 @@ export function TwoFactorLoginDialog({
       setGmailOtpSent(true);
       setResendCooldown(30);
       toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setGmailOtpSent(false);
       setResendCooldown(0);
-      setErrorMessage(err?.message || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
+      setErrorMessage((err instanceof Error ? err.message : String(err)) || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
     } finally {
       setIsResending(false);
     }
@@ -164,8 +164,8 @@ export function TwoFactorLoginDialog({
       });
 
       onSuccess();
-    } catch (err: any) {
-      let msg = err?.message || 'Verification failed. Please check your code.';
+    } catch (err: unknown) {
+      let msg = (err instanceof Error ? err.message : String(err)) || 'Verification failed. Please check your code.';
       if (msg.includes('Server Components render') || msg.includes('digest property')) {
         msg = 'Verification server busy. Please request a new 6-digit code.';
       }
@@ -249,7 +249,7 @@ export function TwoFactorLoginDialog({
 
             {config.method === 'google_authenticator' ? (
               <div className="flex items-center justify-between pt-1 px-1 text-xs">
-                <span className="text-muted-foreground text-[11px]">Can't access Authenticator?</span>
+                <span className="text-muted-foreground text-[11px]">Can&apos;t access Authenticator?</span>
                 <Button
                   type="button"
                   variant="link"
@@ -268,7 +268,7 @@ export function TwoFactorLoginDialog({
               </div>
             ) : (
               <div className="flex items-center justify-between pt-1 px-1 text-xs">
-                <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
+                <span className="text-muted-foreground text-[11px]">Didn&apos;t receive email?</span>
                 <Button
                   type="button"
                   variant="link"

@@ -146,8 +146,8 @@ export function RecurringObligationsTab() {
         title: 'Draft Bills Generated! ⚡',
         description: `Successfully generated ${result.processedCount} draft bill(s) in the bill review queue.`,
       });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Generation Failed', description: err.message });
+    } catch (err: unknown) {
+      toast({ variant: 'destructive', title: 'Generation Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
   };
 
@@ -532,7 +532,7 @@ export function RecurringObligationsTab() {
             {filteredSchedules.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-32 text-center text-muted-foreground font-bold">
-                  No recurring obligation schedules found. Click "New Schedule" to configure standing contracts.
+                  No recurring obligation schedules found. Click &quot;New Schedule&quot; to configure standing contracts.
                 </TableCell>
               </TableRow>
             ) : (

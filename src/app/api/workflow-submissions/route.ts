@@ -12,6 +12,7 @@ import {
   normalizeLegacyWorkflowStatus,
   validateCanonicalAmount,
   validateSourceRecordPathScope,
+  validateWorkflowOnBehalfScope,
   type WorkflowReviewAction,
 } from '@/lib/canonical-workflow-engine';
 import {
@@ -89,8 +90,15 @@ export async function POST(req: NextRequest) {
     const { module, featureId, title, data, amount } = body;
     let staffUid = body.staffUid;
 
+    if (caller.isDeveloper || caller.canonicalRole === 'developer') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Developer role has zero operational workflow authority.' },
+        { status: 403 }
+      );
+    }
+
     if (!staffUid || staffUid !== caller.uid) {
-      if (caller.isBranch || caller.isPrincipal || caller.isSuperAdmin || caller.isAdmin) {
+      if (caller.isBranch || caller.isPrincipal || caller.isAdmin) {
         staffUid = staffUid || caller.uid;
       } else {
         staffUid = caller.uid;
@@ -117,14 +125,25 @@ export async function POST(req: NextRequest) {
 
     const callerBranchId = caller.profile.branchId || caller.profile.branchCode;
     const staffBranchId = staffProfile.branchId || staffProfile.branchCode;
-    if (staffUid !== caller.uid && callerBranchId && staffBranchId && staffBranchId !== callerBranchId) {
+    const onBehalfCheck = validateWorkflowOnBehalfScope({
+      callerUid: caller.uid,
+      targetStaffUid: staffUid,
+      callerCanonicalRole: String(caller.canonicalRole || ''),
+      callerBranchId,
+      targetStaffBranchId: staffBranchId,
+      callerIsBranch: Boolean(caller.isBranch || caller.canonicalRole === 'branch'),
+      callerIsPrincipal: Boolean(caller.isPrincipal || caller.canonicalRole === 'principal'),
+      callerIsAdmin: Boolean(caller.isAdmin || caller.isAuditor),
+      callerIsDeveloper: Boolean(caller.isDeveloper),
+    });
+    if (!onBehalfCheck.allowed) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized: Cannot submit on behalf of staff in another institution.' },
+        { success: false, error: onBehalfCheck.error || 'Unauthorized: Cross-institution submission denied.' },
         { status: 403 }
       );
     }
 
-    const branchId = callerBranchId || staffBranchId;
+    const branchId = staffUid !== caller.uid ? staffBranchId : (callerBranchId || staffBranchId);
     if (!branchId) {
       return NextResponse.json({ success: false, error: 'User is not assigned to an active institution/branch' }, { status: 400 });
     }

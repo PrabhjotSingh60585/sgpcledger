@@ -227,7 +227,7 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                         <AlertDialogHeader>
                             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                This action cannot be undone. This will permanently delete this advance item of {currencyFormatter.format(advance.amount)} for '{advance.budget}'.
+                                This action cannot be undone. This will permanently delete this advance item of {currencyFormatter.format(advance.amount)} for &apos;{advance.budget}&apos;.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -326,8 +326,8 @@ const AdvanceRequestActions = React.memo(({ row }: { row: { original: Advance }}
                 rejectionReason: 'Rejected by Auditor/Admin during review.',
             });
             toast({ variant: 'destructive', title: 'Rejected', description: 'Advance request marked Rejected; audit history preserved.' });
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Rejection Failed', description: err?.message || 'Could not reject advance request.' });
+        } catch (err: unknown) {
+            toast({ variant: 'destructive', title: 'Rejection Failed', description: (err instanceof Error ? err.message : String(err)) || 'Could not reject advance request.' });
         }
     }, [advance, updateAdvance, currentUser?.uid, toast]);
 

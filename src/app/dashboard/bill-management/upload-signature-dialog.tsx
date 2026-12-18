@@ -86,8 +86,8 @@ export function UploadSignatureDialog({ user }: { user: Signer }) {
             }
             toast({ title: 'Success', description: `Specimen signature for ${user.name} recorded.` });
             setOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
         } finally {
             setIsProcessing(false);
         }
@@ -113,7 +113,7 @@ export function UploadSignatureDialog({ user }: { user: Signer }) {
                         Log Specimen Signature
                     </DialogTitle>
                     <DialogDescription className="font-medium">
-                        Upload or capture a clean specimen of {user.name}'s authorized signature for institutional audit.
+                        Upload or capture a clean specimen of {user.name}&apos;s authorized signature for institutional audit.
                     </DialogDescription>
                 </DialogHeader>
 
