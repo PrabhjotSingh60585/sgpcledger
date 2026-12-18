@@ -106,15 +106,8 @@ export default function DashboardPage() {
   const branchCanSeeBudgets = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'fiscalBudgets'));
   const branchCanSeeFees = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'studentReceipts'));
 
-  // Canonical Auditor routing: /dashboard/auditor is the dedicated Auditor Command Centre
-  React.useEffect(() => {
-    if (portalId === 'auditor') {
-      const requestedTab = searchParams.get('tab');
-      if (!requestedTab || requestedTab === 'overview') {
-        router.replace('/dashboard/auditor');
-      }
-    }
-  }, [portalId, searchParams, router]);
+  // Canonical Admin home: /dashboard renders AdminInstitutionalControlCentre for Auditor/Admin.
+  // /dashboard/auditor remains accessible as a direct deep-link audit workspace.
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');

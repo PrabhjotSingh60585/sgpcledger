@@ -11,8 +11,10 @@ export function isGatewayModelId(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 160 && GATEWAY_MODEL_PATTERN.test(value);
 }
 
-export function resolveGatewayApiKey(): string {
-  for (const key of ['AI_GATEWAY_API_KEY', 'VERCEL_AI_GATEWAY_API_KEY', 'SGPC_AI_GATEWAY_API_KEY'] as const) {
+export function resolveGatewayApiKey(oidcTokenHeader?: string | null): string {
+  const headerToken = typeof oidcTokenHeader === 'string' ? oidcTokenHeader.trim() : '';
+  if (headerToken) return headerToken;
+  for (const key of ['AI_GATEWAY_API_KEY', 'VERCEL_AI_GATEWAY_API_KEY', 'SGPC_AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN'] as const) {
     const val = process.env[key]?.trim();
     if (val) return val;
   }
