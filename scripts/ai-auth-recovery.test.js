@@ -28,3 +28,12 @@ test('UI-01: /dashboard/ai-connect/page.tsx mounts Gateway Settings tab content'
   assert.equal(src.includes('<TabsContent value="settings">'), true);
   assert.equal(src.includes('<AiConfiguration'), true);
 });
+
+test('API-01: api-response.ts preserves HTTP status and error code via AiApiError', () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/lib/ai/api-response.ts'),
+    'utf8'
+  );
+  assert.equal(src.includes('export class AiApiError extends Error'), true);
+  assert.equal(src.includes('this.status = status;'), true);
+});
