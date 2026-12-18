@@ -151,7 +151,7 @@ export default function AccountsReportsPage() {
       : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
     return onSnapshot(journalsQuery, (snapshot) => {
       const rows: ServerJournal[] = snapshot.docs.map((entryDoc) => {
-        const value = entryDoc.data() as Record<string, any>;
+        const value = entryDoc.data() as Record<string, unknown>;
         const lines = Array.isArray(value.lines) ? value.lines.map((line: any) => ({
           accountId: String(line.accountId || ''),
           debit: Number(line.debit || 0),
@@ -504,10 +504,10 @@ export default function AccountsReportsPage() {
     try {
       const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rawRows: Record<string, any>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      const rawRows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       if (!rawRows.length) throw new Error('The selected file has no data rows.');
       const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-      const read = (row: Record<string, any>, aliases: string[]) => {
+      const read = (row: Record<string, unknown>, aliases: string[]) => {
         const key = Object.keys(row).find((candidate) => aliases.includes(normalize(candidate)));
         return key ? row[key] : '';
       };

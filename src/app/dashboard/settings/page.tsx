@@ -867,7 +867,7 @@ export default function SettingsPage() {
           throw new Error('Please enter a valid official email address for the Branch Coordinator.');
         }
       }
-      const profileUpdates: Record<string, any> = {
+      const profileUpdates: Record<string, unknown> = {
         displayName: data.name, photoURL: photoURL || undefined, subheader: data.subheader,
         reportLanguage: data.reportLanguage, autoApplySignatures: data.autoApplySignatures,
         defaultFinancialYear: data.defaultFinancialYear,

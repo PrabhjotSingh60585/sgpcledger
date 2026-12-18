@@ -424,7 +424,7 @@ function ProfileUpdatesTable({
             <TableCell className="max-w-[400px]">
               <div className="space-y-1.5">
                 {Object.entries(r.proposedChanges || {}).map(([key, val]) => {
-                  const prev = (r.previousValues as Record<string, any>)?.[key] ?? 'N/A';
+                  const prev = (r.previousValues as Record<string, unknown>)?.[key] ?? 'N/A';
                   return (
                     <div key={key} className="text-xs font-mono p-2 rounded-xl bg-slate-50 border border-slate-200">
                       <span className="font-bold text-slate-600 uppercase text-[9px] block tracking-wider">{key}:</span>

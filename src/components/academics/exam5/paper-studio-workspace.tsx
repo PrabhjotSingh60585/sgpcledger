@@ -56,7 +56,7 @@ interface PaperStudioWorkspaceProps {
   onSaveQuestion: (q: Omit<BankQuestion5, 'id'>) => Promise<void>;
   onBatchSaveQuestions: (qs: Array<Omit<BankQuestion5, 'id'>>) => Promise<void>;
   onSaveBlueprint: (bp: Omit<ExaminationBlueprint5, 'id'>) => Promise<void>;
-  onSavePaperDraft: (paper: Record<string, any>) => Promise<void>;
+  onSavePaperDraft: (paper: Record<string, unknown>) => Promise<void>;
   onPaperWorkflowAction: (
     paper: any,
     action: 'submit' | 'moderate_verify' | 'return_for_correction' | 'approve' | 'lock_version' | 'log_confidential_print',

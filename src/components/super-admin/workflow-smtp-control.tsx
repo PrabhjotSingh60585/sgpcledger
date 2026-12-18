@@ -80,7 +80,7 @@ export interface WorkflowEmailLog {
   text?: string;
   status: 'SENT' | 'FAILED' | 'MUTED' | 'EDITED_RESENT';
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   editedBy?: string;
   editedAt?: string;
   error?: string | null;

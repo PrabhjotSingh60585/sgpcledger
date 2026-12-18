@@ -64,7 +64,7 @@ interface OfficialBudgetProformaPreparationProps {
   onUpdateBudget: (updated: BudgetDocument) => void;
   onSave: () => void;
   isSaving?: boolean;
-  profile?: Record<string, any> | null;
+  profile?: Record<string, unknown> | null;
 }
 
 export function OfficialBudgetProformaPreparation({

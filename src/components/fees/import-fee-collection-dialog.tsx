@@ -329,7 +329,7 @@ export function ImportFeeCollectionDialog({
         return score;
       };
 
-      type RawRow = { data: Record<string, any>; sheetName: string };
+      type RawRow = { data: Record<string, unknown>; sheetName: string };
       const rawRows: RawRow[] = [];
 
       workbook.SheetNames.forEach(sheetName => {
@@ -352,7 +352,7 @@ export function ImportFeeCollectionDialog({
 
         const headerCells = (matrix[headerIndex] || []).map(cell => String(cell ?? '').trim());
         matrix.slice(headerIndex + 1).forEach(cells => {
-          const record: Record<string, any> = {};
+          const record: Record<string, unknown> = {};
           headerCells.forEach((header, columnIndex) => {
             if (header) record[header] = cells[columnIndex] ?? '';
           });
@@ -449,7 +449,7 @@ export function ImportFeeCollectionDialog({
       rawRows.forEach((entry, index) => {
         const row = entry.data;
         // Clean and normalize keys
-        const mappedRow: Record<string, any> = {};
+        const mappedRow: Record<string, unknown> = {};
         Object.keys(row).forEach(k => {
           const cleanK = k.toLowerCase().replace(/[^a-z0-9]/g, '');
           mappedRow[cleanK] = row[k];

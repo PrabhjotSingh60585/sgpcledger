@@ -414,7 +414,7 @@ export function ExaminationCentre() {
   const persistRecord = async (
     colName: string,
     entityType: 'question' | 'paper_draft' | 'blueprint' | 'textbook' | 'conduct_log',
-    payload: Record<string, any>,
+    payload: Record<string, unknown>,
     localUpdater?: (id: string) => void
   ): Promise<string | null> => {
     const cleanPayload = { ...payload, branchId, createdBy: uid, schemaVersion: 1 };
@@ -557,7 +557,7 @@ export function ExaminationCentre() {
     );
   };
 
-  const handleSavePaperDraft = async (paper: Record<string, any>) => {
+  const handleSavePaperDraft = async (paper: Record<string, unknown>) => {
     await persistRecord('examination_question_papers', 'paper_draft', paper, (id) =>
       setPaperDrafts((prev) => [{ id, ...paper }, ...prev])
     );
@@ -917,13 +917,13 @@ export function ExaminationCentre() {
     return result;
   };
 
-  const handleSaveConductLog = async (log: Record<string, any>) => {
+  const handleSaveConductLog = async (log: Record<string, unknown>) => {
     await persistRecord('examination_conduct_logs', 'conduct_log', log, (id) =>
       setConductLogs((prev) => [{ id, ...log }, ...prev])
     );
   };
 
-  const handleSaveIncident = async (inc: Record<string, any>) => {
+  const handleSaveIncident = async (inc: Record<string, unknown>) => {
     await persistRecord('examination_incidents', 'conduct_log', inc, (id) =>
       setIncidents((prev) => [{ id, ...inc }, ...prev])
     );

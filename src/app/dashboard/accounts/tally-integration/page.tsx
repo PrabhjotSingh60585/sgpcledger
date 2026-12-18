@@ -206,7 +206,7 @@ function LegacyTallyIntegrationPage() {
       : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
     return onSnapshot(journalsQuery, (snapshot) => {
       const rows = snapshot.docs.map((entryDoc) => {
-        const value = entryDoc.data() as Record<string, any>;
+        const value = entryDoc.data() as Record<string, unknown>;
         const lines = Array.isArray(value.lines)
           ? value.lines.map((line: any) => ({
               accountId: String(line.accountId || ''),

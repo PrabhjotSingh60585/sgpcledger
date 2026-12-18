@@ -54,7 +54,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         const snapshot = await getDoc(doc(db, 'system_settings', 'school_customization_' + branchId));
         if (cancelled || !snapshot.exists()) return;
         const settings = snapshot.data().settings || {};
-        setDocumentSettings((previous: Record<string, any>) => ({ ...previous, ...(settings.documents || {}) }));
+        setDocumentSettings((previous: Record<string, unknown>) => ({ ...previous, ...(settings.documents || {}) }));
         setSchoolName(String(settings.schoolName || currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
         setSchoolAddress(String(settings.address || ''));
         setSchoolPhone(String(settings.phone || ''));

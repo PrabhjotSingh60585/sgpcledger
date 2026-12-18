@@ -47,7 +47,7 @@ export interface AuditLogEntry {
   timestamp: string;
   severity: 'info' | 'warning' | 'critical' | 'success';
   summary: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export function ActivityLogStream() {
