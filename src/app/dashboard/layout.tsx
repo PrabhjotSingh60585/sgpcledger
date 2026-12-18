@@ -15,6 +15,8 @@ import { useRouter } from 'next/navigation';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
+import { AdminTaskMenu } from '@/components/layout/admin-task-menu';
+import { resolvePortalId } from '@/lib/portal-registry';
 import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
@@ -423,6 +425,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     };
   }, [handleMouseMove, handleMouseUp]);
 
+  const adminTasks = !isProfileLoading && !isSuperAdmin && !isStudentPortal &&
+    resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor' ? (
+      <AdminTaskMenu key={JSON.stringify([pathname, searchParams?.toString(), selectedUserIdForAdmin])} />
+    ) : null;
+
   if (portalRedirect) {
     return (
       <div className="flex h-svh w-full items-center justify-center">
@@ -463,7 +470,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         {!isElectronDesktopRuntime() && <KeyboardShortcuts />}
         {isElectronDesktopRuntime() ? (
           <>
-            <DesktopAppShell>{children}</DesktopAppShell>
+            <DesktopAppShell>{adminTasks}{children}</DesktopAppShell>
             <ClientOnly>
               {currentUserProfile?.twoFactorEnabled && (
                 <TwoFactorLoginDialog
@@ -499,7 +506,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", (hideWorkspaceNavigation || isStudentPortal) && "ml-0")}>
             {!isImmersive && <Header />}
             {!isImmersive && !isStudentPortal && !isSuperAdmin && (
-              <div className="no-print flex justify-end border-b bg-background/70 px-4 py-2 md:px-6">
+              <div className="no-print flex flex-wrap items-center justify-end gap-2 border-b bg-background/70 px-4 py-2 md:px-6">
+                {adminTasks}
                 <FinancialYearSelector />
               </div>
             )}
@@ -600,11 +608,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 }
 
 function AppFinancialYearBridge({ children }: { children: React.ReactNode }) {
-  const { currentUserProfile } = useData();
+  const { currentUserProfile, currentUser } = useData();
   const profileYear = currentUserProfile?.defaultFinancialYear || null;
 
   return (
-    <FinancialYearProvider initialFinancialYear={profileYear}>
+    <FinancialYearProvider initialFinancialYear={profileYear} uid={currentUser?.uid}>
       {children}
     </FinancialYearProvider>
   );
@@ -683,7 +691,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="h-svh w-full bg-background">
-        <DataProvider user={activeUser}>
+        <DataProvider key={activeUser.uid} user={activeUser}>
           <AppFinancialYearBridge>
             <ImmersiveModeProvider>
                 <DashboardContent>{children}<UniversalCopilot key={activeUser.uid}/></DashboardContent>

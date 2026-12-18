@@ -18,26 +18,43 @@ test('Admin Portal renames Salary Desk to Salary Approval while Branch Portal re
   assert.equal(salaryPage.includes('AdminSalaryApprovalCentre'), true);
 });
 
-test('AdminSalaryApprovalCentre exposes all 12 revised verification and approval tabs', () => {
-  const src = fs.readFileSync(
-    path.resolve(__dirname, '..', 'src/components/salary/admin-salary-approval-centre.tsx'),
-    'utf8'
-  );
-  const expectedTabs = [
-    'Overview',
-    'Pending Approvals',
-    'Attendance Verification',
-    'Salary Structure',
-    'Salary Audit',
-    'Salary Verification',
-    'Returned & Rejected',
-    'Approved Salaries',
-    'Disbursement Verification',
-    'Salary Lock Management',
-    'Consolidated Reports',
-    'Audit Trail',
-  ];
-  for (const label of expectedTabs) {
-    assert.equal(src.includes(label), true, `Missing tab: ${label}`);
-  }
+const { getAdminSlide } = require('../src/lib/admin-slides.ts');
+const { resolveSalaryTab, inPayrollYear, knownTotal } = require('../src/lib/admin-salary-navigation.ts');
+
+test('Salary Approval has one panel per ordered registry destination', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '..', 'src/components/salary/admin-salary-approval-centre.tsx'), 'utf8');
+  const tabs = getAdminSlide('/dashboard/salary').tabs;
+  const keys = tabs.map(t => new URL(t.href, 'https://ledger.invalid').searchParams.get('tab'));
+  assert.deepEqual(keys, ['overview', 'drafts', 'audit', 'review', 'disbursement', 'revisions_claims', 'reports']);
+  assert.deepEqual(Array.from(src.matchAll(/<TabsContent value="([^"]+)"/g), match => match[1]), keys);
+  for (const key of keys) assert.equal(resolveSalaryTab(key, keys), key);
+  assert.equal(resolveSalaryTab('salary-verification', keys), 'review');
+  assert.equal(resolveSalaryTab('returned-rejected', keys), 'drafts');
+  assert.equal(resolveSalaryTab('lock-management', keys), 'review');
+  assert.equal(resolveSalaryTab('setup', keys), 'overview');
+  assert.equal(resolveSalaryTab('constructor', keys), 'overview');
+});
+
+test('Salary scope respects the April boundary and missing amounts', () => {
+  assert.equal(inPayrollYear(3, 2026, '2026-2027'), false);
+  assert.equal(inPayrollYear(4, 2026, '2026-2027'), true);
+  assert.equal(inPayrollYear(3, 2027, '2026-2027'), true);
+  assert.equal(inPayrollYear(4, 2027, '2026-2027'), false);
+  assert.equal(inPayrollYear(13, 2026, '2026-2027'), false);
+  assert.equal(knownTotal([]), null);
+  assert.equal(knownTotal([100, undefined]), null);
+  assert.equal(knownTotal([0]), 0);
+  assert.equal(knownTotal([100, 50]), 150);
+});
+
+test('Auditor attendance review separates branch editing from scoped inspection', () => {
+  const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+  const page = read('src/app/dashboard/attendance/page.tsx');
+  assert.match(page, /resolvePortalId[^(]*\([^)]*\) === 'auditor'[\s\S]*?<AdminAttendanceReview/);
+  assert.match(page, /<AttendanceTab/);
+  const review = read('src/components/salary/admin-attendance-review.tsx');
+  assert.match(review, /biometricData\.branchId !== currentBranchId/);
+  assert.match(review, /isDateInSelectedFinancialYear\(r\.date\)/);
+  assert.doesNotMatch(review, /saveBiometricData|updateDoc|setDoc|saveAttendance|onTimeCorrectionChange/);
+  assert.doesNotMatch(read('src/components/salary/admin-salary-approval-centre.tsx'), /DetailedAttendanceReport/);
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,6 +60,7 @@ const TYPE_BADGE: Record<ErpTargetType, string> = {
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 export function AccountMappingMatrix() {
+  const panel = useSearchParams().get('panel') === 'reconcile' ? 'reconcile' : 'sync';
   const { toast } = useToast();
   const { selectedFinancialYear } = useFinancialYear();
   const {
@@ -641,7 +643,7 @@ export function AccountMappingMatrix() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="sync" className="space-y-4">
+      <Tabs key={panel} defaultValue={panel} className="space-y-4">
         <TabsList className="h-9 rounded-xl">
           <TabsTrigger value="sync" className="text-[10px] font-black uppercase">
             Tally master sync

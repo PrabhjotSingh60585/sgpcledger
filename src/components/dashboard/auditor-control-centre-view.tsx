@@ -125,12 +125,11 @@ export function AuditorControlCentrePage() {
     portalId === 'head_office' ||
     String(currentUserRole || '').toLowerCase().includes('admin');
 
+  const traceRequested = searchParams.get('focus') === 'trace';
   const [activeTab, setActiveTab] = React.useState<AuditorCentreTab>('overview');
   React.useEffect(() => {
     const reqTab = searchParams.get('tab') as AuditorCentreTab | null;
-    if (reqTab && VALID_AUDITOR_TABS.has(reqTab)) {
-      setActiveTab(reqTab);
-    }
+    setActiveTab(reqTab && VALID_AUDITOR_TABS.has(reqTab) ? reqTab : 'overview');
   }, [searchParams]);
 
   const handleTabChange = (next: string) => {
@@ -377,6 +376,10 @@ export function AuditorControlCentrePage() {
         item.sourceRef.toLowerCase().includes(q)
     );
   }, [snapshot.ruleExceptions, inaccuracySearch]);
+
+  React.useEffect(() => {
+    if (traceRequested && activeTab === 'overview') document.getElementById('exception-trace')?.scrollIntoView({ block: 'center' });
+  }, [traceRequested, activeTab]);
 
   const handleOpenTraceForException = (ex: any) => {
     const sourceCollections: Record<string, any[]> = {
@@ -948,7 +951,7 @@ export function AuditorControlCentrePage() {
                   </span>
                   <div>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Accounting Inspector, Exception Trace &amp; Branch Error Reporter
+                      <span id="exception-trace">Accounting Inspector, Exception Trace &amp; Branch Error Reporter</span>
                     </CardTitle>
                     <CardDescription className="text-xs font-semibold text-slate-500">
                       Scans transactions, trial balances &amp; compliance thresholds — inspect 5-step transaction lineage or issue official audit objections.

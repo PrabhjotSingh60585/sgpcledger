@@ -50,15 +50,13 @@ console.log('  ✅ [PASS] 3. Budget workflow stepper exposes Auditor Verificatio
 
 // 4. Admin Multi-Branch Approvals Deduplication & Advance Reception
 const approvals = fs.readFileSync(path.join(__dirname, '../src/components/dashboard/admin-multi-branch-approvals.tsx'), 'utf8');
-assert.ok(
-  approvals.includes('uniqueFormalList') && approvals.includes('seenRequestKeys'),
-  'Approvals hub must deduplicate formal requests'
-);
-assert.ok(
-  approvals.includes("aStatus === 'in_summary' || aStatus === 'pending' || aStatus === 'submitted'"),
-  'Approvals hub must ingest advances in in_summary, pending, and submitted states'
-);
-console.log('  ✅ [PASS] 4. Multi-branch approvals deduplicates bill items and ingests branch advances across all pending statuses');
+const { isAdminPending } = require('../src/lib/admin-review-queue.ts');
+assert.ok(approvals.includes('seen.has(request.id)') && approvals.includes('seen.add(request.id)'));
+assert.ok(approvals.includes('...advances.map') && approvals.includes('No matching workflow reference'));
+for (const status of ['IN_SUMMARY', 'Pending', 'submitted']) {
+  assert.equal(isAdminPending({ id: 'adv', branchId: 'a', module: 'Advance', status }, 'auditor'), false);
+}
+assert.equal(isAdminPending({ id: 'adv', branchId: 'a', module: 'Advance', status: 'Pending', approvalStage: 'admin' }, 'auditor'), true);
 
 // 5. Financial Integration Alias Matching
 const finIntegration = fs.readFileSync(path.join(__dirname, '../src/lib/financial-integration.ts'), 'utf8');
@@ -72,18 +70,16 @@ console.log('  ✅ [PASS] 5. Financial integration engine properly matches Baba 
 
 // 6. Auditor Control Centre & Executive Deck Alias Matching
 const auditorView = fs.readFileSync(path.join(__dirname, '../src/components/dashboard/auditor-control-centre-view.tsx'), 'utf8');
-assert.ok(
-  auditorView.includes('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') &&
-  auditorView.includes('babaajapalsingh@gmail.com'),
-  'auditor-control-centre-view.tsx must index Baba Ajapal Singh in health metrics and inaccuracy monitors'
-);
-
+const engine = fs.readFileSync(path.join(__dirname, '../src/lib/internal-audit-engine.ts'), 'utf8');
+assert.ok(auditorView.includes('computeConsolidatedAuditSnapshot') && auditorView.includes('effectiveAliases.has(rec.branchId)'));
+assert.ok(engine.includes('resolveBranchKeys(normKey') && engine.includes('isBabaAjapalIdentifier(id)'));
 const executiveView = fs.readFileSync(path.join(__dirname, '../src/app/dashboard/executive/executive-dashboard-client.tsx'), 'utf8');
-assert.ok(
-  executiveView.includes('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') &&
-  executiveView.includes('Baba Ajapal Singh Khalsa Public School, Nabha'),
-  'executive-dashboard-client.tsx must include Baba Ajapal Singh in availableInstitutions and branch filters'
-);
-console.log('  ✅ [PASS] 6. Auditor Control Centre and Executive Command Deck index Baba Ajapal Singh with full branch records');
-
-console.log('\n🎉 ALL 6 VERIFICATION CHECKS PASSED PERFECTLY!\n');
+assert.ok(executiveView.includes('availableInstitutions.map') && executiveView.includes('resolveBranchKeys(selectedBranchId'));
+assert.ok(executiveView.includes('matchesBranchKeys(req, branchKeys)'));
+const { resolveBranchKeys, matchesBranchKeys } = require('../src/lib/branch-alias-resolver.ts');
+const uid = 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+const email = 'babaajapalsingh@gmail.com';
+const keys = resolveBranchKeys(uid, { branches: [{ id: uid, branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha' }] });
+assert.ok(matchesBranchKeys({ branchId: email }, keys));
+assert.ok(matchesBranchKeys({ branchId: uid }, resolveBranchKeys(email)));
+assert.ok(!matchesBranchKeys({ branchId: 'unrelated', createdBy: email }, keys));

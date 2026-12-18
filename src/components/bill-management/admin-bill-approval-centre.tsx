@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
@@ -43,71 +44,68 @@ type BillRecord = {
   paymentStatus?: string;
   date?: string;
   billDate?: string;
+  uploadDate?: string;
   quotationRef?: string;
   remarks?: string;
   updatedAt?: string;
   approvedBy?: string;
 };
 
-type BranchRecord = {
-  id: string;
-  name?: string;
-  shortName?: string;
-};
-
-type ApprovalRequestRecord = {
-  id?: string;
-  module?: string;
-  type?: string;
-  status?: string;
-  branchId?: string;
-  title?: string;
-  requestedBy?: string;
-  createdAt?: string;
-};
-
-function getBillAmount(b: BillRecord): number {
-  return Number(b.netAmount ?? b.totalAmount ?? b.amount ?? 0) || 0;
+function getBillAmount(b: BillRecord): number | null {
+  const raw = b.netAmount ?? b.totalAmount ?? b.amount;
+  if (raw == null || !String(raw).trim() || !Number.isFinite(Number(raw))) return null;
+  return Number(raw);
 }
 
 function getBillStatus(b: BillRecord): string {
-  return String(b.approvalStatus || b.status || 'Pending').trim();
+  return b.approvalStatus?.trim() || b.status?.trim() || 'Unknown';
+}
+
+function isPaid(b: BillRecord): boolean {
+  const status = b.paymentStatus?.trim() || b.status?.trim() || getBillStatus(b);
+  return /^(paid|fully paid|disbursed)$/i.test(status);
+}
+
+function billTotal(rows: BillRecord[]) {
+  let result = 0;
+  for (const row of rows) {
+    const amount = getBillAmount(row);
+    if (amount === null) return null;
+    result += amount;
+  }
+  return rows.length ? result : null;
+}
+
+function displayAmount(value: number | null) {
+  return value === null ? 'Unavailable' : inr.format(value);
 }
 
 export function AdminBillApprovalCentre() {
-  const { bills = [], branches = [], approvalRequests = [], getEntityName } = useData() as {
-    bills?: BillRecord[];
-    branches?: BranchRecord[];
-    approvalRequests?: ApprovalRequestRecord[];
-    getEntityName?: (id?: string) => string;
-  };
-  const { selectedFinancialYear } = useFinancialYear();
-
-  const [selectedBranchId, setSelectedBranchId] = React.useState<string>('ALL');
+  const { bills, branches, approvalRequests, getEntityName, purchaseOrders, branchRecordStatuses,
+    selectedUserIdForAdmin, currentBranchId, setSelectedUserIdForAdmin } = useData();
+  const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
+  const selectedBranchId = selectedUserIdForAdmin ? currentBranchId || selectedUserIdForAdmin : 'ALL';
+  const matchesBranch = React.useCallback((id?: string) => selectedBranchId === 'ALL' || id === selectedBranchId, [selectedBranchId]);
   const [searchQuery, setSearchQuery] = React.useState<string>('');
-  const [activeTab, setActiveTab] = React.useState<string>('overview');
+  const [activeTab, setActiveTab] = useWorkspaceTab(['overview', 'pending-approvals', 'quotation-rate-check', 'purchase-orders', 'bill-verification', 'returned-rejected', 'approved-bills', 'payment-disbursement', 'consolidated-reports', 'audit-trail'] as const, 'overview');
 
   const resolveBranchName = React.useCallback(
     (branchId?: string) => {
       if (!branchId) return 'Unassigned Institution';
-      if (getEntityName) {
-        const resolved = getEntityName(branchId);
-        if (resolved) return resolved;
-      }
-      const found = branches.find((b) => b.id === branchId);
-      return found?.name || found?.shortName || branchId;
+      const found = branches.find(b => b.id === branchId || b.branchId === branchId);
+      return found?.name || found?.branchName || getEntityName(branchId) || branchId;
     },
     [branches, getEntityName]
   );
 
   const filteredBills = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return bills.filter((bill) => {
+    return bills.filter((bill: BillRecord) => {
       const bBranch = bill.branchId || bill.entityId || '';
-      if (selectedBranchId !== 'ALL' && bBranch !== selectedBranchId) return false;
-      if (selectedFinancialYear && bill.financialYear && bill.financialYear !== selectedFinancialYear) {
-        return false;
-      }
+      if (!matchesBranch(bBranch)) return false;
+      if (selectedFinancialYear !== 'ALL' && (bill.financialYear
+        ? bill.financialYear !== selectedFinancialYear
+        : !isDateInSelectedFinancialYear(bill.billDate || bill.date || bill.uploadDate))) return false;
       if (!q) return true;
       const haystack = [
         bill.billNumber,
@@ -122,7 +120,7 @@ export function AdminBillApprovalCentre() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [bills, selectedBranchId, selectedFinancialYear, searchQuery, resolveBranchName]);
+  }, [bills, matchesBranch, isDateInSelectedFinancialYear, selectedFinancialYear, searchQuery, resolveBranchName]);
 
   const categorized = React.useMemo(() => {
     const pending: BillRecord[] = [];
@@ -132,22 +130,19 @@ export function AdminBillApprovalCentre() {
 
     for (const b of filteredBills) {
       const s = getBillStatus(b).toLowerCase();
-      const p = String(b.paymentStatus || '').toLowerCase();
-      if (s.includes('reject') || s.includes('return')) {
+      if (/^(rejected|returned|sent back)\b/.test(s)) {
         returnedOrRejected.push(b);
-      } else if (s.includes('approv') || s.includes('verif') || s.includes('post')) {
+      } else if (['approved', 'passed', 'posted', 'paid', 'disbursed'].includes(s)) {
         approved.push(b);
-      } else {
+      } else if (/^(pending|submitted|awaiting)\b/.test(s)) {
         pending.push(b);
       }
-      if (p.includes('paid') || p.includes('disburs') || s.includes('paid')) {
-        paid.push(b);
-      }
+      if (isPaid(b)) paid.push(b);
     }
 
-    const totalAmount = filteredBills.reduce((acc, b) => acc + getBillAmount(b), 0);
-    const pendingAmount = pending.reduce((acc, b) => acc + getBillAmount(b), 0);
-    const approvedAmount = approved.reduce((acc, b) => acc + getBillAmount(b), 0);
+    const totalAmount = billTotal(filteredBills);
+    const pendingAmount = billTotal(pending);
+    const approvedAmount = billTotal(approved);
 
     return {
       pending,
@@ -160,18 +155,24 @@ export function AdminBillApprovalCentre() {
     };
   }, [filteredBills]);
 
-  const billApprovalRequests = React.useMemo(() => {
-    return approvalRequests.filter((req) => {
-      const mod = String(req.module || req.type || '').toLowerCase();
-      if (!mod.includes('bill') && !mod.includes('expenditure') && !mod.includes('voucher')) {
-        return false;
-      }
-      if (selectedBranchId !== 'ALL' && req.branchId && req.branchId !== selectedBranchId) {
-        return false;
-      }
-      return true;
+  const orders = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return purchaseOrders.filter(order => {
+      if (!matchesBranch(order.branchId) || !isDateInSelectedFinancialYear(order.createdAt)) return false;
+      return !query || [order.id, order.purpose, order.status, order.purchaseDetails?.vendorName,
+        order.purchaseDetails?.billNumber, resolveBranchName(order.branchId), ...(order.items ?? []).map(item => item.name)]
+        .join(' ').toLowerCase().includes(query);
     });
-  }, [approvalRequests, selectedBranchId]);
+  }, [purchaseOrders, searchQuery, matchesBranch, isDateInSelectedFinancialYear, resolveBranchName]);
+
+  const billApprovalRequests = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return approvalRequests.filter(req =>
+      /^(bill|expenditure|voucher|procurement)$/i.test(req.module) &&
+      req.status === 'Pending' && matchesBranch(req.branchId) && isDateInSelectedFinancialYear(req.createdAt) &&
+      (!q || [req.referenceTitle, req.referenceId, req.status, resolveBranchName(req.branchId)].join(' ').toLowerCase().includes(q))
+    );
+  }, [approvalRequests, matchesBranch, isDateInSelectedFinancialYear, searchQuery, resolveBranchName]);
 
   const renderBillRows = (rows: BillRecord[], emptyText: string) => {
     if (rows.length === 0) {
@@ -195,13 +196,13 @@ export function AdminBillApprovalCentre() {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {rows.slice(0, 100).map((b, idx) => (
+            {rows.map((b, idx) => (
               <tr key={b.id || `${b.billNumber || b.billNo || 'bill'}-${idx}`} className="hover:bg-muted/30">
                 <td className="px-3 py-2 font-medium">{b.billNumber || b.billNo || b.id || '—'}</td>
                 <td className="px-3 py-2">{resolveBranchName(b.branchId || b.entityId)}</td>
                 <td className="px-3 py-2">{b.vendorName || b.partyName || '—'}</td>
-                <td className="px-3 py-2">{b.billDate || b.date || '—'}</td>
-                <td className="px-3 py-2 text-right font-medium">{inr.format(getBillAmount(b))}</td>
+                <td className="px-3 py-2">{b.billDate || b.date || b.uploadDate || '—'}</td>
+                <td className="px-3 py-2 text-right font-medium">{displayAmount(getBillAmount(b))}</td>
                 <td className="px-3 py-2">
                   <Badge variant="outline">{getBillStatus(b)}</Badge>
                 </td>
@@ -224,7 +225,7 @@ export function AdminBillApprovalCentre() {
                 <CardTitle className="text-xl">Central Bill Verification &amp; Approval Centre</CardTitle>
               </div>
               <CardDescription className="mt-1">
-                Admin &amp; Auditor governance desk for bill verification, quotation checks, approvals, and disbursement audit.
+                Bills use the recorded financial year, bill date or upload date. Orders and workflow requests use creation date. Undated records require all years.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -242,15 +243,15 @@ export function AdminBillApprovalCentre() {
         <CardContent className="pt-0">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="w-full md:w-72">
-              <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+              <Select value={selectedBranchId} onValueChange={id => setSelectedUserIdForAdmin(id === 'ALL' ? null : id)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Filter by Institution" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Institutions</SelectItem>
                   {branches.map((branch) => (
-                    <SelectItem key={branch.id} value={branch.id}>
-                      {branch.name || branch.shortName || branch.id}
+                    <SelectItem key={branch.id} value={branch.branchId || branch.id}>
+                      {branch.name || branch.branchName || branch.id}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -261,7 +262,7 @@ export function AdminBillApprovalCentre() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search bill number, vendor, institution, or status..."
+                placeholder="Search bill, order, vendor, institution or status"
                 className="pl-9"
               />
             </div>
@@ -274,14 +275,14 @@ export function AdminBillApprovalCentre() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {activeTab !== 'purchase-orders' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total Bills (Filtered)</CardDescription>
             <CardTitle className="text-2xl">{filteredBills.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Total Value: {inr.format(categorized.totalAmount)}
+            Total Value: {displayAmount(categorized.totalAmount)}
           </CardContent>
         </Card>
         <Card>
@@ -290,7 +291,7 @@ export function AdminBillApprovalCentre() {
             <CardTitle className="text-2xl text-amber-600">{categorized.pending.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Pending Value: {inr.format(categorized.pendingAmount)}
+            Pending Value: {displayAmount(categorized.pendingAmount)}
           </CardContent>
         </Card>
         <Card>
@@ -299,7 +300,7 @@ export function AdminBillApprovalCentre() {
             <CardTitle className="text-2xl text-emerald-600">{categorized.approved.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Approved Value: {inr.format(categorized.approvedAmount)}
+            Approved Value: {displayAmount(categorized.approvedAmount)}
           </CardContent>
         </Card>
         <Card>
@@ -308,10 +309,10 @@ export function AdminBillApprovalCentre() {
             <CardTitle className="text-2xl text-rose-600">{categorized.returnedOrRejected.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Approval Queue Items: {billApprovalRequests.length}
+            Pending workflow requests: {billApprovalRequests.length}
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-muted/60 p-1">
@@ -327,6 +328,7 @@ export function AdminBillApprovalCentre() {
             <Scale className="h-3.5 w-3.5" />
             Quotation &amp; Rate Check
           </TabsTrigger>
+          <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
           <TabsTrigger value="bill-verification" className="gap-1.5">
             <Receipt className="h-3.5 w-3.5" />
             Bill Verification
@@ -384,6 +386,43 @@ export function AdminBillApprovalCentre() {
                 filteredBills.filter((b) => Boolean(b.quotationRef)),
                 'No bills with linked quotation references in current filter.'
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="purchase-orders">
+          <Card>
+            <CardHeader>
+              <CardTitle>Purchase Orders</CardTitle>
+              <CardDescription>Read-only purchase records by creation date. Expand an order to inspect item estimates and linked bill details.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {branchRecordStatuses.purchaseOrders === 'loading' ? <p role="status">Loading orders…</p> :
+                branchRecordStatuses.purchaseOrders === 'error' ? <p role="alert">Could not load purchase orders.</p> :
+                !orders.length ? <p>No matching purchase orders.</p> : orders.map(order => (
+                  <details key={order.id} className="rounded-lg border px-3 py-2 text-sm">
+                    <summary className="cursor-pointer break-words">
+                      <strong>{order.id}</strong> · {resolveBranchName(order.branchId)} · {order.createdAt || 'Date unavailable'} · {order.status || 'Unknown'}
+                    </summary>
+                    <p className="my-2">{order.purpose || 'No purpose recorded'}</p>
+                    {order.items?.length ? (
+                      <ul className="divide-y">
+                        {order.items.map(item => (
+                          <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2">
+                            <span>{item.name} · Quantity {item.quantity ?? 'unknown'}</span>
+                            <span>Estimate {displayAmount(getBillAmount({ amount: item.estimatedAmount }))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>No item details available.</p>}
+                    {order.purchaseDetails && (
+                      <p className="mt-2 text-muted-foreground">
+                        {order.purchaseDetails.vendorName || 'Vendor unavailable'} · Bill {order.purchaseDetails.billNumber || 'unavailable'} ·
+                        {' '}{displayAmount(getBillAmount({ amount: order.purchaseDetails.totalBillAmount }))}
+                      </p>
+                    )}
+                  </details>
+                ))}
             </CardContent>
           </Card>
         </TabsContent>

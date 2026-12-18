@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +23,7 @@ export function InstitutionalOperationsHub() {
  const role=String(currentUserRole||currentUserProfile?.role||'').toLowerCase();
  const central=['admin','auditor','executive','secretary_education','assistant_director','head_office','superadmin','super-admin'].includes(role);
  const [branchId,setBranchId]=React.useState(String(currentBranchId||currentUserProfile?.branchId||currentUserProfile?.branchCode||''));
- const [type,setType]=React.useState<RegisterType>('facilities'); const [records,setRecords]=React.useState<RegisterRecord[]>([]);
+ const [type,setType]=useWorkspaceTab<RegisterType>(['welfare', 'facilities', 'compliance'], 'facilities'); const [records,setRecords]=React.useState<RegisterRecord[]>([]);
  const [loading,setLoading]=React.useState(false); const [saving,setSaving]=React.useState(false); const [form,setForm]=React.useState(false);
  const [title,setTitle]=React.useState(''); const [description,setDescription]=React.useState(''); const [category,setCategory]=React.useState('');
  const [priority,setPriority]=React.useState('normal'); const [dueDate,setDueDate]=React.useState(''); const [location,setLocation]=React.useState('');

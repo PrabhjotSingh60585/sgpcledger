@@ -1,5 +1,6 @@
 'use client';
 
+import { getAdminSlide } from '@/lib/admin-slides';
 import { useMemo } from 'react';
 import { useData } from '@/context/data-context';
 import { CENTRAL_SLIDE_REGISTRY } from '@/lib/central-permission-registry';
@@ -55,6 +56,12 @@ export function useAuthorizedDesktopCommands() {
         if (sub && entries[sub]) return entries[sub].read === true;
         return Object.values(entries).some(capability => capability.read);
       });
+    }).map(command => {
+      if (portal !== 'auditor') return command;
+      const [path, query] = command.path.split('?');
+      const slide = getAdminSlide(path, new URLSearchParams(query).get('tab'));
+      if (!slide || slide.href !== command.path) return command;
+      return { ...command, label: slide.titleEn, punjabiLabel: slide.titlePa, keywords: [...(command.keywords || []), command.label] };
     });
   }, [currentUser, currentUserProfile, currentUserRole, userPermissionOverrides, branchPermissionBoundaries,
     isProfileLoading, isSuperAdmin, isExecutive, permissionSettingsStatus, enabledFeatures, rolePermissions,

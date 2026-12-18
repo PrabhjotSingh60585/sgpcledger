@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -20,6 +21,9 @@ const approvers = new Set(['principal', 'admin', 'executive', 'assistant_directo
 
 export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
+  if (principal && (principal.isAdmin || resolvePortalId(principal.role, principal.profile?.role) === 'auditor')) {
+    return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+  }
   if (!principal) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const role = String(principal.role || '').toLowerCase();
   const db = getAdminDb();

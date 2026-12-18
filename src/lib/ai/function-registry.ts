@@ -151,7 +151,10 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
 /** The registry is metadata, never authorization to execute or open a target route. */
 export function functionsForPortal(portal: string | null | undefined): ErpAiFunctionDef[] {
   if (!portal || portal === 'student') return [];
-  return AI_FUNCTION_REGISTRY.filter(fn => portal === 'developer' || fn.allowedPortals.includes(portal));
+  return AI_FUNCTION_REGISTRY.filter(fn => portal === 'developer' || (
+    fn.allowedPortals.includes(portal) &&
+    !(portal === 'auditor' && ['/dashboard/examinations', '/dashboard/timetable'].includes(fn.targetRoute))
+  ));
 }
 
 export function routeTaskToEngine(

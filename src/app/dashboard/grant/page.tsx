@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
@@ -278,14 +279,8 @@ export default function GrantManagementPage() {
     const isAdmin = effectiveRole === 'admin';
     const isBranch = effectiveRole === 'branch';
     const canManageGrants = hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
-    const [activeTab, setActiveTab] = React.useState('overview');
-    React.useEffect(() => {
-      if (typeof window === 'undefined') return;
-      const tabParam = new URLSearchParams(window.location.search).get('tab');
-      if (tabParam && ['overview', 'sanctions', 'receipts', 'expenditure', 'verification', 'utilisation', 'audit'].includes(tabParam)) {
-        setActiveTab(tabParam);
-      }
-    }, []);
+    const [activeTab, setActiveTab] = useWorkspaceTab(['overview', 'sanctions', 'receipts', 'expenditure', 'verification', 'utilisation', 'audit'] as const, 'overview');
+
     useDesktopCommandHandlers({
       op6: () => setActiveTab('sanctions'),
       op7: () => setActiveTab('receipts'),

@@ -38,15 +38,15 @@ test('A01: /dashboard/page.tsx keeps /dashboard as canonical Admin home without 
   assert.equal(src.includes("router.replace('/dashboard/auditor')"), false);
 });
 
-test('A02/A04: admin-institutional-control-centre routes reports to /dashboard/reports and computes dynamic objections/scope', () => {
+test('A02/A04: admin-institutional-control-centre routes reports to /dashboard/reports and computes returned workflow records within scope', () => {
   const src = fs.readFileSync(
     path.resolve(__dirname, '..', 'src/components/dashboard/admin-institutional-control-centre.tsx'),
     'utf8'
   );
   assert.equal(src.includes("router.push('/dashboard/reports')"), true);
   assert.equal(src.includes('openObjectionsCount={0}'), false);
-  assert.equal(src.includes('openObjectionsCount={openObjectionsCount}'), true);
-  assert.equal(src.includes('selectedScopeLabel={selectedScopeLabel}'), true);
+  assert.equal(src.includes('requests.filter(isReturned)'), true);
+  assert.equal(src.includes('data.selectedUserIdForAdmin'), true);
 });
 
 test('G02: resolveGatewayApiKey supports request-time VERCEL_OIDC_TOKEN and header token', () => {

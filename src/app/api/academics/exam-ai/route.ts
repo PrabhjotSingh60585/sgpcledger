@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { z } from 'zod';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { NextResponse } from 'next/server';
@@ -167,6 +168,9 @@ export async function POST(request: Request) {
   }
 
   const principal = await getRequestPrincipal(request);
+  if (principal && (principal.isAdmin || resolvePortalId(principal.role, principal.profile?.role) === 'auditor')) {
+    return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+  }
   if (!principal) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }

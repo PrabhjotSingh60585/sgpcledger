@@ -24,57 +24,65 @@ import {
 } from 'lucide-react';
 import { inrRoundedFormatter as inr } from '@/lib/indian-number-formatters';
 import SalaryAuditTab from '@/app/dashboard/salary/salary-audit-tab';
-import DetailedAttendanceReport from '@/app/dashboard/salary/detailed-attendance-report';
 import FullReviewTab from '@/app/dashboard/salary/full-review-tab';
 import { SalaryDisbursementDesk } from '@/components/salary/salary-disbursement-desk';
 
-const ADMIN_SALARY_TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'pending-approvals', label: 'Pending Approvals' },
-  { id: 'attendance-verification', label: 'Attendance Verification' },
-  { id: 'salary-structure', label: 'Salary Structure' },
-  { id: 'salary-audit', label: 'Salary Audit' },
-  { id: 'salary-verification', label: 'Salary Verification' },
-  { id: 'returned-rejected', label: 'Returned & Rejected' },
-  { id: 'approved-salaries', label: 'Approved Salaries' },
-  { id: 'disbursement-verification', label: 'Disbursement Verification' },
-  { id: 'lock-management', label: 'Salary Lock Management' },
-  { id: 'consolidated-reports', label: 'Consolidated Reports' },
-  { id: 'audit-trail', label: 'Audit Trail' },
-] as const;
+import { useRouter, useSearchParams } from 'next/navigation';
+import { getAdminSlide } from '@/lib/admin-slides';
+import { inPayrollYear, knownTotal, resolveSalaryTab } from '@/lib/admin-salary-navigation';
+
+const tabs = getAdminSlide('/dashboard/salary')!.tabs.flatMap(({ titleEn, href }) => {
+  const id = href && new URL(href, 'https://ledger.invalid').searchParams.get('tab');
+  return id ? [{ id, label: titleEn }] : [];
+});
+
+function total(values: number[]) {
+  const amount = knownTotal(values);
+  return amount === null ? 'Unavailable' : inr.format(amount);
+}
 
 export function AdminSalaryApprovalCentre() {
-  const { salaries = [], branches = [], approvalRequests = [], getEntityName } = useData();
+  const { salaries, branches, approvalRequests, getEntityName, branchRecordStatuses,
+    salaryStructures, selectedUserIdForAdmin, currentBranchId } = useData();
   const { selectedFinancialYear } = useFinancialYear();
-  const [activeTab, setActiveTab] = React.useState<string>('overview');
-  const [selectedBranchId, setSelectedBranchId] = React.useState<string>('ALL');
-  const [selectedMonth, setSelectedMonth] = React.useState<string>('ALL');
+  const router = useRouter();
+  const params = useSearchParams();
+  const raw = params.get('tab');
+  const activeTab = resolveSalaryTab(raw, tabs.map(t => t.id));
+  const setActiveTab = (tab: string) => {
+    const next = new URLSearchParams(params.toString());
+    next.set('tab', tab);
+    router.push('/dashboard/salary?' + next.toString(), { scroll: false });
+  };
+  const pendingReport = ['pending-salary', 'pending_salary', 'pending'].includes(raw ?? '');
+  React.useEffect(() => {
+    if (pendingReport) router.replace('/dashboard/reports/pending-salaries');
+  }, [pendingReport, router]);
 
-  const months = React.useMemo(() => {
-    const set = new Set<string>();
-    salaries.forEach((s) => {
-      if (s.month && s.year) set.add(`${s.month}-${s.year}`);
-    });
-    return Array.from(set).sort();
-  }, [salaries]);
-
-  const scopedSalaries = React.useMemo(() => {
-    return salaries.filter((s) => {
-      if (selectedBranchId !== 'ALL' && s.branchId !== selectedBranchId) return false;
-      if (selectedMonth !== 'ALL' && `${s.month}-${s.year}` !== selectedMonth) return false;
-      return true;
-    });
-  }, [salaries, selectedBranchId, selectedMonth]);
-
-  const salaryApprovals = React.useMemo(
-    () =>
-      approvalRequests.filter(
-        (r) =>
-          String(r.module || '').toLowerCase() === 'salary' &&
-          (selectedBranchId === 'ALL' || r.branchId === selectedBranchId)
-      ),
-    [approvalRequests, selectedBranchId]
-  );
+  const [month, setSelectedMonth] = React.useState('ALL');
+  const selectedBranchId = selectedUserIdForAdmin ? currentBranchId || selectedUserIdForAdmin : 'ALL';
+  const matches = (id: string) => selectedBranchId === 'ALL' || id === selectedBranchId;
+  const annual = salaries.filter(s => matches(s.branchId) && inPayrollYear(Number(s.month), Number(s.year), selectedFinancialYear));
+  const period = (s: typeof salaries[number]) => `${s.year}-${String(s.month).padStart(2, '0')}`;
+  const months = Array.from(new Set(annual.map(period))).sort().reverse();
+  const selectedMonth = months.includes(month) ? month : 'ALL';
+  const scopedSalaries = annual.filter(s => selectedMonth === 'ALL' || period(s) === selectedMonth);
+  const records = new Map(salaries.map(s => [s.id, s]));
+  const salaryApprovals = approvalRequests.filter(r => {
+    if (String(r.module).toLowerCase() !== 'salary' || !matches(r.branchId)) return false;
+    const source = records.get(r.referenceId);
+    if (source && source.branchId === r.branchId) {
+      return inPayrollYear(Number(source.month), Number(source.year), selectedFinancialYear) &&
+        (selectedMonth === 'ALL' || period(source) === selectedMonth);
+    }
+    // Keep unlinked batches discoverable without assigning them a payroll month.
+    return selectedMonth === 'ALL' && selectedFinancialYear === 'ALL';
+  });
+  const adjustments = scopedSalaries.filter(s => s.pendingReason || s.salaryAdjustment ||
+    s.arrearsAmount || s.arrearsRemarks || s.status === 'returned_for_correction');
+  const structures = salaryStructures.filter(s => matches(s.branchId));
+  if (pendingReport || branchRecordStatuses.salaries === 'loading') return <p role="status">Loading Salary Approval…</p>;
+  if (branchRecordStatuses.salaries === 'error') return <p role="alert">Salary Approval records could not be loaded.</p>;
 
   const pendingApprovals = salaryApprovals.filter((r) => String(r.status || '').toLowerCase() === 'pending');
   const returnedOrRejected = salaryApprovals.filter((r) =>
@@ -99,21 +107,9 @@ export function AdminSalaryApprovalCentre() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-              <SelectTrigger className="w-[210px] bg-white/10 border-white/20 text-white">
-                <SelectValue placeholder="All Institutions" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Authorized Institutions</SelectItem>
-                {branches.map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.name || b.id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <span className="text-xs">Summary and workflow month</span>
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-[160px] bg-white/10 border-white/20 text-white">
+              <SelectTrigger aria-label="Summary and workflow month" className="w-[160px] bg-white/10 border-white/20 text-white">
                 <SelectValue placeholder="All Months" />
               </SelectTrigger>
               <SelectContent>
@@ -129,11 +125,15 @@ export function AdminSalaryApprovalCentre() {
         </div>
       </div>
 
+      <p className="text-sm text-muted-foreground">
+        Salary records and linked workflow requests · {selectedBranchId === 'ALL' ? 'All authorized institutions' : getEntityName(selectedBranchId)} · FY {selectedFinancialYear}.
+        Unlinked requests appear under all years and months. Audit, review and payment tools have separate period controls.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="rounded-2xl">
           <CardContent className="flex items-center justify-between p-4">
             <div>
-              <p className="text-xs font-semibold text-muted-foreground">Pending Approvals</p>
+              <p className="text-xs font-semibold text-muted-foreground">Pending across stages</p>
               <p className="text-2xl font-black">{pendingApprovals.length}</p>
             </div>
             <ClipboardCheck className="h-5 w-5 text-amber-600" />
@@ -171,7 +171,7 @@ export function AdminSalaryApprovalCentre() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="overflow-x-auto pb-1">
           <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1">
-            {ADMIN_SALARY_TABS.map((t) => (
+            {tabs.map((t) => (
               <TabsTrigger key={t.id} value={t.id} className="rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap">
                 {t.label}
               </TabsTrigger>
@@ -179,7 +179,7 @@ export function AdminSalaryApprovalCentre() {
           </TabsList>
         </div>
 
-        <TabsContent value="overview">
+        <TabsContent value="overview" className="space-y-4">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -193,24 +193,25 @@ export function AdminSalaryApprovalCentre() {
                   <TableRow>
                     <TableHead>Institution</TableHead>
                     <TableHead>Total Records</TableHead>
-                    <TableHead>Approved</TableHead>
+                    <TableHead>Submitted</TableHead><TableHead>Approved</TableHead>
                     <TableHead>Locked</TableHead>
                     <TableHead className="text-right">Total Net Payable</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {branches
-                    .filter((b) => selectedBranchId === 'ALL' || b.id === selectedBranchId)
+                    .filter((b) => selectedBranchId === 'ALL' || [b.id, b.branchId, b.branchCode].includes(selectedBranchId))
                     .map((b) => {
-                      const rows = scopedSalaries.filter((s) => s.branchId === b.id);
-                      const netTotal = rows.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0);
+                      const rows = scopedSalaries.filter((s) => [b.id, b.branchId, b.branchCode].includes(s.branchId));
+                      const netTotal = total(rows.map(s => s.netSalary));
                       return (
                         <TableRow key={b.id}>
-                          <TableCell className="font-medium">{b.name || b.id}</TableCell>
-                          <TableCell>{rows.length}</TableCell>
+                          <TableCell className="font-medium">{b.name || b.branchName || b.id}</TableCell>
+                          {!rows.length ? <TableCell colSpan={5}>No payroll records in scope</TableCell> : <>
+                          <TableCell>{rows.length}</TableCell><TableCell>{rows.filter(r => r.status === "submitted").length}</TableCell>
                           <TableCell>{rows.filter((r) => String(r.status || '').toLowerCase() === 'approved').length}</TableCell>
                           <TableCell>{rows.filter((r) => Boolean(r.isLocked)).length}</TableCell>
-                          <TableCell className="text-right font-mono">{inr.format(netTotal)}</TableCell>
+                          <TableCell className="text-right font-mono">{netTotal}</TableCell></>}
                         </TableRow>
                       );
                     })}
@@ -220,11 +221,11 @@ export function AdminSalaryApprovalCentre() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="pending-approvals">
+        <TabsContent value="drafts" className="space-y-4">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="text-base">Pending Salary Approvals</CardTitle>
-              <CardDescription>Batches awaiting Auditor/Admin review through the canonical approval workflow.</CardDescription>
+              <CardDescription>Pending requests across approval stages. Central Approvals checks your eligibility.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {pendingApprovals.length === 0 ? (
@@ -237,9 +238,9 @@ export function AdminSalaryApprovalCentre() {
                       <p className="text-xs text-muted-foreground">{getEntityName(req.branchId)} · Stage: {req.approvalStage || 'pending'}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <Badge variant="secondary">{inr.format(Number(req.amount) || 0)}</Badge>
+                      <Badge variant="secondary">{total([req.amount])}</Badge>
                       <Button asChild size="sm" variant="outline">
-                        <Link href="/dashboard?tab=approvals">Review in Approvals</Link>
+                        <Link href={`/dashboard?tab=approvals&queue=salary&request=${encodeURIComponent(req.id)}`}>Review in Approvals</Link>
                       </Button>
                     </div>
                   </div>
@@ -247,37 +248,6 @@ export function AdminSalaryApprovalCentre() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="attendance-verification">
-          <DetailedAttendanceReport />
-        </TabsContent>
-
-        <TabsContent value="salary-structure">
-          <Card className="rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Users className="h-4 w-4" /> Salary Structure &amp; Lock Verification
-              </CardTitle>
-              <CardDescription>Read-only verification of institution-configured salary structures.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Showing {scopedSalaries.length} salary records across {selectedBranchId === 'ALL' ? branches.length : 1} institution(s).
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="salary-audit">
-          <SalaryAuditTab />
-        </TabsContent>
-
-        <TabsContent value="salary-verification">
-          <FullReviewTab selectedUser={null} />
-        </TabsContent>
-
-        <TabsContent value="returned-rejected">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="text-base">Returned &amp; Rejected Salary Batches</CardTitle>
@@ -299,7 +269,30 @@ export function AdminSalaryApprovalCentre() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="approved-salaries">
+        <TabsContent value="audit" className="space-y-4">
+          <Button asChild variant="outline">
+            <Link href="/dashboard/attendance?tab=detailed-report">Review attendance matrix</Link>
+          </Button>
+          <Card className="rounded-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Users className="h-4 w-4" /> Salary Structure &amp; Lock Verification
+              </CardTitle>
+              <CardDescription>Read-only verification of institution-configured salary structures.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {structures.length ? structures.map(s => (
+                <p key={s.id} className="border-b py-2 text-sm">
+                  {getEntityName(s.branchId)} · {s.name} · {s.paymentMode} · {s.isLocked ? 'Locked' : 'No lock recorded'}
+                </p>
+              )) : 'No salary structures available.'}
+            </CardContent>
+          </Card>
+          <SalaryAuditTab />
+        </TabsContent>
+
+        <TabsContent value="review" className="space-y-4">
+          <FullReviewTab selectedUser={null} />
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -308,17 +301,10 @@ export function AdminSalaryApprovalCentre() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Total approved net payable: {inr.format(approvedSalaries.reduce((s, r) => s + (Number(r.netSalary) || 0), 0))}
+                Total approved net payable: {total(approvedSalaries.map(s => s.netSalary))}
               </p>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="disbursement-verification">
-          <SalaryDisbursementDesk />
-        </TabsContent>
-
-        <TabsContent value="lock-management">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -334,14 +320,37 @@ export function AdminSalaryApprovalCentre() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="consolidated-reports">
+        <TabsContent value="disbursement" className="space-y-4">
+          <SalaryDisbursementDesk />
+        </TabsContent>
+
+        <TabsContent value="revisions_claims" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Payroll corrections and holds</CardTitle>
+              <CardDescription>Read-only payroll adjustments, arrears and pending reasons. Separate settlement records are unavailable in this source.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {adjustments.length ? adjustments.map(s => (
+                <div key={s.id} className="border-b py-2 text-sm">
+                  <strong>{getEntityName(s.branchId)} · {s.employeeId} · {period(s)}</strong>
+                  <p>{s.status} · {s.pendingReason || s.auditRemarks || s.arrearsRemarks}</p>
+                  {s.salaryAdjustment && <p>{s.salaryAdjustment.type} · {total([s.salaryAdjustment.amount])}</p>}
+                  {s.arrearsAmount != null && <p>Arrears · {total([s.arrearsAmount])}</p>}
+                </div>
+              )) : 'No payroll corrections or holds in scope.'}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="reports" className="space-y-4">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <FileBarChart className="h-4 w-4" /> Consolidated Salary Reports
               </CardTitle>
             </CardHeader>
-            <CardContent className="flex gap-2">
+            <CardContent className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <Link href="/dashboard/reports/salary-bill">Open Salary Bill Report</Link>
               </Button>
@@ -350,9 +359,6 @@ export function AdminSalaryApprovalCentre() {
               </Button>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="audit-trail">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -360,9 +366,14 @@ export function AdminSalaryApprovalCentre() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Tracking {salaryApprovals.length} salary approval workflow record(s) with immutable actor/timestamp history.
-              </p>
+              {salaryApprovals.length ? salaryApprovals.map(r => (
+                <details key={r.id} className="border-b py-2 text-sm">
+                  <summary className="cursor-pointer">{getEntityName(r.branchId)} · {r.referenceTitle || r.id} · {r.status}</summary>
+                  {r.history?.length ? r.history.map((event, i) => (
+                    <p key={i}>{event.timestamp} · {event.stepRole} · {event.actionByName} · {event.action} {event.comments}</p>
+                  )) : 'No workflow history recorded.'}
+                </details>
+              )) : 'No salary requests in scope.'}
             </CardContent>
           </Card>
         </TabsContent>

@@ -1,6 +1,7 @@
 'use client';
 
 
+import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import * as React from 'react';
 import { useUser } from '@/firebase';
 import { AdvancesTable } from '@/components/advances/advances-table';
@@ -74,7 +75,7 @@ export function AdvancesClient() {
         if (isAdmin && !isBabaAjapal) setViewMode('admin');
     }, [isAdmin, isBabaAjapal]);
     const [globalFilter, setGlobalFilter] = React.useState('');
-    const [adminActiveTab, setAdminActiveTab] = React.useState('overview');
+    const [adminActiveTab, setAdminActiveTab] = useWorkspaceTab(['overview', 'requests', 'funding', 'utilization', 'recovery', 'reconciliation', 'archive'] as const, 'overview');
     const [fundingPayments, setFundingPayments] = React.useState(() => getInstitutionalAdvancePayments(selectedUserIdForAdmin || undefined));
     React.useEffect(() => {
         const reload = () => setFundingPayments(getInstitutionalAdvancePayments(selectedUserIdForAdmin || undefined));

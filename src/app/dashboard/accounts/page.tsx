@@ -2,6 +2,7 @@
 
 'use client';
 
+import { resolvePortalId } from '@/lib/portal-registry';
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -119,6 +120,7 @@ export default function AccountsHubPage() {
   const db = useFirestore();
   const router = useRouter();
   const { 
+    currentUserRole,
     currentUserProfile, 
     currentBranchId, 
     selectedUserIdForAdmin,
@@ -130,6 +132,7 @@ export default function AccountsHubPage() {
     expenses = [] 
   } = useData();
 
+  const isAuditor = resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
   const selectedAdminUser = React.useMemo(
     () => (selectedUserIdForAdmin ? allUsers.find((u: any) => u.uid === selectedUserIdForAdmin || u.id === selectedUserIdForAdmin) : null),
     [allUsers, selectedUserIdForAdmin],
@@ -378,7 +381,14 @@ export default function AccountsHubPage() {
   };
 
   // Active Tab state - defaults to Executive Financial Dashboard
-  const [activeTab, setActiveTab] = useState<AccountsActiveTab>('dashboard');
+  const [activeTab, selectTab] = useState<AccountsActiveTab>('dashboard');
+  const setActiveTab = React.useCallback((tab: AccountsActiveTab) => {
+    if (isAuditor && (tab === 'brs' || tab === 'tally_reconciliation')) {
+      router.replace('/dashboard/banking?tab=brs');
+      return;
+    }
+    selectTab(tab);
+  }, [isAuditor, router]);
 
   // Dashboard transaction search & filter
   const [transactionSearch, setTransactionSearch] = useState('');
@@ -487,7 +497,7 @@ export default function AccountsHubPage() {
     else if (tabParam === 'reconciliation') setActiveTab('tally_reconciliation');
     else if (tabParam === 'reports') setActiveTab('reports_audit');
     else if ([
-      'dashboard', 'bank_accounts', 'day_book', 'vouchers', 'chart_of_accounts',
+      'dashboard', 'bank_accounts', 'period_closing', 'cheque_register', 'brs', 'day_book', 'vouchers', 'chart_of_accounts',
       'tally_reconciliation', 'financial_centre', 'reports_audit', 'income',
       'fee_integration', 'bills', 'advances', 'purchases', 'salary',
       'general_ledger', 'audit', 'approvals',
@@ -650,7 +660,7 @@ export default function AccountsHubPage() {
     { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'vouchers', label: 'Journal Voucher Reports', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
     { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
-    { id: 'brs', label: 'BRS Reconciliation', icon: Scale, count: null },
+    ...(!isAuditor ? [{ id: 'brs' as const, label: 'BRS Reconciliation', icon: Scale, count: null }] : []),
     { id: 'reports_audit', label: 'Financial Reports & Audit', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
     { id: 'bank_accounts', label: 'Bank Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
     { id: 'period_closing', label: 'Period Closing & Year-End', icon: Lock, count: null },

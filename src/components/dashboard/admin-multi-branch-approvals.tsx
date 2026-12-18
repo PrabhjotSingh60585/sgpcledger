@@ -46,9 +46,19 @@ import { isBranchAccountUser } from '@/lib/admin-branches-workflows';
 import { ApprovalRequest, WorkflowDefinition, UserProfile, Branch } from '@/lib/types';
 import Link from 'next/link';
 
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ADMIN_SLIDES } from '@/lib/admin-slides';
+import { isAdminPending, isReturned, reviewCategory } from '@/lib/admin-review-queue';
+import { useLanguage } from '@/context/language-context';
+
 type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Inventory' | 'Transport' | 'Grant';
 
-export function AdminMultiBranchApprovalsHub() {
+function workflowAmount(rows: ApprovalRequest[]) {
+  if (!rows.length || rows.some(row => !Number.isFinite(row.amount))) return 'Amount unavailable';
+  return '₹' + rows.reduce((sum, row) => sum + row.amount, 0).toLocaleString('en-IN');
+}
+
+export function AdminMultiBranchApprovalsHub({ central = false }: { central?: boolean }) {
   const {
     approvalRequests,
     workflowDefinitions,
@@ -74,7 +84,27 @@ export function AdminMultiBranchApprovalsHub() {
   const db = useFirestore();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<string>('my_queue');
+  const router = useRouter();
+  const params = useSearchParams();
+  const { isPunjabi } = useLanguage();
+  const titlePa = ['ਮੇਰੀਆਂ ਬਕਾਇਆ ਅਰਜ਼ੀਆਂ','ਬਿੱਲ ਅਤੇ ਖਰੀਦ','ਤਨਖਾਹ','ਪੇਸ਼ਗੀਆਂ','ਬਜਟ ਅਤੇ ਹੋਰ','ਵਾਪਸ ਜਾਂ ਰੱਦ','ਸਕੱਤਰ ਨੂੰ ਭੇਜੀਆਂ','ਮੁਕੰਮਲ ਅਤੇ ਇਤਿਹਾਸ'];
+  const queues = ADMIN_SLIDES.find(slide => slide.id === 'approvals')!.tabs.map(tab => ({
+    ...tab, key: new URL(tab.href!, 'https://local').searchParams.get('queue') || 'pending'
+  }));
+  const [localTab, setLocalTab] = React.useState('pending');
+  const previous = central ? params.get('queue') : localTab;
+  const queue = previous === 'my_queue' ? 'pending' : previous === 'returned_rejected' ? 'returned' :
+    previous === 'pending_secretary' ? 'secretary' : previous || 'pending';
+  const extraViews = ['pending_institutions','approved_unpaid','disbursement','accounting','source_records','cross_branch'];
+  const activeTab = queues.some(item => item.key === queue) || extraViews.includes(queue) ? queue : 'pending';
+  const requestId = central ? params.get('request') : null;
+  const setActiveTab = (value: string) => {
+    if (!central) return setLocalTab(value);
+    const query = new URLSearchParams(params.toString());
+    query.set('queue', value);
+    query.delete('request');
+    router.push('/dashboard?' + query.toString(), { scroll: false });
+  };
   const [selectedModule, setSelectedModule] = React.useState<ModuleFilter>('All');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState<string>('all');
@@ -158,30 +188,14 @@ export function AdminMultiBranchApprovalsHub() {
   const allRequests = React.useMemo(() => {
     const seen = new Set<string>();
     return (approvalRequests || []).filter((request) => {
-      const key = `${request.module || ''}::${request.referenceId || request.id}::${request.branchId || ''}`;
-      if (seen.has(key) || seen.has(request.id)) return false;
-      seen.add(key);
+      if (!request.id || seen.has(request.id)) return false;
       seen.add(request.id);
       return true;
     });
   }, [approvalRequests]);
 
-  // Canonical Status Categorization
-  const myQueueRequests = React.useMemo(() => {
-    return allRequests.filter(r => {
-      const status = String(r.status || '').toLowerCase();
-      const stage = String((r as any).currentStage || (r as any).approvalStage || '').toLowerCase();
-      if (status !== 'pending' && status !== 'pending_auditor') return false;
-      // Exclusive Admin/Auditor stage — never overlap Principal or Secretary-stage items
-      return (
-        status === 'pending_auditor' ||
-        stage === 'admin' ||
-        stage === 'pending_admin' ||
-        stage === 'auditor' ||
-        stage === 'pending_auditor'
-      );
-    });
-  }, [allRequests]);
+  const myQueueRequests = React.useMemo(() =>
+    allRequests.filter(r => isAdminPending(r, currentUser?.uid)), [allRequests, currentUser?.uid]);
 
   const pendingInstitutionRequests = React.useMemo(() => {
     return allRequests.filter(r => {
@@ -222,12 +236,7 @@ export function AdminMultiBranchApprovalsHub() {
     });
   }, [allRequests]);
 
-  const returnedRejectedRequests = React.useMemo(() => {
-    return allRequests.filter(r => {
-      const status = String(r.status || '').toLowerCase();
-      return status === 'rejected' || status === 'returned_for_correction' || status === 'sent back';
-    });
-  }, [allRequests]);
+  const returnedRejectedRequests = React.useMemo(() => allRequests.filter(isReturned), [allRequests]);
 
   const pendingRequests = myQueueRequests;
   const approvedRequests = React.useMemo(() => {
@@ -237,6 +246,7 @@ export function AdminMultiBranchApprovalsHub() {
   // Generic filter for request lists
   const filterRequestList = React.useCallback((items: ApprovalRequest[]) => {
     return items.filter(req => {
+      if (requestId && req.id !== requestId) return false;
       const reqMod = String(req.module || '');
       const reqMeta = req as unknown as Record<string, unknown>;
       const reqText = `${reqMod} ${String(reqMeta.title || reqMeta.summary || reqMeta.purpose || '')} ${String(reqMeta.description || '')}`.toLowerCase();
@@ -258,7 +268,7 @@ export function AdminMultiBranchApprovalsHub() {
 
       return matchMod && matchBranch && matchSearch;
     });
-  }, [selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts, branches]);
+  }, [requestId, selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts, branches]);
 
   const filteredMyQueue = React.useMemo(() => filterRequestList(myQueueRequests), [filterRequestList, myQueueRequests]);
   const filteredPendingInstitutions = React.useMemo(() => filterRequestList(pendingInstitutionRequests), [filterRequestList, pendingInstitutionRequests]);
@@ -268,10 +278,18 @@ export function AdminMultiBranchApprovalsHub() {
   const filteredAccounting = React.useMemo(() => filterRequestList(accountingRequests), [filterRequestList, accountingRequests]);
   const filteredReturnedRejected = React.useMemo(() => filterRequestList(returnedRejectedRequests), [filterRequestList, returnedRejectedRequests]);
   const filteredPending = filteredMyQueue;
+  const completed = filterRequestList(approvedRequests);
+  const rowsFor = (key: string) => {
+    if (key === 'pending') return filteredMyQueue;
+    if (key === 'returned') return filteredReturnedRejected;
+    if (key === 'secretary') return filteredPendingSecretary;
+    if (key === 'history') return completed;
+    return filteredMyQueue.filter(row => reviewCategory(row) === key);
+  };
 
   // Aggregate stats across all branches
   const totalPendingAmount = React.useMemo(() => {
-    return filteredPending.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    return workflowAmount(filteredPending);
   }, [filteredPending]);
 
   const distinctBranchesWithPending = React.useMemo(() => {
@@ -315,8 +333,9 @@ export function AdminMultiBranchApprovalsHub() {
     setIsProcessing(true);
     try {
       const isSyn = (req as any).isSynthesized;
-      const refId = req.referenceId;
-      const bId = req.branchId;
+      if (!myQueueRequests.some(row => row.id === req.id && row.branchId === req.branchId && row.updatedAt === req.updatedAt)) {
+        throw new Error('This request changed or left your queue. Reopen the latest record.');
+      }
 
       if (isSyn) {
         throw new Error('Source record has no registered approval workflow. Submit it through the owning module workflow instead of direct Admin mutation.');
@@ -362,10 +381,10 @@ export function AdminMultiBranchApprovalsHub() {
               Central Multi-Branch Sanction Command
             </div>
             <h2 className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-white">
-              Institutional Approvals & Cross-Branch Oversight
+              {central ? (isPunjabi ? 'ਕੇਂਦਰੀ ਮਨਜ਼ੂਰੀਆਂ' : 'Central Approvals') : 'Institutional Approvals & Cross-Branch Oversight'}
             </h2>
             <p className="text-xs md:text-sm text-slate-300 leading-relaxed font-medium">
-              Review, sanction, and audit high-value requisitions, salary batches, advances, and procurements submitted across all active SGPC branches in real time.
+              Review loaded approval requests within the selected institutional scope.
             </p>
           </div>
 
@@ -414,7 +433,7 @@ export function AdminMultiBranchApprovalsHub() {
               <Wallet className="h-4 w-4 text-emerald-400" />
             </div>
             <div className="text-2xl md:text-3xl font-black text-emerald-300 mt-1 truncate">
-              ₹{totalPendingAmount.toLocaleString('en-IN')}
+              {totalPendingAmount}
             </div>
             <span className="text-[10px] text-slate-400 font-medium">Awaiting disbursement clearance</span>
           </div>
@@ -444,20 +463,18 @@ export function AdminMultiBranchApprovalsHub() {
       </div>
 
       {/* Main Command Workspace */}
-      <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-2 rounded-2xl border shadow-sm">
           <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap gap-1">
-            <TabsTrigger value="my_queue" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <Clock className="h-3.5 w-3.5 text-amber-500" />
-              My Approval Queue ({filteredMyQueue.length})
-            </TabsTrigger>
+            {queues.map((item, i) => !central && ['salary','advances','other','bills'].includes(item.key) ? null : <TabsTrigger key={item.key} value={item.key} className="rounded-lg py-2 text-xs font-bold">
+              {isPunjabi ? titlePa[i] : item.titleEn} ({rowsFor(item.key).length})
+            </TabsTrigger>)}
+          </TabsList>
+          {requestId && <Button variant="outline" onClick={() => setActiveTab(activeTab)}>Clear request filter</Button>}
+          <TabsList aria-label="Related records" className="flex h-auto flex-wrap gap-1">
             <TabsTrigger value="pending_institutions" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Building2 className="h-3.5 w-3.5 text-blue-500" />
               Pending at Institutions ({filteredPendingInstitutions.length})
-            </TabsTrigger>
-            <TabsTrigger value="pending_secretary" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <ShieldCheck className="h-3.5 w-3.5 text-purple-500" />
-              Pending at Secretary ({filteredPendingSecretary.length})
             </TabsTrigger>
             <TabsTrigger value="approved_unpaid" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Wallet className="h-3.5 w-3.5 text-emerald-500" />
@@ -470,14 +487,6 @@ export function AdminMultiBranchApprovalsHub() {
             <TabsTrigger value="accounting" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Layers className="h-3.5 w-3.5 text-indigo-500" />
               Accounting & Reconciliation ({filteredAccounting.length})
-            </TabsTrigger>
-            <TabsTrigger value="returned_rejected" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <XCircle className="h-3.5 w-3.5 text-rose-500" />
-              Returned & Rejected ({filteredReturnedRejected.length})
-            </TabsTrigger>
-            <TabsTrigger value="history" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-              Complete Audit History ({approvedRequests.length})
             </TabsTrigger>
             <TabsTrigger value="source_records" className="gap-2 text-xs font-bold rounded-lg py-2">
               <FileText className="h-3.5 w-3.5" />
@@ -618,7 +627,7 @@ export function AdminMultiBranchApprovalsHub() {
                     const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
                     const totalSteps = def?.steps.length || 3;
                     const currentStep = (req.currentStepIndex || 0) + 1;
-                    const currentRole = def?.steps[req.currentStepIndex || 0]?.role || req.status || 'Reviewing Authority';
+                    const currentRole = req.approvalStage || def?.steps[req.currentStepIndex || 0]?.role || req.status || 'Reviewing Authority';
                     const modStyle = moduleColors[req.module] || moduleColors.Advance;
                     const ModIcon = modStyle.icon;
                     const branchLabel = getBranchLabel(req.branchId);
@@ -640,7 +649,7 @@ export function AdminMultiBranchApprovalsHub() {
                                 {branchLabel}
                               </Badge>
                               <span className="font-mono text-[10px] text-muted-foreground font-semibold">Ref: {req.referenceId}</span>
-                              <span className="text-[10px] text-muted-foreground">• {format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')}</span>
+                              <span className="text-[10px] text-muted-foreground">• {Number.isFinite(Date.parse(req.createdAt)) ? format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a') : 'Date unavailable'}</span>
                               <Badge variant="secondary" className="text-[10px] font-bold">{req.status}</Badge>
                             </div>
                             <div>
@@ -649,6 +658,10 @@ export function AdminMultiBranchApprovalsHub() {
                                 Initiated by: <span className="font-semibold text-slate-700 dark:text-slate-300">{req.requestedByName}</span>
                               </p>
                             </div>
+                            {!!req.history?.length && <details className="text-xs">
+                              <summary className="cursor-pointer font-semibold">Approval history ({req.history.length})</summary>
+                              <ol>{req.history.map((step, i) => <li key={i} className="mt-1">{step.timestamp} · {step.stepRole} · {step.action}</li>)}</ol>
+                            </details>}
                             <div className="flex items-center gap-2 pt-1 max-w-md">
                               <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Stage:</span>
                               <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0 truncate max-w-[200px]">{currentRole}</span>
@@ -658,7 +671,7 @@ export function AdminMultiBranchApprovalsHub() {
                           <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
                             <div className="text-left lg:text-right">
                               <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Sanction Amount</span>
-                              <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 font-mono">₹{Number(req.amount || 0).toLocaleString('en-IN')}</span>
+                              <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 font-mono">{workflowAmount([req])}</span>
                             </div>
 
                             {canSanction ? (
@@ -690,18 +703,13 @@ export function AdminMultiBranchApprovalsHub() {
 
           return (
             <>
-              <TabsContent value="my_queue" className="space-y-4">
-                {renderItemsList(filteredMyQueue, 'No items are currently awaiting your sanction.', true)}
-              </TabsContent>
-              <TabsContent value="pending" className="space-y-4">
-                {renderItemsList(filteredMyQueue, 'No items are currently awaiting your sanction.', true)}
-              </TabsContent>
+              {queues.map(item => <TabsContent key={item.key} value={item.key} className="space-y-4">
+                {renderItemsList(rowsFor(item.key), 'No matching workflow requests loaded.', ['pending','bills','salary','advances','other'].includes(item.key))}
+              </TabsContent>)}
               <TabsContent value="pending_institutions" className="space-y-4">
                 {renderItemsList(filteredPendingInstitutions, 'No items currently pending at branch or principal review.', false)}
               </TabsContent>
-              <TabsContent value="pending_secretary" className="space-y-4">
-                {renderItemsList(filteredPendingSecretary, 'No high-value items (>= ₹5,000) currently pending at Secretary Education.', false)}
-              </TabsContent>
+
               <TabsContent value="approved_unpaid" className="space-y-4">
                 {renderItemsList(filteredApprovedUnpaid, 'No approved items currently awaiting disbursement.', false)}
               </TabsContent>
@@ -711,9 +719,7 @@ export function AdminMultiBranchApprovalsHub() {
               <TabsContent value="accounting" className="space-y-4">
                 {renderItemsList(filteredAccounting, 'No items currently pending accounting reconciliation or posting.', false)}
               </TabsContent>
-              <TabsContent value="returned_rejected" className="space-y-4">
-                {renderItemsList(filteredReturnedRejected, 'No returned or rejected submissions.', false)}
-              </TabsContent>
+
             </>
           );
         })()}
@@ -734,7 +740,7 @@ export function AdminMultiBranchApprovalsHub() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
                 {branchAccounts.map((branch: any) => {
                   const branchReqs = pendingRequests.filter(r => [branch.uid, branch.branchId, branch.branchCode].filter(Boolean).includes(r.branchId));
-                  const branchPendingValue = branchReqs.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+                  const branchPendingValue = workflowAmount(branchReqs);
 
                   return (
                     <div
@@ -764,7 +770,7 @@ export function AdminMultiBranchApprovalsHub() {
                       <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-xs">
                         <span className="text-muted-foreground font-medium">Pending Value:</span>
                         <span className="font-bold text-slate-900 dark:text-slate-100 font-mono">
-                          ₹{branchPendingValue.toLocaleString('en-IN')}
+                          {branchPendingValue}
                         </span>
                       </div>
 
@@ -792,64 +798,6 @@ export function AdminMultiBranchApprovalsHub() {
         </TabsContent>
 
         {/* TAB 3: AUDITED DECISION LOG */}
-        <TabsContent value="history" className="space-y-4">
-          <Card className="rounded-3xl border shadow-sm p-6 bg-white dark:bg-slate-900">
-            <CardHeader className="p-0 pb-4">
-              <CardTitle className="text-lg font-black">Historical Sanction Registry</CardTitle>
-              <CardDescription className="text-xs">
-                Audited history of approved, rejected, and cleared financial orders across all branches.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="space-y-2">
-                {allRequests
-                  .filter(r => r.status !== 'Pending')
-                  .slice(0, 20)
-                  .map(req => (
-                    <div
-                      key={req.id}
-                      className="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-slate-50/50 dark:bg-slate-800/30"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Badge
-                            className={cn(
-                              'text-[9px] font-bold',
-                              req.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                            )}
-                          >
-                            {req.status}
-                          </Badge>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">
-                            {req.referenceTitle}
-                          </span>
-                        </div>
-                        <span className="text-[10px] text-muted-foreground">
-                          Branch: {getBranchLabel(req.branchId)} • Ref: {req.referenceId} • Updated {format(new Date(req.updatedAt || req.createdAt), 'dd MMM yyyy')}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3 justify-between sm:justify-end">
-                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                          ₹{Number(req.amount || 0).toLocaleString('en-IN')}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          asChild
-                          className="h-7 px-2 text-[11px] font-bold text-indigo-600 hover:text-indigo-700"
-                        >
-                          <Link href={`/dashboard/workflows?tab=history`}>
-                            View Roster
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
 
       {/* Confirmation & Justification Modal */}
@@ -880,7 +828,7 @@ export function AdminMultiBranchApprovalsHub() {
                 <div className="flex items-center justify-between text-muted-foreground text-[11px]">
                   <span>Branch: {getBranchLabel(actionModal.request.branchId)}</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    ₹{Number(actionModal.request.amount || 0).toLocaleString('en-IN')}
+                    {workflowAmount([actionModal.request])}
                   </span>
                 </div>
               </div>

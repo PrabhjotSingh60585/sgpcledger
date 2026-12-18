@@ -4,7 +4,8 @@
 import * as React from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { resolvePortalId } from '@/lib/portal-registry';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Building2,
   PieChart,
@@ -362,7 +363,7 @@ export function FinancialManagementCentre() {
     safeNonAdminUsers = [],
     branches = []
   } = useData();
-  const isAdminReadOnly = currentUserRole === 'admin';
+  const isAdminReadOnly = currentUserRole === 'admin' || resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
 
   const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
 
@@ -438,6 +439,14 @@ export function FinancialManagementCentre() {
   const [centreViewMode, setCentreViewMode] = useState<
     'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log' | 'automation_control'
   >('workspaces');
+
+  const integrationView = useSearchParams().get('view');
+  React.useEffect(() => {
+    if (!isAdminReadOnly) return;
+    if (integrationView === 'mapping' || integrationView === 'exceptions' || integrationView === 'event_log') {
+      setCentreViewMode(integrationView);
+    } else setCentreViewMode('workspaces');
+  }, [integrationView, isAdminReadOnly]);
 
   // These six accounting automation screens are first-class tabs after Connectors,
   // not a nested shortcut section. Their content remains in the existing suite.

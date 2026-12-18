@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
-import { requestAiApi } from '@/lib/ai/api-response';
+import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
+import { readGatewayDiagnostics, requestAiApi } from '@/lib/ai/api-response';
 import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
 import { functionsForPortal } from '@/lib/ai/function-registry';
 import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
@@ -26,7 +27,6 @@ export default function AiConnectCentrePage() {
   const fallbackFunctions = functionsForPortal(portal).filter(fn => portal === 'developer' || canOpen(fn.targetRoute));
   const endpoint = React.useRef<string | undefined>(undefined);
   const requestId = React.useRef(0);
-  const [settingsRevision, setSettingsRevision] = React.useState(0);
   const [providers, setProviders] = React.useState<AiProviderDiagnostic[]>([]);
   const [live, setLive] = React.useState(false);
   const [functions, setFunctions] = React.useState<ErpAiFunctionDef[]>([]);
@@ -34,7 +34,7 @@ export default function AiConnectCentrePage() {
   const [loadError, setLoadError] = React.useState<string>('');
   const [policyWarning, setPolicyWarning] = React.useState(false);
   const [testResult, setTestResult] = React.useState<string>('');
-  const [activeTab, setActiveTab] = React.useState<string>('providers');
+  const [activeTab, setActiveTab] = useWorkspaceTab(['providers', 'functions', 'security'] as const, 'providers');
 
   const loadDiagnostics = React.useCallback(async () => {
     const id = ++requestId.current;
@@ -51,8 +51,7 @@ export default function AiConnectCentrePage() {
     setPolicyWarning(false);
     setLive(false);
     try {
-      const token = await currentUser.getIdToken();
-      const response = await requestAiApi('diagnostics', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }, endpoint.current);
+      const response = await readGatewayDiagnostics(currentUser, endpoint.current);
       if (id !== requestId.current) return;
       const data = response.data;
       if (!data?.ok || !Array.isArray(data.providers) || !Array.isArray(data.functions) || data.providers.length === 0) throw new Error('Server returned incomplete AI diagnostics.');
@@ -71,6 +70,7 @@ export default function AiConnectCentrePage() {
 
   React.useEffect(() => {
     endpoint.current = undefined;
+    setTestResult('');
     void loadDiagnostics();
     return () => { requestId.current++; };
   }, [loadDiagnostics]);
@@ -80,6 +80,7 @@ export default function AiConnectCentrePage() {
       setTestResult('Sign in is required to test AI Gateway.');
       return;
     }
+    const generation = requestId.current;
     setTestResult(`Testing ${provider}...`);
     try {
       const token = await currentUser.getIdToken();
@@ -92,6 +93,7 @@ export default function AiConnectCentrePage() {
         },
         body: JSON.stringify({ action: 'test_provider', provider }),
       }, endpoint.current);
+      if (generation !== requestId.current) return;
       const data = response.data;
       setTestResult(
         data.ok
@@ -99,6 +101,7 @@ export default function AiConnectCentrePage() {
           : `${data.provider || provider}: ${data.fallbackReason || data.error || data.status || 'Not configured'}`
       );
     } catch (error) {
+      if (generation !== requestId.current) return;
       setTestResult(`${provider}: ${error instanceof Error ? error.message : 'Connection check failed'}`);
     }
   };
@@ -122,20 +125,18 @@ export default function AiConnectCentrePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={activeTab === 'settings' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('settings')}
-            className="h-8 gap-1.5 text-xs font-semibold"
-          >
-            <Settings2 className="h-3.5 w-3.5" /> Gateway Settings
-          </Button>
+          {isDeveloperPortalUser && (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/super-admin?tab=ai_gateway_settings">
+                <Settings2 className="h-3.5 w-3.5" /> Gateway Settings
+              </Link>
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            onClick={() => { void loadDiagnostics(); setSettingsRevision(value => value + 1); }}
+            onClick={() => { void loadDiagnostics(); }}
             className="h-8 gap-1 text-xs font-semibold"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh

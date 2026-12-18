@@ -56,7 +56,74 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
+import { useSearchParams } from 'next/navigation';
+import { useLanguage } from '@/context/language-context';
+import { adminTaskPunjabi } from '@/lib/admin-task-punjabi';
+import { resolvePortalId } from '@/lib/portal-registry';
+import { ADMIN_SLIDES } from '@/lib/admin-slides';
+import { matchesBranchKeys, resolveBranchKeys } from '@/lib/branch-alias-resolver';
+import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
+
 export default function SchoolsDirectoryManagementPage() {
+  const { currentUser, currentUserRole, currentUserProfile, isSuperAdmin } = useData();
+  if (!isSuperAdmin && resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor') {
+    return <AdminDirectory key={currentUser?.uid} />;
+  }
+  return <SchoolsDirectory />;
+}
+
+function AdminDirectory() {
+  const { branches, approvalRequests, selectedUserIdForAdmin, safeNonAdminUsers, isLoading } = useData();
+  const { isPunjabi } = useLanguage();
+  const params = useSearchParams();
+  const [query, setQuery] = React.useState('');
+  const slide = ADMIN_SLIDES.find(item => item.id === 'schools-directory')!;
+  const tabs = slide.tabs.map(tab => ({ ...tab, key: new URL(tab.href!, 'https://local').searchParams.get('tab') || 'directory' }));
+  const active = tabs.find(tab => tab.key === params.get('tab'))?.key || 'directory';
+  const keys = selectedUserIdForAdmin ? resolveBranchKeys(selectedUserIdForAdmin, { branches, allUsers: safeNonAdminUsers }) : null;
+  const visible = branches.filter(branch =>
+    (!keys || matchesBranchKeys(branch, keys, branch.id)) &&
+    (!params.get('institution') || params.get('institution') === branch.id) &&
+    [branch.branchName, branch.id, branch.branchId, branch.branchCode, branch.city].some(value =>
+      String(value || '').toLowerCase().includes(query.trim().toLowerCase())));
+  const report = active === 'reporting' || active === 'comparison';
+  return <section className="space-y-4">
+    <h1 className="text-2xl font-bold">{isPunjabi ? slide.titlePa : slide.titleEn}</h1>
+    <nav aria-label={isPunjabi ? slide.titlePa : slide.titleEn} className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
+      {tabs.map(tab => <Link key={tab.key} href={tab.href!} scroll={false}
+        aria-current={active === tab.key ? 'page' : undefined}
+        className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">
+        {isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}
+      </Link>)}
+    </nav>
+    {active === 'records' ? <AdminInstitutionalReadDesk /> : <>
+      <p className="text-sm text-muted-foreground">Loaded branch profiles · {selectedUserIdForAdmin || 'All authorized institutions'}
+        {report && ' · Workflow submissions matched by branch ID. Missing records do not establish compliance.'}
+      </p>
+      <Input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search institutions" placeholder="Search institutions by name, city or code" />
+      {params.has('institution') && <Button asChild variant="outline"><Link href={'/dashboard/schools-directory?tab=' + active}>Clear institution filter</Link></Button>}
+      {isLoading ? <p role="status">Loading institutions…</p> : !visible.length ? <p role="status">No matching institutions loaded.</p> :
+        <ul className="divide-y rounded-xl border bg-card text-sm">{visible.map(branch => {
+          const id = branch.branchId || branch.id;
+          const records = report ? approvalRequests.filter(request => request.branchId === id) : [];
+          const latest = records.map(row => row.createdAt).filter(Boolean).sort().pop();
+          return <li key={branch.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <Link href={'/dashboard/schools-directory?tab=profiles&institution=' + encodeURIComponent(branch.id)} className="font-bold hover:underline">{branch.branchName || branch.name || id}</Link>
+              <p className="text-muted-foreground">{id} · {branch.city || 'City unknown'}</p>
+            </div>
+            {active === 'directory' && <Badge variant="secondary">{branch.status || 'Status unknown'}</Badge>}
+            {active === 'profiles' && <span>{branch.branchType || 'Type unknown'} · {branch.headOfBranch || branch.principalName || 'Head unrecorded'} · {branch.contactEmail || 'Email unavailable'}</span>}
+            {active === 'setup' && <span>Profile completed — {branch.profileCompletedAt || 'Unknown'} · Principal verification — {branch.principalRegistrationStatus || 'Unknown'}</span>}
+            {active === 'reporting' && <span>Latest workflow submission — {latest || 'Unavailable'}</span>}
+            {active === 'comparison' && <span>{records.length ? records.length + ' submissions · ' + records.filter(row => row.status === 'Approved').length + ' approved' : 'No submissions loaded'}</span>}
+          </li>;
+        })}</ul>}
+    </>}
+  </section>;
+}
+
+function SchoolsDirectory() {
   const {
     currentUserProfile,
     currentBranchId,

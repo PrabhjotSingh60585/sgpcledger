@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { resolvePortalId } from '@/lib/portal-registry';
+import { getAdminSlide } from '@/lib/admin-slides';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { ClientOnly } from '../client-only';
 import { useData } from '@/context/data-context';
@@ -43,7 +45,7 @@ import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
 import {
   DropdownMenu,
@@ -85,6 +87,10 @@ export function Header() {
     const { setTheme } = useTheme();
     const { toast } = useToast();
     const isAdmin = currentUserRole === 'admin';
+    const isAuditorPortal = resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
+    const salarySlide = isAuditorPortal ? getAdminSlide('/dashboard/salary') : undefined;
+    const salaryLabel = salarySlide ? (isPunjabi ? salarySlide.titlePa : salarySlide.titleEn)
+        : currentUserRole === 'branch' ? (isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk') : 'Staff & Salary Matrix';
     const isExecutive = currentUserRole === 'executive';
     // Central oversight desks that may scope the institution to a single branch.
     // iadesgpc@gmail.com is the canonical Central Admin (Operational ERP Auditor)
@@ -104,48 +110,74 @@ export function Header() {
     // already represented. Keyed by the genuine UID/branchId so the
     // selection actually scopes and filters all subcollections for oversight roles.
     const branchFilterOptions = React.useMemo(() => {
-        const emailToUid = new Map<string, string>();
-        (safeNonAdminUsers || []).forEach(account => {
-            const uid = String(account.uid || account.id || '').trim();
-            const email = String(account.email || '').toLowerCase().trim();
-            if (uid && email) emailToUid.set(email, uid);
-        });
-        emailToUid.set('babaajapalsingh@gmail.com', 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+        if (!isAuditorPortal) {
+            const emailToUid = new Map<string, string>();
+            (safeNonAdminUsers || []).forEach(account => {
+                const uid = String(account.uid || account.id || '').trim();
+                const email = String(account.email || '').toLowerCase().trim();
+                if (uid && email) emailToUid.set(email, uid);
+            });
+            emailToUid.set('babaajapalsingh@gmail.com', 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
 
+            const merged = new Map<string, string>();
+            // Always include canonical Baba Ajapal Singh Khalsa Public School
+            merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
+
+            (safeNonAdminUsers || []).forEach(account => {
+                const role = String(account.role || '').toLowerCase();
+                if (!['branch', 'branch_manager', 'principal'].includes(role)) return;
+                const id = String(account.branchId || account.uid || account.id || '').trim();
+                if (!id) return;
+                if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+                    merged.set(id, account.displayName || account.name || account.email || id);
+                }
+            });
+            (branches || []).forEach((branch: any) => {
+                const email = String(branch?.contactEmail || '').toLowerCase().trim();
+                const resolvedUid = emailToUid.get(email) || String(branch?.branchId || branch?.id || '').trim();
+                const id = resolvedUid || email;
+                if (!id) return;
+                if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+                    merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
+                }
+            });
+            // Preserve the designated branch even when account lists are delayed or
+            // the stored profile has an unexpected role or incomplete name.
+            merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
+            return Array.from(merged.entries())
+                .map(([uid, label]) => ({ uid, label }))
+                .sort((a, b) => a.label.localeCompare(b.label));
+        }
+
+        // Only directory records and branch accounts returned for this session may supply Admin options.
+        const emailToBranch = new Map<string, string>();
         const merged = new Map<string, string>();
-        // Always include canonical Baba Ajapal Singh Khalsa Public School
-        merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
-
         (safeNonAdminUsers || []).forEach(account => {
             const role = String(account.role || '').toLowerCase();
             if (!['branch', 'branch_manager', 'principal'].includes(role)) return;
-            const id = String(account.branchId || account.uid || account.id || '').trim();
-            if (!id) return;
-            if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
-                merged.set(id, account.displayName || account.name || account.email || id);
-            }
+            const id = String(account.branchId || (role === 'branch' ? account.uid || account.id : '') || '').trim();
+            if (!id || id.includes('@')) return;
+            const email = String(account.email || '').toLowerCase().trim();
+            if (email) emailToBranch.set(email, id);
+            if (role === 'branch' || !merged.has(id)) merged.set(id, account.displayName || account.name || account.email || id);
         });
         (branches || []).forEach((branch: any) => {
             const email = String(branch?.contactEmail || '').toLowerCase().trim();
-            const resolvedUid = emailToUid.get(email) || String(branch?.branchId || branch?.id || '').trim();
-            const id = resolvedUid || email;
-            if (!id) return;
-            if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
-                merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
-            }
+            const id = String(branch?.branchId || emailToBranch.get(email) || branch?.id || '').trim();
+            if (!id || id.includes('@')) return;
+            merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
         });
-        // Preserve the designated branch even when account lists are delayed or
-        // the stored profile has an unexpected role or incomplete name.
-        merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
         return Array.from(merged.entries())
             .map(([uid, label]) => ({ uid, label }))
             .sort((a, b) => a.label.localeCompare(b.label));
-    }, [branches, safeNonAdminUsers]);
+    }, [branches, safeNonAdminUsers, isAuditorPortal]);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isRefreshing, setIsRefreshing] = React.useState(false);
     const { isImmersive, toggleImmersive } = useImmersiveMode();
     const router = useRouter();
     const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const currentSlide = isAuditorPortal ? getAdminSlide(pathname, searchParams?.get('tab')) : undefined;
     const [stickyDeskHidden, setStickyDeskHidden] = useStickyDeskHidden();
 
     const handleRefreshSlide = React.useCallback(async () => {
@@ -237,7 +269,9 @@ export function Header() {
                 </div>
                 <div className="flex items-center gap-1 md:gap-2 text-[8px] md:text-[10px] text-muted-foreground uppercase font-black tracking-[0.05em] md:tracking-[0.1em] mt-0.5 opacity-70">
                     <Building2 className="h-2.5 w-2.5 md:h-3 md:w-3 text-primary" />
-                    <span className="truncate">{currentUserProfile?.subheader || 'Shiromani Gurdwara Parbandhak Committee'}</span>
+                    <span className="truncate">{currentSlide
+                        ? (isPunjabi ? currentSlide.titlePa : currentSlide.titleEn)
+                        : currentUserProfile?.subheader || 'Shiromani Gurdwara Parbandhak Committee'}</span>
                 </div>
             </div>
 
@@ -273,7 +307,9 @@ export function Header() {
                                 <SelectValue placeholder="All Branches" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl shadow-2xl max-h-80">
-                                <SelectItem value="all-users" className="font-bold text-primary">Global Hub (All)</SelectItem>
+                                <SelectItem value="all-users" className="font-bold text-primary">
+                                    {isAuditorPortal ? (isPunjabi ? 'ਸਾਰੀਆਂ ਅਧਿਕਾਰਤ ਸੰਸਥਾਵਾਂ' : 'All Authorized Institutions') : 'Global Hub (All)'}
+                                </SelectItem>
                                 {branchFilterOptions.map(option => (
                                     <SelectItem key={option.uid} value={option.uid}>
                                         {option.label}
@@ -485,7 +521,9 @@ export function Header() {
                                     <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
                                         <Link href="/dashboard/salary" className="flex items-center w-full">
                                             <Wallet className="mr-3 h-4 w-4 text-emerald-500" />
-                                            <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
+                                            <span className="font-black uppercase text-[10px] tracking-wider">
+                                                {salaryLabel}
+                                            </span>
                                         </Link>
                                     </DropdownMenuItem>
                                   )}

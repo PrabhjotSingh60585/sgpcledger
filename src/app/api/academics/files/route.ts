@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal, RequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -207,6 +208,9 @@ async function authorizeFileRead(
 export async function GET(request: Request) {
   try {
     const principal = await getRequestPrincipal(request);
+    if (principal && (principal.isAdmin || resolvePortalId(principal.role, principal.profile?.role) === 'auditor')) {
+      return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+    }
     if (!principal) return err('Unauthorized', 401);
 
     const url = new URL(request.url);
@@ -426,6 +430,9 @@ async function resolveUploadScope(
 export async function POST(request: Request) {
   try {
     const principal = await getRequestPrincipal(request);
+    if (principal && (principal.isAdmin || resolvePortalId(principal.role, principal.profile?.role) === 'auditor')) {
+      return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+    }
     if (!principal) return err('Unauthorized', 401);
 
     const db = getAdminDb();

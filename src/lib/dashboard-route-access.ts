@@ -1,3 +1,4 @@
+import { resolvePortalId } from './portal-registry';
 import type { useData } from '@/context/data-context';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
@@ -5,6 +6,7 @@ import { isFeatureAuthorized } from '@/lib/permission-presets';
 type AccessContext = Pick<ReturnType<typeof useData>, 'currentUser' | 'currentUserRole' | 'currentUserProfile' | 'userPermissionOverrides' | 'branchPermissionBoundaries' | 'isProfileLoading' | 'isSuperAdmin' | 'isExecutive'>;
 
 export function slideForDashboardRoute(pathname: string, searchParams: Pick<URLSearchParams, 'get'>) {
+  if (/^\/dashboard\/(academics|class-management|live-classes)(\/|$)/.test(pathname)) return 'academics';
   if (pathname === '/dashboard/banking') {
     const tab = searchParams.get('tab');
     if (tab === 'brs') return 'brs';
@@ -74,7 +76,8 @@ export function isDashboardSlideHidden(staffSlideForRoute: string | null, {
   // Do not infer a one-slide restriction from a display name or designation:
   // that previously hid every mapped operational slide and redirected users
   // back to the dashboard, even when the account role was Admin.
-  if (currentUserRole === 'admin') return false;
+  const auditor = resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
+  if (auditor && ['academics', 'academic_planner', 'examinations', 'timetable', 'student_ranking', 'e_learning', 'batch_modules'].includes(staffSlideForRoute)) return true;
 
   const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const isBranchAccount = ['branch', 'branch_manager', 'branch_head'].includes(role);
@@ -93,6 +96,8 @@ export function isDashboardSlideHidden(staffSlideForRoute: string | null, {
     }
   }
   if (override === false && !(isBranchAccount && staffSlideForRoute === 'user_permissions')) return true;
+
+  if (currentUserRole === 'admin') return false;
 
   // Admin's granular boundary caps mapped operational modules for both Branch and Staff.
   // Slide-only features use the explicit slide assignment above.

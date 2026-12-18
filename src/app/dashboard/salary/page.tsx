@@ -24,6 +24,7 @@ import { SalaryRevisionsDesk } from '@/components/salary/salary-revisions-desk';
 import { ClaimsLoansDesk } from '@/components/salary/claims-loans-desk';
 import { SalaryDisbursementDesk } from '@/components/salary/salary-disbursement-desk';
 import { AdminSalaryApprovalCentre } from '@/components/salary/admin-salary-approval-centre';
+import { resolvePortalId } from '@/lib/portal-registry';
 import {
   Dialog,
   DialogContent,
@@ -72,6 +73,15 @@ import { useSearchParams, useRouter } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default function SalaryManagementPage() {
+  const { currentUserRole, currentUserProfile, isProfileLoading } = useData();
+  if (isProfileLoading) return <p role="status">Loading payroll…</p>;
+  if (currentUserRole !== 'branch' && resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor') {
+    return <AdminSalaryApprovalCentre />;
+  }
+  return <SalaryDesk />;
+}
+
+function SalaryDesk() {
   const {
     currentUserRole,
     allUsers,
@@ -94,10 +104,6 @@ export default function SalaryManagementPage() {
   const isAdmin = isCentralOversight;
   const canScopeBranch = isCentralOversight;
   const isBranch = currentUserRole === 'branch';
-
-  if (isAuditor && !isBranch) {
-    return <AdminSalaryApprovalCentre />;
-  }
 
   const initialTabFromUrl = searchParams?.get('tab');
   const defaultTab = isAdmin && !isBranch ? 'overview' : 'setup';

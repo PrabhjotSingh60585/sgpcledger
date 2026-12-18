@@ -234,16 +234,29 @@ test('ITG34-ITG42: Approval threshold >= 5000, self-approval block, 49-instituti
   assert.equal(scaleGrant.expectedCount, 49);
 
   // UI & Navigation checks (No Academics slide in Admin)
-  const adminNav = readRepoFile('src/components/dashboard/admin-portal-4-navigation.tsx');
-  const controlCentre = readRepoFile('src/components/dashboard/admin-institutional-control-centre.tsx');
+  const { ADMIN_SLIDES, getAdminSlide } = require('../src/lib/admin-slides.ts');
+  const controlCentre = readRepoFile('src/components/dashboard/admin-itg-control-centres.tsx');
   const approvalsHub = readRepoFile('src/components/dashboard/admin-multi-branch-approvals.tsx');
 
-  assert.equal(adminNav.includes('Assets & Transport'), true);
-  assert.equal(adminNav.toLowerCase().includes('academics'), false);
-  assert.equal(controlCentre.includes('AdminItgControlCentres'), true);
-  assert.equal(controlCentre.includes('Inventory Control'), true);
-  assert.equal(controlCentre.includes('Transport Control'), true);
-  assert.equal(controlCentre.includes('Grant Control'), true);
+  assert.equal(ADMIN_SLIDES.some(slide => /academics|examinations/i.test(slide.href)), false);
+  assert.equal(getAdminSlide('/dashboard/grant').titleEn, 'Grant Control Centre');
+  assert.match(controlCentre, /portal === 'auditor' \? <AdminItgControlCentres fixedDomain initialDomain=\{domain\} \/> : children/);
+  for (const [route, domain] of [['inventory', 'inventory'], ['fleet', 'transport']]) {
+    const slide = getAdminSlide('/dashboard/' + route);
+    assert.equal(slide.group, 'Assets & Operations');
+    assert.equal(slide.source, 'AdminItgControlCentres');
+    assert.ok(readRepoFile('src/app/dashboard/' + route + '/page.tsx').includes('<AssetPortal domain="' + domain + '">'));
+    const targets = slide.tabs.filter(tab => tab.href?.includes('register='));
+    assert.ok(targets.length > 0);
+    for (const target of targets) {
+      const url = new URL(target.href, 'https://ledger.invalid');
+      assert.equal(url.pathname, slide.href);
+      assert.equal(url.searchParams.get('tab'), 'registers');
+      const id = url.searchParams.get('register');
+      assert.ok(ADMIN_ITG_REGISTER_CATALOG[domain].some(register => register.id === id));
+      assert.ok(controlCentre.includes("case '" + id + "':"), id + ' must resolve to a source');
+    }
+  }
   assert.equal(approvalsHub.includes("'Inventory'"), true);
   assert.equal(approvalsHub.includes("'Transport'"), true);
   assert.equal(approvalsHub.includes("'Grant'"), true);

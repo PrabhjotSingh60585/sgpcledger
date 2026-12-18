@@ -1,6 +1,7 @@
 
 'use client';
 
+import { financialYearStorageKey } from '@/context/financial-year-context';
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -807,7 +808,7 @@ export default function SettingsPage() {
     if (user && currentUserProfile) {
       let savedFy = '2026-2027';
       try {
-        savedFy = window.localStorage.getItem('sgpc_selected_financial_year_v1') || '2026-2027';
+        savedFy = window.localStorage.getItem(financialYearStorageKey(user.uid)) || '2026-2027';
       } catch {}
       profileForm.reset({
         name: user.displayName || '',
@@ -875,7 +876,7 @@ export default function SettingsPage() {
       };
       if (data.defaultFinancialYear) {
         try {
-          window.localStorage.setItem('sgpc_selected_financial_year_v1', data.defaultFinancialYear);
+          window.localStorage.setItem(financialYearStorageKey(user.uid), data.defaultFinancialYear);
           window.dispatchEvent(new CustomEvent('sgpc:financial-year-changed', { detail: { year: data.defaultFinancialYear } }));
         } catch {}
       }

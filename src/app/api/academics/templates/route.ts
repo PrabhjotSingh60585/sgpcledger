@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -7,6 +8,9 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const authContext = await getAdminRequestContext(request);
+    if (authContext && (authContext.isAdmin || resolvePortalId(authContext.canonicalRole, authContext.profile?.role) === 'auditor')) {
+      return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+    }
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
@@ -40,6 +44,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const authContext = await getAdminRequestContext(request);
+    if (authContext && (authContext.isAdmin || resolvePortalId(authContext.canonicalRole, authContext.profile?.role) === 'auditor')) {
+      return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+    }
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }

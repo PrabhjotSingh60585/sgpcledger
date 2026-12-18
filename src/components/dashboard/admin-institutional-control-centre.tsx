@@ -1,43 +1,25 @@
 'use client';
-
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
-import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { AdminItgControlCentres } from '@/components/dashboard/admin-itg-control-centres';
-import { AdminPortal4Navigation, type AdminPortalGroupKey } from '@/components/dashboard/admin-portal-4-navigation';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AuditorControlCentreView } from '@/components/dashboard/auditor-control-centre-view';
 import {
-  Activity, ArrowUpRight, Award, Building2, Bus, ChartNoAxesCombined, ClipboardCheck,
-  FileBarChart, GraduationCap, Landmark, LockKeyhole, MessageSquare,
+  Activity, ArrowUpRight, Building2, ChartNoAxesCombined, ClipboardCheck,
+  FileBarChart, Landmark, LockKeyhole, MessageSquare,
   Package, ShieldCheck, Users, Wallet, Banknote, CalendarDays, BookOpen, AlertTriangle,
 } from 'lucide-react';
+import { ADMIN_SLIDES } from '@/lib/admin-slides';
+import { useLanguage } from '@/context/language-context';
+import { adminTaskPunjabi } from '@/lib/admin-task-punjabi';
+import { resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { isAdminPending, isReturned } from '@/lib/admin-review-queue';
 
 type ModuleLink = { title: string; description: string; href: string; icon: React.ElementType; tag?: string };
-type AdminTab = 'overview' | 'approvals' | 'auditor' | 'records' | 'finance' | 'institution' | 'people' | 'operations' | 'governance';
-
-const ADMIN_TABS = new Set<string>([
-  'overview',
-  'approvals',
-  'auditor',
-  'records',
-  'finance',
-  'institution',
-  'people',
-  'operations',
-  'governance',
-]);
-
-function isAdminTab(value: string | null): value is AdminTab {
-  return value !== null && ADMIN_TABS.has(value);
-}
-
 const groups: { id: string; title: string; description: string; items: ModuleLink[] }[] = [
   {
     id: 'institution',
@@ -58,7 +40,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     items: [
       { title: 'Financial Reports', description: 'Open consolidated reports and branch-level statements.', href: '/dashboard/reports', icon: FileBarChart },
       { title: 'Budget Allocation', description: 'Review budgets, allocations and utilization.', href: '/dashboard/budgets', icon: Wallet },
-      { title: 'Fee Management', description: 'Review fee operations and collection records.', href: '/dashboard/fee-management', icon: Banknote },
+      { title: 'Fee Approval', description: 'Verify, audit, and approve institutional fee collections and concessions.', href: '/dashboard/fee-management', icon: Banknote },
       { title: 'Salary Approval', description: 'Verify, audit, and approve institutional salary batches.', href: '/dashboard/salary', icon: Banknote },
       { title: 'Accounts & Ledgers', description: 'Open the central accounting workspace, journals and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
       { title: 'Advances', description: 'Review staff advances, recovery and settlement workflows.', href: '/dashboard/advances', icon: Wallet },
@@ -109,143 +91,83 @@ export function AdminInstitutionalControlCentre() {
   const data = useData();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const branches = data.branches || [];
-  const users = data.allUsers?.length ? data.allUsers : data.safeNonAdminUsers || [];
-  const requests = data.approvalRequests || [];
-  const pending = requests.filter((r: any) => String(r.status || '').toLowerCase() === 'pending');
-  const openObjectionsCount = requests.filter((r: any) =>
-    ['returned_for_correction', 'sent back', 'objection', 'flagged'].includes(String(r.status || '').toLowerCase())
-  ).length;
-  const activeBranchId = String(data.currentBranchId || '').trim();
-  const activeBranchMatch = activeBranchId && activeBranchId !== 'central' && activeBranchId !== 'ALL'
-    ? branches.find((b: any) => b.id === activeBranchId || b.uid === activeBranchId || b.branchCode === activeBranchId)
-    : null;
-  const selectedScopeLabel = activeBranchMatch
-    ? String((activeBranchMatch as any).name || (activeBranchMatch as any).branchName || activeBranchId)
-    : activeBranchId && activeBranchId !== 'central' && activeBranchId !== 'ALL'
-      ? activeBranchId
-      : 'All Authorized Institutions';
-  const activeBranchCount = branches.filter((b: any) => b.status !== 'inactive' && b.isActive !== false).length;
-  const [activeTab, setActiveTab] = React.useState<AdminTab>('overview');
-  const [itgDomain, setItgDomain] = React.useState<'inventory' | 'transport' | 'grant'>('inventory');
-  React.useEffect(() => {
-    const requested = searchParams.get('tab');
-    const tab = requested === 'data-access' ? 'records' : requested;
-    setActiveTab(isAdminTab(tab) ? tab : 'overview');
-  }, [searchParams]);
-  const changeTab = (tab: string) => {
-    if (!isAdminTab(tab)) return;
-    const selectedTab = tab;
-    setActiveTab(selectedTab);
-    const query = selectedTab === 'records' ? 'data-access' : selectedTab;
-    router.replace(selectedTab === 'overview' ? '/dashboard' : `/dashboard?tab=${query}`, { scroll: false });
+
+  const requested = searchParams.get('tab') || 'overview';
+  const { isPunjabi } = useLanguage();
+  const [search, setSearch] = React.useState('');
+  const aliases: Record<string, string> = {
+    'data-access': '/dashboard/schools-directory?tab=records',
+    records: '/dashboard/schools-directory?tab=records',
+    auditor: '/dashboard/auditor',
+    audit: '/dashboard/auditor',
+    reports: '/dashboard/reports',
   };
+  const destination = Object.hasOwn(aliases, requested) ? aliases[requested] : undefined;
+  React.useEffect(() => {
+    if (destination) router.replace(destination);
+  }, [destination, router]);
 
-  return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
-      <div className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-lg md:p-8">
-        <div className="pointer-events-none absolute -right-8 -top-10 opacity-[0.08]"><Landmark className="h-64 w-64" /></div>
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl space-y-2">
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-sky-300"><ShieldCheck className="h-4 w-4" /> Central Institutional Control Centre</div>
-            <h1 className="text-2xl font-black tracking-tight md:text-4xl">Auditor / Admin Portal</h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300">One institutional workspace for branch oversight, financial review, approvals, audit and reporting. Branch source records remain owned by their originating branch; review and sanction actions stay in their dedicated workflows.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="secondary" className="rounded-xl"><Link href="/dashboard?tab=approvals"><ClipboardCheck className="mr-2 h-4 w-4" />Open approval queue</Link></Button>
-            <Button asChild variant="outline" className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Link href="/dashboard?tab=data-access"><Activity className="mr-2 h-4 w-4" />Inspect branch records</Link></Button>
-            <Button type="button" variant="outline" onClick={() => { setItgDomain('inventory'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Package className="mr-2 h-4 w-4" />Inventory Control</Button>
-            <Button type="button" variant="outline" onClick={() => { setItgDomain('transport'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Bus className="mr-2 h-4 w-4" />Transport Control</Button>
-            <Button type="button" variant="outline" onClick={() => { setItgDomain('grant'); changeTab('operations'); }} className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"><Award className="mr-2 h-4 w-4" />Grant Control</Button>
-          </div>
-        </div>
-        <div className="relative mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><p className="text-xs text-slate-300">Branches in directory</p><p className="mt-1 text-3xl font-black tabular-nums">{branches.length}</p><p className="mt-1 text-[10px] text-slate-400">{activeBranchCount} active by available status fields</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><p className="text-xs text-slate-300">User accounts loaded</p><p className="mt-1 text-3xl font-black tabular-nums">{users.length}</p><p className="mt-1 text-[10px] text-slate-400">Current session data scope</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><p className="text-xs text-slate-300">Pending approval requests</p><p className="mt-1 text-3xl font-black tabular-nums">{pending.length}</p><p className="mt-1 text-[10px] text-slate-400">Across loaded workflow records</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><p className="text-xs text-slate-300">Governance model</p><p className="mt-1 text-xl font-black">Role separated</p><p className="mt-1 text-[10px] text-slate-400">Auditor review · Secretary sanction · Developer technical</p></div>
-        </div>
+  if (destination) return <p role="status">Opening workspace…</p>;
+  if (requested === 'approvals') return <AdminMultiBranchApprovalsHub central key={data.currentUser?.uid} />;
+  // Keep existing bookmarked module collections accessible without another sidebar.
+  const legacy = groups.find(group => group.id === requested);
+  if (legacy) return <section className="space-y-4">
+    <h1 className="text-xl font-bold">{legacy.title}</h1>
+    {legacy.id === 'operations' && <AdminItgControlCentres initialDomain="inventory" />}
+    <ModuleGrid items={legacy.items} />
+  </section>;
+
+  const command = ADMIN_SLIDES.find(slide => slide.id === 'command')!;
+  const tabs = command.tabs.map(tab => ({ ...tab, key: new URL(tab.href!, 'https://local').searchParams.get('tab') || 'overview' }));
+  const active = tabs.find(tab => tab.key === requested)?.key || 'overview';
+  const { branches, approvalRequests } = data;
+  const q = active === 'overview' ? '' : search.trim().toLowerCase();
+  const matches = (...fields: unknown[]) => fields.some(value => String(value ?? '').toLowerCase().includes(q));
+  const scope = data.selectedUserIdForAdmin;
+  const keys = scope ? resolveBranchKeys(scope, { branches, allUsers: data.safeNonAdminUsers }) : null;
+  const institutions = branches.filter(b => (!keys || matchesBranchKeys(b, keys, b.id)) && matches(b.branchName, b.id, b.branchId));
+  const requests = approvalRequests.filter(r => matches(r.referenceTitle, r.referenceId, r.module, r.branchId));
+  const pending = requests.filter(r => isAdminPending(r, data.currentUser?.uid));
+  const exceptions = requests.filter(isReturned);
+  const rows = active === 'action' ? [...pending, ...exceptions]
+    : active === 'exceptions' ? exceptions
+    : active === 'pending' ? pending
+    : [...requests].sort((a,b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+  const metrics = [
+    { label: 'Institution readiness', count: institutions.length, href: '/dashboard?tab=readiness', icon: Building2 },
+    { label: 'Pending my review', count: pending.length, href: '/dashboard?tab=approvals', icon: ClipboardCheck },
+    { label: 'Returned or rejected', count: exceptions.length, href: '/dashboard?tab=approvals&queue=returned', icon: AlertTriangle },
+    { label: 'Workflow activity', count: requests.length, href: '/dashboard?tab=activity', icon: Activity },
+  ];
+  return <section className="space-y-4">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-5 text-white">
+      <div>
+        <h1 className="text-2xl font-bold">{isPunjabi ? command.titlePa : command.titleEn}</h1>
+        <p className="text-sm text-slate-300">{scope || 'All authorized institutions'} · Loaded branch and workflow records</p>
       </div>
-
-      <AdminPortal4Navigation
-        activeGroup={
-          activeTab === 'approvals' ? 'approvals'
-          : activeTab === 'finance' ? 'finance'
-          : activeTab === 'operations' ? 'assets_transport'
-          : activeTab === 'institution' ? 'institutions'
-          : activeTab === 'people' ? 'establishment'
-          : activeTab === 'governance' || activeTab === 'auditor' ? 'audit'
-          : 'command'
-        }
-        onSelectGroup={(group: AdminPortalGroupKey) => {
-          if (group === 'reports') {
-            router.push('/dashboard/reports');
-            return;
-          }
-          const map: Record<AdminPortalGroupKey, string> = {
-            command: 'overview',
-            institutions: 'institution',
-            finance: 'finance',
-            assets_transport: 'operations',
-            approvals: 'approvals',
-            establishment: 'people',
-            audit: 'auditor',
-            reports: 'auditor',
-            security: 'governance',
-          };
-          changeTab(map[group]);
-        }}
-        institutionCount={branches.length}
-        pendingApprovalCount={pending.length}
-        openObjectionsCount={openObjectionsCount}
-        selectedScopeLabel={selectedScopeLabel}
-      />
-
-      <Tabs value={activeTab} onValueChange={changeTab} className="space-y-5">
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1 md:min-w-0">
-            <TabsTrigger value="overview" className="rounded-xl px-4 py-2.5">Overview</TabsTrigger>
-            <TabsTrigger value="approvals" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Multi-Branch Approvals</TabsTrigger>
-            <TabsTrigger value="auditor" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-amber-500" /> Auditor Control Centre</TabsTrigger>
-            <TabsTrigger value="records" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><Activity className="h-4 w-4 text-sky-500" /> Branch Records</TabsTrigger>
-            <TabsTrigger value="finance" className="rounded-xl px-4 py-2.5">Finance</TabsTrigger>
-            <TabsTrigger value="institution" className="rounded-xl px-4 py-2.5">Institution & Branches</TabsTrigger>
-            <TabsTrigger value="people" className="rounded-xl px-4 py-2.5">Workforce & Staff</TabsTrigger>
-            <TabsTrigger value="operations" className="rounded-xl px-4 py-2.5">Operations</TabsTrigger>
-            <TabsTrigger value="governance" className="rounded-xl px-4 py-2.5">Audit & Governance</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="overview" className="mt-0 space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label="Branches" value={branches.length} hint="Directory records available to this session" icon={Building2} />
-            <Metric label="User accounts" value={users.length} hint="Loaded user directory records" icon={Users} />
-            <Metric label="Approval requests" value={requests.length} hint="Workflow records currently loaded" icon={ClipboardCheck} />
-            <Metric label="Awaiting review" value={pending.length} hint="Requests marked Pending" icon={Activity} />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-            <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Institutional workspaces</CardTitle><CardDescription>Choose a function to open its existing module.</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">{groups.map(group => <button key={group.id} onClick={() => changeTab(group.id)} className="flex items-center justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/50"><span><span className="block text-sm font-bold">{group.title}</span><span className="mt-1 block text-xs text-muted-foreground">{group.items.length} workspaces</span></span><ArrowUpRight className="h-4 w-4 text-muted-foreground" /></button>)}</CardContent></Card>
-            <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Control boundaries</CardTitle><CardDescription>Keep data ownership and institutional authority clear.</CardDescription></CardHeader><CardContent className="space-y-3 text-sm"><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Branch & Principal</p><p className="text-xs text-muted-foreground">Create, verify and submit branch-originated operational records.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Auditor / Admin</p><p className="text-xs text-muted-foreground">Cross-branch inspection, financial scrutiny and first-stage approval.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Secretary Education</p><p className="text-xs text-muted-foreground">Final sanction where the configured approval policy requires it.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Developer</p><p className="text-xs text-muted-foreground">Technical governance only; no operational approval or accounting posting.</p></div></CardContent></Card>
-          </div>
-          <ModuleGrid items={groups.flatMap(g => g.items).slice(0, 8)} />
-        </TabsContent>
-
-        {groups.map(group => (
-          <TabsContent key={group.id} value={group.id} className="mt-0 space-y-4">
-            <div>
-              <h2 className="text-xl font-black">{group.title}</h2>
-              <p className="text-sm text-muted-foreground">{group.description}</p>
-            </div>
-            {group.id === 'operations' && <AdminItgControlCentres initialDomain={itgDomain} />}
-            <ModuleGrid items={group.items} />
-          </TabsContent>
-        ))}
-        <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>
-        <TabsContent value="auditor" className="mt-0"><AuditorControlCentreView /></TabsContent>
-        <TabsContent value="records" className="mt-0"><AdminInstitutionalReadDesk /></TabsContent>
-      </Tabs>
-    </div>
-  );
+      <Button variant="secondary" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
+    </header>
+    <nav className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
+      {tabs.map(tab => <Link key={tab.key} href={tab.href!} scroll={false} aria-current={active === tab.key ? 'page' : undefined}
+        className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
+    </nav>
+    {data.isLoading ? <p role="status">Loading records…</p> : active === 'overview' ?
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map(m => <Link key={m.href} href={m.href}><Metric label={m.label} value={m.count || '—'} hint={m.count ? 'View loaded records' : 'No records available'} icon={m.icon} /></Link>)}
+      </div> :
+      <Card className="divide-y">
+        <div className="p-3"><input className="w-full rounded-lg border bg-background px-3 py-2 text-sm" type="search" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search loaded records" placeholder="Search loaded records" /></div>
+        {active === 'readiness' ? institutions.map(b =>
+          <Link key={b.id} href={'/dashboard/schools-directory?tab=setup&institution=' + encodeURIComponent(b.id)} className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
+            <strong>{b.branchName || b.id}</strong><span>{b.status || 'Status unavailable'} · Principal verification — {b.principalRegistrationStatus || 'Unknown'}</span>
+          </Link>) : rows.map(r =>
+          <Link key={r.id} href={'/dashboard?tab=approvals&queue=' + (isReturned(r) ? 'returned' : pending.includes(r) ? 'pending' : r.approvalStage === 'secretary_education' ? 'secretary' : r.approvalStage === 'principal' ? 'pending_institutions' : 'history') + '&request=' + encodeURIComponent(r.id)}
+            className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
+            <strong>{r.referenceTitle || r.referenceId} · {r.branchId}</strong><span>{r.status} · {r.updatedAt || r.createdAt || 'Date unavailable'}</span>
+          </Link>)}
+        {!(active === 'readiness' ? institutions : rows).length && <p role="status" className="p-4">No matching records loaded.</p>}
+      </Card>}
+  </section>;
 }
 
 function ModuleGrid({ items }: { items: ModuleLink[] }) {

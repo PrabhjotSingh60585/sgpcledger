@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -78,8 +79,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
     if (
-      (authContext.canonicalRole === 'auditor' || authContext.profile.role === 'admin') &&
-      authContext.profile.assignedDuties?.canManageTimetable !== true
+      authContext.canonicalRole === 'auditor' || resolvePortalId(authContext.profile.role) === 'auditor'
     ) {
       return NextResponse.json(
         { success: false, error: 'Academic management mutations are separated from the Admin/Auditor portal.' },
@@ -147,8 +147,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
     if (
-      (authContext.canonicalRole === 'auditor' || authContext.profile.role === 'admin') &&
-      authContext.profile.assignedDuties?.canManageTimetable !== true
+      authContext.canonicalRole === 'auditor' || resolvePortalId(authContext.profile.role) === 'auditor'
     ) {
       return NextResponse.json(
         { success: false, error: 'Academic management mutations are separated from the Admin/Auditor portal.' },

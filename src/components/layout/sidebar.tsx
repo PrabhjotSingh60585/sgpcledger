@@ -100,8 +100,18 @@ import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { checkGranularPermission, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { resolvePortalId } from '@/lib/portal-registry';
+import { ADMIN_SLIDES, getAdminSlide } from '@/lib/admin-slides';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+
+const adminGroupNamesPa: Record<string, string> = {
+  'Command & Institutions': 'ਕੇਂਦਰੀ ਨਿਗਰਾਨੀ ਅਤੇ ਸੰਸਥਾਵਾਂ',
+  'Finance & Accounting': 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ',
+  'Assets & Operations': 'ਸੰਪਤੀਆਂ ਅਤੇ ਸੰਚਾਲਨ',
+  'Human Resources': 'ਮਨੁੱਖੀ ਵਸੀਲੇ',
+  'Governance & Reporting': 'ਪ੍ਰਬੰਧ ਅਤੇ ਰਿਪੋਰਟਾਂ',
+  'AI & Support': 'ਏਆਈ ਅਤੇ ਸਹਾਇਤਾ',
+};
 function Icon3D({
   icon: Icon,
   colorGradient,
@@ -1007,7 +1017,7 @@ export function AppSidebar() {
   const allOperationalItems = navGroups.flatMap(group => group.items);
   const itemsFor = (paths: string[]) =>
     allOperationalItems.filter(item => paths.includes(item.href));
-  const organizedNavGroups = [
+  const operationalGroups = [
     ...(canAccessApprovals ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'CENTRAL OVERSIGHT & AUDIT',
       items: [
@@ -1095,6 +1105,33 @@ export function AppSidebar() {
     },
   ].filter(group => group.items.length > 0);
 
+  // Preserve the operational permission metadata and badges. A new registry
+  // entry without a matching menu definition must never bypass renderItem.
+  const menuDefinitions = [
+    ...allOperationalItems,
+    ...operationalGroups.flatMap(group => group.items),
+    { href: '/dashboard', icon: LayoutDashboard },
+    { href: '/dashboard/schools-directory', icon: Building2 },
+  ];
+  const activeAdminSlide = isAdmin ? getAdminSlide(pathname, searchParams?.get('tab')) : undefined;
+  const organizedNavGroups = !isAdmin ? operationalGroups : Array.from(
+    new Set(ADMIN_SLIDES.map(slide => slide.group)),
+    label => ({
+      label,
+      items: ADMIN_SLIDES.filter(slide => slide.group === label).flatMap(slide => {
+        const definition = menuDefinitions.find(item => item.href === slide.href);
+        if (!definition) return [];
+        return [{
+          ...definition,
+          color: 'bg-slate-700',
+          label: isPunjabi ? slide.titlePa : slide.titleEn,
+          subItems: undefined,
+          flyoutItems: undefined,
+        }];
+      }),
+    }),
+  );
+
   const renderItem = ({ href, label: initialLabel, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     const label = customSlideNames[href] || initialLabel;
     // Central Admins need the finance slides available for cross-branch review
@@ -1109,15 +1146,15 @@ export function AppSidebar() {
     // because branch profiles may still store branch_manager/branch_head aliases.
     const isExaminationCentre = featureId === 'examinations';
     const canSeeExaminationCentre = isExaminationCentre && [
-      'branch', 'staff', 'principal', 'auditor', 'secretary_education',
+      'branch', 'staff', 'principal', 'secretary_education',
       'assistant_director', 'head_office',
     ].includes(String(portalId || ''));
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
     if (isBranchScoped && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
-    // Academic exclusion for Admin / Auditor ("no need of academic in admin") — Examination Centre remains visible
-    const isAcademicFeature = ['timetable', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
+    const isAcademicFeature = ['examinations', 'timetable', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
+      href.startsWith('/dashboard/examinations') ||
       href.startsWith('/dashboard/academics') ||
       href.startsWith('/dashboard/academic-planner') ||
       href.startsWith('/dashboard/student-ranking');
@@ -1257,7 +1294,7 @@ export function AppSidebar() {
     }
 
     const currentFullUrl = searchParams?.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
-    const isActive = href.includes('?')
+    const isActive = isAdmin ? activeAdminSlide?.href === href : href.includes('?')
       ? (currentFullUrl === href || currentFullUrl.startsWith(href + '&'))
       : ((pathname.startsWith(href) && href !== '/dashboard' && !pathname.includes('?')) || pathname === href);
 
@@ -1328,17 +1365,20 @@ export function AppSidebar() {
 
     return (
       <SidebarMenuItem key={href}>
-        <Link href={href}>
-          <SidebarMenuButton
+        <SidebarMenuButton
+            asChild
             isActive={isActive}
             tooltip={label}
             className={cn(
               'relative min-h-[3rem] h-auto py-2 px-3.5 rounded-2xl transition-all duration-300 group',
+              isAdmin && 'rounded-lg focus-visible:ring-amber-300',
+              isAdmin && isActive && 'border-l-4 border-l-amber-300',
               isActive
                 ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
                 : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
             )}
           >
+          <Link href={href} aria-current={isActive ? 'page' : undefined}>
             <Icon3D icon={Icon} colorGradient={color} isActive={isActive} />
             <div className="flex flex-col min-w-0 flex-1 py-0.5">
               <span className="font-bold text-xs md:text-[13px] tracking-wide leading-snug break-words">{label}</span>
@@ -1351,8 +1391,8 @@ export function AppSidebar() {
               )}>{notificationCount}</span>
             )}
             {isActive && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0 group-data-[collapsible=icon]:hidden" />}
-          </SidebarMenuButton>
-        </Link>
+          </Link>
+        </SidebarMenuButton>
       </SidebarMenuItem>
     );
   };
@@ -1389,7 +1429,7 @@ export function AppSidebar() {
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-3 md:space-y-4 pt-2 md:pt-3">
         {organizedNavGroups.map((group) => {
           const groupKey = group.label;
-          const displayLabel = customGroupNames[groupKey] || groupKey;
+          const displayLabel = customGroupNames[groupKey] || (isAdmin && isPunjabi && adminGroupNamesPa[groupKey]) || groupKey;
           const order = customSlideOrder[groupKey];
           const sortedItems = [...group.items].sort((a, b) => {
             if (!order || order.length === 0) return 0;
@@ -1502,7 +1542,7 @@ export function AppSidebar() {
           return (
             <SidebarGroup key={groupKey} className="p-0">
               <SidebarGroupLabel 
-                className="select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 group-data-[collapsible=icon]:hidden"
+                className="h-auto select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 group-data-[collapsible=icon]:hidden"
               >
                 {isEditing ? (
                   <div className="flex items-center gap-1.5 w-full" onClick={(e) => e.stopPropagation()}>
@@ -1536,13 +1576,15 @@ export function AppSidebar() {
                   </div>
                 ) : (
                   <>
-                    <span 
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
                       onClick={() => toggleGroupCollapse(groupKey)}
-                      className="cursor-pointer truncate flex-1"
+                      className="text-left uppercase cursor-pointer whitespace-normal break-words flex-1"
                       title={displayLabel}
                     >
                       {displayLabel}
-                    </span>
+                    </button>
                     <div className="flex items-center gap-1 shrink-0">
                       {/* Rename Group Button */}
                       <button
@@ -1575,6 +1617,8 @@ export function AppSidebar() {
                       <button
                         type="button"
                         onClick={() => toggleGroupCollapse(groupKey)}
+                        aria-expanded={!isCollapsed}
+                        aria-label={displayLabel}
                         className="p-1 cursor-pointer"
                         title={isCollapsed ? 'Expand' : 'Collapse'}
                       >

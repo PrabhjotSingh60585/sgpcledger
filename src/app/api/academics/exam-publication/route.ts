@@ -5,11 +5,11 @@ export const dynamic = 'force-dynamic';
 const STATES = ['draft','submitted','verified','approved','published','locked'] as const;
 type State = typeof STATES[number];
 const permissions: Record<string, string[]> = {
-  submit: ['teacher','staff','principal','admin','auditor'],
-  verify: ['exam_incharge','examination_incharge','principal','admin','auditor'],
-  approve: ['principal','admin','auditor'],
-  publish: ['principal','admin','auditor'],
-  lock: ['principal','admin','auditor'],
+  submit: ['teacher','staff','principal'],
+  verify: ['exam_incharge','examination_incharge','principal'],
+  approve: ['principal'],
+  publish: ['principal'],
+  lock: ['principal'],
 };
 const next: Record<string, State> = {submit:'submitted',verify:'verified',approve:'approved',publish:'published',lock:'locked'};
 export async function POST(request: Request) {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!examId || examId.includes('/') || examId.length > 200 || !branchId || !next[action]) return NextResponse.json({error:'Invalid request'}, {status:400});
     if (!permissions[action].includes(role)) return NextResponse.json({error:'Role not permitted'}, {status:403});
     const ownBranch = String(user.data()?.branchId || user.data()?.branchCode || '');
-    if (!['admin','auditor'].includes(role) && (!ownBranch || ownBranch !== branchId)) return NextResponse.json({error:'Branch mismatch'}, {status:403});
+    if (!ownBranch || ownBranch !== branchId) return NextResponse.json({error:'Branch mismatch'}, {status:403});
     if (user.data()?.twoFactorEnabled && (!decoded.twoFactorVerifiedAt || Number(decoded.twoFactorVerifiedAt) < Number(decoded.auth_time || 0) - 5)) return NextResponse.json({error:'Second factor required'}, {status:403});
     const examRef = db.collection('academic_exams').doc(examId);
     const auditRef = db.collection('audit_logs').doc();

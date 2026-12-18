@@ -12,7 +12,7 @@ type FinancialYearContextValue = {
   isDateInSelectedFinancialYear: (date?: string | Date | null) => boolean;
 };
 
-const STORAGE_KEY = 'sgpc_selected_financial_year_v1';
+export const financialYearStorageKey = (uid: string) => 'sgpc_selected_financial_year_v2:' + uid;
 const FinancialYearContext = React.createContext<FinancialYearContextValue | null>(null);
 
 export function getCurrentFinancialYear(): string {
@@ -50,7 +50,8 @@ export function getFinancialYearBounds(year: string): { start: string; end: stri
   return { start: `${match[1]}-04-01`, end: `${match[2]}-03-31` };
 }
 
-export function FinancialYearProvider({ children, initialFinancialYear }: { children: React.ReactNode; initialFinancialYear?: string | null }) {
+export function FinancialYearProvider({ children, initialFinancialYear, uid }: { children: React.ReactNode; initialFinancialYear?: string | null; uid?: string }) {
+  const storageKey = uid ? financialYearStorageKey(uid) : null;
   const [selectedFinancialYear, setSelectedFinancialYearState] = React.useState<string>(() => {
     if (initialFinancialYear && (initialFinancialYear === 'ALL' || getFinancialYearBounds(initialFinancialYear))) {
       return initialFinancialYear;
@@ -62,31 +63,31 @@ export function FinancialYearProvider({ children, initialFinancialYear }: { chil
   React.useEffect(() => {
     if (initialFinancialYear && (initialFinancialYear === 'ALL' || getFinancialYearBounds(initialFinancialYear))) {
       setSelectedFinancialYearState(initialFinancialYear);
-      try { window.localStorage.setItem(STORAGE_KEY, initialFinancialYear); } catch {}
+      try { if (storageKey) window.localStorage.setItem(storageKey, initialFinancialYear); } catch {}
     }
-  }, [initialFinancialYear]);
+  }, [initialFinancialYear, storageKey]);
 
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved = storageKey && window.localStorage.getItem(storageKey);
       if (!initialFinancialYear && saved && (saved === 'ALL' || getFinancialYearBounds(saved))) {
         setSelectedFinancialYearState(saved);
       }
     } catch { /* Storage can be unavailable in private browsing. */ }
     const sync = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      if (!storageKey || event.key !== storageKey || !event.newValue) return;
       if (event.newValue === 'ALL' || getFinancialYearBounds(event.newValue)) setSelectedFinancialYearState(event.newValue);
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [initialFinancialYear]);
+  }, [initialFinancialYear, storageKey]);
 
   const setSelectedFinancialYear = React.useCallback((year: string) => {
     if (year !== 'ALL' && !getFinancialYearBounds(year)) return;
     setSelectedFinancialYearState(year);
-    try { window.localStorage.setItem(STORAGE_KEY, year); } catch { /* Keep in-memory selection. */ }
+    try { if (storageKey) window.localStorage.setItem(storageKey, year); } catch { /* Keep in-memory selection. */ }
     window.dispatchEvent(new CustomEvent('sgpc:financial-year-changed', { detail: { year } }));
-  }, []);
+  }, [storageKey]);
 
   const bounds = React.useMemo(() => getFinancialYearBounds(selectedFinancialYear), [selectedFinancialYear]);
   const isDateInSelectedFinancialYear = React.useCallback((value?: string | Date | null) => {

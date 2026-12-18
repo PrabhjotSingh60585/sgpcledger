@@ -269,7 +269,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     id: 'auditor',
     label: 'Auditor Control Centre',
     labelPunjabi: 'ਆਡੀਟਰ ਕੰਟਰੋਲ ਸੈਂਟਰ',
-    homeRoute: '/dashboard/auditor',
+    homeRoute: '/dashboard',
     capabilities: {
       ...BASE,
       canApproveOperational:        true,

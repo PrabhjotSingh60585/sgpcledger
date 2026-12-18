@@ -1,3 +1,4 @@
+import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -53,6 +54,9 @@ async function deliver(
  */
 export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
+  if (principal && (principal.isAdmin || resolvePortalId(principal.role, principal.profile?.role) === 'auditor')) {
+    return Response.json({ error: 'Academic operations are unavailable in the Admin portal.' }, { status: 403 });
+  }
   if (!principal) return err('Authentication required.', 401);
   if (!(principal.isManagement || principal.isStaff)) {
     return err('Only staff and administrators can send holiday notices.', 403);

@@ -39,8 +39,24 @@ describe('Admin Approvals Visibility & Multi-Branch Oversight Suite', () => {
     // Verify navGroups BRANCH OVERSIGHT & APPROVALS uses canAccessApprovals
     assert.match(code, /canAccessApprovals \? \[\{\s*label: isPunjabi \? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS'/, 'BRANCH OVERSIGHT must use canAccessApprovals');
 
-    // Branch and Principal portals get a focused approvals shortcut without central-only routes.
-    assert.match(code, /\.\.\.\(\(isBranch \|\| isPrincipal\) \? \[\{[\s\S]*?href: '\/dashboard\?tab=approvals'/, 'Branch and Principal sidebars must include their approvals hub');
+    // The branch uses dashboard tabs. The principal has a separate scoped portal.
+    const page = fs.readFileSync(pagePath, 'utf8');
+    const principal = fs.readFileSync(path.join(path.dirname(pagePath), 'principal/page.tsx'), 'utf8');
+    assert.match(page, /allowedTabs = isBranch\s*\? \['overview', 'approvals'/);
+    assert.ok(page.includes("portalId === 'principal') {") && page.includes("router.replace('/dashboard/principal')"));
+    assert.match(code, /if \(isPrincipal\) \{[\s\S]*?<Link href="\/dashboard\/principal">/);
+    assert.match(principal, /filterPrincipalBranchRequests\(\s*approvalRequests as ApprovalRequest\[\],\s*currentUserProfile\?\.branchId/);
+    assert.ok(principal.includes("(request.approvalStage || 'principal') === 'principal'"));
+    assert.ok(principal.includes('processApprovalAction('));
+    const { filterPrincipalBranchRequests } = require('../src/lib/principal-governance-service.ts');
+    const requests = [{ id: 'one', branchId: 'north' }, { id: 'two', branchId: 'south' }];
+    assert.deepEqual(filterPrincipalBranchRequests(requests, 'north'), [requests[0]]);
+    assert.deepEqual(filterPrincipalBranchRequests(requests, undefined), []);
+    assert.ok(code.includes("if (isBranchScoped && href === '/dashboard/workflows') return null;"));
+    assert.ok(code.includes("if (isBranchScoped && (href === '/dashboard/schools-directory'"));
+    assert.ok(code.includes('ADMIN_SLIDES.filter(slide => slide.group === label)'));
+    const { ADMIN_SLIDES } = require('../src/lib/admin-slides.ts');
+    assert.equal(ADMIN_SLIDES.find(s => s.id === 'approvals').href, '/dashboard?tab=approvals');
     assert.match(code, /\.\.\.\(canAccessApprovals \? \[\{[\s\S]*?itemsFor\(\['\/dashboard\?tab=approvals', '\/dashboard\/bills-approval', '\/dashboard\/workflows', '\/dashboard\?tab=data-access'\]\)/, 'Central oversight must retain approval and data-access routes');
 
     // Existing central navigation retains its approval, bills, and workflow links.

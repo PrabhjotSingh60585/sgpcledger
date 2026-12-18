@@ -20,14 +20,26 @@ test('AD34 & AD35: Branch unlock key fails closed without Firestore and never tr
   assert.match(verifyFn, /!cleanBranchId \|\| !db/);
 });
 
-test('AD08, AD09 & AD13: Multi-branch approvals enforce exclusive Admin stage and reject synthesized orphan records', () => {
+test('AD08, AD09 & AD13: Multi-branch approvals enforce exclusive Admin stage and reject synthesized orphan records', async () => {
   const approvalsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/admin-multi-branch-approvals.tsx'), 'utf8');
   const myQueueBlock = approvalsSrc.slice(
     approvalsSrc.indexOf('const myQueueRequests'),
     approvalsSrc.indexOf('const pendingInstitutionRequests')
   );
   assert.doesNotMatch(myQueueBlock, /status === 'submitted'/);
-  assert.match(myQueueBlock, /stage === 'auditor'/);
+  assert.match(myQueueBlock, /isAdminPending/);
+  const { isAdminPending, reviewCategory, isReturned } = await import('../src/lib/admin-review-queue.ts');
+  const request = { id: '1', branchId: 'a', status: 'Pending', requestedBy: 'maker' };
+  for (const approvalStage of ['principal','secretary_education','rejected',undefined]) {
+    assert.equal(isAdminPending({ ...request, approvalStage }, 'reviewer'), false);
+  }
+  assert.equal(isAdminPending({ ...request, approvalStage: 'admin' }, 'maker'), false);
+  assert.equal(isAdminPending({ ...request, approvalStage: 'admin' }, 'reviewer'), true);
+  assert.equal(isAdminPending({ ...request, approvalStage: 'principal', status: 'pending_auditor' }, 'reviewer'), false);
+  assert.equal(isReturned({ status: 'Sent Back' }), true);
+  for (const [module, expected] of Object.entries({ Salary: 'salary', Advance: 'advances', Budget: 'other', Procurement: 'bills', Expenditure: 'bills' })) {
+    assert.equal(reviewCategory({ module }), expected);
+  }
 
   const execBlock = approvalsSrc.slice(
     approvalsSrc.indexOf('const handleExecuteAction'),

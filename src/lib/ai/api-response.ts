@@ -86,3 +86,18 @@ export async function requestAiApi(section: AiApiSection, init: RequestInit, pre
   }
   throw lastError instanceof Error ? lastError : new Error('AI server is unavailable.');
 }
+
+/** Only a failed diagnostic read may refresh the signed-in user's token once. */
+export async function readGatewayDiagnostics(user: { getIdToken(force?: boolean): Promise<string> }, preferred?: string, transport: typeof fetch = fetch) {
+  async function read(force: boolean) {
+    const token = await user.getIdToken(force);
+    if (!token || token === 'offline-token') throw new Error('Online Firebase sign-in required.');
+    return requestAiApi('diagnostics', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }, preferred, transport);
+  }
+  try {
+    return await read(false);
+  } catch (error) {
+    if (!(error instanceof AiApiError) || error.status !== 401) throw error;
+    return read(true);
+  }
+}

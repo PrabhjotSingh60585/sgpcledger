@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -26,15 +27,23 @@ const fmtINR = (val: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
 
 export function BudgetUtilisationDrawer({ summary }: BudgetUtilisationDrawerProps) {
+  const focus = useSearchParams().get('focus');
   const [search, setSearch] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState<'all' | 'expense' | 'income' | 'pl_support'>('expense');
   const [selectedHead, setSelectedHead] = React.useState<HeadFinancialDetail | null>(null);
+
+  React.useEffect(() => {
+    setCategoryFilter(focus === 'heads' ? 'all' : 'expense');
+    setSelectedHead(null);
+  }, [focus]);
 
   const filteredHeads = React.useMemo(() => {
     const q = search.toLowerCase().trim();
     return summary.headDetails.filter((h) => {
       if (categoryFilter !== 'all' && h.category !== categoryFilter) return false;
       if (h.sanctioned === 0 && h.actual === 0 && h.committed === 0) return false;
+      if (focus === 'committed' && !h.committed) return false;
+      if (focus === 'heads' && !h.sanctioned) return false;
       if (!q) return true;
       return (
         h.punjabiName.toLowerCase().includes(q) ||
@@ -42,7 +51,7 @@ export function BudgetUtilisationDrawer({ summary }: BudgetUtilisationDrawerProp
         h.headCode.toLowerCase().includes(q)
       );
     });
-  }, [summary.headDetails, categoryFilter, search]);
+  }, [summary.headDetails, categoryFilter, search, focus]);
 
   return (
     <div className="space-y-4">
@@ -52,7 +61,7 @@ export function BudgetUtilisationDrawer({ summary }: BudgetUtilisationDrawerProp
             <div>
               <CardTitle className="text-base font-black flex items-center gap-2 text-slate-900">
                 <Wallet className="h-4 w-4 text-indigo-600" />
-                Real-Time Budget Utilisation &amp; Commitment Control
+                {focus === 'committed' ? 'Outstanding commitments' : focus === 'heads' ? 'Sanctioned allocations by head' : 'Budget utilisation and commitments'}
               </CardTitle>
               <CardDescription className="text-xs">
                 Separate live tracking of Sanctioned Budget, Actual Expenditure, Open Commitments, and Available Allocation. Click any head row to inspect supporting vouchers, bills, and salary transactions.

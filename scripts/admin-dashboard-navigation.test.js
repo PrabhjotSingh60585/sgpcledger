@@ -25,38 +25,21 @@ test('all Admin dashboard module links resolve to an App Router page or route', 
   assert.deepEqual(missing, [], `Missing dashboard destinations: ${missing.join(', ')}`);
 });
 
-test('all dashboard tab groups are represented by both navigation and content panels', () => {
-  const tabs = ['overview', 'institution', 'finance', 'people', 'operations', 'governance', 'approvals', 'records'];
-  for (const tab of tabs) {
-    assert.match(component, new RegExp(`TabsTrigger value=["']${tab}["']`), `Missing trigger: ${tab}`);
-    if (['overview', 'approvals', 'records'].includes(tab)) {
-      assert.match(component, new RegExp(`TabsContent value=["']${tab}["']`), `Missing panel: ${tab}`);
-    } else {
-      assert.match(component, new RegExp(`id: '${tab}'`), `Missing group: ${tab}`);
-    }
+test('command, directory and approvals use the canonical slide registry', () => {
+  const directory = fs.readFileSync(path.join(appRoot, 'dashboard/schools-directory/page.tsx'), 'utf8');
+  const hub = fs.readFileSync(path.join(root, 'src/components/dashboard/admin-multi-branch-approvals.tsx'), 'utf8');
+  for (const [src,id] of [[component,'command'],[directory,'schools-directory'],[hub,'approvals']]) {
+    assert.ok(src.includes('ADMIN_SLIDES.find'));
+    assert.ok(src.includes("id === '" + id + "'"));
   }
-  assert.match(component, /groups\.map\(group =>\s*\(?\s*<TabsContent key=\{group\.id\} value=\{group\.id\}/);
+  assert.ok(!component.includes('AdminPortal4Navigation'));
+  assert.ok(component.includes("'data-access': '/dashboard/schools-directory?tab=records'"));
+  assert.ok(component.includes("auditor: '/dashboard/auditor'"));
+  assert.ok(directory.includes('<AdminInstitutionalReadDesk />'));
+  assert.ok(!directory.includes('processApprovalAction'));
+  assert.ok(component.includes('<AdminMultiBranchApprovalsHub'));
+  assert.ok(hub.includes('processApprovalAction(req.id'));
 });
-
-test('approval and branch-record deep links map to their dedicated tabs', () => {
-  assert.match(component, /requested === 'data-access' \? 'records' : requested/);
-  assert.match(component, /selectedTab === 'records' \? 'data-access' : selectedTab/);
-  assert.match(component, /selectedTab === 'overview' \? '\/dashboard' : `\/dashboard\?tab=\$\{query\}`/);
-  assert.match(component, /setActiveTab\(isAdminTab\(tab\) \? tab : 'overview'\)/);
-});
-
-test('all Admin tabs remain selectable from both tab controls and overview shortcuts', () => {
-  assert.match(component, /const ADMIN_TABS = new Set<string>\(/);
-  assert.match(component, /function isAdminTab\(value: string \| null\): value is AdminTab/);
-  assert.match(component, /onValueChange=\{changeTab\}/);
-  assert.match(component, /onClick=\{\(\) => changeTab\(group\.id\)\}/);
-});
-
-test('institutional read desk remains separate from approval actions', () => {
-  assert.match(component, /<AdminInstitutionalReadDesk\s*\/>/);
-  assert.match(component, /<AdminMultiBranchApprovalsHub\s*\/>/);
-});
-
 
 test('institutional Admin role is not blocked by Internal Auditor display-name heuristics', () => {
   const layout = fs.readFileSync(path.join(appRoot, 'dashboard/layout.tsx'), 'utf8');

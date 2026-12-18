@@ -1,5 +1,6 @@
 'use client';
 
+import { resolvePortalId } from '@/lib/portal-registry';
 import * as React from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -213,6 +214,7 @@ export default function ReportsPage() {
   const isAuditor = (currentUserRole as string) === 'auditor' || (currentUserProfile?.role as string) === 'auditor';
   const isHeadOffice = (currentUserRole as string) === 'head_office' || currentUserProfile?.role === 'head_office';
   const isDirectorate = currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
+  const excludeAcademicReports = resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
   const isCentralAdmin = isSuperAdmin || isExecutive || isAuditor || isHeadOffice || isDirectorate;
 
   const searchParams = useSearchParams();
@@ -254,8 +256,8 @@ export default function ReportsPage() {
 
   // Generate catalog once
   const allReportsCatalog = React.useMemo(() => {
-    return getUnifiedReportCatalog();
-  }, []);
+    return getUnifiedReportCatalog().filter(report => !excludeAcademicReports || report.category !== 'Academics & Teaching');
+  }, [excludeAcademicReports]);
 
   // Filter reports according to Role, Category, and Search Query
   const filteredReports = React.useMemo(() => {
@@ -571,7 +573,7 @@ export default function ReportsPage() {
             </div>
 
             <nav className="space-y-1" aria-label="Report Categories">
-              {UNIFIED_REPORT_CATEGORIES.map((catName) => {
+              {UNIFIED_REPORT_CATEGORIES.filter(cat => !excludeAcademicReports || cat !== 'Academics & Teaching').map((catName) => {
                 const meta = CATEGORY_METADATA[catName] || CATEGORY_METADATA['All Reports'];
                 const IconComponent = meta.icon;
                 const isSelected = selectedCategory === catName;

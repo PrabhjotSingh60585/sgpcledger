@@ -1063,7 +1063,8 @@ export async function exportLetterToGoogleDocsAction(params: {
     contentText: string;
 }): Promise<{ success: boolean; documentId?: string; documentUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, contentText } = params;
+        let { accessToken } = params;
+        const { branchId, title, contentText } = params;
 
         // Auto-resolve valid Google access token from branch or central OAuth connections if not provided
         if (!accessToken) {
@@ -1145,7 +1146,8 @@ export async function createGoogleTaskAction(params: {
     dueDate?: string;
 }): Promise<{ success: boolean; taskId?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, notes = '', dueDate } = params;
+        let { accessToken } = params;
+        const { branchId, title, notes = '', dueDate } = params;
 
         // Auto-resolve valid Google access token
         if (!accessToken) {
@@ -1226,7 +1228,8 @@ export async function saveGoogleNoteAction(params: {
     noteContent: string;
 }): Promise<{ success: boolean; noteId?: string; noteUrl?: string; error: string | null }> {
     try {
-        let { accessToken, branchId, title, noteContent } = params;
+        let { accessToken } = params;
+        const { branchId, title, noteContent } = params;
 
         // Auto-resolve valid Google access token
         if (!accessToken) {
