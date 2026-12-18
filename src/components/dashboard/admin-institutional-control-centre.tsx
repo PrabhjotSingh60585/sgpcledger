@@ -63,7 +63,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Accounts & Ledgers', description: 'Open the central accounting workspace, journals and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
       { title: 'Advances', description: 'Review staff advances, recovery and settlement workflows.', href: '/dashboard/advances', icon: Wallet },
       { title: 'Grants', description: 'Review grant records, allocation and utilization.', href: '/dashboard/grant', icon: Banknote },
-      { title: 'Bills & Expenditure', description: 'Inspect bill submissions and expenditure processing.', href: '/dashboard/bill-management', icon: ClipboardCheck },
+      { title: 'Bill Approval', description: 'Verify, audit, and approve institutional bill submissions.', href: '/dashboard/bill-management', icon: ClipboardCheck },
     ],
   },
   {
