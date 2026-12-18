@@ -151,8 +151,8 @@ export default function SalaryManagementPage() {
 
   // URL navigation must not expose tabs hidden by the existing role/duty policy.
   React.useEffect(() => {
-    if (!isAdmin && activeTab === 'review' && !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) setActiveTab('setup');
-  }, [activeTab, isAdmin, currentUserRole, currentUserProfile?.assignedDuties]);
+    if (!isAdmin && !isBranch && activeTab === 'review' && !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)) setActiveTab('setup');
+  }, [activeTab, isAdmin, isBranch, currentUserRole, currentUserProfile?.assignedDuties]);
 
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
