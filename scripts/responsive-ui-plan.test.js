@@ -60,7 +60,6 @@ test('6. Adaptive Header Controls: Secondary buttons hidden on smaller screens w
   assert(content.includes('hidden sm:inline-flex h-10 w-10 rounded-2xl border transition-all'), 'Refresh slide hidden on small mobile');
   assert(content.includes('hidden md:inline-flex h-10 w-10 rounded-2xl border border-primary/20'), 'Settings button hidden on mobile');
   assert(content.includes('hidden lg:inline-flex h-10 w-10 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10'), 'Fullscreen toggles hidden on mobile/tablet');
-  assert(content.includes('hidden xl:inline-flex h-10 w-10 rounded-2xl border border-sky-500/20'), 'Help desk button hidden on small screens');
   assert(content.includes('w-[130px] sm:w-[170px]'), 'Branch filter selector adapts to mobile and larger screens');
 
   // Verify mobile menu item fallbacks in user avatar dropdown

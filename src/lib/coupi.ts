@@ -56,6 +56,7 @@ export function loadCoupiScript(customScriptUrl?: string): Promise<boolean> {
 
   return new Promise((resolve) => {
     let settled = false;
+    // eslint-disable-next-line prefer-const
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (loaded: boolean, script?: HTMLScriptElement) => {

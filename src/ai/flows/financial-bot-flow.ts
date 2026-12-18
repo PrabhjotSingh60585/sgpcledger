@@ -1,2 +1,2 @@
 // Decommissioned
-export const financialChat: any = null;
+export const financialChat: unknown = null;

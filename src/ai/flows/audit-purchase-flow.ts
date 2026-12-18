@@ -1,2 +1,2 @@
 // Decommissioned
-export const auditPurchase: any = null;
+export const auditPurchase: unknown = null;

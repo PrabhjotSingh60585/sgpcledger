@@ -47,8 +47,8 @@ export function createTsLoader(options = {}) {
       fileName: resolved,
     }).outputText;
 
-    const module = { exports: {} };
-    cache.set(resolved, module);
+    const mod = { exports: {} };
+    cache.set(resolved, mod);
 
     const directory = path.dirname(resolved);
     const localRequire = (specifier) => {
@@ -58,8 +58,8 @@ export function createTsLoader(options = {}) {
     };
 
     const execute = new Function('exports', 'require', 'module', '__filename', '__dirname', transpiled);
-    execute(module.exports, localRequire, module, resolved, directory);
-    return module.exports;
+    execute(mod.exports, localRequire, mod, resolved, directory);
+    return mod.exports;
   }
 
   return load;

@@ -1,2 +1,2 @@
 // Decommissioned
-export const generateLetterFlow: any = null;
+export const generateLetterFlow: unknown = null;

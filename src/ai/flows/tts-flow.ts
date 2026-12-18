@@ -1,2 +1,2 @@
 // Decommissioned
-export const generateSpeech: any = null;
+export const generateSpeech: unknown = null;

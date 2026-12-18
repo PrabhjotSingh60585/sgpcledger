@@ -7,7 +7,8 @@ import { getBranchGmailConnections } from '@/lib/gmail/gmail-oauth-service';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    let { connectionId, branchId, to, cc, bcc, subject, body: emailBody, attachments, threadId, inReplyTo } = body;
+    let { connectionId } = body;
+    const { branchId, to, cc, bcc, subject, body: emailBody, attachments, threadId, inReplyTo } = body;
 
     const db = getAdminDb();
 

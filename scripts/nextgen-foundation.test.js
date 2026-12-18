@@ -10,10 +10,10 @@ function loadTs(file) {
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
-  const module = { exports: {} };
+  const mod = { exports: {} };
   const context = vm.createContext({
-    module,
-    exports: module.exports,
+    module: mod,
+    exports: mod.exports,
     require,
     console,
     Map,
@@ -29,7 +29,7 @@ function loadTs(file) {
     Error,
   });
   new vm.Script(output, { filename: file }).runInContext(context);
-  return module.exports;
+  return mod.exports;
 }
 
 const root = path.join(__dirname, '..');

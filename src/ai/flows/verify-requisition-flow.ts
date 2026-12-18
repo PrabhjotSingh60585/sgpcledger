@@ -1,2 +1,2 @@
 // Decommissioned
-export const verifyRequisition: any = null;
+export const verifyRequisition: unknown = null;

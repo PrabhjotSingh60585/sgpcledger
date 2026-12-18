@@ -1,2 +1,2 @@
 // Decommissioned
-export const reconcileTransactionsFlow: any = null;
+export const reconcileTransactionsFlow: unknown = null;

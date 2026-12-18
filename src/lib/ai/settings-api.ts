@@ -10,16 +10,24 @@ import { branch, institutionPolicy, institutionSettings, knowledgeDocument, upda
 const { availableModels, credentials, loadPolicy, provider, providerHealth, recentActivity, savePolicy, settings } = serverPolicy;
 const SYNTHETIC_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 
-async function developer(req:Request) {
+async function authorizeDeveloper(req: Request): Promise<{ principal: NonNullable<Awaited<ReturnType<typeof getRequestPrincipal>>> } | { error: string; status: number }> {
   try {
     const p = await getRequestPrincipal(req);
-    return p && (p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin') && await hasCompletedAccountingTwoFactor(req,p) ? p : null;
+    if (!p) return { error: 'Authentication required.', status: 401 };
+    if (!(p.isSuperAdmin || p.isAdmin || p.role === 'developer' || p.role === 'admin')) {
+      return { error: 'Administrator or Developer access required.', status: 403 };
+    }
+    if (!(await hasCompletedAccountingTwoFactor(req, p))) {
+      return { error: 'Complete two-factor verification to access AI Gateway settings.', status: 403 };
+    }
+    return { principal: p };
   } catch {
-    return null;
+    return { error: 'Administrator or Developer access required.', status: 403 };
   }
 }
 export async function GET(req:Request) {
-  if (!await developer(req)) return Response.json({error:'Administrator or Developer access required.'},{status:403});
+  const auth = await authorizeDeveloper(req);
+  if ('error' in auth) return Response.json({error: auth.error},{status: auth.status});
   try {
     const url = new URL(req.url);
     const activityFilter = {
@@ -72,8 +80,9 @@ const action=z.discriminatedUnion('action',[
   z.object({action:z.literal('save'),settings}).strict()
 ]);
 export async function POST(req:Request) {
-  const p=await developer(req);
-  if (!p) return Response.json({error:'Administrator or Developer access required.'},{status:403});
+  const auth = await authorizeDeveloper(req);
+  if ('error' in auth) return Response.json({error: auth.error},{status: auth.status});
+  const p = auth.principal;
   const body=action.safeParse(await req.json().catch(()=>null));
   if (!body.success) return Response.json({error:'Review provider settings and limits.'},{status:400});
   const data=body.data;

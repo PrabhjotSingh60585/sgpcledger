@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
-import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import { requestAiApi } from '@/lib/ai/api-response';
 import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
 import { functionsForPortal } from '@/lib/ai/function-registry';
@@ -18,7 +17,8 @@ import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
 export default function AiConnectCentrePage() {
-  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus } = useData();
+  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus, isSuperAdmin } = useData();
+  const isDeveloperPortalUser = Boolean(isSuperAdmin || ['developer', 'superadmin', 'super-admin'].includes(String(currentUserRole || currentUserProfile?.role || '').toLowerCase().trim()));
   const authorizedCommands = useAuthorizedDesktopCommands();
   const portal = currentUser && currentUserProfile && (currentUserProfile.uid === currentUser.uid || currentUserProfile.id === currentUser.uid) && permissionSettingsStatus === 'ready'
     ? resolvePortalId(currentUserRole, currentUserProfile.role) : null;
@@ -176,7 +176,6 @@ export default function AiConnectCentrePage() {
       >
         <TabsList className="sgpc-desktop-tabs-list">
           <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Gateway ({displayedProviders.length})</TabsTrigger>
-          <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Gateway Settings</TabsTrigger>
           <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({displayedFunctions.length})</TabsTrigger>
           <TabsTrigger value="security" className="sgpc-desktop-tabs-trigger">Security &amp; Routing Policy</TabsTrigger>
         </TabsList>
@@ -218,25 +217,23 @@ export default function AiConnectCentrePage() {
                       >
                         <Zap className="h-3 w-3 mr-1" /> Test Connection
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setActiveTab('settings')}
-                        className="h-7 text-[11px]"
-                      >
-                        Configure
-                      </Button>
+                      {isDeveloperPortalUser && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          asChild
+                          className="h-7 text-[11px]"
+                        >
+                          <Link href="/dashboard/super-admin?tab=ai_gateway_settings">Configure in Developer Portal</Link>
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
           )}
-        </TabsContent>
-
-        <TabsContent value="settings">
-          <AiConfiguration refreshRevision={settingsRevision} />
         </TabsContent>
 
         <TabsContent value="functions">

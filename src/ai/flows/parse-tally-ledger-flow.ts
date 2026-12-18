@@ -1,2 +1,2 @@
 // Decommissioned
-export const parseTallyLedgerFile: any = null;
+export const parseTallyLedgerFile: unknown = null;
