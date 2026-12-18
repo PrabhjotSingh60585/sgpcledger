@@ -340,6 +340,7 @@ export function AppSidebar() {
         label: isPunjabi ? 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ' : 'CORE GOVERNANCE',
         items: [
           { tab: 'smtp_super_control', href: '/dashboard/super-admin?tab=smtp_super_control', label: isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway', icon: Mail, color: 'bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700' },
+          { tab: 'ai_gateway_settings', href: '/dashboard/super-admin?tab=ai_gateway_settings', label: isPunjabi ? 'AI ਗੇਟਵੇ ਸੈਟਿੰਗਾਂ' : 'AI Gateway Settings', icon: Cpu, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700' },
           { tab: 'workflow_smtp_control', href: '/dashboard/super-admin?tab=workflow_smtp_control', label: isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts', icon: MessageSquare, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800' },
           { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ ਨੀਤੀਆਂ' : 'Approval Policies', icon: ShieldCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800' },
           { tab: 'multi_branch_approvals', href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ (੫ ਡਾਟਾ ਕਿਸਮਾਂ)' : 'Approvals Desk (5 Data Types)', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
