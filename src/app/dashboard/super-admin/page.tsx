@@ -53,6 +53,7 @@ import { SecurityGeoFence } from '@/components/super-admin/security-geo-fence';
 import { CustomReportBuilder } from '@/components/super-admin/custom-report-builder';
 import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
 import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
+import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { SeedDemoBranchButton } from '@/components/super-admin/seed-demo-branch-button';
 
@@ -199,6 +200,20 @@ const SLIDES_META: SlideMeta[] = [
     color: 'from-amber-400 via-amber-500 to-amber-700',
     badgeEn: 'Email Hub',
     badgePa: 'ਈਮੇਲ ਹੱਬ',
+  },
+  {
+    id: 'ai_gateway_settings',
+    category: 'core',
+    categoryLabelEn: 'Core Governance',
+    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
+    titleEn: 'Vercel AI Gateway Settings',
+    titlePa: 'Vercel AI ਗੇਟਵੇ ਸੈਟਿੰਗਾਂ',
+    descEn: 'Server-side AI Gateway models, budgets, policies, playground, and live diagnostics.',
+    descPa: 'ਸਰਵਰ-ਸਾਈਡ AI ਗੇਟਵੇ ਮਾਡਲ, ਬਜਟ, ਨੀਤੀਆਂ ਅਤੇ ਲਾਈਵ ਜਾਂਚ।',
+    icon: Cpu,
+    color: 'from-emerald-500 via-teal-600 to-cyan-700',
+    badgeEn: 'AI Gateway',
+    badgePa: 'AI ਗੇਟਵੇ',
   },
 
   // Newly exposed governance slides were previously present in navigation but absent from metadata.
@@ -660,6 +675,13 @@ function SuperAdminPageContent() {
         {activeTab === 'smtp_super_control' && (
           <div className="space-y-4">
             <SmtpSuperControl />
+          </div>
+        )}
+
+        {/* AI GATEWAY SETTINGS (DEVELOPER PORTAL ONLY) */}
+        {activeTab === 'ai_gateway_settings' && (
+          <div className="space-y-4">
+            <AiConfiguration />
           </div>
         )}
 
