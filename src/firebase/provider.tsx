@@ -65,6 +65,13 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   auth,
 }) => {
   const [userAuthState, setUserAuthState] = useState<UserAuthState>(() => {
+    if (auth?.currentUser && !auth.currentUser.isAnonymous) {
+      return {
+        user: auth.currentUser,
+        isUserLoading: false,
+        userError: null,
+      };
+    }
     // Check initial offline session if in browser
     if (typeof window !== 'undefined') {
       const offlineProfile = getActiveOfflineSession();

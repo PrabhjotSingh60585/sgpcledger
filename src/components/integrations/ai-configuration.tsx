@@ -7,6 +7,7 @@ import { AiInstitutionSettings } from './ai-institution-settings';
 import { requestAiApi } from '@/lib/ai/api-response';
 import { AI_PROVIDER_CATALOGUE, type GatewayModelDescriptor } from '@/lib/ai/provider-catalog';
 import { useUser } from '@/firebase/auth/use-user';
+import { auth as firebaseAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -88,7 +89,11 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
   const endpoint = useRef<string | undefined>(undefined);
   const autoConnectedRef = useRef(false);
   const call = useCallback(async (body?: unknown) => {
-    const token = await user.getIdToken();
+    const activeUser = (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) ? firebaseAuth.currentUser : user;
+    const token = await activeUser.getIdToken();
+    if (!token || token === 'offline-token') {
+      throw new Error('Your session is in offline mode. Sign in with your Firebase email/password or Google account to manage AI Gateway settings.');
+    }
     const response = await requestAiApi('settings', {
       method: body ? 'POST' : 'GET', cache: 'no-store',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
