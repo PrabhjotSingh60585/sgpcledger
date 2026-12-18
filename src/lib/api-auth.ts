@@ -90,9 +90,13 @@ export function canManageUserProfile(requester: AdminRequestContext, target: Use
   return isBranchOwnerOfUser(requester, target);
 }
 
+function extractBearerToken(authorization: string | null): string {
+  const match = String(authorization || '').trim().match(/^Bearer\s+(\S+)$/i);
+  return match ? match[1] : '';
+}
+
 export async function getAdminRequestContext(req: Request): Promise<AdminRequestContext | null> {
-  const authorization = req.headers.get('authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const token = extractBearerToken(req.headers.get('authorization'));
   if (!token) return null;
 
   try {
@@ -209,8 +213,7 @@ export type RequestPrincipal = {
 };
 
 export async function getRequestPrincipal(req: Request): Promise<RequestPrincipal | null> {
-  const authorization = req.headers.get('authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const token = extractBearerToken(req.headers.get('authorization'));
   if (!token) return null;
 
   try {
