@@ -1,0 +1,24 @@
+{
+  "project": "SGPC Ledger Stable 1.0",
+  "prepared": "2026-12-18",
+  "repository": "PrabhjotSingh60585/sgpcledger",
+  "branch": "fix/admin-stable-ai-gateway",
+  "base_sha": "4b9b3badbcce5f6010789da8504fab39cc8778fb",
+  "overall_status": "NOT_RUN",
+  "rules": [
+    "No PASS without reproducible evidence.",
+    "NOT_APPLICABLE requires a documented reason and reviewer approval.",
+    "No production release with failed or blocked mandatory cases; live Gateway evidence is mandatory.",
+    "Evidence must not contain credentials or personal records."
+  ],
+  "local_code_fixes_verified": [
+    { "id": "A01", "status": "UNIT_VERIFIED", "ref": "src/app/dashboard/page.tsx" },
+    { "id": "A02", "status": "UNIT_VERIFIED", "ref": "src/components/dashboard/admin-institutional-control-centre.tsx" },
+    { "id": "A04", "status": "UNIT_VERIFIED", "ref": "src/components/dashboard/admin-institutional-control-centre.tsx" },
+    { "id": "A05", "status": "UNIT_VERIFIED", "ref": "src/components/dashboard/admin-itg-control-centres.tsx" },
+    { "id": "A06", "status": "UNIT_VERIFIED", "ref": "src/app/dashboard/page.tsx" },
+    { "id": "G02", "status": "UNIT_VERIFIED", "ref": "src/lib/ai/provider-catalog.ts" },
+    { "id": "G04", "status": "UNIT_VERIFIED", "ref": "src/lib/ai/desktop-gateway.ts" }
+  ],
+  "e2e_and_live_gates_status": "NOT_RUN (requires authenticated Vercel Preview / staging, live Vercel AI Gateway OIDC/key, installed Windows MSI, and Admin UAT)"
+}

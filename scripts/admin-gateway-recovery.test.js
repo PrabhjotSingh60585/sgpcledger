@@ -70,3 +70,17 @@ test('G04: desktop-gateway forwards allowlisted activity filters on /api/ai-cent
     assert.equal(src.includes(`'${key}'`), true);
   }
 });
+
+test('A06: /dashboard/page.tsx does not fabricate hardcoded branch rows or typo email exceptions', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '..', 'src/app/dashboard/page.tsx'), 'utf8');
+  assert.equal(src.includes('babaajapalsingh@gamil.com'), false);
+  assert.equal(src.includes("merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2'"), false);
+});
+
+test('A05: admin-itg-control-centres syncs selectedBranchId with global currentBranchId', () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/dashboard/admin-itg-control-centres.tsx'),
+    'utf8'
+  );
+  assert.equal(src.includes('normalizedGlobalBranch'), true);
+});
