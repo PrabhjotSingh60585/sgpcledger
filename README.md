@@ -2,7 +2,7 @@
 
 [![CI Security & Release Gate](https://github.com/PrabhjotSingh60585/sgpcledger/actions/workflows/security-checks.yml/badge.svg)](https://github.com/PrabhjotSingh60585/sgpcledger/actions/workflows/security-checks.yml)
 [![Node.js 24](https://img.shields.io/badge/node-24.x-brightgreen.svg)](https://nodejs.org)
-[![Next.js 15](https://img.shields.io/badge/Next.js-15.1.7-black.svg)](https://nextjs.org)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15.5.29-black.svg)](https://nextjs.org)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org)
 
 **SGPC Ledger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the **Shiromani Gurdwara Parbandhak Committee (S.G.P.C.)**.
@@ -45,7 +45,7 @@ The platform enforces the core principle:
 
 | Capability | Module | Status | Core File / API | Verification Evidence |
 |---|---|---|---|---|
-| **Central Posting Engine** | Core Accounting | **Verified** | `src/lib/accounting-integration.ts`<br>`POST /api/accounting/post` | `scripts/accounting-integration.test.js` (8/8 pass) |
+| **Central Posting Engine** | Core Accounting | **Verified** | `src/lib/accounting-integration.ts`<br>`POST /api/accounting/post` | `scripts/accounting-integration.test.js` (28/28 pass) |
 | **Period Locking** | Core Accounting | **Verified** | `src/lib/accounting-integration.ts`<br>`GET/POST /api/accounting/periods` | `scripts/accounting-integration.test.js` (passes) |
 | **Unified Fee Calculation** | School ERP / Fees | **Verified** | `src/lib/fee-calculation.ts`<br>`src/lib/student-fee-report.ts` | Mathematical reconciliation tests (passes) |
 | **Fee Concession Reports** | Reporting | **Verified** | `src/app/dashboard/reports/class-fee-summary/` | Live Firestore aggregate sync |
@@ -54,9 +54,10 @@ The platform enforces the core principle:
 | **Release & Security CI Gate** | DevOps / Quality | **Verified** | `.github/workflows/security-checks.yml` | Blocking CI passes (audit, tests, typecheck) |
 | **Biometric Attendance** | ERP / HR | **Verified** | `src/app/api/biometric/sync/route.ts` | Biometric push endpoint & deduplication |
 | **Student Lifecycle & Enrolment** | ERP / Academics | **Verified** | `src/app/dashboard/student/` | Student CRUD, sibling links, fee structures |
-| **Bank Reconciliation (BRS)** | Accounting | **Partial** | `src/app/dashboard/banking/reconciliation/` | UI auto-matching active; server lock pending |
-| **Budget vs Actual** | Budgeting | **Partial** | `src/app/dashboard/budget/` | Excel 2026-27 model sync active |
-| **Payroll Accounting** | HR & Payroll | **Partial** | `src/app/dashboard/salary/` | Stage approval active; journal hook pending |
+| **Bank Reconciliation (BRS)** | Accounting | **Verified** | `src/app/dashboard/brs/`<br>`GET/POST /api/banking/reconciliation-lock` | `scripts/bank-reconciliation-automation.test.js` (6/6 pass) |
+| **Budget vs Actual** | Budgeting | **Partial** | `src/app/dashboard/budgets/` | Excel 2026-27 model sync & workflow tests pass |
+| **Payroll Accounting** | HR & Payroll | **Verified** | `src/app/dashboard/salary/`<br>`POST /api/accounting/payroll-accrual` | Stage approval + server accrual hook (`accounting-integration.test.js`) |
+| **Vercel AI Gateway & Connect Centre** | AI & Governance | **Verified** | `src/app/dashboard/ai-connect/`<br>`src/app/dashboard/super-admin/` (`ai_gateway_settings`)<br>`/api/ai-connect`, `/api/settings/ai` | `scripts/ai-gateway-only.test.js` & `scripts/ai-routing.test.js` (40/40 pass) |
 | **Purchase-to-Payment** | Procurement | **Partial** | `src/app/dashboard/inventory/` | PO, stock ledger, duplicate invoice checks |
 | **Chart of Accounts / Day Book** | Accounting | **Partial** | `src/lib/accounts-store.ts`<br>`src/app/dashboard/accounts/` | Dual-mode: Local cache + live server feed |
 | **Tally XML Integration** | Integration | **Partial** | `src/app/api/tally/route.ts` | Tally XML import endpoint with mapping validation |
@@ -74,27 +75,35 @@ npm run test:rbac
 # 2. Run CA-grade accounting integration suite (Journals, Approvals, Period Locking, Fees)
 npm run test:accounting
 
-# 3. Validate Firestore security rules & branch isolation
+# 3. Run Bank Reconciliation (BRS) automation & server lock suite
+npm run test:brs
+
+# 4. Run full unit & integration test suite (311+ checks)
+npm test
+
+# 5. Validate Firestore security rules & branch isolation
 npm run test:rules
 
-# 4. Run dependency vulnerability audit gate
+# 6. Run dependency vulnerability audit gate
 npm run audit:gate
 
-# 5. Full TypeScript static type verification
+# 7. ESLint & full TypeScript static type verification
+npx eslint . --quiet
 npm run typecheck
 
-# 6. Next.js 15 production build
+# 8. Next.js 15 production & Vercel builds
 npm run build
+npm run build:vercel
 ```
 
 ---
 
 ## 4. Key Documentation Links
 
-- [Branch Workflow & Integration Register](file:///c:/sgpcledger-main/docs/BRANCH_WORKFLOW_INTEGRATION_REGISTER.md): Exhaustive operational contracts and state transitions.
+- [Branch Workflow & Integration Register](docs/BRANCH_WORKFLOW_INTEGRATION_REGISTER.md): Exhaustive operational contracts and state transitions.
 - [Biometric Attendance Beginner Setup Guide](docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md): Step-by-step instructions for all seven attendance setup methods, including Realtime FK Server limitations.
-- [Auditor Control Centre Architecture](file:///c:/sgpcledger-main/docs/AUDITOR_CONTROL_CENTRE_IMPLEMENTATION.md): Central audit workflows and voucher controls.
-- [Secretary Education Oversight](file:///c:/sgpcledger-main/docs/SECRETARY_EDUCATION_OVERSIGHT_EXTENSION.md): High-value approval thresholds (>₹5,000) and sanctions.
+- [Auditor Control Centre Architecture](docs/AUDITOR_CONTROL_CENTRE_IMPLEMENTATION.md): Central audit workflows and voucher controls.
+- [Secretary Education Oversight](docs/SECRETARY_EDUCATION_OVERSIGHT_EXTENSION.md): High-value approval thresholds (>₹5,000) and sanctions.
 
 ---
 
