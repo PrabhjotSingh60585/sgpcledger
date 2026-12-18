@@ -59,7 +59,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Financial Reports', description: 'Open consolidated reports and branch-level statements.', href: '/dashboard/reports', icon: FileBarChart },
       { title: 'Budget Allocation', description: 'Review budgets, allocations and utilization.', href: '/dashboard/budgets', icon: Wallet },
       { title: 'Fee Management', description: 'Review fee operations and collection records.', href: '/dashboard/fee-management', icon: Banknote },
-      { title: 'Salary Desk', description: 'Inspect payroll batches and salary processing status.', href: '/dashboard/salary', icon: Banknote },
+      { title: 'Salary Approval', description: 'Verify, audit, and approve institutional salary batches.', href: '/dashboard/salary', icon: Banknote },
       { title: 'Accounts & Ledgers', description: 'Open the central accounting workspace, journals and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
       { title: 'Advances', description: 'Review staff advances, recovery and settlement workflows.', href: '/dashboard/advances', icon: Wallet },
       { title: 'Grants', description: 'Review grant records, allocation and utilization.', href: '/dashboard/grant', icon: Banknote },

@@ -23,6 +23,7 @@ import { PayrollRunWizard } from '@/components/salary/payroll-run-wizard';
 import { SalaryRevisionsDesk } from '@/components/salary/salary-revisions-desk';
 import { ClaimsLoansDesk } from '@/components/salary/claims-loans-desk';
 import { SalaryDisbursementDesk } from '@/components/salary/salary-disbursement-desk';
+import { AdminSalaryApprovalCentre } from '@/components/salary/admin-salary-approval-centre';
 import {
   Dialog,
   DialogContent,
@@ -93,6 +94,10 @@ export default function SalaryManagementPage() {
   const isAdmin = isCentralOversight;
   const canScopeBranch = isCentralOversight;
   const isBranch = currentUserRole === 'branch';
+
+  if (isAuditor && !isBranch) {
+    return <AdminSalaryApprovalCentre />;
+  }
 
   const initialTabFromUrl = searchParams?.get('tab');
   const defaultTab = isAdmin && !isBranch ? 'overview' : 'setup';
