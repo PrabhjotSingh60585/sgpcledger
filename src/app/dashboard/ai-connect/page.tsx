@@ -18,7 +18,8 @@ import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
 export default function AiConnectCentrePage() {
-  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus } = useData();
+  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus, isSuperAdmin } = useData();
+  const canManageGatewaySettings = Boolean(isSuperAdmin || ['admin', 'developer', 'superadmin', 'super-admin'].includes(String(currentUserRole || currentUserProfile?.role || '').toLowerCase().trim()));
   const authorizedCommands = useAuthorizedDesktopCommands();
   const portal = currentUser && currentUserProfile && (currentUserProfile.uid === currentUser.uid || currentUserProfile.id === currentUser.uid) && permissionSettingsStatus === 'ready'
     ? resolvePortalId(currentUserRole, currentUserProfile.role) : null;
@@ -236,7 +237,18 @@ export default function AiConnectCentrePage() {
         </TabsContent>
 
         <TabsContent value="settings">
-          <AiConfiguration refreshRevision={settingsRevision} />
+          {canManageGatewaySettings ? (
+            <AiConfiguration refreshRevision={settingsRevision} />
+          ) : (
+            <Card className="border-[#CBD5E1]">
+              <CardHeader>
+                <CardTitle className="text-sm font-bold text-[#102D50]">Gateway Settings (Admin / Developer Only)</CardTitle>
+                <CardDescription className="text-xs">
+                  Global Vercel AI Gateway models, budgets, and policy rules are managed by an Administrator or Developer. Use the <strong>Gateway</strong> tab to check live status and run connection tests.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="functions">
