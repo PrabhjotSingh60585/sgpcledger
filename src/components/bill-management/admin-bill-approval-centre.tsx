@@ -98,7 +98,10 @@ export function AdminBillApprovalCentre() {
     [branches, getEntityName]
   );
 
-  const filteredBills = React.useMemo(() => {
+  // Keep the admin desk's normalized view type after filtering. `bills` comes
+  // from the shared context as `Bill[]`, while this slide also reads legacy
+  // and workflow metadata that is optional on `BillRecord`.
+  const filteredBills = React.useMemo<BillRecord[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     return bills.filter((bill: BillRecord) => {
       const bBranch = bill.branchId || bill.entityId || '';
