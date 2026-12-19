@@ -14,6 +14,7 @@ import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
 import { functionsForPortal } from '@/lib/ai/function-registry';
 import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
 import { resolvePortalId } from '@/lib/portal-registry';
+import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
@@ -62,7 +63,10 @@ export default function AiConnectCentrePage() {
       setLive(true);
     } catch (error) {
       if (id !== requestId.current) return;
-      setLoadError(error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.');
+      const message = error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.';
+      setLoadError(/authentication required|missing or expired|sign in again/i.test(message)
+        ? 'Your session is missing or has expired. Sign in again, then refresh AI Connect Centre.'
+        : message);
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -179,6 +183,7 @@ export default function AiConnectCentrePage() {
           <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Gateway ({displayedProviders.length})</TabsTrigger>
           <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({displayedFunctions.length})</TabsTrigger>
           <TabsTrigger value="security" className="sgpc-desktop-tabs-trigger">Security &amp; Routing Policy</TabsTrigger>
+          {isDeveloperPortalUser && <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Gateway Settings</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="providers">
@@ -278,6 +283,12 @@ export default function AiConnectCentrePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {isDeveloperPortalUser && (
+          <TabsContent value="settings">
+            <AiConfiguration />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
