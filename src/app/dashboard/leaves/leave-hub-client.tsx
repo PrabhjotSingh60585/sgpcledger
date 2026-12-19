@@ -54,6 +54,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn, isPdf, openDocument } from '@/lib/utils';
+
+const leaveStatusIs = (value: unknown, expected: string) =>
+    String(value || '').trim().toLowerCase() === expected.toLowerCase();
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -208,7 +211,7 @@ export function LeaveHubClient() {
         }
 
         if (statusFilter !== 'all') {
-            list = list.filter(r => r.status === statusFilter);
+            list = list.filter(r => leaveStatusIs(r.status, statusFilter));
         }
 
         if (typeFilter !== 'all') {
@@ -245,10 +248,10 @@ export function LeaveHubClient() {
 
     const stage2Pending = React.useMemo(() =>
         filteredRequests.filter(r =>
-            r.status === 'Pending' ||
-            r.status === 'HR_Verified' ||
-            r.stage === 'HR_Review' ||
-            r.stage === 'Branch_Review'
+            leaveStatusIs(r.status, 'Pending') ||
+            leaveStatusIs(r.status, 'HR_Verified') ||
+            /^hr_review$/i.test(String(r.stage || '')) ||
+            /^branch_review$/i.test(String(r.stage || ''))
         ),
     [filteredRequests]);
 
@@ -265,7 +268,7 @@ export function LeaveHubClient() {
 
     // Audit History (Final Approved or Rejected)
     const historyRequests = React.useMemo(() => 
-        filteredRequests.filter(r => r.status === 'Approved' || r.status === 'Rejected'), 
+        filteredRequests.filter(r => leaveStatusIs(r.status, 'Approved') || leaveStatusIs(r.status, 'Rejected')), 
     [filteredRequests]);
 
     // Active Leaves Today
@@ -273,7 +276,7 @@ export function LeaveHubClient() {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
         const visibleRequests = isStaffSelfService || isBranch ? filteredRequests : (leaveRequests || []);
         return visibleRequests.filter(r => {
-            if (r.status !== 'Approved') return false;
+            if (!leaveStatusIs(r.status, 'Approved')) return false;
             try {
                 const s = r.startDate.split('T')[0];
                 const e = r.endDate.split('T')[0];
@@ -293,7 +296,7 @@ export function LeaveHubClient() {
                 ? (currentBranchId ? (employees || []).filter(emp => emp.branchId === currentBranchId) : [])
                 : (employees || []);
         return scopedEmployees.map(emp => {
-            const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && r.status === 'Approved');
+            const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && leaveStatusIs(r.status, 'Approved'));
             
             let clDays = 0;
             let mlDays = 0;
@@ -591,7 +594,7 @@ export function LeaveHubClient() {
         setIsSyncingWithPayroll(true);
         try {
             const approvedInMonth = (leaveRequests || []).filter(r => {
-                if (r.status !== 'Approved') return false;
+                if (!leaveStatusIs(r.status, 'Approved')) return false;
                 try {
                     const start = parseISO(r.startDate);
                     return start.getMonth() + 1 === selectedMonth && start.getFullYear() === selectedYear;
@@ -762,7 +765,7 @@ export function LeaveHubClient() {
                 }) : [])
                 : (leaveRequests || []);
         return visibleRequests.filter(r => {
-            if (r.status !== 'Approved') return false;
+            if (!leaveStatusIs(r.status, 'Approved')) return false;
             try {
                 const s = startOfDay(parseISO(r.startDate));
                 const e = endOfDay(parseISO(r.endDate));
@@ -839,7 +842,7 @@ export function LeaveHubClient() {
             const monthName = format(new Date(selectedYear, selectedMonth - 1, 1), 'MMMM yyyy');
             const byEmp = new Map<string, { cl: number; ml: number; lwp: number; od: number; count: number }>();
             (leaveRequests || []).forEach((r) => {
-                if (r.status !== 'Approved') return;
+                if (!leaveStatusIs(r.status, 'Approved')) return;
                 const d = safeParseDate(r.startDate);
                 if (!d || d.getMonth() + 1 !== selectedMonth || d.getFullYear() !== selectedYear) return;
                 const cur = byEmp.get(r.employeeId) || { cl: 0, ml: 0, lwp: 0, od: 0, count: 0 };
@@ -893,14 +896,14 @@ export function LeaveHubClient() {
                 if (!deptMap.has(gName)) deptMap.set(gName, { staffIds: new Set(), apps: 0, approved: 0, pending: 0, cl: 0, ml: 0, lwp: 0, od: 0 });
                 const bucket = deptMap.get(gName)!;
                 bucket.apps += 1;
-                if (r.status === 'Approved') {
+                if (leaveStatusIs(r.status, 'Approved')) {
                     bucket.approved += 1;
                     const d = calcDays(r);
                     if (r.type === 'CL') bucket.cl += d;
                     else if (r.type === 'ML') bucket.ml += d;
                     else if (r.type === 'LWP') bucket.lwp += d;
                     else if (r.type === 'OD') bucket.od += d;
-                } else if (r.status === 'Pending') {
+                } else if (leaveStatusIs(r.status, 'Pending')) {
                     bucket.pending += 1;
                 }
             });
@@ -1182,7 +1185,7 @@ export function LeaveHubClient() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-black tracking-tighter text-white font-mono">
-                                {myRequests.filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
+                                {myRequests.filter(r => leaveStatusIs(r.status, 'Pending') || leaveStatusIs(r.status, 'HR_Verified')).length}
                             </div>
                             <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Awaiting Authorization</p>
                         </CardContent>
@@ -1206,7 +1209,7 @@ export function LeaveHubClient() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">
-                                {staffLeaveLedger[0]?.totalLeaves ?? myRequests.filter(r => r.status === 'Approved').length}
+                                {staffLeaveLedger[0]?.totalLeaves ?? myRequests.filter(r => leaveStatusIs(r.status, 'Approved')).length}
                             </div>
                             <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Approved absence days</p>
                         </CardContent>
@@ -1230,7 +1233,7 @@ export function LeaveHubClient() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
-                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
+                                {(leaveRequests || []).filter(r => leaveStatusIs(r.status, 'Approved') && r.type === 'CL').length}
                             </div>
                             <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
                         </CardContent>
@@ -1242,7 +1245,7 @@ export function LeaveHubClient() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
-                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
+                                {(leaveRequests || []).filter(r => leaveStatusIs(r.status, 'Approved') && r.type === 'ML').length}
                             </div>
                             <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
                         </CardContent>
@@ -2284,7 +2287,7 @@ function MultiTierLeaveTable({
                                 </div>
                             </TableCell>
                             <TableCell className="text-center">
-                                {r.status === 'Approved' ? (
+                                {leaveStatusIs(r.status, 'Approved') ? (
                                     <div className="flex flex-col items-center gap-0.5">
                                         <Badge className={cn("text-white font-black text-[9px] uppercase px-2 py-0.5", r.isOverriddenByBranch ? "bg-amber-600 shadow-sm" : "bg-green-600")}>
                                             {r.isOverriddenByBranch ? '⚡ Branch Override' : '✓ Approved (Final)'}
@@ -2293,11 +2296,11 @@ function MultiTierLeaveTable({
                                             <span className="text-[8px] font-bold text-amber-700 dark:text-amber-400">by {r.branchOverrideBy}</span>
                                         )}
                                     </div>
-                                ) : r.status === 'Rejected' ? (
+                                ) : leaveStatusIs(r.status, 'Rejected') ? (
                                     <Badge variant="destructive" className="font-black text-[9px] uppercase px-2 py-0.5">
                                         ✕ Declined
                                     </Badge>
-                                ) : r.status === 'HR_Verified' || r.stage === 'Branch_Review' ? (
+                                ) : leaveStatusIs(r.status, 'HR_Verified') || /^branch_review$/i.test(String(r.stage || '')) ? (
                                     <Badge className="bg-blue-600 text-white font-black text-[9px] uppercase px-2 py-0.5 animate-pulse">
                                         Stage 2: Pending Branch
                                     </Badge>
@@ -2310,7 +2313,7 @@ function MultiTierLeaveTable({
                             <TableCell className="text-right pr-10">
                                 <div className="flex items-center justify-end gap-2">
                                     {/* Stage 1 Actions */}
-                                    {(stageMode === 'hr' || (isBranchAdmin && (r.status === 'Pending' || r.stage === 'HR_Review'))) && (
+                                    {(stageMode === 'hr' || (isBranchAdmin && (leaveStatusIs(r.status, 'Pending') || /^hr_review$/i.test(String(r.stage || ''))))) && (
                                         <>
                                             {stageMode === 'hr' && <HRVerifyDialog leave={r} emp={emp} onVerify={onHRVerify} />}
                                             {isBranchAdmin && onBranchOverride && (
@@ -2321,7 +2324,7 @@ function MultiTierLeaveTable({
                                     )}
 
                                     {/* Stage 2 Actions */}
-                                    {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Branch_Review'))) && (
+                                    {(stageMode === 'admin' || (canApprove && (leaveStatusIs(r.status, 'HR_Verified') || /^branch_review$/i.test(String(r.stage || ''))))) && (
                                         <>
                                             <BranchApproveDialog leave={r} emp={emp} onApprove={onFinalApprove} />
                                             <RejectDialog leave={r} emp={emp} onReject={onReject} />

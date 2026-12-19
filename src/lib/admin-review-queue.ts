@@ -12,9 +12,20 @@ export function isReturned(request: ApprovalRequest) {
   return ['rejected','returned_for_correction','sent back'].includes(String(request.status).toLowerCase());
 }
 
-export function reviewCategory({ module }: ApprovalRequest) {
-  if (module === 'Salary') return 'salary';
-  if (module === 'Advance') return 'advances';
-  if (module === 'Procurement' || module === 'Expenditure') return 'bills';
+export function reviewCategory({ module, ...rest }: ApprovalRequest) {
+  const m = String(module || '').trim().toLowerCase();
+  if (m === 'salary') return 'salary';
+  if (m === 'advance') return 'advances';
+  if (m === 'procurement' || m === 'expenditure') return 'bills';
+  if (m && m !== 'other') return 'other';
+
+  // Legacy and workflow-submission records can omit module. Infer the review
+  // queue from the recorded title or workflow id so they remain actionable.
+  const meta = rest as ApprovalRequest & { title?: string; summary?: string; purpose?: string; description?: string; workflowId?: string };
+  const text = [meta.title, meta.referenceTitle, meta.summary, meta.purpose, meta.description, meta.referenceId, meta.workflowId]
+    .filter(Boolean).join(' ').toLowerCase();
+  if (/\b(salary|payroll)\b/.test(text)) return 'salary';
+  if (/\badvance\b/.test(text)) return 'advances';
+  if (/\b(procurement|expenditure|purchase|bill|voucher|quotation|tender)\b/.test(text)) return 'bills';
   return 'other';
 }

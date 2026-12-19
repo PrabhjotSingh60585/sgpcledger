@@ -1,6 +1,8 @@
 'use client';
 
 import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
+import Link from 'next/link';
+import { reviewCategory } from '@/lib/admin-review-queue';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
@@ -171,8 +173,9 @@ export function AdminBillApprovalCentre() {
   const billApprovalRequests = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return approvalRequests.filter(req =>
-      /^(bill|expenditure|voucher|procurement)$/i.test(req.module) &&
-      req.status === 'Pending' && matchesBranch(req.branchId) && isDateInSelectedFinancialYear(req.createdAt) &&
+      reviewCategory(req) === 'bills' &&
+      String(req.status || '').trim().toLowerCase() === 'pending' &&
+      matchesBranch(req.branchId) && isDateInSelectedFinancialYear(req.createdAt) &&
       (!q || [req.referenceTitle, req.referenceId, req.status, resolveBranchName(req.branchId)].join(' ').toLowerCase().includes(q))
     );
   }, [approvalRequests, matchesBranch, isDateInSelectedFinancialYear, searchQuery, resolveBranchName]);
@@ -368,13 +371,40 @@ export function AdminBillApprovalCentre() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="pending-approvals">
+        <TabsContent value="pending-approvals" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Pending Approvals</CardTitle>
               <CardDescription>Bills awaiting Admin/Auditor verification and approval.</CardDescription>
             </CardHeader>
             <CardContent>{renderBillRows(categorized.pending, 'No pending bills awaiting approval.')}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Bill &amp; Purchase Requests</CardTitle>
+              <CardDescription>Workflow requests recorded for bills, purchases or expenditure.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {billApprovalRequests.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No pending bill or purchase workflow requests.</p>
+              ) : (
+                <div className="space-y-2">
+                  {billApprovalRequests.map(req => (
+                    <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+                      <div>
+                        <p className="font-semibold">{req.referenceTitle || req.id}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {resolveBranchName(req.branchId)} · Stage: {req.approvalStage || 'pending'} · {displayAmount(Number.isFinite(req.amount) ? req.amount : null)}
+                        </p>
+                      </div>
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/dashboard?tab=approvals&queue=bills&request=${encodeURIComponent(req.id)}`}>Review in Central Approvals</Link>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
           </Card>
         </TabsContent>
 
