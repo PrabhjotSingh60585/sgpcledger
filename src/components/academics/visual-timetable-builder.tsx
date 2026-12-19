@@ -70,18 +70,15 @@ export function VisualTimetableBuilder({
   const { toast } = useToast();
 
   // Drag and drop state
-  const [draggedPeriod, setDraggedPeriod] = React.useState<TimetablePeriod | null>(null);
-  const [draggedTeacherSubject, setDraggedTeacherSubject] = React.useState<{
-    teacherId: string;
-    teacherName: string;
-    subject: string;
-  } | null>(null);
   const draggedItemRef = React.useRef<
     | { type: 'teacher'; item: { teacherId: string; teacherName: string; subject: string } }
     | { type: 'period'; item: TimetablePeriod }
     | null
   >(null);
   const [dragOverTarget, setDragOverTarget] = React.useState<{ day: DayOfWeek; periodNumber: number } | null>(null);
+  const clearDraggedItem = () => {
+    draggedItemRef.current = null;
+  };
 
   // Filter state for upper teacher drawer
   const [teacherSearch, setTeacherSearch] = React.useState('');
@@ -221,8 +218,6 @@ export function VisualTimetableBuilder({
   // Drag handlers for existing periods
   const handleDragStartPeriod = (e: React.DragEvent, period: TimetablePeriod) => {
     if (isReadOnly) return;
-    setDraggedPeriod(period);
-    setDraggedTeacherSubject(null);
     draggedItemRef.current = { type: 'period', item: period };
     e.dataTransfer.setData('text/plain', period.id);
     e.dataTransfer.setData('application/x-sgpc-timetable-item', JSON.stringify({ type: 'period', item: period }));
@@ -235,8 +230,6 @@ export function VisualTimetableBuilder({
     item: { teacherId: string; teacherName: string; subject: string }
   ) => {
     if (isReadOnly) return;
-    setDraggedTeacherSubject(item);
-    setDraggedPeriod(null);
     draggedItemRef.current = { type: 'teacher', item };
     const serialized = JSON.stringify({ type: 'teacher', item });
     e.dataTransfer.setData('application/x-sgpc-timetable-item', serialized);
@@ -248,13 +241,14 @@ export function VisualTimetableBuilder({
   const handleDragOver = (e: React.DragEvent, day: DayOfWeek, periodNumber: number) => {
     e.preventDefault();
     if (isReadOnly) return;
-    e.dataTransfer.dropEffect = draggedTeacherSubject ? 'copy' : 'move';
+    e.dataTransfer.dropEffect = draggedItemRef.current?.type === 'teacher' ? 'copy' : 'move';
     if (!dragOverTarget || dragOverTarget.day !== day || dragOverTarget.periodNumber !== periodNumber) {
       setDragOverTarget({ day, periodNumber });
     }
   };
 
-  const handleDragLeave = () => {
+  const handleDragLeave = (e: React.DragEvent<HTMLTableCellElement>) => {
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
     setDragOverTarget(null);
   };
 
@@ -265,10 +259,10 @@ export function VisualTimetableBuilder({
 
     let droppedTeacherSubject = draggedItemRef.current?.type === 'teacher'
       ? draggedItemRef.current.item
-      : draggedTeacherSubject;
+      : null;
     let droppedPeriod = draggedItemRef.current?.type === 'period'
       ? draggedItemRef.current.item
-      : draggedPeriod;
+      : null;
     const transferredText = e.dataTransfer.getData('application/x-sgpc-timetable-item') ||
       e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
     if (!droppedTeacherSubject) {
@@ -323,8 +317,7 @@ export function VisualTimetableBuilder({
           description: validation.message,
           variant: 'destructive',
         });
-        setDraggedTeacherSubject(null);
-        draggedItemRef.current = null;
+        clearDraggedItem();
         return;
       }
 
@@ -353,8 +346,7 @@ export function VisualTimetableBuilder({
       } catch (err: unknown) {
         toast({ title: 'Allocation Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
       } finally {
-        setDraggedTeacherSubject(null);
-        draggedItemRef.current = null;
+        clearDraggedItem();
       }
       return;
     }
@@ -362,7 +354,7 @@ export function VisualTimetableBuilder({
     // SCENARIO 2: Rescheduling an existing slot within grid
     if (droppedPeriod) {
       if (droppedPeriod.day === targetDay && droppedPeriod.periodNumber === targetPeriodNum) {
-        setDraggedPeriod(null);
+        clearDraggedItem();
         return;
       }
 
@@ -390,7 +382,7 @@ export function VisualTimetableBuilder({
           description: validation.message,
           variant: 'destructive',
         });
-        setDraggedPeriod(null);
+        clearDraggedItem();
         return;
       }
 
@@ -412,8 +404,7 @@ export function VisualTimetableBuilder({
       } catch (err: unknown) {
         toast({ title: 'Move Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
       } finally {
-        setDraggedPeriod(null);
-        draggedItemRef.current = null;
+        clearDraggedItem();
       }
     }
   };
@@ -541,7 +532,7 @@ export function VisualTimetableBuilder({
               key={`${item.teacherId}-${item.subject}-${idx}`}
               draggable={!isReadOnly}
               onDragStart={e => handleDragStartTeacher(e, item)}
-              onDragEnd={() => { draggedItemRef.current = null; }}
+              onDragEnd={clearDraggedItem}
               className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 cursor-grab active:cursor-grabbing transition-all hover:scale-[1.02] shadow-sm select-none"
               title="Drag this faculty & subject into any timetable cell below"
             >
@@ -642,7 +633,7 @@ export function VisualTimetableBuilder({
                           <div
                             draggable={!isReadOnly}
                             onDragStart={e => handleDragStartPeriod(e, period)}
-                            onDragEnd={() => { draggedItemRef.current = null; }}
+                            onDragEnd={clearDraggedItem}
                             onClick={() => handleOpenSlot(day, periodNum, period)}
                             className={`group relative p-2.5 rounded-2xl border text-xs cursor-pointer shadow-xs transition-all hover:shadow-md ${
                               period.isSubstitution
