@@ -27,7 +27,7 @@ test('1. SHA-256 Punch Hash is deterministic and idempotent across sources', () 
   assert.equal(hash1.length, 64, 'SHA-256 hex digest must be 64 characters long');
 });
 
-test('2. Unified Biometric Setup Hub strictly restricts Web App to Offline Method only', () => {
+test('2. Web App keeps offline import and exposes secure third-party cloud webhook setup', () => {
   const hubPath = path.join(rootDir, 'src/components/salary/unified-biometric-setup-hub.tsx');
   const offlineImporterPath = path.join(rootDir, 'src/components/salary/offline-biometric-importer.tsx');
   assert.ok(fs.existsSync(hubPath), 'unified-biometric-setup-hub.tsx must exist');
@@ -36,9 +36,18 @@ test('2. Unified Biometric Setup Hub strictly restricts Web App to Offline Metho
   const content = fs.readFileSync(hubPath, 'utf8');
   assert.match(content, /electronAPI/, 'Must detect desktop runtime via window.electronAPI');
   assert.match(content, /<DesktopDirectBiometricHub/, 'Must render Desktop Hub only on Desktop');
-  assert.match(content, /<OfflineBiometricImporter/, 'Must render Offline Method ONLY in Web App');
+  assert.match(content, /<OfflineBiometricImporter/, 'Must keep Offline USB & File Import available in Web App');
   assert.equal(/<WebOnlineBiometricHub/.test(content), false, 'Must not render duplicate WebOnlineBiometricHub');
   assert.equal(/Legacy Cloud Webhook API/.test(content), false, 'Must not show duplicate Legacy Cloud Webhook switcher');
+  assert.match(content, /onOpenApiSettings/, 'Must expose a way to open the existing webhook settings from Web App');
+
+  const attendanceTab = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
+  assert.match(attendanceTab, /onOpenApiSettings=\{\(\) => setBiometricApiOpen\(true\)\}/, 'Must wire the Web App settings action to its API dialog');
+  for (const field of ['employee_code', 'log_datetime', 'log_time', 'downloaded_at', 'device_sn']) {
+    assert.ok(attendanceTab.includes(field), `Third-party webhook setup must document ${field}`);
+  }
+  assert.match(attendanceTab, /Request Method<\/span><b>POST<\/b>/, 'Must document the supported POST request method');
+  assert.match(attendanceTab, /application\/json/, 'Must document the supported JSON request body');
 });
 
 test('3. Desktop Direct Biometric Hub provides ONLY ONE Online Biometric Pull Center with all SDK_Php_Mongo parameters, Live Auto-Refresh, and preserved Offline Method', () => {

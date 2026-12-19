@@ -1772,6 +1772,7 @@ function BiometricUploadCard({
                 currentBranchId={currentBranchId || ''}
                 attendanceMonth={month}
                 attendanceYear={year}
+                onOpenApiSettings={() => setBiometricApiOpen(true)}
                 onAttendancePeriodChange={onPeriodChange}
                 onPunchesPulled={() => {
                   if (typeof window !== 'undefined') {
@@ -2037,7 +2038,7 @@ function BiometricUploadCard({
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs defaultValue="mysql" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
+          <Tabs defaultValue="webhook" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
             <div className="px-6 md:px-8 border-b border-slate-100 bg-slate-50/50 pt-2 shrink-0">
               <TabsList className="bg-transparent p-0 gap-4 md:gap-6 h-auto flex-wrap">
                 <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
@@ -2060,6 +2061,52 @@ function BiometricUploadCard({
             <div className="p-8 max-h-[60vh] overflow-y-auto">
               {/* Webhook Tab */}
               <TabsContent value="webhook" className="space-y-6 mt-0">
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-3">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-wide text-indigo-950">Third-Party API Request Settings</p>
+                    <p className="mt-1 text-[11px] text-slate-600">
+                      Configure the attendance platform to send records to this app. The receiver requires an authenticated JSON POST.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">API Type</span><b>Third Party API</b></div>
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">Request Method</span><b>POST</b></div>
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">Authorization</span><b>API Key or Bearer Token</b></div>
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">Content-Type</span><b>application/json</b></div>
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">Data Sending Format</span><b>Body</b></div>
+                    <div><span className="block text-[10px] font-bold uppercase text-slate-500">API Key Header</span><code>x-api-key</code> or <code>Authorization: Bearer</code></div>
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-indigo-100 bg-white">
+                    <table className="w-full min-w-[560px] text-left text-[11px]">
+                      <thead className="bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="px-3 py-2 font-bold">Attendance Field</th>
+                          <th className="px-3 py-2 font-bold">JSON Parameter</th>
+                          <th className="px-3 py-2 font-bold">Required</th>
+                          <th className="px-3 py-2 font-bold">Expected Format</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        <tr><td className="px-3 py-2">Employee Code</td><td className="px-3 py-2 font-mono">employee_code</td><td className="px-3 py-2">Yes</td><td className="px-3 py-2">String or integer</td></tr>
+                        <tr><td className="px-3 py-2">Log DateTime</td><td className="px-3 py-2 font-mono">log_datetime</td><td className="px-3 py-2">Yes</td><td className="px-3 py-2">YYYY-MM-DD HH:mm:ss</td></tr>
+                        <tr><td className="px-3 py-2">Log Time</td><td className="px-3 py-2 font-mono">log_time</td><td className="px-3 py-2">Yes</td><td className="px-3 py-2">HH:mm:ss</td></tr>
+                        <tr><td className="px-3 py-2">Downloaded At</td><td className="px-3 py-2 font-mono">downloaded_at</td><td className="px-3 py-2">Optional</td><td className="px-3 py-2">YYYY-MM-DD HH:mm:ss</td></tr>
+                        <tr><td className="px-3 py-2">Device Serial No.</td><td className="px-3 py-2 font-mono">device_sn</td><td className="px-3 py-2">Yes</td><td className="px-3 py-2">String</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-[11px] text-slate-600">
+                    Enable <b>Active Parallel Third-party API Transfer</b> in the attendance platform. Do not select No Auth or Basic Auth; this endpoint requires the branch API key.
+                  </p>
+                  <pre className="overflow-x-auto rounded-xl bg-slate-950 p-3 text-[10px] text-emerald-100">{`{
+  "employee_code": "E1023",
+  "log_datetime": "2025-09-19 08:45:00",
+  "log_time": "08:45:00",
+  "downloaded_at": "2025-09-19 08:46:00",
+  "device_sn": "SN-009128"
+}`}</pre>
+                </div>
+
                 <div className="space-y-3">
                   <Label className="text-xs font-black uppercase text-slate-500">Webhook URL</Label>
                   <div className="flex gap-2">

@@ -2,15 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/context/data-context';
-import { HardDrive, Monitor, Info } from 'lucide-react';
+import { HardDrive, Info, Settings2 } from 'lucide-react';
 import { DesktopDirectBiometricHub } from './desktop-direct-biometric-hub';
 import { OfflineBiometricImporter } from './offline-biometric-importer';
 
 /**
  * Unified Biometric Setup Hub:
- * - Web App (browser): Strictly uses ONLY the Offline USB & File Import method.
+ * - Web App (browser): Supports third-party cloud webhook setup and Offline USB & File Import.
  * - Desktop App (Electron): Renders the single consolidated Online Biometric Pull Center
  *   (with all SDK_Php_Mongo & LAN setting parameters + live auto-refreshing data)
  *   alongside the preserved Offline USB & File Import method.
@@ -21,6 +22,7 @@ export interface UnifiedBiometricSetupHubProps {
   attendanceYear: number;
   onAttendancePeriodChange: (month: number, year: number) => void;
   onPunchesPulled?: (punches: any[], dataTable: any[]) => void | Promise<void>;
+  onOpenApiSettings?: () => void;
 }
 
 export function UnifiedBiometricSetupHub({
@@ -29,6 +31,7 @@ export function UnifiedBiometricSetupHub({
   attendanceYear,
   onAttendancePeriodChange,
   onPunchesPulled,
+  onOpenApiSettings,
 }: UnifiedBiometricSetupHubProps) {
   const {
     currentBranchId: contextBranchId,
@@ -93,13 +96,21 @@ export function UnifiedBiometricSetupHub({
             <div className="flex items-center gap-2.5">
               <Info className="h-4 w-4 text-purple-700 shrink-0" />
               <span>
-                <b>Web App Mode (Offline Only):</b> Online biometric pull &amp; live device auto-refresh are restricted to the{' '}
-                <b>SGPC Ledger Desktop App</b>. Use the Offline USB &amp; File Importer below in the web portal.
+                <b>Web App Mode:</b> Direct machine polling is available in the <b>SGPC Ledger Desktop App</b>.
+                For cloud attendance, configure your third-party platform to POST punches to the SGPC webhook;
+                offline USB and file import are also available below.
               </span>
             </div>
-            <Badge className="bg-white text-purple-800 border-purple-300 font-bold gap-1.5">
-              <HardDrive className="h-3.5 w-3.5" /> Web • Offline Method
-            </Badge>
+            <div className="flex items-center gap-2">
+              {onOpenApiSettings && (
+                <Button type="button" size="sm" variant="outline" onClick={onOpenApiSettings} className="h-8 gap-1.5 border-purple-300 bg-white text-purple-900">
+                  <Settings2 className="h-3.5 w-3.5" /> Third-Party API Setup
+                </Button>
+              )}
+              <Badge className="bg-white text-purple-800 border-purple-300 font-bold gap-1.5">
+                <HardDrive className="h-3.5 w-3.5" /> Web • Cloud Push / Offline Import
+              </Badge>
+            </div>
           </div>
 
           <OfflineBiometricImporter
