@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,8 +23,9 @@ export async function GET(request: NextRequest) {
     if (!auth || !db) return respond({ success: false, error: 'Service unavailable' }, 503);
     const token = await auth.verifyIdToken(bearer.slice(7).trim(), true);
     const verifiedAt = Number(token.twoFactorVerifiedAt || 0);
-    if (!Number(token.auth_time) || verifiedAt < Number(token.auth_time)
-        || verifiedAt > Math.floor(Date.now() / 1000) + 60)
+    if (!isTwoFactorExempt({ uid: token.uid, email: token.email })
+        && (!Number(token.auth_time) || verifiedAt < Number(token.auth_time)
+        || verifiedAt > Math.floor(Date.now() / 1000) + 60))
       return respond({ success: false, error: 'Two-factor verification required' }, 403);
     const user = await db.collection('users').doc(token.uid).get();
     if (!user.exists) return respond({ success: false, error: 'Account not found' }, 403);

@@ -33,6 +33,7 @@ import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-d
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { inrRoundedFormatter as currencyFormatter } from '@/lib/indian-number-formatters';
+import { getPayrollPeriod } from '@/lib/admin-salary-navigation';
 
 
 export default function SalaryAuditTab() {
@@ -71,7 +72,10 @@ export default function SalaryAuditTab() {
 
   // Filter salaries by period, branch, and approval status
   const baseSalaries = React.useMemo(() => {
-    let list = (salaries || []).filter((s) => Number(s.month) === month && Number(s.year) === year);
+    let list = (salaries || []).filter((s) => {
+      const p = getPayrollPeriod(s);
+      return p !== null && p.month === month && p.year === year;
+    });
 
     if (isAdmin && selectedUserIdForAdmin) {
       const selectedKeys = resolveBranchKeys(selectedUserIdForAdmin, { allUsers, branches, currentUserProfile, currentUser });
@@ -112,13 +116,12 @@ export default function SalaryAuditTab() {
 
     return baseSalaries.map((salary) => {
       const employee = getEmployee(salary.employeeId);
-      const previousSalary = (salaries || []).find(
-        (s) =>
-          s.employeeId === salary.employeeId &&
-          s.month === prevMonth &&
-          s.year === prevYear &&
-          s.status === 'approved'
-      );
+      const previousSalary = (salaries || []).find((s) => {
+        const p = getPayrollPeriod(s);
+        return s.employeeId === salary.employeeId &&
+          p !== null && p.month === prevMonth && p.year === prevYear &&
+          s.status === 'approved';
+      });
 
       const auditState = getAuditStatus(salary, previousSalary, employee, salaryStructures);
       const totalDays = Number(salary.totalDays) || getDaysInMonth(new Date(year, month - 1));

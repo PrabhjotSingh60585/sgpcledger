@@ -2,6 +2,7 @@
  
 import crypto from 'crypto';
 import { validatePasswordPolicy } from '@/lib/password-policy';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import { generateTotpSecret, verifyTotpToken, buildTotpSetupData } from '@/lib/totp';
 import { firebaseConfig } from '@/firebase/config';
 import {
@@ -4481,7 +4482,7 @@ export async function executeExecutivePOApprovalAction(params: {
     if (!approverDoc.exists || approver?.status === 'suspended' || approver?.status === 'deleted' || approverRole !== 'secretary_education') {
       return { success: false, error: 'Only Secretary Education may apply final purchase order sanction.' };
     }
-    if (approver?.twoFactorEnabled) {
+    if (approver?.twoFactorEnabled && !isTwoFactorExempt({ uid: decoded.uid, email: decoded.email || approver.email })) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
       const authTime = Number((decoded as any).auth_time || 0);
       if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return { success: false, error: 'Verified second-factor session required.' };

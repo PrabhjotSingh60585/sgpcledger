@@ -11,6 +11,8 @@
  *    verification code is required on every browser session.
  */
 
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
+
 const SESSION_KEY_PREFIX = 'sgpc_2fa_verified_';
 const SESSION_EMAIL_KEY_PREFIX = 'sgpc_2fa_passed_';
 const SESSION_TIMESTAMP_KEY = 'sgpc_2fa_session_timestamp';
@@ -19,8 +21,7 @@ export function isSession2FaVerified(uid?: string | null, email?: string | null)
   if (typeof window === 'undefined') return false;
   
   // Whitelist: 2FA disabled for babaajapalsingh
-  const cleanEmail = (email || '').toLowerCase().trim();
-  if (cleanEmail === 'babaajapalsingh@gmail.com' || cleanEmail === 'babaajapalsingh@gamil.com' || uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+  if (isTwoFactorExempt({ uid, email })) {
     return true;
   }
 

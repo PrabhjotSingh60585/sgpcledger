@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -93,7 +94,8 @@ export async function GET(request: NextRequest) {
     const decoded = await auth.verifyIdToken(authorization.slice(7).trim(), true);
     const authTime = Number(decoded.auth_time || 0);
     const verifiedAt = Number(decoded.twoFactorVerifiedAt || 0);
-    if (!authTime || verifiedAt < authTime || verifiedAt > Math.floor(Date.now() / 1000) + 60)
+    if (!isTwoFactorExempt({ uid: decoded.uid, email: decoded.email })
+      && (!authTime || verifiedAt < authTime || verifiedAt > Math.floor(Date.now() / 1000) + 60))
       return reply({ success: false, error: 'Two-factor verification required' }, 403);
     const profileSnap = await db.collection('users').doc(decoded.uid).get();
     if (!profileSnap.exists) return reply({ success: false, error: 'Account not found' }, 403);

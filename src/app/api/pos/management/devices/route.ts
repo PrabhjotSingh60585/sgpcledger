@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import type { PosDevice } from '@/lib/pos-types';
 
 export const dynamic = 'force-dynamic';
@@ -91,7 +92,7 @@ async function authorize(request: Request): Promise<
       return { response: NextResponse.json({ success: false, error: 'Your account is not active or is not provisioned for POS management.' }, { status: 403 }) };
     }
 
-    if (profile.twoFactorEnabled) {
+    if (profile.twoFactorEnabled && !isTwoFactorExempt({ uid: decoded.uid, email: (decoded as any).email || (profile.email as string | undefined) })) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
       const authTime = Number((decoded as any).auth_time || 0);
       if (!verifiedAt || !authTime || verifiedAt < authTime - 5) {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 
 export const dynamic = 'force-dynamic';
 const STATES = ['draft','submitted','verified','approved','published','locked'] as const;
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     if (!permissions[action].includes(role)) return NextResponse.json({error:'Role not permitted'}, {status:403});
     const ownBranch = String(user.data()?.branchId || user.data()?.branchCode || '');
     if (!ownBranch || ownBranch !== branchId) return NextResponse.json({error:'Branch mismatch'}, {status:403});
-    if (user.data()?.twoFactorEnabled && (!decoded.twoFactorVerifiedAt || Number(decoded.twoFactorVerifiedAt) < Number(decoded.auth_time || 0) - 5)) return NextResponse.json({error:'Second factor required'}, {status:403});
+    if (user.data()?.twoFactorEnabled && !isTwoFactorExempt({ uid: decoded.uid, email: decoded.email || user.data()?.email }) && (!decoded.twoFactorVerifiedAt || Number(decoded.twoFactorVerifiedAt) < Number(decoded.auth_time || 0) - 5)) return NextResponse.json({error:'Second factor required'}, {status:403});
     const examRef = db.collection('academic_exams').doc(examId);
     const auditRef = db.collection('audit_logs').doc();
     const result = await db.runTransaction(async tx => {

@@ -37,6 +37,7 @@ import {
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
+import { getPayrollPeriod } from '@/lib/admin-salary-navigation';
 
 const inr = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -73,7 +74,8 @@ export function SalaryDisbursementDesk() {
     return (salaries || []).filter((s) => {
       const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
       if (st !== 'approved') return false;
-      if (Number(s.month) !== filterMonth || Number(s.year) !== filterYear) return false;
+      const p = getPayrollPeriod(s);
+      if (!p || p.month !== filterMonth || p.year !== filterYear) return false;
       if (!branchKeys || branchKeys.size === 0) return false;
       const emp = (employees || []).find((e) => e.id === s.employeeId);
       return matchesBranchKeys(s, branchKeys, emp?.branchId);

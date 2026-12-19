@@ -1,6 +1,7 @@
 import { resolvePortalId } from '@/lib/portal-registry';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { AdminRequestContext } from '@/lib/api-auth';
 
@@ -45,11 +46,10 @@ async function getAcademicRecordsContext(request: Request): Promise<AdminRequest
     const decoded = await adminAuth.verifyIdToken(token);
     const snapshot = await db.collection('users').doc(decoded.uid).get();
     const profile = snapshot.data() as AdminRequestContext['profile'] | undefined;
-    const authEmail = String(decoded.email || profile?.email || '').trim().toLowerCase();
-    const isTwoFactorExempt =
-      authEmail === 'babaajapalsingh@gmail.com' ||
-      authEmail === 'babaajapalsingh@gamil.com' ||
-      decoded.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+    const twoFactorExempt = isTwoFactorExempt({
+      uid: decoded.uid,
+      email: decoded.email || profile?.email,
+    });
     const roleLower = String(profile?.role || '').toLowerCase().replace(/[\s-]+/g, '_');
     const isPrincipal = roleLower === 'principal';
     const isBranchRole = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(roleLower);
@@ -57,7 +57,7 @@ async function getAcademicRecordsContext(request: Request): Promise<AdminRequest
 
     if (!profile || (!isPrincipal && !isBranchRole && !hasTimetableDuty)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted' || !profile.branchId) return null;
-    if (profile.twoFactorEnabled && !isTwoFactorExempt) {
+    if (profile.twoFactorEnabled && !twoFactorExempt) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
       const authTime = Number((decoded as any).auth_time || 0);
       if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;

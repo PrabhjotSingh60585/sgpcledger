@@ -1,4 +1,5 @@
 import { getAdminAuth } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 
 /**
  * Enforce the same recent Firebase ID-token 2FA claim used by sensitive
@@ -15,6 +16,7 @@ export async function hasCompletedAccountingTwoFactor(
   if (!token || !auth) return false;
   try {
     const claims = await auth.verifyIdToken(token);
+    if (isTwoFactorExempt({ uid: claims.uid, email: claims.email })) return true;
     const verifiedAt = Number((claims as any).twoFactorVerifiedAt || 0);
     const authTime = Number((claims as any).auth_time || 0);
     return Boolean(verifiedAt && authTime && verifiedAt >= authTime - 5);

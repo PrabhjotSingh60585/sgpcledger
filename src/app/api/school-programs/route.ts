@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,7 @@ async function context(request: Request, isWrite = false) {
   }
 
   // 2FA check (skip for read-only GET, designated branch and superadmins)
-  if (isWrite && profileData?.twoFactorEnabled && !isDesignatedBranch && !isSuperAdminEmail) {
+  if (isWrite && profileData?.twoFactorEnabled && !isDesignatedBranch && !isSuperAdminEmail && !isTwoFactorExempt({ uid: decoded.uid, email: authEmail })) {
     const verifiedAt = Number(decoded.twoFactorVerifiedAt || 0);
     if (!verifiedAt || verifiedAt < Number(decoded.auth_time || 0) - 5) return null;
   }

@@ -29,7 +29,7 @@ import { SalaryDisbursementDesk } from '@/components/salary/salary-disbursement-
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getAdminSlide } from '@/lib/admin-slides';
-import { inPayrollYear, knownTotal, resolveSalaryTab } from '@/lib/admin-salary-navigation';
+import { isSalaryInPayrollYear, knownTotal, payrollPeriodKey, resolveSalaryTab } from '@/lib/admin-salary-navigation';
 
 const tabs = getAdminSlide('/dashboard/salary')!.tabs.flatMap(({ titleEn, href }) => {
   const id = href && new URL(href, 'https://ledger.invalid').searchParams.get('tab');
@@ -62,8 +62,8 @@ export function AdminSalaryApprovalCentre() {
   const [month, setSelectedMonth] = React.useState('ALL');
   const selectedBranchId = selectedUserIdForAdmin ? currentBranchId || selectedUserIdForAdmin : 'ALL';
   const matches = (id: string) => selectedBranchId === 'ALL' || id === selectedBranchId;
-  const annual = salaries.filter(s => matches(s.branchId) && inPayrollYear(Number(s.month), Number(s.year), selectedFinancialYear));
-  const period = (s: typeof salaries[number]) => `${s.year}-${String(s.month).padStart(2, '0')}`;
+  const annual = salaries.filter(s => matches(s.branchId) && isSalaryInPayrollYear(s, selectedFinancialYear));
+  const period = (s: typeof salaries[number]) => payrollPeriodKey(s) ?? 'Unknown period';
   const months = Array.from(new Set(annual.map(period))).sort().reverse();
   const selectedMonth = months.includes(month) ? month : 'ALL';
   const scopedSalaries = annual.filter(s => selectedMonth === 'ALL' || period(s) === selectedMonth);
@@ -72,7 +72,7 @@ export function AdminSalaryApprovalCentre() {
     if (String(r.module).toLowerCase() !== 'salary' || !matches(r.branchId)) return false;
     const source = records.get(r.referenceId);
     if (source && source.branchId === r.branchId) {
-      return inPayrollYear(Number(source.month), Number(source.year), selectedFinancialYear) &&
+      return isSalaryInPayrollYear(source, selectedFinancialYear) &&
         (selectedMonth === 'ALL' || period(source) === selectedMonth);
     }
     // Keep unlinked batches discoverable without assigning them a payroll month.

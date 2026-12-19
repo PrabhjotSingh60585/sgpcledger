@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import http from 'http';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import { getAdminAuth } from '@/lib/firebase-admin';
 
 /**
@@ -145,7 +146,8 @@ export async function POST(req: NextRequest) {
     const principal = await getRequestPrincipal(req);
     if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     if (String(principal.profile.status || 'active').toLowerCase() !== 'active') return NextResponse.json({ success: false, error: 'Your account is not active.' }, { status: 403 });
-    if (principal.profile.twoFactorEnabled) {
+    const twoFactorExempt = isTwoFactorExempt({ uid: principal.uid, email: principal.authEmail || principal.profile.email });
+    if (principal.profile.twoFactorEnabled && !twoFactorExempt) {
       const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
       const auth = getAdminAuth();
       if (!token || !auth) return NextResponse.json({ success: false, error: 'Two-factor verification is required.' }, { status: 403 });

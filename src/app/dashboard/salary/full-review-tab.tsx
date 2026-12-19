@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { buildSalaryHoldPatch, validateScopedBulkApproval } from '@/lib/salary-admin-controls';
+import { getPayrollPeriod } from '@/lib/admin-salary-navigation';
 import type { Salary, UserProfile, Employee, AdvanceProof, EmployeeGroup } from '@/lib/types';
 import {
     Card,
@@ -269,16 +270,18 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     const { salaryStructures } = useData();
     const structure = (salaryStructures || []).find(s => s.id === employee?.salaryStructureId);
 
-    const curYear = current?.year || new Date().getFullYear();
-    const curMonth = current?.month || new Date().getMonth() + 1;
+    const curPeriod = getPayrollPeriod(current);
+    const curYear = curPeriod?.year || new Date().getFullYear();
+    const curMonth = curPeriod?.month || new Date().getMonth() + 1;
     const currentTotalDays = Number(current?.totalDays) || getDaysInMonth(new Date(curYear, curMonth - 1));
     const currentPayable = typeof current?.payableDays === 'number' && !isNaN(current.payableDays) && current.payableDays > 0
         ? current.payableDays
         : Math.max(0, currentTotalDays - Number(current?.lwp || 0) - Number(current?.breakDays || 0));
     const currentPresent = Math.max(0, currentTotalDays - (Number(current?.cl || 0) + Number(current?.ml || 0) + Number(current?.lwp || 0) + (Number(current?.breakDays) || 0)));
 
-    const prevYear = previous?.year || curYear;
-    const prevMonth = previous?.month || (curMonth === 1 ? 12 : curMonth - 1);
+    const prevPeriod = getPayrollPeriod(previous);
+    const prevYear = prevPeriod?.year || curYear;
+    const prevMonth = prevPeriod?.month || (curMonth === 1 ? 12 : curMonth - 1);
     const prevTotalDays = previous ? (Number(previous.totalDays) || getDaysInMonth(new Date(prevYear, prevMonth - 1))) : currentTotalDays;
     const prevPayable = previous ? (typeof previous.payableDays === 'number' && !isNaN(previous.payableDays) && previous.payableDays > 0
         ? previous.payableDays
@@ -767,14 +770,16 @@ export const SalaryTable = ({
                     {salaries.length > 0 ? (
                         salaries.map((salary, index) => {
                             const employee = getEmployee(salary.employeeId);
-                            const prevMonth = salary.month === 1 ? 12 : salary.month - 1;
-                            const prevYear = salary.month === 1 ? salary.year - 1 : salary.year;
-                            const previousSalary = (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved')
-                                || (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear)
-                                || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && s.status === 'approved' && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0]
-                                || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0];
+                            const curPeriod = getPayrollPeriod(salary);
+                            const curOrdinal = curPeriod ? curPeriod.year * 12 + curPeriod.month : -1;
+                            const prevMonth = curPeriod ? (curPeriod.month === 1 ? 12 : curPeriod.month - 1) : 0;
+                            const prevYear = curPeriod ? (curPeriod.month === 1 ? curPeriod.year - 1 : curPeriod.year) : 0;
+                            const previousSalary = (allSalaries || []).find(s => { const p = getPayrollPeriod(s); return s.employeeId === salary.employeeId && p !== null && p.month === prevMonth && p.year === prevYear && s.status === 'approved'; })
+                                || (allSalaries || []).find(s => { const p = getPayrollPeriod(s); return s.employeeId === salary.employeeId && p !== null && p.month === prevMonth && p.year === prevYear; })
+                                || (allSalaries || []).filter(s => { const p = getPayrollPeriod(s); return s.employeeId === salary.employeeId && s.status === 'approved' && p !== null && (p.year * 12 + p.month) < curOrdinal; }).sort((a, b) => { const pa = getPayrollPeriod(a); const pb = getPayrollPeriod(b); return ((pb?.year || 0) * 12 + (pb?.month || 0)) - ((pa?.year || 0) * 12 + (pa?.month || 0)); })[0]
+                                || (allSalaries || []).filter(s => { const p = getPayrollPeriod(s); return s.employeeId === salary.employeeId && p !== null && (p.year * 12 + p.month) < curOrdinal; }).sort((a, b) => { const pa = getPayrollPeriod(a); const pb = getPayrollPeriod(b); return ((pb?.year || 0) * 12 + (pb?.month || 0)) - ((pa?.year || 0) * 12 + (pa?.month || 0)); })[0];
 
-                            const totalDaysVal = Number(salary.totalDays) || getDaysInMonth(new Date(salary.year, salary.month - 1));
+                            const totalDaysVal = Number(salary.totalDays) || getDaysInMonth(new Date(curPeriod?.year || new Date().getFullYear(), (curPeriod?.month || new Date().getMonth() + 1) - 1));
                             // SGPC Payroll Rule: Casual Leave (CL) and Medical Leave (ML) are PAID AUTHORIZED LEAVES and must NEVER reduce payable days!
                             const payableDaysVal = (salary.payableDays !== undefined && salary.payableDays !== null && !isNaN(Number(salary.payableDays)) && Number(salary.payableDays) > 0)
                                 ? Number(salary.payableDays)
@@ -794,7 +799,7 @@ export const SalaryTable = ({
                                             {salary.status === 'pending' && salary.pendingReason && (<Badge variant="destructive" className='h-3.5 text-[8px] font-black uppercase tracking-tighter'>Held: {salary.pendingReason}</Badge>)}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-bold text-xs text-slate-900">{salary.month}/{salary.year}</TableCell>
+                                    <TableCell className="text-center font-bold text-xs text-slate-900">{curPeriod ? `${curPeriod.month}/${curPeriod.year}` : String(salary.month ?? 'Unknown')}</TableCell>
                                     <TableCell className="text-center">
                                         <div className="flex flex-col items-center gap-0.5">
                                             <span className="text-[11px] font-black text-slate-900 tracking-tight">{payableDaysVal} / {totalDaysVal}D</span>
@@ -971,9 +976,9 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
                     return true;
                 }
-                const sMonth = Number(s.month) || 0;
-                const sYear = Number(s.year) || 0;
-                const salaryDate = new Date(sYear, sMonth - 1);
+                const sPeriod = getPayrollPeriod(s);
+                if (!sPeriod) return false;
+                const salaryDate = new Date(sPeriod.year, sPeriod.month - 1);
                 const effStartMonth = Math.min(startMonth, endMonth);
                 const effEndMonth = Math.max(startMonth, endMonth);
                 const rangeStart = new Date(year, effStartMonth - 1);
@@ -986,7 +991,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
                     return true;
                 }
-                return Number(s.year) === year;
+                return getPayrollPeriod(s)?.year === year;
             });
         }
 
@@ -1009,9 +1014,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     const auditStats = React.useMemo(() => {
         let matched = 0, unmatched = 0, matchedVal = 0, unmatchedVal = 0;
         filteredSalaries.forEach(salary => {
-            const prevMonth = salary.month === 1 ? 12 : salary.month - 1;
-            const prevYear = salary.month === 1 ? salary.year - 1 : salary.year;
-            const previousSalary = salaries.find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved');
+            const curPeriod = getPayrollPeriod(salary);
+            const prevMonth = curPeriod ? (curPeriod.month === 1 ? 12 : curPeriod.month - 1) : 0;
+            const prevYear = curPeriod ? (curPeriod.month === 1 ? curPeriod.year - 1 : curPeriod.year) : 0;
+            const previousSalary = salaries.find(s => { const p = getPayrollPeriod(s); return s.employeeId === salary.employeeId && p !== null && p.month === prevMonth && p.year === prevYear && s.status === 'approved'; });
 
             if (previousSalary) {
                 const isMatch = Math.round(salary.netSalary) === Math.round(previousSalary.netSalary);
@@ -1306,7 +1312,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
             const body: any[] = records.map((s, idx) => {
                 const emp = getEmployee(s.employeeId);
-                const totalDaysVal = Number(s.totalDays) || getDaysInMonth(new Date(s.year, s.month - 1));
+                const pdfPeriod = getPayrollPeriod(s);
+                const totalDaysVal = Number(s.totalDays) || getDaysInMonth(new Date(pdfPeriod?.year || new Date().getFullYear(), (pdfPeriod?.month || new Date().getMonth() + 1) - 1));
                 const clVal = Number(s.cl || 0);
                 const mlVal = Number(s.ml || 0);
                 const lwpVal = Number(s.lwp || 0);

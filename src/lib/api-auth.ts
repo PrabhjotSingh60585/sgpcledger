@@ -1,4 +1,5 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import type { UserProfile } from '@/lib/types';
 import { resolvePortalId, type PortalId } from '@/lib/portal-registry';
 
@@ -111,10 +112,10 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const isDesignatedBranch = normalizedAuthEmail === 'babaajapalsingh@gmail.com';
     // The designated branch account is whitelisted from 2FA in the sign-in flow
     // and session checks, so its API requests must not require a 2FA claim.
-    const isTwoFactorExempt =
-      normalizedAuthEmail === 'babaajapalsingh@gmail.com' ||
-      normalizedAuthEmail === 'babaajapalsingh@gamil.com' ||
-      decodedToken.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+    const twoFactorExempt = isTwoFactorExempt({
+      uid: decodedToken.uid,
+      email: normalizedAuthEmail,
+    });
     const isSuperAdmin = !isDesignatedBranch && (
       SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
       SUPER_ADMIN_EMAILS.includes(decodedToken.email?.toLowerCase() || '') ||
@@ -165,7 +166,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     // Sensitive APIs using this shared authorization helper require proof of
     // second-factor verification for the current Firebase sign-in, not a
     // client-controlled localStorage/sessionStorage flag.
-    if (profile.twoFactorEnabled && !isTwoFactorExempt) {
+    if (profile.twoFactorEnabled && !twoFactorExempt) {
       const verifiedAt = Number((decodedToken as any).twoFactorVerifiedAt || 0);
       const authTime = Number((decodedToken as any).auth_time || 0);
       if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;

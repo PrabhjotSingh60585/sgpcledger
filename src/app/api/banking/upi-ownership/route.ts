@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isTwoFactorExempt } from '@/lib/two-factor-exempt';
 import { refreshVpaOwnershipValidation, startVpaOwnershipValidation } from '@/lib/upi-ownership-verification';
 
 export const dynamic = 'force-dynamic';
@@ -51,7 +52,7 @@ async function getBranchAwareRequestContext(request: Request): Promise<any> {
     const isSuperAdmin = superAdminRoles.has(role);
     if (!isBranch && !isAdmin && !isSuperAdmin && !isExecutive) return null;
 
-    if (profile.twoFactorEnabled) {
+    if (profile.twoFactorEnabled && !isTwoFactorExempt({ uid: decoded.uid, email: decoded.email || profile.email })) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
       const authTime = Number((decoded as any).auth_time || 0);
       if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
