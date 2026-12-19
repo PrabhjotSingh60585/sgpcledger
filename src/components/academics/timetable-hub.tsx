@@ -148,9 +148,12 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     try {
       await (auth as any)?.authStateReady?.();
     } catch {}
-    const signedInUser = auth?.currentUser || currentUser;
+    const signedInUser = auth?.currentUser;
     if (!signedInUser) {
       throw new Error('Your sign-in session is not ready. Refresh the page and sign in again before changing the timetable.');
+    }
+    if (signedInUser.isAnonymous || (signedInUser as any).providerId === 'offline') {
+      throw new Error('Timetable changes need an online sign-in. Reconnect to the internet and sign in again, then retry.');
     }
     try {
       const token = await signedInUser.getIdToken(true);
@@ -161,7 +164,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     } catch {
       throw new Error('Timetable changes need an online sign-in. Reconnect to the internet and sign in again, then retry.');
     }
-  }, [auth, currentUser]);
+  }, [auth]);
 
   // Load cloud timetable periods, mappings, availabilities and substitutions
   const loadCloudTimetable = React.useCallback(async () => {
@@ -218,9 +221,10 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   // Persistence helpers
   const persistPeriods = async (newPeriods: TimetablePeriod[], affectedPeriod?: TimetablePeriod) => {
     if (affectedPeriod) {
-      const token = await getAuthToken();
-      const response = await fetch('/api/academics/records', {
+      let token = await getAuthToken();
+      let response = await fetch('/api/academics/records', {
         method: 'POST',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -232,6 +236,23 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           recordData: affectedPeriod,
         }),
       });
+      if (response.status === 401) {
+        token = await getAuthToken();
+        response = await fetch('/api/academics/records', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            module: 'timetable',
+            action: 'save',
+            recordId: affectedPeriod.id,
+            recordData: affectedPeriod,
+          }),
+        });
+      }
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.success === false) throw new Error(result.error || 'Timetable slot could not be saved.');
     }
