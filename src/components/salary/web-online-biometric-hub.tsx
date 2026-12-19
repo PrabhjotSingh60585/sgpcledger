@@ -409,6 +409,27 @@ export function WebOnlineBiometricHub({
                 </div>
               </div>
 
+              {/* RealTime Cloud Panel Settings */}
+              <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                  Fill the RealTime Cloud panel like this
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-slate-700 font-mono">
+                  <div>API Type: <b>Third Party Api</b></div>
+                  <div>Request Method: <b>POST</b></div>
+                  <div>Authorization Auth Type: <b>API Key</b></div>
+                  <div>Key1: <b>x-api-key</b> · Add to: <b>Header</b></div>
+                  <div>Value1: <b>Branch Biometric API Key</b></div>
+                  <div>Content-Type: <b>application/json</b></div>
+                  <div>Data Sending Format: <b>Body</b></div>
+                  <div>API URL: <b>Cloud Webhook Ingest URL</b></div>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Tick <b>Active Parallel Third-party API Transfer</b> and save. Key2/Value2 stay empty.
+                </p>
+              </div>
+
               {/* Supported Payload Specifications */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
@@ -416,7 +437,17 @@ export function WebOnlineBiometricHub({
                   Verified RealTime Payload Format
                 </div>
                 <p className="text-xs text-slate-600">
-                  Accepts JSON array or <code>{`{ "data": [...] }`}</code>. Expected fields: <code>BiometricID</code> (or <code>EmployeeCode</code>), <code>LogDateTime</code> (format: <code>YYYY-MM-DD HH:mm:ss</code>), <code>Direction</code> (&quot;In&quot;/&quot;Out&quot;), and <code>DeviceId</code>.
+                  Accepts JSON array or <code>{`{ "data": [...] }`}</code>. RealTime Parallel Data Export sends:
+                </p>
+                <pre className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg p-2 overflow-x-auto">{`{
+  "employee_code": "E1023",
+  "log_datetime": "2025-09-19 08:45:00",
+  "log_time": "08:45:00",
+  "downloaded_at": "2025-09-19 08:46:00",
+  "device_sn": "SN-009128"
+}`}</pre>
+                <p className="text-xs text-slate-600">
+                  Also accepts <code>BiometricID</code> (or <code>EmployeeCode</code>), <code>LogDateTime</code>, <code>Direction</code>, and <code>DeviceId</code>. If direction is missing, the punch is saved as IN.
                 </p>
               </div>
 

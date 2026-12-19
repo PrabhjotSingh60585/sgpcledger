@@ -66,6 +66,10 @@ export function normalizeRawPunch(
     record.biometricId ??
     record.BiometricID ??
     record.EmployeeCode ??
+    record.employeeCode ??
+    // RealTime Cloud "Parallel Data Export" (Third-Party API) snake_case keys
+    record.employee_code ??
+    record.emp_code ??
     record.EmpCode ??
     record.empId ??
     record.empCode ??
@@ -87,20 +91,22 @@ export function normalizeRawPunch(
     record.EmpName ??
     record.UserName ??
     record.staffName ??
+    record.staff_name ??
     ''
   ).trim();
 
   let logDate = String(
-    record.LogDate ?? record.logDate ?? record.PunchDate ?? record.Date ?? record.AttDate ?? ''
+    record.LogDate ?? record.logDate ?? record.log_date ?? record.PunchDate ?? record.Date ?? record.AttDate ?? ''
   ).trim();
   let logTime = String(
-    record.LogTime ?? record.logTime ?? record.PunchTime ?? record.Time ?? record.AttTime ?? ''
+    record.LogTime ?? record.logTime ?? record.log_time ?? record.PunchTime ?? record.Time ?? record.AttTime ?? ''
   ).trim();
 
   const rawDateTime = String(
     record.PunchDateAndTime ??
     record.PunchDateTime ??
     record.LogDateTime ??
+    record.log_datetime ??
     record.DateTime ??
     record.ioTime ??
     record.io_time ??
@@ -142,6 +148,8 @@ export function normalizeRawPunch(
     record.DevicesId ??
     record.devId ??
     record.dev_id ??
+    record.device_sn ??
+    record.device_serial ??
     record.SerialNo ??
     record.DeviceName ??
     record.deviceNo ??
