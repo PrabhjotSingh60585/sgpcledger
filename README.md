@@ -98,7 +98,47 @@ npm run build:vercel
 
 ---
 
-## 4. Key Documentation Links
+---
+
+## 4. Security Gateway & Security Assurance
+
+The Developer Security Command Centre provides a central view of authentication evidence, access governance, operational safeguards and release-related security controls.
+
+### Security control areas
+
+- **Identity & Permissions:** Review user roles, portal permissions and account status.
+- **Device & IP Registry:** Access the terminal registry and verify whether device and IP information is server-backed before taking action.
+- **Audit Trail:** Inspect application audit events and available login evidence.
+- **Database Console:** Review database structure and data operations.
+- **Successful Login History:** View server-recorded successful login events, including available account, role, branch, IP and timestamp information.
+- **Desktop Release Management:** Access the desktop release-management workflow from the Developer Security Command Centre.
+
+### Security control guidance — Read More
+
+Each documented security control should provide a detailed explanation of its purpose, expected enforcement, verification requirements and supporting evidence. The guidance covers:
+
+1. **Server-side login throttling:** Rate limits, safe authentication errors and failed-attempt monitoring.
+2. **Revocable sessions:** Server-side expiry, revocation and controlled device/session management.
+3. **System health & error monitoring:** Sanitized operational logs, service health and alert verification.
+4. **Release & regression gates:** Commit-specific build, typecheck, rules, accounting and portal regression evidence.
+5. **Financial anomaly detection:** Duplicate receipts, payment mismatches, closed-period edits and approval-bypass signals.
+6. **Branch isolation auditor:** Cross-branch read/write/export denial tests and separation of Developer configuration access from operational approvals.
+7. **Backup & recovery centre:** Backup freshness, integrity checks, isolated restore drills and recovery objectives.
+8. **Configuration change history:** Actor, timestamp, safe before/after summaries, authorization and audit history.
+9. **Integration health & secrets:** Sanitized integration checks and protection of API keys, tokens and webhook credentials.
+10. **Privacy & retention controls:** Approved retention periods, restricted evidence exports and access logging.
+
+**Important:** Read More guidance describes the control objective and the evidence required; it is not proof that the control is already implemented or has passed. A control must only be reported as **Passed** after its actual test has completed successfully and evidence has been recorded. A running test should be labelled **Running**; an unsuccessful test **Failed**; and an unexecuted or unverifiable check must remain clearly identified as **Not Tested** or **Verification Required**. Do not turn missing evidence into a passing result.
+
+### Security evidence and release assurance
+
+Security reporting should distinguish automated checks from manual reviews and live-environment verification. Evidence should identify the test, application version, Git commit, environment, execution time, outcome and relevant sanitized result. Never expose passwords, API keys, access tokens, private keys or sensitive student/employee/financial records in security reports.
+
+The security roadmap includes server-enforced login throttling, session revocation, branch-isolation testing, financial anomaly monitoring, backup restoration drills, configuration-change auditing, integration health checks and privacy/retention controls. These remain subject to implementation and independent verification before they can be represented as completed security capabilities.
+
+---
+
+## 5. Key Documentation Links
 
 - [Branch Workflow & Integration Register](docs/BRANCH_WORKFLOW_INTEGRATION_REGISTER.md): Exhaustive operational contracts and state transitions.
 - [Biometric Attendance Beginner Setup Guide](docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md): Step-by-step instructions for all seven attendance setup methods, including Realtime FK Server limitations.
@@ -107,7 +147,7 @@ npm run build:vercel
 
 ---
 
-## 5. Deployment
+## 6. Deployment
 
 Purchase workflow scans and compiled dossiers use Firebase Storage so Firestore purchase-order records stay below the document-size limit. Create/enable a Firebase Storage bucket, set `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` to that exact bucket name in local/Vercel configuration, and redeploy the app. Then deploy the included branch-scoped Storage rules:
 
