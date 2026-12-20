@@ -23,7 +23,7 @@ export function reviewReceipts(receipts: ReviewReceipt[]) {
     else if (/pending|review/.test(state)) pending.push(receipt);
     else if (isRealizedFeeReceipt(receipt)) {
       realized.push(receipt);
-      if (state === 'approved' || state === 'verified' || state === 'paid') approved.push(receipt);
+      if (state === 'approved' || state === 'verified') approved.push(receipt);
     }
   }
   function total(rows: ReviewReceipt[]) {

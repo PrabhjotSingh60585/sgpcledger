@@ -356,7 +356,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
     tabs: [
       { titleEn: 'Attendance Overview', href: '/dashboard/attendance' },
       { titleEn: 'Attendance Matrix', href: '/dashboard/attendance?tab=detailed-report' },
-      { titleEn: 'Interactive Sheet (read-only for Admin except existing permitted verification)', href: '/dashboard/attendance?tab=sheet' },
+      { titleEn: 'Interactive Sheet (Read-Only)', href: '/dashboard/attendance?tab=sheet' },
       { titleEn: 'Biometric Log Review', href: '/dashboard/attendance?tab=logs' },
       { titleEn: 'CL / LWP & Leave Requests', href: '/dashboard/leaves' },
       { titleEn: 'Exceptions / Missing Logs', href: '/dashboard/attendance?tab=exceptions' },
@@ -404,7 +404,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
       { titleEn: 'Budget / Grant Reports', href: '/dashboard/reports?category=Budget%20%26%20Grants' },
       { titleEn: 'Inventory / Transport Reports', href: '/dashboard/reports?category=Purchase%2C%20Inventory%20%26%20Assets' },
       { titleEn: 'Consolidated Reports & Benchmarking', href: '/dashboard/reports/benchmark' },
-      { titleEn: 'Report Templates & Export History', href: null },
+      { titleEn: 'Report Templates & Export History', href: '/dashboard/reports?category=All%20Reports' },
     ],
   },
   {
@@ -442,7 +442,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
       { titleEn: 'Gateway Status', href: '/dashboard/ai-connect?tab=providers' },
       { titleEn: 'ERP Function Registry', href: '/dashboard/ai-connect?tab=functions' },
       { titleEn: 'Voice Commands', href: '/dashboard/voice' },
-      { titleEn: 'AI Usage / Activity (authorized)', href: null },
+      { titleEn: 'AI Usage / Activity (authorized)', href: '/dashboard/ai-connect?tab=security' },
       { titleEn: 'Security & Routing Policy', href: '/dashboard/ai-connect?tab=security' },
       { titleEn: 'Help & User Manual', href: '/dashboard/user-manual' },
     ],
