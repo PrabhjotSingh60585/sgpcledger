@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
+import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
 import { isIP } from 'node:net';
 import fs from 'fs';
 import path from 'path';
@@ -150,6 +151,23 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { type, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort } = body;
+
+    if (type === 'webhook') {
+      const auth = await authenticateBiometricRequest(req);
+      if (!auth.authenticated) {
+        return NextResponse.json(buildBiometricAuthError(auth), {
+          status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Webhook API key and branch access verified.',
+        branchId: auth.branchId,
+        authenticatedVia: auth.via,
+      });
+    }
+
     const authorization = await authorizeBiometricSetupRequest(req, body.branchId);
     if (!authorization.authorized) return authorization.response;
 
@@ -211,8 +229,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Default authorization test - uses the same shared resolver as the sync
-    // endpoints so ?apiKey=, x-api-key and Bearer all work identically.
+    // Default authorization test for signed-in setup users.
     return NextResponse.json({
       success: true,
       message: 'Biometric setup authorization verified.',

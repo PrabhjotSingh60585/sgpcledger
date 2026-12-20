@@ -33,9 +33,11 @@ export function BiometricConfigDialog() {
     if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
     const branchId = currentBranchId || currentUserProfile?.branchId || '';
     if (!branchId) throw new Error('Select a branch before managing biometric setup.');
+    // Force a fresh ID token so stale session claims do not fail setup authorization.
+    const token = await currentUser.getIdToken(true);
     return {
       branchId,
-      headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` },
+      headers: { Authorization: `Bearer ${token}` },
     };
   };
 

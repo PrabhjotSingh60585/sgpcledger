@@ -21,8 +21,7 @@ import {
   GraduationCap, 
   PhoneCall, 
   Calculator, 
-  Download, 
-  ArrowRight,
+  Download,
   BookOpen,
   Award,
   Layers,
@@ -283,7 +282,7 @@ export function StudentManagementHub() {
   const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch, updateStudent } = useData();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'siblings' | 'access-codes' | 'houses'>('matrix');
+  const [activeTab, setActiveTab] = React.useState<'matrix' | 'siblings' | 'access-codes' | 'houses'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [student360Target, setStudent360Target] = React.useState<Student | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -706,14 +705,14 @@ export function StudentManagementHub() {
             onClick={() => setOpenAction('admission')}
             className="h-11 rounded-2xl bg-sky-600 hover:bg-sky-500 font-black text-xs uppercase tracking-wider text-white px-5 shadow-lg shadow-sky-600/30"
           >
-            <UserPlus className="h-4 w-4 mr-2" /> New Admission
+            <UserPlus className="h-4 w-4 mr-2" /> Single Admission
           </Button>
           <Button
             onClick={() => setOpenAction('bulk-admission')}
             variant="outline"
             className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-5"
           >
-            <Upload className="h-4 w-4 mr-2 text-amber-400" /> Bulk Excel
+            <Upload className="h-4 w-4 mr-2 text-amber-400" /> Bulk Admission
           </Button>
           <Link href="/dashboard/class-management">
             <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
@@ -807,12 +806,6 @@ export function StudentManagementHub() {
           <TabsList className="bg-transparent h-auto p-0 flex flex-wrap gap-2">
             <TabsTrigger value="matrix" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
               Student Matrix Roster
-            </TabsTrigger>
-            <TabsTrigger value="admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
-              Single Admission
-            </TabsTrigger>
-            <TabsTrigger value="bulk-admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
-              Bulk Upload (Excel)
             </TabsTrigger>
             {(isAdmin || isBranch) && (
               <TabsTrigger value="siblings" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white flex items-center gap-2">
@@ -1175,54 +1168,6 @@ export function StudentManagementHub() {
             </Card>
           </TabsContent>
         )}
-
-        {/* Tab 2: Single Admission Banner */}
-        <TabsContent value="admission" className="m-0 focus-visible:ring-0 space-y-6">
-          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-2xl bg-sky-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-sky-200">
-                  <UserPlus className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Individual Enrollment</span>
-                  <h3 className="text-2xl font-black tracking-tight text-slate-900 mt-2">New Student Admission Registry</h3>
-                  <p className="text-sm text-slate-500 max-w-2xl mt-1">Register a new student with admission number, class assignment, parent details, van transport requirements, and initial fee category.</p>
-                </div>
-              </div>
-              <Button
-                onClick={() => setOpenAction('admission')}
-                className="h-12 rounded-2xl bg-sky-600 hover:bg-sky-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-sky-200"
-              >
-                Register New Student <ArrowRight className="h-4 w-4 ml-2" />
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
-
-        {/* Tab 3: Bulk Admission Banner */}
-        <TabsContent value="bulk-admission" className="m-0 focus-visible:ring-0 space-y-6">
-          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-2xl bg-amber-500 flex items-center justify-center text-white shrink-0 shadow-lg shadow-amber-200">
-                  <Upload className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">Batch Enrollment</span>
-                  <h3 className="text-2xl font-black tracking-tight text-slate-900 mt-2">Bulk Student Admission by Excel</h3>
-                  <p className="text-sm text-slate-500 max-w-2xl mt-1">Import hundreds of student records, assign sections, roll numbers, and parent contacts in bulk using official Excel templates.</p>
-                </div>
-              </div>
-              <Button
-                onClick={() => setOpenAction('bulk-admission')}
-                className="h-12 rounded-2xl bg-amber-500 hover:bg-amber-600 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-amber-200"
-              >
-                Upload Admission Workbook <ArrowRight className="h-4 w-4 ml-2" />
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
 
         {/* Tab: Dedicated Siblings & Family Linking */}
         {(isAdmin || isBranch) && (

@@ -114,13 +114,15 @@ import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 
 async function getBiometricAuthHeaders(
-  user: { getIdToken: () => Promise<string> } | null,
-  includeJson = false
+  user: { getIdToken: (forceRefresh?: boolean) => Promise<string> } | null,
+  includeJson = false,
+  forceRefresh = false
 ): Promise<Record<string, string>> {
   if (!user) throw new Error('Sign in again to view or manage biometric data.');
+  const token = forceRefresh ? await user.getIdToken(true) : await user.getIdToken();
   return {
     ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
-    Authorization: `Bearer ${await user.getIdToken()}`,
+    Authorization: `Bearer ${token}`,
   };
 }
 
@@ -909,7 +911,7 @@ function BiometricUploadCard({
       } else {
         const res = await fetch('/api/biometric/test', {
           method: 'POST',
-          headers: await getBiometricAuthHeaders(currentUser, true),
+          headers: await getBiometricAuthHeaders(currentUser, true, true),
           body: JSON.stringify({
             type: 'tcp',
             branchId: currentBranchId,
@@ -1101,6 +1103,14 @@ function BiometricUploadCard({
 
   const runLiveTest = async () => {
     if (!currentBranchId) return;
+    if (!apiKey?.key) {
+      toast({
+        variant: 'destructive',
+        title: 'API key unavailable',
+        description: 'Regenerate the API key to reveal it before testing the webhook connection.',
+      });
+      return;
+    }
     setIsTestingKey(true);
     try {
         const res = await fetch('/api/biometric/test', {
@@ -1112,7 +1122,7 @@ function BiometricUploadCard({
         if (contentType.includes('application/json')) {
             const data = await res.json();
             if (res.ok) {
-                toast({ title: 'Setup authorization verified', description: data.message || 'Biometric management access is valid.' });
+                toast({ title: 'Webhook Connection Verified', description: data.message || 'The API key is valid for this branch.' });
             } else {
                 toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
             }
@@ -2133,6 +2143,7 @@ function BiometricUploadCard({
                         <Input
                           readOnly
                           value={apiKey.key || `Saved securely (${apiKey.keyPreview || 'active'}); regenerate to reveal a new key`}
+                          type="password"
                           className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200"
                         />
                         <Button variant="outline" className="h-10 px-3" onClick={() => {
@@ -2147,7 +2158,7 @@ function BiometricUploadCard({
                         <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
                           {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
                         </Button>
-                        <Button onClick={runLiveTest} disabled={isTestingKey} className="w-full bg-slate-900 text-white hover:bg-slate-800">
+                        <Button onClick={runLiveTest} disabled={isTestingKey || !apiKey.key} className="w-full bg-slate-900 text-white hover:bg-slate-800">
                           {isTestingKey ? 'Sending Test...' : 'Test Connection'}
                         </Button>
                       </div>

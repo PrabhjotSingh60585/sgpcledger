@@ -166,3 +166,15 @@ test('7. RealTime FKWeb adapter routes punches directly to ingestBiometricPunche
   assert.equal(/127\.0\.0\.1:34567/.test(fkwebRoute), false, 'Must not forward to hardcoded 127.0.0.1:34567');
   assert.match(fkwebRoute, /ingestBiometricPunches/, 'Must call shared ingestion engine directly');
 });
+
+test('8. Webhook connection test validates the biometric API key without ingesting punches', () => {
+  const testRoute = fs.readFileSync(path.join(rootDir, 'src/app/api/biometric/test/route.ts'), 'utf8');
+  const attendanceTab = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
+
+  assert.match(testRoute, /if \(type === 'webhook'\)/, 'Must handle webhook credential checks separately');
+  assert.match(testRoute, /authenticateBiometricRequest\(req\)/, 'Must validate with the same API-key auth used by webhook ingestion');
+  assert.match(testRoute, /Webhook API key and branch access verified/, 'Must confirm the key and branch scope');
+  assert.equal(/ingestBiometricPunches/.test(testRoute), false, 'Connection test must not write test attendance punches');
+  assert.match(attendanceTab, /'Authorization': `Bearer \$\{apiKey\.key\}`/, 'Must send the generated biometric key for webhook validation');
+  assert.match(attendanceTab, /disabled=\{isTestingKey \|\| !apiKey\.key\}/, 'Must disable testing when the saved key is not available');
+});

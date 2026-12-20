@@ -211,24 +211,39 @@ export function WebOnlineBiometricHub({
     setIsSyncing(true);
     setLastSyncResult(null);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      // With a saved branch key, test the webhook credentials exactly as RealTime Cloud will.
+      // Without a key, fall back to the signed-in session so setup authorization is still checked.
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      } else {
+        const token = await getToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
       const res = await fetch('/api/biometric/test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ branchId: currentBranchId }),
+        headers,
+        body: JSON.stringify(apiKey ? { type: 'webhook', branchId: currentBranchId } : { branchId: currentBranchId }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setLastSyncResult(
-          `Cloud Ingestion Engine is Active and Ready. Verified ${data.checks?.length || 4} diagnostic checks successfully.`
+          apiKey
+            ? `Webhook connection verified. API key is valid for branch ${currentBranchId} (${data.authenticatedVia || 'api_key'}).`
+            : (data.message || 'Biometric setup authorization verified.')
         );
         toast({ title: 'Cloud Diagnostic Passed', description: 'Web biometric endpoints are fully operational.' });
       } else {
-        setLastSyncResult(`Diagnostic warning: ${data.error || 'Check service status'}`);
+        const message = data.error || `Server returned HTTP ${res.status}`;
+        setLastSyncResult(`Diagnostic warning: ${message}`);
+        toast({ variant: 'destructive', title: 'Test Failed', description: message });
       }
       await loadRecentPunches();
       if (onPunchesPulled) onPunchesPulled();
     } catch (err: unknown) {
-      setLastSyncResult(`Diagnostic test failed: ${(err instanceof Error ? err.message : String(err))}`);
+      const message = (err instanceof Error ? err.message : String(err)) || 'Connection failed';
+      setLastSyncResult(`Diagnostic test failed: ${message}`);
+      toast({ variant: 'destructive', title: 'Test Failed', description: message });
     } finally {
       setIsSyncing(false);
     }
