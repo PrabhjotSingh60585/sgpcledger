@@ -321,45 +321,53 @@ export function AdminBillApprovalCentre() {
       </div>}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-muted/60 p-1">
-          <TabsTrigger value="overview" className="gap-1.5">
-            <FileCheck2 className="h-3.5 w-3.5" />
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="pending-approvals" className="gap-1.5">
-            <Clock className="h-3.5 w-3.5" />
-            Pending Approvals
-          </TabsTrigger>
-          <TabsTrigger value="quotation-rate-check" className="gap-1.5">
-            <Scale className="h-3.5 w-3.5" />
-            Quotation &amp; Rate Check
-          </TabsTrigger>
-          <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
-          <TabsTrigger value="bill-verification" className="gap-1.5">
-            <Receipt className="h-3.5 w-3.5" />
-            Bill Verification
-          </TabsTrigger>
-          <TabsTrigger value="returned-rejected" className="gap-1.5">
-            <XCircle className="h-3.5 w-3.5" />
-            Returned &amp; Rejected
-          </TabsTrigger>
-          <TabsTrigger value="approved-bills" className="gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Approved Bills
-          </TabsTrigger>
-          <TabsTrigger value="payment-disbursement" className="gap-1.5">
-            <CreditCard className="h-3.5 w-3.5" />
-            Payment &amp; Disbursement
-          </TabsTrigger>
-          <TabsTrigger value="consolidated-reports" className="gap-1.5">
-            <FileSpreadsheet className="h-3.5 w-3.5" />
-            Consolidated Reports
-          </TabsTrigger>
-          <TabsTrigger value="audit-trail" className="gap-1.5">
-            <History className="h-3.5 w-3.5" />
-            Audit Trail
-          </TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1.5 rounded-2xl border bg-card p-1.5 shadow-sm">
+            <TabsTrigger value="overview" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <FileCheck2 className="h-3.5 w-3.5" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="pending-approvals" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <Clock className="h-3.5 w-3.5" />
+              Pending Approvals
+              {categorized.pending.length > 0 && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-800">{categorized.pending.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="quotation-rate-check" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <Scale className="h-3.5 w-3.5" />
+              Quotation &amp; Rate Check
+            </TabsTrigger>
+            <TabsTrigger value="purchase-orders" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              Purchase Orders
+            </TabsTrigger>
+            <TabsTrigger value="bill-verification" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <Receipt className="h-3.5 w-3.5" />
+              Bill Verification
+            </TabsTrigger>
+            <TabsTrigger value="returned-rejected" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <XCircle className="h-3.5 w-3.5" />
+              Returned &amp; Rejected
+              {categorized.returnedOrRejected.length > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-rose-800">{categorized.returnedOrRejected.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="approved-bills" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Approved Bills
+              {categorized.approved.length > 0 && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-emerald-800">{categorized.approved.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="payment-disbursement" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <CreditCard className="h-3.5 w-3.5" />
+              Payment &amp; Disbursement
+              {categorized.paid.length > 0 && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-sky-800">{categorized.paid.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="consolidated-reports" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Consolidated Reports
+            </TabsTrigger>
+            <TabsTrigger value="audit-trail" className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+              <History className="h-3.5 w-3.5" />
+              Audit Trail
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="overview">
           <Card>

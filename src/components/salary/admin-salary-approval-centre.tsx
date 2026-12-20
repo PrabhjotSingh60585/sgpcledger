@@ -170,12 +170,33 @@ export function AdminSalaryApprovalCentre() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1">
-            {tabs.map((t) => (
-              <TabsTrigger key={t.id} value={t.id} className="rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap">
-                {t.label}
-              </TabsTrigger>
-            ))}
+          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1.5 rounded-2xl border bg-card p-1.5 shadow-sm">
+            {tabs.map((t) => {
+              const count =
+                t.id === 'pending' || t.id === 'pending-approvals'
+                  ? pendingApprovals.length
+                  : t.id === 'returned' || t.id === 'returned-rejected'
+                    ? returnedOrRejected.length
+                    : t.id === 'approved' || t.id === 'approved-salaries'
+                      ? approvedSalaries.length
+                      : t.id === 'locks' || t.id === 'salary-locks'
+                        ? lockedSalaries.length
+                        : null;
+              return (
+                <TabsTrigger
+                  key={t.id}
+                  value={t.id}
+                  className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+                >
+                  <span>{t.label}</span>
+                  {count !== null && count > 0 && (
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-foreground group-data-[state=active]:bg-white/20">
+                      {count}
+                    </span>
+                  )}
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
         </div>
 
@@ -208,7 +229,7 @@ export function AdminSalaryApprovalCentre() {
                         <TableRow key={b.id}>
                           <TableCell className="font-medium">{b.name || b.branchName || b.id}</TableCell>
                           {!rows.length ? <TableCell colSpan={5}>No payroll records in scope</TableCell> : <>
-                          <TableCell>{rows.length}</TableCell><TableCell>{rows.filter(r => r.status === "submitted").length}</TableCell>
+                          <TableCell>{rows.length}</TableCell><TableCell>{rows.filter(r => String(r.status || '').toLowerCase() === 'submitted').length}</TableCell>
                           <TableCell>{rows.filter((r) => String(r.status || '').toLowerCase() === 'approved').length}</TableCell>
                           <TableCell>{rows.filter((r) => Boolean(r.isLocked)).length}</TableCell>
                           <TableCell className="text-right font-mono">{netTotal}</TableCell></>}

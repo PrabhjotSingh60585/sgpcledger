@@ -126,73 +126,73 @@ export function SalaryDesk3Workspace({
       {/* 1. TOP EXECUTIVE KPI OVERVIEW (Salary Desk 3.0 Header) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Payroll Status */}
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="pb-2">
+        <Card className="rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Payroll Status</span>
-              <Badge className="bg-emerald-600 text-white font-black text-[10px]">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Payroll Status</span>
+              <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-900/30 text-[10px] font-black">
                 {activeRun?.status || 'APPROVED'}
               </Badge>
             </div>
-            <CardTitle className="text-xl font-black text-slate-900 mt-1">
+            <CardTitle className="text-lg font-black text-slate-900 dark:text-slate-50 mt-2">
               {activeRun?.monthName || 'May 2026'}
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-0 text-xs text-slate-500 space-y-0.5">
+          <CardContent className="pt-0 text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
             <p><strong>Employees:</strong> {activeRun?.employeeCount || 29} Staff Members</p>
-            <p className="text-emerald-600 font-bold">Biometric Attendance Synced ✓</p>
+            <p className="text-emerald-600 dark:text-emerald-400 font-bold">Biometric Attendance Synced ✓</p>
           </CardContent>
         </Card>
 
         {/* Card 2: Gross Monthly Salary Bill */}
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="pb-2">
+        <Card className="rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Total</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Gross Total</span>
               <Building2 className="h-4 w-4 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-black text-slate-900 mt-1">
+            <CardTitle className="text-2xl font-black text-slate-900 dark:text-slate-50 mt-1">
               ₹{Number(activeRun?.grossTotal || 402000).toLocaleString('en-IN')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-0 text-xs text-slate-500">
-            <p className="text-slate-600 font-medium">
+          <CardContent className="pt-0 text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-slate-600 dark:text-slate-400 font-medium">
               Approved Budget Cap: ₹4,20,000 (Within Cap 🟢)
             </p>
           </CardContent>
         </Card>
 
         {/* Card 3: Deductions (PF, ESI, TDS, Advances) */}
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="pb-2">
+        <Card className="rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Deductions</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Total Deductions</span>
               <Coins className="h-4 w-4 text-rose-500" />
             </div>
-            <CardTitle className="text-2xl font-black text-rose-600 mt-1">
+            <CardTitle className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">
               ₹{Number(activeRun?.totalDeductions || 38500).toLocaleString('en-IN')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-0 text-xs text-slate-500">
-            <p className="text-slate-600 font-medium">
+          <CardContent className="pt-0 text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-slate-600 dark:text-slate-400 font-medium">
               PF (12%) + ESI (0.75%) + Advance Recoveries
             </p>
           </CardContent>
         </Card>
 
         {/* Card 4: Net Disbursable Payable */}
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="pb-2">
+        <Card className="rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Net Bank Disbursable</span>
-              <Landmark className="h-4 w-4 text-emerald-600" />
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Net Bank Disbursable</span>
+              <Landmark className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <CardTitle className="text-2xl font-black text-emerald-600 mt-1">
+            <CardTitle className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
               ₹{Number(activeRun?.netPayable || 363500).toLocaleString('en-IN')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-0 text-xs text-slate-500">
-            <p className="text-emerald-700 font-bold">
+          <CardContent className="pt-0 text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-emerald-700 dark:text-emerald-400 font-bold">
               Ready for Direct NEFT Bank File Export
             </p>
           </CardContent>
@@ -201,11 +201,11 @@ export function SalaryDesk3Workspace({
 
       {/* 2. FIVE FUNCTIONAL TABS CONTAINER (Salary Desk 3.0) */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-6">
-        <div className="bg-white border border-slate-200 p-2 rounded-3xl shadow-sm overflow-x-auto">
-          <TabsList className="bg-transparent h-auto p-0 flex items-center justify-start gap-2">
+        <div className="bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-700/60 p-1 rounded-2xl shadow-sm backdrop-blur-md">
+          <TabsList className="bg-transparent h-auto p-0 flex items-center justify-start gap-1">
             <TabsTrigger
               value="payroll"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-white shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider shrink-0 transition-all data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:shadow-primary/20"
             >
               <Calculator className="h-4 w-4" />
               <span>Payroll Processing</span>
@@ -213,7 +213,7 @@ export function SalaryDesk3Workspace({
 
             <TabsTrigger
               value="setup"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-white shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider shrink-0 transition-all data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:shadow-primary/20"
             >
               <Settings2 className="h-4 w-4" />
               <span>Salary Setup & Pay Groups</span>
@@ -221,7 +221,7 @@ export function SalaryDesk3Workspace({
 
             <TabsTrigger
               value="claims_loans"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-white shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider shrink-0 transition-all data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:shadow-primary/20"
             >
               <Receipt className="h-4 w-4" />
               <span>Claims, Loans & F&F</span>
@@ -229,7 +229,7 @@ export function SalaryDesk3Workspace({
 
             <TabsTrigger
               value="audit"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-white shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider shrink-0 transition-all data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:shadow-primary/20"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Pre-Payroll Audit & Holds</span>
@@ -237,7 +237,7 @@ export function SalaryDesk3Workspace({
 
             <TabsTrigger
               value="reports"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-white shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider shrink-0 transition-all data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:shadow-primary/20"
             >
               <BarChart3 className="h-4 w-4" />
               <span>Salary Registers & Bank Sheet</span>
@@ -254,10 +254,10 @@ export function SalaryDesk3Workspace({
           />
 
           {/* Quick Calculator Accordion / Drawer Trigger */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50 border rounded-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-700/60 rounded-2xl">
             <div>
-              <h4 className="text-xs font-black text-slate-900 uppercase">Manual Staff Salary Adjustment & Drafts Desk</h4>
-              <p className="text-xs text-slate-500">Calculate individual staff adjustments or review uncommitted monthly drafts.</p>
+              <h4 className="text-xs font-black text-slate-900 dark:text-slate-50 uppercase">Manual Staff Salary Adjustment & Drafts Desk</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Calculate individual staff adjustments or review uncommitted monthly drafts.</p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -268,7 +268,7 @@ export function SalaryDesk3Workspace({
                   setShowDraftsDrawer(!showDraftsDrawer);
                   if (showCalculatorDrawer) setShowCalculatorDrawer(false);
                 }}
-                className="rounded-xl text-xs font-bold gap-1.5"
+                className="rounded-xl text-xs font-bold gap-1.5 border-slate-200/60 dark:border-slate-700/60"
               >
                 <FileText className="h-3.5 w-3.5 text-amber-600" />
                 {showDraftsDrawer ? 'Hide Drafts' : 'My Drafts'}
@@ -281,7 +281,7 @@ export function SalaryDesk3Workspace({
                   setShowCalculatorDrawer(!showCalculatorDrawer);
                   if (showDraftsDrawer) setShowDraftsDrawer(false);
                 }}
-                className="rounded-xl text-xs font-bold gap-1.5"
+                className="rounded-xl text-xs font-bold gap-1.5 border-slate-200/60 dark:border-slate-700/60"
               >
                 <Calculator className="h-3.5 w-3.5 text-primary" />
                 {showCalculatorDrawer ? 'Hide Calculator' : 'Open Calculator'}
@@ -290,28 +290,28 @@ export function SalaryDesk3Workspace({
           </div>
 
           {showCalculatorDrawer && (
-            <div className="p-4 border rounded-3xl bg-white shadow-sm animate-in fade-in duration-300">
+            <div className="p-4 border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 rounded-3xl shadow-sm animate-in fade-in duration-300">
               <SalaryTab salaryToEditId={effectiveSalaryToEditId} setSalaryToEditId={effectiveSetSalaryToEditId} />
             </div>
           )}
 
           {showDraftsDrawer && (
-            <div className="p-4 border rounded-3xl bg-white shadow-sm animate-in fade-in duration-300">
+            <div className="p-4 border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 rounded-3xl shadow-sm animate-in fade-in duration-300">
               <DraftsTab onEdit={handleEditRequest} onRowClick={effectiveSetSelectedSalaryId} selectedRowId={effectiveSelectedSalaryId} />
             </div>
           )}
 
           {/* Historical Payroll Runs */}
-          <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50 border-b p-6">
-              <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+          <Card className="rounded-3xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200/60 dark:border-slate-700/60 p-6">
+              <CardTitle className="text-base font-black text-slate-900 dark:text-slate-50 flex items-center gap-2">
                 <History className="h-5 w-5 text-primary" /> Institutional Monthly Payroll Runs Ledger
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-100 border-b text-slate-700 uppercase font-black text-[10px] tracking-wider">
+                  <thead className="bg-slate-100/50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 uppercase font-black text-[10px] tracking-wider">
                     <tr>
                       <th className="py-3 px-4">Cycle</th>
                       <th className="py-3 px-4">Pay Group</th>
@@ -367,10 +367,10 @@ export function SalaryDesk3Workspace({
         <TabsContent value="setup" className="space-y-6 m-0 focus-visible:ring-0">
           <Tabs defaultValue="revisions" className="w-full">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                <TabsTrigger value="revisions" className="text-xs font-bold">Pay Groups & Revisions</TabsTrigger>
-                <TabsTrigger value="structures" className="text-xs font-bold">Salary Structure Settings</TabsTrigger>
-                <TabsTrigger value="roster" className="text-xs font-bold">Staff Directory & Roster</TabsTrigger>
+              <TabsList className="bg-slate-50/80 dark:bg-slate-900/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+                <TabsTrigger value="revisions" className="text-xs font-bold text-slate-600 dark:text-slate-400 data-[state=active]:text-primary data-[state=active]:font-black transition-all">Pay Groups & Revisions</TabsTrigger>
+                <TabsTrigger value="structures" className="text-xs font-bold text-slate-600 dark:text-slate-400 data-[state=active]:text-primary data-[state=active]:font-black transition-all">Salary Structure Settings</TabsTrigger>
+                <TabsTrigger value="roster" className="text-xs font-bold text-slate-600 dark:text-slate-400 data-[state=active]:text-primary data-[state=active]:font-black transition-all">Staff Directory & Roster</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="revisions" className="m-0 focus-visible:ring-0">
@@ -398,9 +398,9 @@ export function SalaryDesk3Workspace({
         <TabsContent value="audit" className="space-y-6 m-0 focus-visible:ring-0">
           <Tabs defaultValue="audit_engine" className="w-full">
             <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                <TabsTrigger value="audit_engine" className="text-xs font-bold">Salary Audit & Matching</TabsTrigger>
-                <TabsTrigger value="final_review" className="text-xs font-bold">Final Review & Approvals</TabsTrigger>
+              <TabsList className="bg-slate-50/80 dark:bg-slate-900/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+                <TabsTrigger value="audit_engine" className="text-xs font-bold text-slate-600 dark:text-slate-400 data-[state=active]:text-primary data-[state=active]:font-black transition-all">Salary Audit & Matching</TabsTrigger>
+                <TabsTrigger value="final_review" className="text-xs font-bold text-slate-600 dark:text-slate-400 data-[state=active]:text-primary data-[state=active]:font-black transition-all">Final Review & Approvals</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="audit_engine" className="m-0 focus-visible:ring-0">
@@ -419,13 +419,13 @@ export function SalaryDesk3Workspace({
 
         {/* TAB 5: REPORTS & BANK TRANSFER SHEETS */}
         <TabsContent value="reports" className="space-y-6 m-0 focus-visible:ring-0">
-          <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50 border-b p-6 flex flex-row items-center justify-between">
+          <Card className="rounded-3xl border border-slate-200/60 dark:border-slate-700/60 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200/60 dark:border-slate-700/60 p-6 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <Landmark className="h-5 w-5 text-emerald-600" /> Bank NEFT Disbursement Sheet & Acquittance Roll
+                <CardTitle className="text-base font-black text-slate-900 dark:text-slate-50 flex items-center gap-2">
+                  <Landmark className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> Bank NEFT Disbursement Sheet & Acquittance Roll
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 mt-1">
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Ready-to-upload bank disbursement file containing staff account numbers, IFSC codes, and net salaries.
                 </CardDescription>
               </div>
@@ -437,9 +437,9 @@ export function SalaryDesk3Workspace({
 
             <CardContent className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+                <div className="p-4 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-900/30 space-y-1">
                   <span className="text-xs font-bold text-slate-500 uppercase">Monthly Acquittance Roll</span>
-                  <p className="text-sm font-bold text-slate-900">Signed salary acknowledgment sheet for all staff.</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-50">Signed salary acknowledgment sheet for all staff.</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -447,33 +447,33 @@ export function SalaryDesk3Workspace({
                     onClick={() => {
                       if (typeof window !== 'undefined') window.location.href = '/dashboard/reports?category=Salary%20%26%20Payroll';
                     }}
-                    className="mt-2 rounded-xl text-xs font-bold w-full"
+                    className="mt-2 rounded-xl text-xs font-bold w-full border-slate-200/60 dark:border-slate-700/60"
                   >
                     Open in Report Centre <ChevronRight className="ml-1 h-3 w-3" />
                   </Button>
                 </div>
 
-                <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+                <div className="p-4 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-900/30 space-y-1">
                   <span className="text-xs font-bold text-slate-500 uppercase">Bank NEFT Excel File</span>
-                  <p className="text-sm font-bold text-slate-900">Standard HDFC / SBI corporate bulk payment format.</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-50">Standard HDFC / SBI corporate bulk payment format.</p>
                   <ExportStaffExcelDialog
                     trigger={
-                      <Button type="button" variant="outline" size="sm" className="mt-2 rounded-xl text-xs font-bold w-full">
-                        Download Bank NEFT File
-                      </Button>
+                        <Button type="button" variant="outline" size="sm" className="mt-2 rounded-xl text-xs font-bold w-full border-slate-200/60 dark:border-slate-700/60">
+                          Download Bank NEFT File
+                        </Button>
                     }
                   />
                 </div>
 
-                <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+                <div className="p-4 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-900/30 space-y-1">
                   <span className="text-xs font-bold text-slate-500 uppercase">EPF ECR & ESI Monthly Return</span>
-                  <p className="text-sm font-bold text-slate-900">Statutory text file for EPFO and ESIC portal uploads.</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-50">Statutory text file for EPFO and ESIC portal uploads.</p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => toast({ title: 'ECR Export Ready', description: 'EPF ECR text file formatted to EPFO specifications.' })}
-                    className="mt-2 rounded-xl text-xs font-bold w-full"
+                    className="mt-2 rounded-xl text-xs font-bold w-full border-slate-200/60 dark:border-slate-700/60"
                   >
                     Export EPF ECR Text File
                   </Button>

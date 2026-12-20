@@ -147,9 +147,9 @@ export function AdminInstitutionalControlCentre() {
       </div>
       <Button variant="secondary" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
     </header>
-    <nav className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
+    <nav className="flex flex-wrap gap-1.5 rounded-2xl border bg-card p-1.5 shadow-sm" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
       {tabs.map(tab => <Link key={tab.key} href={tab.href!} scroll={false} aria-current={active === tab.key ? 'page' : undefined}
-        className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
+        className="whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:shadow-sm">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
     </nav>
     {data.isLoading ? <p role="status">Loading records…</p> : active === 'overview' ?
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
