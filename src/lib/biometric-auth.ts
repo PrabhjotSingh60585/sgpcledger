@@ -183,7 +183,10 @@ export async function isClientIpAllowed(clientIp: string, branchId = ''): Promis
  * Verifies the API key (environment / disk config key first, then Firestore
  * `api_keys`) and applies the opt-in IP policy.
  */
-export async function authenticateBiometricRequest(req: Request): Promise<BiometricAuthResult> {
+export async function authenticateBiometricRequest(
+  req: Request,
+  options: { enforceIpWhitelist?: boolean } = {}
+): Promise<BiometricAuthResult> {
   const providedKey = extractProvidedBiometricKey(req);
   const clientIp = getClientIp(req);
 
@@ -237,7 +240,7 @@ export async function authenticateBiometricRequest(req: Request): Promise<Biomet
     return { authenticated: false, branchId, clientIp, via, reason: 'invalid_key' };
   }
 
-  if (!(await isClientIpAllowed(clientIp, branchId))) {
+  if (options.enforceIpWhitelist !== false && !(await isClientIpAllowed(clientIp, branchId))) {
     return { authenticated: false, branchId, clientIp, via, reason: 'ip_not_allowed' };
   }
 

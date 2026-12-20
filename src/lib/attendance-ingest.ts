@@ -243,28 +243,7 @@ export async function ingestBiometricPunches(params: {
   const affectedPeriods = new Set<string>();
 
   if (db) {
-    // 1. Pre-fetch employee map for this branch (biometricId/employeeId -> Firestore employee docId)
-    const employeeMap = new Map<string, string>();
-    try {
-      const empSnap = await db.collection('employees').where('branchId', '==', branchId).get();
-      empSnap.forEach((doc: any) => {
-        const d = doc.data();
-        if (d.biometricId) {
-          const b = String(d.biometricId).trim();
-          employeeMap.set(b, doc.id);
-          employeeMap.set(b.replace(/^0+/, ''), doc.id);
-        }
-        if (d.employeeId) {
-          const e = String(d.employeeId).trim();
-          employeeMap.set(e, doc.id);
-          employeeMap.set(e.replace(/^0+/, ''), doc.id);
-        }
-      });
-    } catch (err: unknown) {
-      console.warn('[Attendance Ingest] Employee lookup notice:', (err instanceof Error ? err.message : String(err)));
-    }
-
-    // 2. Batch commit in chunks of 400 (within Firestore 500 operation limit)
+    // Batch commit in chunks of 400 (within Firestore 500 operation limit)
     const batchSize = 400;
     for (let i = 0; i < validPunches.length; i += batchSize) {
       const chunk = validPunches.slice(i, i + batchSize);
@@ -288,6 +267,10 @@ export async function ingestBiometricPunches(params: {
 
       for (let j = 0; j < entries.length; j++) {
         const { p, hashId, docRef } = entries[j];
+        const monthKey = monthKeyFromDate(p.logDate);
+        if (/^\d{4}-\d{2}$/.test(monthKey)) {
+          affectedPeriods.add(monthKey);
+        }
         const alreadyExists = Boolean(existingDocs[j]?.exists);
 
         if (alreadyExists) {
@@ -296,13 +279,9 @@ export async function ingestBiometricPunches(params: {
         }
 
         saved++;
-        const matchedEmployeeId = employeeMap.get(p.biometricId) || employeeMap.get(p.biometricId.replace(/^0+/, ''));
-        const monthKey = monthKeyFromDate(p.logDate);
-
         const logRecord: AttendanceLog = {
           id: hashId,
           branchId,
-          ...(matchedEmployeeId ? { employeeId: matchedEmployeeId } : {}),
           biometricId: p.biometricId,
           deviceId: p.deviceNo,
           punchTime: `${p.logDate}T${p.logTime}`,
@@ -319,17 +298,13 @@ export async function ingestBiometricPunches(params: {
         };
 
         batch.set(docRef, logRecord);
-
-        if (/^\d{4}-\d{2}$/.test(monthKey)) {
-          affectedPeriods.add(monthKey);
-        }
       }
 
       await batch.commit();
     }
 
     // 3. Trigger automatic attendance processing for all affected periods
-    if (saved > 0 && affectedPeriods.size > 0) {
+    if (validPunches.length > 0 && affectedPeriods.size > 0) {
       for (const period of Array.from(affectedPeriods)) {
         try {
           const [y, m] = period.split('-');

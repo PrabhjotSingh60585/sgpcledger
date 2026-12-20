@@ -172,9 +172,28 @@ test('8. Webhook connection test validates the biometric API key without ingesti
   const attendanceTab = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
 
   assert.match(testRoute, /if \(type === 'webhook'\)/, 'Must handle webhook credential checks separately');
-  assert.match(testRoute, /authenticateBiometricRequest\(req\)/, 'Must validate with the same API-key auth used by webhook ingestion');
+  assert.match(testRoute, /authenticateBiometricRequest\(req, \{ enforceIpWhitelist: false \}\)/, 'Diagnostics must validate credentials without applying the external device IP policy');
   assert.match(testRoute, /Webhook API key and branch access verified/, 'Must confirm the key and branch scope');
   assert.equal(/ingestBiometricPunches/.test(testRoute), false, 'Connection test must not write test attendance punches');
   assert.match(attendanceTab, /'Authorization': `Bearer \$\{apiKey\.key\}`/, 'Must send the generated biometric key for webhook validation');
   assert.match(attendanceTab, /disabled=\{isTestingKey \|\| !apiKey\.key\}/, 'Must disable testing when the saved key is not available');
+});
+
+test('9. Web attendance avoids SQL setup and syncs mapped punches into shared salary and academic attendance data', () => {
+  const attendanceTab = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/attendance-tab.tsx'), 'utf8');
+  const individualAttendance = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/individual-attendance-tab.tsx'), 'utf8');
+  const detailedAttendance = fs.readFileSync(path.join(rootDir, 'src/app/dashboard/salary/detailed-attendance-report.tsx'), 'utf8');
+  const mapping = fs.readFileSync(path.join(rootDir, 'src/lib/biometric-employee-mapping.ts'), 'utf8');
+  const autoProcess = fs.readFileSync(path.join(rootDir, 'src/lib/attendance-auto-process.ts'), 'utf8');
+  const ingest = fs.readFileSync(path.join(rootDir, 'src/lib/attendance-ingest.ts'), 'utf8');
+  const setupHub = fs.readFileSync(path.join(rootDir, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+
+  assert.doesNotMatch(attendanceTab, /value="mysql"|value="advanced-sql"|<BiometricSqlConsole/, 'Web setup must not expose SQL configuration or console tabs');
+  assert.doesNotMatch(individualAttendance, /sql-webhook|live_pull_sql/i, 'Individual web attendance reports must use saved attendance logs');
+  assert.doesNotMatch(detailedAttendance, /sql-webhook|Sync Logs/i, 'Detailed web reports must use the shared saved attendance matrix');
+  assert.match(mapping, /nameMatches\.length === 1/, 'Name mapping must be unique to avoid assigning ambiguous staff');
+  assert.match(autoProcess, /mappedLogUpdates/, 'Automatic processing must persist resolved employee IDs on punch logs');
+  assert.match(autoProcess, /matrixRef\.set/, 'Automatic processing must publish the shared matrix consumed by Salary and Academics');
+  assert.match(ingest, /validPunches\.length > 0 && affectedPeriods\.size > 0/, 'Every connected punch batch must refresh its attendance periods, including duplicates');
+  assert.match(setupHub, /Salary and Academics/, 'Web setup must explain where matched attendance is applied');
 });

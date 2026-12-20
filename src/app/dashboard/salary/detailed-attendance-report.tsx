@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock, Unlock } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2, Lock, Unlock } from 'lucide-react';
 import { firestore } from '@/firebase';
 
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +21,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
+import { timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
 import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 import { attendancePunchIssue, makePunchReviewRemarks, normalizedPunch, recoverSyncedPunches, unresolvedPunch, verifiedPunchReview } from '@/lib/attendance-punch-review';
 import jsPDF from 'jspdf';
@@ -831,9 +831,7 @@ export default function DetailedAttendanceReport({
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isMassProcessing, setIsMassProcessing] = React.useState(false);
-    const [livePunches, setLivePunches] = React.useState<{ branchId: string; records: any[] } | null>(null);
     const [reverseLogOrder, setReverseLogOrder] = React.useState(false);
-    const [isSyncing, setIsSyncing] = React.useState(false);
     const [correctionOpen, setCorrectionOpen] = React.useState(false);
     const [correctionReason, setCorrectionReason] = React.useState('');
     const [correctionBusy, setCorrectionBusy] = React.useState(false);
@@ -893,42 +891,6 @@ export default function DetailedAttendanceReport({
         }
     };
 
-    // Sync live/webhook punches from SQL machine database
-    const syncLivePunches = React.useCallback(async () => {
-        setIsSyncing(true);
-        try {
-            const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-            if (!currentUser || !branchParam) throw new Error('Sign in and select a branch before syncing biometric punches.');
-            const token = await currentUser.getIdToken();
-            const res = await fetch(`/api/biometric/sql-webhook?branchId=${encodeURIComponent(branchParam)}&limit=2000`, {
-                headers: { Authorization: `Bearer ${token}` },
-                cache: 'no-store',
-            });
-            if (res.ok) {
-                const data = await res.json();
-                const list = data.dataTable || data.records || data.punches || [];
-                if (Array.isArray(list)) {
-                    setLivePunches({ branchId: branchParam, records: list });
-                    toast({
-                        title: "Machine Logs Synced",
-                        description: `Loaded ${list.length} punches from machine database.`
-                    });
-                }
-            } else {
-                const result = await res.json().catch(() => null);
-                throw new Error(result?.error || 'Could not load biometric punches.');
-            }
-        } catch (e) {
-            console.error('Could not sync live punches:', e);
-        } finally {
-            setIsSyncing(false);
-        }
-    }, [selectedUserIdForAdmin, currentUserProfile, currentUser, toast]);
-
-    React.useEffect(() => {
-        syncLivePunches();
-    }, [syncLivePunches]);
-
     const clearMatrixAttendance = async () => {
         if (!currentUser || correctionReason.trim().length < 10) {
             toast({ variant: 'destructive', title: 'A correction reason of at least 10 characters is required.' });
@@ -958,7 +920,6 @@ export default function DetailedAttendanceReport({
             toast({ title: 'Attendance cleared', description: `${result.removed} calculated records backed up. Sync fresh machine logs and reload the matrix.` });
             setCorrectionOpen(false);
             setCorrectionReason('');
-            await syncLivePunches();
         } catch (error) {
             toast({ variant: 'destructive', title: 'Could not clear attendance', description: error instanceof Error ? error.message : 'Try again.' });
         } finally {
@@ -1027,82 +988,6 @@ export default function DetailedAttendanceReport({
             } catch (_) { }
         }
 
-        // Load branch time limit policy from cache if available
-        let branchTimeLimits: any = null;
-        try {
-            const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-            const cached = localStorage.getItem(`sgpc_time_limits_${branchParam}`);
-            if (cached) branchTimeLimits = JSON.parse(cached);
-        } catch (_) { }
-
-        // Merge in live punches if not already in Firestore
-        const expectedLiveBranch = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-        if (livePunches?.branchId === expectedLiveBranch && livePunches.records.length > 0) {
-            const punchByEmpDate = new Map<string, any[]>();
-            livePunches.records.forEach(p => {
-                const empCode = String(p.employeeCode || p.biometricId || p.employeeId || '');
-                const logDate = p.logDate || (p.punchTime ? p.punchTime.substring(0, 10) : '');
-                if (!empCode || !logDate) return;
-                const key = `${empCode}_${logDate}`;
-                if (!punchByEmpDate.has(key)) punchByEmpDate.set(key, []);
-                punchByEmpDate.get(key)!.push(p);
-            });
-
-            punchByEmpDate.forEach((punches, key) => {
-                const [rawCode, logDate] = key.split('_');
-                const matched = matchEmployee(rawCode, punches[0]?.name || punches[0]?.employeeName, employees);
-                const empCode = matched ? matched.id : rawCode;
-                const existingIndex = data.findIndex(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && normalizeDateStr(r.date) === normalizeDateStr(logDate));
-                const times = [...new Set<string>(punches.map(punch => normalizedPunch(punch.logTime)).filter(Boolean))].sort();
-                if (existingIndex >= 0) {
-                    data[existingIndex] = recoverSyncedPunches(data[existingIndex], times);
-                } else if (times.length) {
-                    const firstIn = times[0];
-                    const lastOut = times.length > 1 ? times[times.length - 1] : '';
-
-                    // Evaluate status according to branch time limits
-                    let status = 'P';
-                    let isHalfDay = false;
-
-                    if (branchTimeLimits?.enforceTimeLimits) {
-                        const inMins = timeStringToMinutes(firstIn);
-                        const outMins = timeStringToMinutes(lastOut);
-                        let duration = 0;
-                        if (inMins !== null && outMins !== null) {
-                            duration = outMins - inMins;
-                            if (duration < 0) duration += 1440;
-                        }
-                        const minHalfDayMins = (Number(branchTimeLimits.minHalfDayHours) || 4) * 60;
-                        const minFullDayMins = (Number(branchTimeLimits.minFullDayHours) || 7) * 60;
-                        const cutoffMins = branchTimeLimits.halfDayInTimeCutoff ? timeStringToMinutes(branchTimeLimits.halfDayInTimeCutoff) : null;
-
-                        if (times.length === 1 || duration === 0) {
-                            status = 'HD';
-                            isHalfDay = true;
-                        } else if (duration < minHalfDayMins) {
-                            status = 'A';
-                            isHalfDay = false;
-                        } else if (duration < minFullDayMins) {
-                            status = 'HD';
-                            isHalfDay = true;
-                        } else if (cutoffMins !== null && inMins !== null && inMins > cutoffMins) {
-                            status = 'HD';
-                            isHalfDay = true;
-                        }
-                    }
-
-                    data.push({
-                        employeeId: empCode,
-                        date: logDate,
-                        inTime: firstIn,
-                        outTime: lastOut,
-                        status,
-                        isHalfDay,
-                    } as BiometricRecord);
-                }
-            });
-        }
-
         const filtered = data.filter(r => {
             const parsed = parseRecordYearMonth(r.date);
             return parsed !== null && parsed.year === year && parsed.month === activeMonth;
@@ -1155,7 +1040,7 @@ export default function DetailedAttendanceReport({
             }
         });
         return grouped;
-    }, [biometricData, latestParseResult, livePunches, activeMonth, year, employees, selectedUserIdForAdmin, currentUserProfile]);
+    }, [biometricData, latestParseResult, activeMonth, year, employees, selectedUserIdForAdmin, currentUserProfile]);
 
     const getLogsForEmployee = React.useCallback((emp: Employee): BiometricRecord[] => {
         if (!emp) return [];
@@ -1457,17 +1342,6 @@ export default function DetailedAttendanceReport({
                         >
                             <ArrowUpDown className="h-4 w-4" />
                             {reverseLogOrder ? "Reverse Order (31 → 1)" : "Normal Order (1 → 31)"}
-                        </Button>
-
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5"
-                            onClick={syncLivePunches}
-                            disabled={isSyncing}
-                        >
-                            <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin text-amber-500")} />
-                            {isSyncing ? "Syncing..." : "Sync Logs"}
                         </Button>
 
                         <Dialog open={isPdfSettingsOpen} onOpenChange={setIsPdfSettingsOpen}>

@@ -153,7 +153,10 @@ export async function POST(req: Request) {
     const { type, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort } = body;
 
     if (type === 'webhook') {
-      const auth = await authenticateBiometricRequest(req);
+      // This is an operator diagnostics request, not a device webhook.
+      // Verify the branch key and branch binding without treating the
+      // browser/server test-origin IP as a biometric device IP.
+      const auth = await authenticateBiometricRequest(req, { enforceIpWhitelist: false });
       if (!auth.authenticated) {
         return NextResponse.json(buildBiometricAuthError(auth), {
           status: auth.reason === 'ip_not_allowed' ? 403 : 401,

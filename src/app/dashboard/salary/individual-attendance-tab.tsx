@@ -223,48 +223,6 @@ export default function IndividualAttendanceTab() {
         }
       }
 
-      // 2. Fetch live from SQL Webhook / Machine API
-      try {
-        if (!user) throw new Error('Sign in before syncing biometric punches.');
-        const branchId = currentUserProfile?.branchId || user.uid;
-        const res = await fetch('/api/biometric/sql-webhook', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${await user.getIdToken()}`,
-          },
-          body: JSON.stringify({
-            action: 'live_pull_sql',
-            branchId,
-            startDate: reportStartDate,
-            endDate: reportEndDate,
-            limit: 5000,
-          }),
-        });
-        if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
-          const json = await res.json();
-          if (json.success && Array.isArray(json.punches)) {
-            json.punches.forEach((p: any) => {
-              const empCode = String(p.employeeCode || p.biometricId || '').trim().toLowerCase();
-              const targetBId = String(bId).trim().toLowerCase();
-              const targetSr = String(selectedEmployee.srNo || '').trim().toLowerCase();
-              const targetEmpId = String(selectedEmployee.id).trim().toLowerCase();
-
-              if (empCode && (empCode === targetBId || empCode === targetSr || empCode === targetEmpId)) {
-                rawLogs.push({
-                  date: p.logDate,
-                  time: p.logTime,
-                  direction: p.direction || 'IN',
-                  device: p.deviceNo || 'Machine #1',
-                });
-              }
-            });
-          }
-        }
-      } catch (sqlErr) {
-        console.warn('Live SQL pull error:', sqlErr);
-      }
-
       // Deduplicate punches
       const uniqueMap = new Map<string, { date: string; time: string; direction: string; device: string }>();
       rawLogs.forEach(p => {

@@ -79,7 +79,7 @@ export function AttendanceWorkforceOverview({
       title: 'Biometric Terminals',
       description: staffWithBiometricId > 0 
         ? `${staffWithBiometricId}/${branchEmployees.length} staff mapped (${biometricCoveragePercent}%).` 
-        : 'Configure LAN/SQL punch sync.',
+        : 'Configure the cloud webhook or use desktop device sync.',
       done: staffWithBiometricId > 0,
       actionLabel: 'Devices & Setup',
       targetTab: 'biometric-upload',

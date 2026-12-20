@@ -98,7 +98,8 @@ export function UnifiedBiometricSetupHub({
               <span>
                 <b>Web App Mode:</b> Direct machine polling is available in the <b>SGPC Ledger Desktop App</b>.
                 For cloud attendance, configure your third-party platform to POST punches to the SGPC webhook;
-                offline USB and file import are also available below.
+                matched punches automatically update the shared attendance data used by Salary and Academics.
+                Ambiguous staff matches remain available for review; offline USB and file import are also available below.
               </span>
             </div>
             <div className="flex items-center gap-2">

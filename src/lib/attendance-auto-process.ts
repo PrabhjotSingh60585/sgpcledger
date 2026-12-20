@@ -1,7 +1,10 @@
 import { getAdminDb } from './firebase-admin';
 import { aggregatePunchesIntoRecords, evaluateAttendanceRules, AttendanceParseOptions } from './attendance-parser';
 import type { Employee, AttendanceLog, BiometricRecord, Shift } from './types';
-import crypto from 'crypto';
+import {
+  hasBiometricEmployeeIdentifier,
+  resolveBiometricEmployee,
+} from './biometric-employee-mapping';
 
 export async function autoProcessAttendance(branchId: string, month: number, year: number) {
   const db = getAdminDb();
@@ -48,7 +51,9 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     .where('branchId', '==', branchId)
     .get();
     
-  const punches: { employeeId: string; date: string; time: string }[] = [];
+  const punches: { employeeId: string; staffName?: string; date: string; time: string }[] = [];
+  const mappedLogUpdates: { ref: any; employeeId: string }[] = [];
+  const biometricIdAssignments = new Map<string, Set<string>>();
   
   logsSnapshot.forEach(doc => {
     const log = doc.data() as AttendanceLog;
@@ -57,13 +62,57 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     const normalizedTime = log.punchTime.replace('T', ' ');
     const logDate = normalizedTime.substring(0, 10);
     const logTime = normalizedTime.substring(11, 16); // HH:MM
+    const staffName =
+      log.employeeName ||
+      log.metadata?.staffName ||
+      log.metadata?.staff_name ||
+      log.metadata?.employeeName ||
+      log.metadata?.EmployeeName ||
+      log.metadata?.Name;
+    const hasBiometricIdentity = hasBiometricEmployeeIdentifier(log.biometricId, employees);
+    const hasEmployeeIdentity = hasBiometricEmployeeIdentifier(log.employeeId, employees);
+    const matchedEmployee = hasBiometricIdentity
+      ? resolveBiometricEmployee(log.biometricId, undefined, employees)
+      : hasEmployeeIdentity
+        ? resolveBiometricEmployee(log.employeeId, undefined, employees)
+        : resolveBiometricEmployee(undefined, staffName, employees);
+    const employeeId = matchedEmployee?.id || log.employeeId || log.biometricId || '';
+
+    if (matchedEmployee && log.employeeId !== matchedEmployee.id) {
+      mappedLogUpdates.push({ ref: doc.ref, employeeId: matchedEmployee.id });
+    }
+    if (matchedEmployee && !matchedEmployee.biometricId && log.biometricId) {
+      const ids = biometricIdAssignments.get(matchedEmployee.id) || new Set<string>();
+      ids.add(String(log.biometricId).trim());
+      biometricIdAssignments.set(matchedEmployee.id, ids);
+    }
     
     punches.push({
-      employeeId: log.employeeId || log.biometricId || '',
+      employeeId,
+      staffName,
       date: logDate,
       time: logTime
     });
   });
+
+  for (let i = 0; i < mappedLogUpdates.length; i += 400) {
+    const batch = db.batch();
+    mappedLogUpdates.slice(i, i + 400).forEach(({ ref, employeeId }) => {
+      batch.update(ref, { employeeId });
+    });
+    await batch.commit();
+  }
+
+  for (const [employeeId, biometricIds] of biometricIdAssignments) {
+    if (biometricIds.size !== 1) continue;
+    const employeeRef = db.collection('employees').doc(employeeId);
+    await db.runTransaction(async (transaction: any) => {
+      const employeeSnapshot = await transaction.get(employeeRef);
+      if (employeeSnapshot.exists && !employeeSnapshot.data()?.biometricId) {
+        transaction.update(employeeRef, { biometricId: Array.from(biometricIds)[0] });
+      }
+    });
+  }
   
   // 4. Process Rules
   const options: AttendanceParseOptions = {
@@ -197,6 +246,7 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     lastAutoProcessedPeriod: `${year}-${monthStr}`,
   }, { merge: true });
 
-  // Attendance sync deliberately does not update draft or approved salaries.
+  // The refreshed matrix feeds Salary and Academic attendance views. Payroll
+  // drafts remain gated behind the existing attendance verification workflow.
   return;
 }

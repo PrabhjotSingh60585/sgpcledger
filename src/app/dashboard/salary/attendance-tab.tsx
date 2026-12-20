@@ -104,7 +104,6 @@ import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 
-import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-setup-hub';
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
 import ShiftsTab from './shifts-tab';
@@ -303,38 +302,18 @@ function BiometricUploadCard({
   const [showTimeLimitsSettings, setShowTimeLimitsSettings] = React.useState<boolean>(false);
   const [isSavingTimeLimits, setIsSavingTimeLimits] = React.useState<boolean>(false);
 
-  // Biometric Webhook & SQL Settings State
+  // Biometric Webhook & direct device settings
   const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
   const [directLanPullAvailable, setDirectLanPullAvailable] = React.useState(false);
   const [localIp, setLocalIp] = React.useState('');
   const [localPort, setLocalPort] = React.useState('4370');
-  const [mysqlHost, setMysqlHost] = React.useState('');
-  const [mysqlUser, setMysqlUser] = React.useState('');
-  const [mysqlPassword, setMysqlPassword] = React.useState('');
-  const [mysqlDatabase, setMysqlDatabase] = React.useState('');
-  const [mysqlPort, setMysqlPort] = React.useState('3306');
-  const [mysqlTable, setMysqlTable] = React.useState('AttendanceLogs');
-  const [colBiometricId, setColBiometricId] = React.useState('EmployeeCode');
-  const [colStaffName, setColStaffName] = React.useState('EmployeeName');
-  const [colLogDate, setColLogDate] = React.useState('LogDate');
-  const [colLogTime, setColLogTime] = React.useState('LogTime');
-  const [colDirection, setColDirection] = React.useState('Direction');
-  const [colDeviceNo, setColDeviceNo] = React.useState('DeviceId');
   const [isSavingLocal, setIsSavingLocal] = React.useState(false);
   const [isTestingLocal, setIsTestingLocal] = React.useState(false);
   const [apiKey, setApiKey] = React.useState<any>(null);
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
   const [isTestingKey, setIsTestingKey] = React.useState(false);
 
-  // Live Pull Date Range State
   const today = new Date();
-  const [liveStartDate, setLiveStartDate] = React.useState<string>(
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
-  );
-  const [liveEndDate, setLiveEndDate] = React.useState<string>(
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate().toString().padStart(2, '0')}`
-  );
-  const [isLivePulling, setIsLivePulling] = React.useState<boolean>(false);
 
   // Holiday Management & Calendar State
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
@@ -667,6 +646,8 @@ function BiometricUploadCard({
           const json = await res.json();
           if (isMounted) {
             setDirectLanPullAvailable(json?.runtimeCapabilities?.directLanPull === true);
+            setLocalIp(String(json?.data?.machine?.ip || ''));
+            setLocalPort(String(json?.data?.machine?.port || 4370));
           }
           const limits = json?.data?.timeLimits;
           if (limits && isMounted && typeof limits.enforceTimeLimits === 'boolean') {
@@ -791,76 +772,21 @@ function BiometricUploadCard({
     
     fetchApiKey();
 
-    // Synchronize live pull date range with selected month/year
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const mStr = String(month).padStart(2, '0');
-    setLiveStartDate(`${year}-${mStr}-01`);
-    setLiveEndDate(`${year}-${mStr}-${String(daysInMonth).padStart(2, '0')}`);
-
-    // Fetch SQL & Hardware Config from sql-webhook API (branch-aware)
-    const branchParam = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}` : '';
-    const loadSqlConfig = async () => {
-      try {
-        const response = await fetch(`/api/biometric/sql-webhook${branchParam}`, {
-          headers: await getBiometricAuthHeaders(currentUser),
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error('Could not load biometric SQL settings.');
-        const res = await response.json();
-        if (!isMounted || !res) return;
-      if (res.success && res.sqlConfig) {
-        if (res.sqlConfig.host) setMysqlHost(res.sqlConfig.host);
-        if (res.sqlConfig.port) setMysqlPort(String(res.sqlConfig.port));
-        if (res.sqlConfig.user) setMysqlUser(res.sqlConfig.user);
-        if (res.sqlConfig.database) setMysqlDatabase(res.sqlConfig.database);
-        if (res.sqlConfig.table) setMysqlTable(res.sqlConfig.table);
-        if (res.sqlConfig.machineIp) setLocalIp(res.sqlConfig.machineIp);
-        if (res.sqlConfig.machinePort) setLocalPort(String(res.sqlConfig.machinePort));
-        if (res.sqlConfig.columnMapping) {
-          if (res.sqlConfig.columnMapping.biometricId) setColBiometricId(res.sqlConfig.columnMapping.biometricId);
-          if (res.sqlConfig.columnMapping.staffName) setColStaffName(res.sqlConfig.columnMapping.staffName);
-          if (res.sqlConfig.columnMapping.logDate) setColLogDate(res.sqlConfig.columnMapping.logDate);
-          if (res.sqlConfig.columnMapping.logTime) setColLogTime(res.sqlConfig.columnMapping.logTime);
-          if (res.sqlConfig.columnMapping.direction) setColDirection(res.sqlConfig.columnMapping.direction);
-          if (res.sqlConfig.columnMapping.deviceNo) setColDeviceNo(res.sqlConfig.columnMapping.deviceNo);
-        }
-      }
-      } catch (error) {
-        console.error('Failed to load biometric SQL settings:', error);
-      }
-    };
-    void loadSqlConfig();
-
     return () => {
       isMounted = false;
     };
-  }, [currentBranchId, currentUser, db, biometricApiOpen, month, year]);
+  }, [currentBranchId, currentUser, db, biometricApiOpen]);
 
   const saveLocalConfig = async () => {
     setIsSavingLocal(true);
     try {
-      const res = await fetch('/api/biometric/sql-webhook', {
+      const res = await fetch('/api/biometric/config', {
         method: 'POST',
         headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
-          action: 'save_sql_config',
           branchId: currentBranchId,
-          host: mysqlHost,
-          port: parseInt(mysqlPort) || 3306,
-          user: mysqlUser,
-          password: mysqlPassword,
-          database: mysqlDatabase,
-          table: mysqlTable || 'AttendanceLogs',
-          machineIp: localIp,
-          machinePort: parseInt(localPort) || 4370,
-          columnMapping: {
-            biometricId: colBiometricId,
-            staffName: colStaffName,
-            logDate: colLogDate,
-            logTime: colLogTime,
-            direction: colDirection,
-            deviceNo: colDeviceNo,
-          },
+          ip: localIp,
+          port: parseInt(localPort, 10) || 4370,
         }),
       });
       const contentType = res.headers.get('content-type') || '';
@@ -869,7 +795,7 @@ function BiometricUploadCard({
       }
       const data = await res.json();
       if (data && data.success) {
-        toast({ title: 'Configuration Saved 🟢', description: `Hardware, SQL database & column mappings updated for ${currentBranchId || 'all branches'}.` });
+        toast({ title: 'Device Settings Saved', description: `Device connection settings updated for ${currentBranchId}.` });
       } else {
         throw new Error(data?.error || 'Failed to save configuration');
       }
@@ -880,194 +806,33 @@ function BiometricUploadCard({
     }
   };
 
-  const testLocalConnection = async (type: 'tcp'|'mysql') => {
+  const testLocalConnection = async () => {
     setIsTestingLocal(true);
     try {
-      if (type === 'mysql') {
-        const res = await fetch('/api/biometric/sql-webhook', {
-          method: 'POST',
-          headers: await getBiometricAuthHeaders(currentUser, true),
-          body: JSON.stringify({
-            action: 'test_sql_connection',
-            branchId: currentBranchId,
-            host: mysqlHost,
-            port: parseInt(mysqlPort),
-            user: mysqlUser,
-            password: mysqlPassword,
-            database: mysqlDatabase,
-            table: mysqlTable || 'AttendanceLogs',
-          }),
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error(`Server returned status ${res.status}. Endpoint unreachable.`);
-        }
-        const data = await res.json();
-        if (data && data.success) {
-          toast({ title: 'SQL Connection Verified 🟢', description: data.message });
-        } else {
-          toast({ variant: 'destructive', title: 'Connection Failed', description: data?.error || 'Connection failed' });
-        }
+      const res = await fetch('/api/biometric/test', {
+        method: 'POST',
+        headers: await getBiometricAuthHeaders(currentUser, true, true),
+        body: JSON.stringify({
+          type: 'tcp',
+          branchId: currentBranchId,
+          ip: localIp,
+          port: parseInt(localPort, 10),
+        }),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}. Test endpoint unreachable.`);
+      }
+      const data = await res.json();
+      if (data && data.success) {
+        toast({ title: 'Device Ping Successful', description: data.message });
       } else {
-        const res = await fetch('/api/biometric/test', {
-          method: 'POST',
-          headers: await getBiometricAuthHeaders(currentUser, true, true),
-          body: JSON.stringify({
-            type: 'tcp',
-            branchId: currentBranchId,
-            ip: localIp,
-            port: parseInt(localPort),
-          }),
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error(`Server returned status ${res.status}. Test endpoint unreachable.`);
-        }
-        const data = await res.json();
-        if (data && data.success) {
-          toast({ title: 'Device Ping Successful 🟢', description: data.message });
-        } else {
-          toast({ variant: 'destructive', title: 'Ping Failed', description: data?.error || 'Ping failed' });
-        }
+        toast({ variant: 'destructive', title: 'Ping Failed', description: data?.error || 'Ping failed' });
       }
     } catch (e:unknown) {
       toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     } finally {
       setIsTestingLocal(false);
-    }
-  };
-
-  // ⚡ Live Biometric Pull & Auto-Generate Attendance Sheet
-  const handleLiveBiometricPull = async () => {
-    if (!currentBranchId) {
-      toast({ variant: 'destructive', title: 'Branch Required', description: 'Please select a branch to pull biometric data.' });
-      return;
-    }
-    setIsLivePulling(true);
-    try {
-      const res = await fetch('/api/biometric/sql-webhook', {
-        method: 'POST',
-        headers: await getBiometricAuthHeaders(currentUser, true),
-        body: JSON.stringify({
-          action: 'live_pull_universal',
-          sourceMode: 'all',
-          startDate: liveStartDate,
-          endDate: liveEndDate,
-          table: mysqlTable || 'AttendanceLogs',
-          branchId: currentBranchId,
-        }),
-      });
-
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error(`Server returned status ${res.status}. Please check endpoint configuration.`);
-      }
-
-      const data = await res.json();
-      if (!data || !data.success) {
-        throw new Error(data?.error || 'Failed to pull live biometric punches.');
-      }
-
-      const rawPunches = data.punches || [];
-      if (rawPunches.length === 0) {
-        toast({
-          variant: 'destructive',
-          title: 'No Punches Found',
-          description: `No biometric punches found between ${liveStartDate} and ${liveEndDate} across the configured attendance sources.`,
-        });
-        return;
-      }
-
-      const holidayDates = (holidays?.holidayItems || []).map((h) => h.date);
-      const options: AttendanceParseOptions = {
-        month,
-        year,
-        holidays: holidayDates,
-        employees,
-        shifts,
-        halfDayThresholdHours,
-        singlePunchPolicy,
-        considerSundaysAsOff,
-        includeHolidays,
-        timeLimits: {
-          enforceTimeLimits,
-          maxInTime,
-          halfDayInTimeCutoff,
-          minOutTime,
-          minFullDayHours,
-          minHalfDayHours,
-        },
-      };
-
-      const punchItems = rawPunches.map((p: any) => ({
-        employeeId: p.employeeId || p.employeeCode || p.biometricId || p.userId || p.badgeNumber,
-        name: p.matchedStaffName || p.staffName || p.name,
-        date: p.logDate,
-        time: p.logTime,
-        punchType: p.direction || 'IN',
-      }));
-
-      const records = aggregatePunchesIntoRecords(punchItems, employees, options);
-      const evalResult = evaluateAttendanceRules(records, options);
-
-      if (evalResult.unmatchedRecords && evalResult.unmatchedRecords.length > 0) {
-        const unmatchedMap = new Map<string, string>();
-        evalResult.unmatchedRecords.forEach((r: any) => {
-          if (!unmatchedMap.has(r.employeeId)) {
-            unmatchedMap.set(r.employeeId, r.name || `Unknown ID: ${r.employeeId}`);
-          }
-        });
-        setUnmatchedProfiles(Array.from(unmatchedMap.entries()).map(([id, name]) => ({ id, name })));
-      }
-
-      setParseResult({
-        records,
-        summaries: evalResult.summaries,
-        unmatchedRecords: evalResult.unmatchedRecords,
-        totalPunches: rawPunches.length,
-        fileType: 'machine_log',
-        stats: evalResult.stats,
-      });
-
-      // Synchronize reconstructed biometric attendance records immediately to biometricData
-      try {
-        const liveRecords: BiometricRecord[] = [];
-        evalResult.summaries.forEach((summary) => {
-          liveRecords.push(...buildBiometricRecordsForSummary(summary));
-        });
-        if (liveRecords.length > 0) {
-          if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem('sgpc_latest_attendance_records', JSON.stringify(liveRecords));
-              localStorage.setItem('sgpc_biometric_data_latest', JSON.stringify(liveRecords));
-            } catch (_) {}
-          }
-          const targetBranch = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
-          await saveBiometricData(liveRecords, targetBranch);
-        }
-      } catch (_) {}
-
-      setConfirmOpen(true);
-
-      toast({
-        title: 'Live Attendance Sheet Compiled 🟢',
-        description: `Loaded ${rawPunches.length} punches from all available biometric sources. Generated attendance matrix for ${evalResult.summaries.length} staff members.`,
-      });
-
-      if (data.unmappedCount > 0) {
-        toast({
-          title: `${data.unmappedCount} Unmapped Biometric IDs Detected`,
-          description: 'Unmapped punch records detected. Switch to the Unmapped Biometric Data tab to link them to employees.',
-        });
-      }
-    } catch (err: unknown) {
-      toast({
-        variant: 'destructive',
-        title: 'Live Pull Failed',
-        description: (err instanceof Error ? err.message : String(err)),
-      });
-    } finally {
-      setIsLivePulling(false);
     }
   };
 
@@ -2042,9 +1807,9 @@ function BiometricUploadCard({
             <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
               <Settings2 className="h-4 w-4" /> Hardware & API Settings
             </div>
-            <DialogTitle className="text-2xl font-black">Biometric & SQL Integration</DialogTitle>
+            <DialogTitle className="text-2xl font-black">Biometric Integration</DialogTitle>
             <DialogDescription className="text-slate-300">
-              Configure the cloud webhook, server-reachable MySQL tables, or TCP/IP devices when this app is self-hosted on their network.
+              Configure the cloud webhook or TCP/IP devices when this app is self-hosted on the device network.
             </DialogDescription>
           </DialogHeader>
 
@@ -2059,12 +1824,6 @@ function BiometricUploadCard({
                     TCP/IP (ZKTeco)
                   </TabsTrigger>
                 )}
-                <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
-                  MySQL & SQL Table
-                </TabsTrigger>
-                <TabsTrigger value="advanced-sql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest text-cyan-800 flex items-center gap-1.5">
-                  <Database className="h-3.5 w-3.5 text-cyan-600" /> Advanced SQL Console & Multi-Branch
-                </TabsTrigger>
               </TabsList>
             </div>
 
@@ -2189,89 +1948,12 @@ function BiometricUploadCard({
                     <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
                       {isSavingLocal ? 'Saving...' : 'Save IP Settings'}
                     </Button>
-                    <Button onClick={() => testLocalConnection('tcp')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
+                    <Button onClick={testLocalConnection} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
                       {isTestingLocal ? 'Testing...' : 'Test IP Ping'}
                     </Button>
                   </div>
                 </div>
               </TabsContent>}
-
-              {/* MySQL Tab with Table Name & Column Mapping */}
-              <TabsContent value="mysql" className="space-y-6 mt-0">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">MySQL Host</Label>
-                    <Input value={mysqlHost} onChange={e=>setMysqlHost(e.target.value)} placeholder="localhost" className="bg-slate-50" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">Port (Default: 3306)</Label>
-                    <Input value={mysqlPort} onChange={e=>setMysqlPort(e.target.value)} placeholder="3306" className="bg-slate-50" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">Database Name</Label>
-                    <Input value={mysqlDatabase} onChange={e=>setMysqlDatabase(e.target.value)} placeholder="attendance_db" className="bg-slate-50" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">Table Name</Label>
-                    <Input value={mysqlTable} onChange={e=>setMysqlTable(e.target.value)} placeholder="AttendanceLogs" className="bg-slate-50 font-bold text-emerald-800" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">Username</Label>
-                    <Input value={mysqlUser} onChange={e=>setMysqlUser(e.target.value)} placeholder="root" className="bg-slate-50" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-black uppercase text-slate-500">Password</Label>
-                    <Input type="password" value={mysqlPassword} onChange={e=>setMysqlPassword(e.target.value)} placeholder="Leave blank if unchanged" className="bg-slate-50" />
-                  </div>
-                </div>
-
-                {/* Column Mapping Section */}
-                <div className="pt-2 border-t">
-                  <Label className="text-xs font-black uppercase text-slate-600 block mb-2">Required Column Mapping</Label>
-                  <div className="grid grid-cols-3 gap-2.5 text-xs">
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Employee ID Column</span>
-                      <Input value={colBiometricId} onChange={e=>setColBiometricId(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Staff Name Column</span>
-                      <Input value={colStaffName} onChange={e=>setColStaffName(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Log Date Column</span>
-                      <Input value={colLogDate} onChange={e=>setColLogDate(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Log Time Column</span>
-                      <Input value={colLogTime} onChange={e=>setColLogTime(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Direction Column</span>
-                      <Input value={colDirection} onChange={e=>setColDirection(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] text-muted-foreground block">Device ID Column</span>
-                      <Input value={colDeviceNo} onChange={e=>setColDeviceNo(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
-                    {isSavingLocal ? 'Saving...' : 'Save SQL & Columns'}
-                  </Button>
-                  <Button onClick={() => testLocalConnection('mysql')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
-                    {isTestingLocal ? 'Testing...' : 'Test SQL Link'}
-                  </Button>
-                </div>
-              </TabsContent>
-
-              {/* Advanced SQL Console & Multi-Branch Tab */}
-              <TabsContent value="advanced-sql" className="space-y-4 mt-0">
-                <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 p-2 shadow-inner">
-                  <BiometricSqlConsole />
-                </div>
-              </TabsContent>
             </div>
           </Tabs>
         </DialogContent>
@@ -2976,7 +2658,7 @@ function UnmappedBiometricTab() {
               Unmapped Biometric Data & ID Mapping Center
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member&apos;s attendance sheet.
+              Resolve any unmatched biometric punch IDs to institution employees. Exact unique employee codes and names are linked automatically; ambiguous matches remain available for review.
             </p>
           </div>
 
