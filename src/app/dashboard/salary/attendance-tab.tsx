@@ -310,6 +310,7 @@ function BiometricUploadCard({
   const [isSavingLocal, setIsSavingLocal] = React.useState(false);
   const [isTestingLocal, setIsTestingLocal] = React.useState(false);
   const [apiKey, setApiKey] = React.useState<any>(null);
+  const [webhookStatus, setWebhookStatus] = React.useState<any>(null);
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
   const [isTestingKey, setIsTestingKey] = React.useState(false);
 
@@ -763,6 +764,7 @@ function BiometricUploadCard({
         if (isMounted) {
           const active = json.keys?.find((key: any) => key.status === 'active') || json.key;
           setApiKey(active ? { ...active, key: active.key || active.keyPreview || '' } : null);
+          setWebhookStatus(json.webhookStatus || null);
         }
       } catch (err) {
         console.error('Failed to fetch biometric key status:', err);
@@ -898,6 +900,33 @@ function BiometricUploadCard({
         toast({ variant: 'destructive', title: 'Test Error', description: (error instanceof Error ? error.message : String(error)) || String(error) });
     } finally {
         setIsTestingKey(false);
+    }
+  };
+
+  const refreshWebhookStatus = async () => {
+    if (!currentBranchId || !currentUser) return;
+    try {
+      setIsTestingKey(true);
+      const token = await currentUser.getIdToken();
+      const apiRes = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(currentBranchId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      const json = await apiRes.json();
+      if (!apiRes.ok || !json.success) throw new Error(json.error || 'Could not load webhook status.');
+      const active = json.keys?.find((key: any) => key.status === 'active') || json.key;
+      setApiKey(active ? { ...active, key: active.key || active.keyPreview || '' } : null);
+      setWebhookStatus(json.webhookStatus || null);
+      toast({
+        title: 'Webhook Status Refreshed',
+        description: json.webhookStatus
+          ? `Last push: ${json.webhookStatus.receivedAt ? new Date(json.webhookStatus.receivedAt).toLocaleString() : 'unknown'}`
+          : 'No webhook push has reached the server yet.',
+      });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Status Check Failed', description: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setIsTestingKey(false);
     }
   };
 
@@ -1931,6 +1960,71 @@ function BiometricUploadCard({
                     </div>
                   )}
                 </div>
+
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-wide text-emerald-950 flex items-center gap-1.5">
+                        <Activity className="h-3.5 w-3.5" /> Webhook Delivery Diagnostics
+                      </p>
+                      <p className="text-[11px] text-emerald-900/70">
+                        Last push received by the server for this branch. Refreshing does not send a test punch.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={refreshWebhookStatus}
+                      disabled={isTestingKey}
+                      className="h-8 text-xs font-bold gap-1.5 border-emerald-300 bg-white text-emerald-900"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${isTestingKey ? 'animate-spin' : ''}`} /> Refresh Status
+                    </Button>
+                  </div>
+                  {!webhookStatus ? (
+                    <p className="text-xs text-slate-600">
+                      No webhook push has reached the server yet. Save the RealTime panel settings, then make one punch.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 rounded-xl border border-emerald-100 bg-white p-3 text-xs text-slate-700">
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        <div>
+                          Last push: <b>{webhookStatus.receivedAt ? new Date(webhookStatus.receivedAt).toLocaleString() : 'unknown'}</b>
+                        </div>
+                        <div>
+                          HTTP status: <b>{webhookStatus.httpStatus ?? 'unknown'}</b> · Result:{' '}
+                          <b className={webhookStatus.success ? 'text-emerald-700' : 'text-red-600'}>
+                            {webhookStatus.reason || (webhookStatus.success ? 'ok' : 'failed')}
+                          </b>
+                        </div>
+                        <div>
+                          Saved: <b>{webhookStatus.saved ?? 0}</b> · Duplicates: <b>{webhookStatus.duplicates ?? 0}</b> · Invalid:{' '}
+                          <b>{webhookStatus.invalid ?? 0}</b> · Total: <b>{webhookStatus.total ?? 0}</b>
+                        </div>
+                        <div>
+                          Source: <b>{webhookStatus.via || 'webhook'}</b>
+                          {webhookStatus.clientIp ? <> · IP: <b>{webhookStatus.clientIp}</b></> : null}
+                        </div>
+                      </div>
+                      {apiKey?.lastUsedAt && (
+                        <div className="text-[11px] text-slate-500">
+                          API key last used: <b>{new Date(apiKey.lastUsedAt).toLocaleString()}</b>
+                        </div>
+                      )}
+                      {Array.isArray(webhookStatus.recordKeys) && webhookStatus.recordKeys.length > 0 && (
+                        <div className="font-mono text-[11px] text-slate-600 break-all">
+                          Received fields: {webhookStatus.recordKeys.join(', ')}
+                        </div>
+                      )}
+                      {webhookStatus.sample && (
+                        <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] text-slate-700 whitespace-pre-wrap break-all">
+                          {String(webhookStatus.sample).slice(0, 800)}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+                </div>
               </TabsContent>
 
               {/* TCP/IP is available only when this server can reach the device LAN. */}
@@ -2525,6 +2619,14 @@ function UnmappedBiometricTab() {
     fetchUnmappedData();
   }, [fetchUnmappedData]);
 
+  React.useEffect(() => {
+    const handleAttendanceUpdated = () => {
+      void fetchUnmappedData();
+    };
+    window.addEventListener('sgpc-attendance-updated', handleAttendanceUpdated);
+    return () => window.removeEventListener('sgpc-attendance-updated', handleAttendanceUpdated);
+  }, [fetchUnmappedData]);
+
   const handleMapBiometricId = async (biometricId: string, employeeId: string) => {
     if (!employeeId || !biometricId) return;
     setMappingId(biometricId);
@@ -3096,11 +3198,12 @@ function UnmappedBiometricTab() {
 }
 
 function LiveLogsTab() {
-  const { currentBranchId, employees } = useData();
+  const { currentBranchId, employees, currentUser } = useData();
   const firestore = useFirestore();
   const db = firestore;
   const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [feedRefreshTick, setFeedRefreshTick] = React.useState(0);
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -3116,19 +3219,31 @@ function LiveLogsTab() {
       console.error('Live attendance subscription failed', err);
       setLoading(false);
     });
-  }, [currentBranchId, db]);
+  }, [currentBranchId, db, feedRefreshTick]);
 
-  const handleMapBiometricId = async (logId: string, biometricId: string, employeeId: string) => {
-    if (!db || !employeeId) return;
+  const handleMapBiometricId = async (_logId: string, biometricId: string, employeeId: string) => {
+    if (!currentBranchId || !currentUser || !employeeId || !biometricId) return;
     try {
-      const empRef = doc(db, 'employees', employeeId);
-      await updateDoc(empRef, { biometricId });
-
-      const logRef = doc(db, 'attendance_logs', logId);
-      await updateDoc(logRef, { employeeId });
-
-      toast({ title: 'Mapped Successfully', description: `Assigned Biometric ID ${biometricId} to staff member.` });
-      setLogs(logs.map(l => l.id === logId ? { ...l, employeeId } : l));
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: await getBiometricAuthHeaders(currentUser, true),
+        body: JSON.stringify({
+          action: 'map_unmapped_biometric',
+          biometricId,
+          employeeId,
+          branchId: currentBranchId,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Mapping failed');
+      setLogs(prev => prev.map(l => (l.biometricId === biometricId && !l.employeeId) ? { ...l, employeeId } : l));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+      }
+      toast({
+        title: 'Mapped Successfully',
+        description: `${data.updatedAttendanceLogs || 0} punch records linked and attendance matrix refreshed.`,
+      });
     } catch (err: unknown) {
       toast({ variant: 'destructive', title: 'Mapping Failed', description: (err instanceof Error ? err.message : String(err)) });
     }
@@ -3176,18 +3291,78 @@ function LiveLogsTab() {
     return reverseOrder ? [...filtered].reverse() : filtered;
   }, [logs, employees, reverseOrder, searchQuery, filterDate, filterDevice, filterDirection, filterMapping]);
 
+  const liveStats = React.useMemo(() => {
+    let inCount = 0;
+    let outCount = 0;
+    let unmappedCount = 0;
+    for (const log of displayedLogs) {
+      if (String(log.punchType || '').toUpperCase().includes('OUT')) outCount += 1;
+      else inCount += 1;
+      const matched = employees?.some(
+        e => (log.employeeId && e.id === log.employeeId) || (e.biometricId && e.biometricId === log.biometricId)
+      );
+      if (!matched) unmappedCount += 1;
+    }
+    return { inCount, outCount, unmappedCount };
+  }, [displayedLogs, employees]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || filterDate || filterDevice !== 'ALL' || filterDirection !== 'ALL' || filterMapping !== 'ALL'
+  );
+
+  const clearLiveFilters = () => {
+    setSearchQuery('');
+    setFilterDate('');
+    setFilterDevice('ALL');
+    setFilterDirection('ALL');
+    setFilterMapping('ALL');
+  };
+
+  const handleExportLiveLogs = () => {
+    if (displayedLogs.length === 0) {
+      toast({ title: 'No Logs to Export', description: 'Adjust the filters to show at least one punch.' });
+      return;
+    }
+    const rows = displayedLogs.map(log => {
+      const empInfo = employees?.find(
+        e => (log.employeeId && e.id === log.employeeId) || (e.biometricId && e.biometricId === log.biometricId)
+      );
+      return {
+        Time: log.punchTime ? new Date(log.punchTime).toLocaleString() : '',
+        'Device ID': log.deviceId || '',
+        Device: log.deviceName || '',
+        'Biometric ID': log.biometricId || '',
+        Staff: empInfo?.name || log.employeeName || '',
+        'Employee ID': empInfo?.id || log.employeeId || '',
+        Type: log.punchType || 'IN',
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Live Punches');
+    XLSX.writeFile(wb, `Biometric_Live_Punches_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast({ title: 'Live Feed Exported', description: `Exported ${rows.length} punch records.` });
+  };
+
   return (
     <Card className="border shadow-sm mt-6">
       <CardHeader className="pb-4 border-b space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs Feed</CardTitle>
               <Badge variant="secondary" className="text-xs font-bold">{displayedLogs.length} / {logs.length}</Badge>
+              <Badge variant="outline" className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200">IN {liveStats.inCount}</Badge>
+              <Badge variant="outline" className="text-[10px] font-bold bg-purple-50 text-purple-700 border-purple-200">OUT {liveStats.outCount}</Badge>
+              {liveStats.unmappedCount > 0 && (
+                <Badge variant="outline" className="text-[10px] font-bold bg-amber-50 text-amber-700 border-amber-200">
+                  Unmapped {liveStats.unmappedCount}
+                </Badge>
+              )}
             </div>
             <CardDescription>Real raw punches received from LAN, ADMS &amp; API hardware devices.</CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant={reverseOrder ? "default" : "outline"}
               size="sm"
@@ -3198,7 +3373,17 @@ function LiveLogsTab() {
               <ArrowUpDown className="h-3.5 w-3.5" />
               {reverseOrder ? "Oldest First" : "Newest First"}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+            <Button variant="outline" size="sm" onClick={handleExportLiveLogs} className="h-8 text-xs font-bold gap-1">
+              <Download className="h-3.5 w-3.5" /> Export Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setFeedRefreshTick(t => t + 1)} className="h-8 text-xs font-bold gap-1">
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh Feed
+            </Button>
+            {hasActiveFilters && (
+              <Button variant="ghost" size="sm" onClick={clearLiveFilters} className="h-8 text-xs font-bold gap-1 text-slate-600">
+                <X className="h-3.5 w-3.5" /> Clear Filters
+              </Button>
+            )}
           </div>
         </div>
 
@@ -3326,8 +3511,10 @@ function LiveLogsTab() {
 
 export default function AttendanceManagementTab() {
   const { currentBranchId, currentUser, leaveRequests = [] } = useData();
+  const { toast } = useToast();
   const pendingLeavesCount = React.useMemo(() => (leaveRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length, [leaveRequests]);
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
+  const [isPullingAttendance, setIsPullingAttendance] = React.useState<boolean>(false);
   const [activeTab, setActiveTab] = React.useState<string>("biometric-upload");
   const [isDesktopRuntime, setIsDesktopRuntime] = React.useState<boolean>(false);
 
@@ -3356,6 +3543,48 @@ export default function AttendanceManagementTab() {
     setMonth(nextMonth);
     setYear(nextYear);
   }, []);
+
+  const handlePullAttendance = React.useCallback(async () => {
+    if (!currentBranchId || !currentUser) {
+      toast({
+        variant: 'destructive',
+        title: 'Branch Required',
+        description: 'Select a branch and sign in again before pulling attendance data.',
+      });
+      return;
+    }
+    setIsPullingAttendance(true);
+    try {
+      const response = await fetch('/api/attendance/pull', {
+        method: 'POST',
+        headers: await getBiometricAuthHeaders(currentUser, true),
+        cache: 'no-store',
+        body: JSON.stringify({ branchId: currentBranchId, month, year }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || `Server returned status ${response.status}.`);
+      }
+      if (Array.isArray(result.unmappedBiometricIds)) {
+        setUnmappedBadgeCount(result.unmappedBiometricIds.length);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+      }
+      toast({
+        title: 'Attendance Matrix Updated',
+        description: `${result.mappedPunches || 0} mapped punches processed. ${result.matrixRecords || 0} matrix rows ready for ${format(new Date(year, month - 1), 'MMMM yyyy')}.`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Attendance Pull Failed',
+        description: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setIsPullingAttendance(false);
+    }
+  }, [currentBranchId, currentUser, month, year, toast]);
 
   React.useEffect(() => {
     try {
@@ -3513,6 +3742,16 @@ export default function AttendanceManagementTab() {
                 className="h-10 gap-2 rounded-xl border-white/20 bg-white/5 text-xs font-bold text-white hover:bg-white/10"
               >
                 <Activity className="h-4 w-4" /> Live Punch Stream
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePullAttendance}
+                disabled={isPullingAttendance}
+                className="h-10 gap-2 rounded-xl border-emerald-400/30 bg-emerald-500/10 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20"
+              >
+                {isPullingAttendance ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                {isPullingAttendance ? 'Pulling & Mapping...' : 'Pull Data & Update Matrix'}
               </Button>
               <Button
                 type="button"

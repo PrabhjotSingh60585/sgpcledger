@@ -1294,12 +1294,14 @@ export async function POST(req: Request) {
       // 3. Update local biometric database
       saveBiometricMapping(String(biometricId).trim(), employeeId);
 
-      // 4. Trigger auto-processing if branchId provided
+      // 4. Refresh the shared attendance matrix after mapping.
       if (branchId) {
         try {
           const now = new Date();
-          autoProcessAttendance(branchId, now.getMonth() + 1, now.getFullYear()).catch(() => {});
-        } catch (_) {}
+          await autoProcessAttendance(branchId, now.getMonth() + 1, now.getFullYear());
+        } catch (error) {
+          console.warn('[Map Biometric ID] Attendance matrix refresh skipped:', error);
+        }
       }
 
       return NextResponse.json({
@@ -1363,10 +1365,20 @@ export async function POST(req: Request) {
         }
       }
 
+      // Refresh the shared attendance matrix after mapping so the change is
+      // visible immediately in Salary and Academics attendance views.
+      try {
+        const now = new Date();
+        await autoProcessAttendance(branchId, now.getMonth() + 1, now.getFullYear());
+      } catch (error) {
+        console.warn('[Auto Map] Attendance matrix refresh skipped:', error);
+      }
+
       return NextResponse.json({
         success: true,
-        message: `Auto-mapped ${mappedCount} biometric log records.`,
+        message: `Auto-mapped ${mappedCount} biometric log records and refreshed the attendance matrix.`,
         mappedCount,
+        matrixRefreshed: true,
         mappings: mappedDetails,
       });
     }

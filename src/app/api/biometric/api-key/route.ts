@@ -14,6 +14,15 @@ function getSafeAdminDb() {
   }
 }
 
+async function getWebhookStatus(adminDb: any, branchId: string) {
+  try {
+    const snap = await adminDb.collection('system_settings').doc(`biometric_webhook_status_${branchId}`).get();
+    return snap.exists ? snap.data() : null;
+  } catch {
+    return null;
+  }
+}
+
 // GET: Retrieve the active API key for a branch
 export async function GET(req: Request) {
   try {
@@ -64,11 +73,13 @@ export async function GET(req: Request) {
 
           keys.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
           const activeKey = keys.find((k) => k.status === 'active') || keys[0];
+          const webhookStatus = await getWebhookStatus(adminDb, branchId);
 
           return NextResponse.json({
             success: true,
             key: activeKey,
             keys,
+            webhookStatus,
           });
         }
       } catch (dbErr: unknown) {
@@ -81,6 +92,7 @@ export async function GET(req: Request) {
         const bSnap = await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).get();
         if (bSnap.exists && bSnap.data()?.apiKey) {
           const rawKey = String(bSnap.data()?.apiKey);
+          const webhookStatus = await getWebhookStatus(adminDb, branchId);
           return NextResponse.json({
             success: true,
             key: {
@@ -92,6 +104,7 @@ export async function GET(req: Request) {
               status: 'active',
               createdAt: bSnap.data()?.updatedAt || new Date().toISOString(),
             },
+            webhookStatus,
           });
         }
       } catch (configErr: unknown) {
@@ -103,7 +116,8 @@ export async function GET(req: Request) {
     if (keyCollectionReadFailed) {
       return NextResponse.json({ success: false, error: 'Could not load biometric key status.' }, { status: 503 });
     }
-    return NextResponse.json({ success: true, key: null, keys: [] });
+    const webhookStatus = await getWebhookStatus(adminDb, branchId);
+    return NextResponse.json({ success: true, key: null, keys: [], webhookStatus });
   } catch (error: unknown) {
     console.error('[Biometric API Key GET Error]:', error);
     return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Internal server error' }, { status: 500 });

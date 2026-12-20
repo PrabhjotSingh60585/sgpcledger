@@ -11,6 +11,10 @@
     {
       "path": "/api/payroll/scheduled",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/attendance/scheduled",
+      "schedule": "30 4 * * *"
     }
   ]
 }

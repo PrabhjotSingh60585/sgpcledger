@@ -57,6 +57,8 @@ export interface AttendancePolicy {
   minOutTime: string;          // "HH:MM" — must leave after this for full credit
   minFullDayHours: number;
   minHalfDayHours: number;
+  // Automatic timetable adjustment at 10 AM (opt-in, default OFF)
+  autoAdjustTimetable: boolean;
   // Metadata
   updatedAt?: string;
   updatedBy?: string;
@@ -73,6 +75,7 @@ const DEFAULT_POLICY: AttendancePolicy = {
   minOutTime:              '17:00',
   minFullDayHours:         7,
   minHalfDayHours:         4,
+  autoAdjustTimetable:     false,
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -370,6 +373,17 @@ export function AttendanceSettingsPanel() {
                   <SelectItem value="absent" className="font-bold text-xs">Mark as Absent</SelectItem>
                 </SelectContent>
               </Select>
+            </SettingRow>
+
+            <SettingRow
+              label="Auto-Adjust Timetable at 10 AM"
+              hint="When ON, the 10 AM job assigns substitutes for absent teachers and sends notifications. When OFF, only the attendance matrix refreshes. Default: OFF."
+            >
+              <Switch
+                id="att-auto-timetable"
+                checked={policy.autoAdjustTimetable}
+                onCheckedChange={v => update('autoAdjustTimetable', v)}
+              />
             </SettingRow>
 
             <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs">
