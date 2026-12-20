@@ -6,7 +6,22 @@ import {
   resolveBiometricEmployee,
 } from './biometric-employee-mapping';
 
-export async function autoProcessAttendance(branchId: string, month: number, year: number) {
+export type AutoProcessAttendanceSummary = {
+  branchId: string;
+  month: number;
+  year: number;
+  totalPunches: number;
+  mappedPunches: number;
+  unmappedPunches: number;
+  unmappedBiometricIds: string[];
+  matrixRecords: number;
+};
+
+export async function autoProcessAttendance(
+  branchId: string,
+  month: number,
+  year: number
+): Promise<AutoProcessAttendanceSummary | undefined> {
   const db = getAdminDb();
   if (!db) {
     console.warn('[Attendance Auto Process] Firebase Admin DB is unavailable.');
@@ -54,14 +69,20 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   const punches: { employeeId: string; staffName?: string; date: string; time: string }[] = [];
   const mappedLogUpdates: { ref: any; employeeId: string }[] = [];
   const biometricIdAssignments = new Map<string, Set<string>>();
+  let totalPunches = 0;
+  let mappedPunches = 0;
+  let unmappedPunches = 0;
+  const unmappedIds = new Set<string>();
   
   logsSnapshot.forEach(doc => {
     const log = doc.data() as AttendanceLog;
-    if (!log.punchTime || log.punchTime < startDate || log.punchTime >= endDate) return;
-    // Normalized time to handle 'T' or space
-    const normalizedTime = log.punchTime.replace('T', ' ');
+    if (!log.punchTime) return;
+    // Normalize 'T' or space before comparing the date window
+    const normalizedTime = String(log.punchTime).replace('T', ' ').trim();
     const logDate = normalizedTime.substring(0, 10);
+    if (!logDate || logDate < startDate || logDate >= endDate) return;
     const logTime = normalizedTime.substring(11, 16); // HH:MM
+    totalPunches += 1;
     const staffName =
       log.employeeName ||
       log.metadata?.staffName ||
@@ -76,6 +97,13 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
       : hasEmployeeIdentity
         ? resolveBiometricEmployee(log.employeeId, undefined, employees)
         : resolveBiometricEmployee(undefined, staffName, employees);
+    if (matchedEmployee) {
+      mappedPunches += 1;
+    } else {
+      unmappedPunches += 1;
+      const rawBioId = String(log.biometricId || '').trim();
+      if (rawBioId) unmappedIds.add(rawBioId);
+    }
     const employeeId = matchedEmployee?.id || log.employeeId || log.biometricId || '';
 
     if (matchedEmployee && log.employeeId !== matchedEmployee.id) {
@@ -121,7 +149,11 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   try {
     const policySnap = await db.collection('system_settings').doc(`biometric_policy_${branchId}`).get();
     if (policySnap.exists) branchPolicy = { ...(policySnap.data() || {}) };
-    if (branchPolicy.halfDayThresholdHours === undefined || branchPolicy.halfDayThresholdHours === null) {
+    if (
+      branchPolicy.halfDayThresholdHours === undefined ||
+      branchPolicy.halfDayThresholdHours === null ||
+      branchPolicy.enforceTimeLimits === undefined
+    ) {
       const configSnap = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
       const limits = configSnap.exists ? configSnap.data()?.timeLimits : null;
       if (limits && typeof limits === 'object') branchPolicy = { ...limits, ...branchPolicy };
@@ -276,15 +308,26 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     );
   });
 
+  const mergedRecords = Array.from(matrixByEmployeeDate.values());
+  const prefix = `${year}-${monthStr}`;
   await matrixRef.set({
     branchId,
-    data: Array.from(matrixByEmployeeDate.values()),
+    data: mergedRecords,
     updatedAt: new Date().toISOString(),
     lastAutoProcessedAt: new Date().toISOString(),
-    lastAutoProcessedPeriod: `${year}-${monthStr}`,
+    lastAutoProcessedPeriod: prefix,
   }, { merge: true });
 
   // The refreshed matrix feeds Salary and Academic attendance views. Payroll
   // drafts remain gated behind the existing attendance verification workflow.
-  return;
+  return {
+    branchId,
+    month,
+    year,
+    totalPunches,
+    mappedPunches,
+    unmappedPunches,
+    unmappedBiometricIds: Array.from(unmappedIds).sort(),
+    matrixRecords: mergedRecords.filter((r) => String(r?.date || '').slice(0, 7) === prefix).length,
+  };
 }

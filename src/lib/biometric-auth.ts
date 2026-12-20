@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -115,16 +116,31 @@ export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[
   return { enforced: false, allowedIPs: [] };
 }
 
+function timingSafeKeyEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function normalizeClientIp(ip: string): string {
+  const trimmed = String(ip || '').trim();
+  return trimmed.toLowerCase().startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
+}
+
 export async function isClientIpAllowed(clientIp: string, branchId = ''): Promise<boolean> {
-  if (!clientIp || clientIp === 'unknown') return true; // Cannot evaluate an unknown client.
+  const normalizedIp = normalizeClientIp(clientIp);
+  if (!normalizedIp || normalizedIp === 'unknown') return true; // Cannot evaluate an unknown client.
   const matches = (allowedIPs: string[]) => allowedIPs.some((entry) => {
-    const value = entry.trim();
+    const value = normalizeClientIp(entry);
     if (!value) return false;
     if (value === '*') return true;
-    // Accept exact addresses, explicit prefixes, and CIDR /32 entries.
+    // Accept exact addresses, explicit prefix entries ending in '.' or ':', and CIDR /32 entries.
     const [address, mask] = value.split('/');
-    if (mask === '32') return clientIp === address;
-    return clientIp.startsWith(value);
+    if (mask === '32') return normalizedIp === address;
+    if (value.endsWith('.') || value.endsWith(':')) return normalizedIp.startsWith(value);
+    return normalizedIp === value;
   });
 
   // A deployment IP list alone does not enforce the allowlist: cloud platforms
@@ -199,7 +215,7 @@ export async function authenticateBiometricRequest(
     return { authenticated: false, branchId, clientIp, via, reason: 'missing_key' };
   }
 
-  if (providedKey === getConfiguredBiometricApiKey()) {
+  if (timingSafeKeyEqual(providedKey, getConfiguredBiometricApiKey())) {
     authenticated = true;
     via = 'env_config_key';
   }

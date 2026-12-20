@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     // 1. Authenticate request using configured API key or Firestore api_keys
     const auth = await authenticateBiometricRequest(req);
     if (!auth.authenticated) {
-      await recordBiometricWebhookDelivery('', {
+      await recordBiometricWebhookDelivery(auth.branchId || '', {
         httpStatus: auth.reason === 'ip_not_allowed' ? 403 : 401,
         success: false,
         reason: auth.reason,

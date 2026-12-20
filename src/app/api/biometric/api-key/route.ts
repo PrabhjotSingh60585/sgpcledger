@@ -71,7 +71,7 @@ export async function GET(req: Request) {
             };
           });
 
-          keys.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          keys.sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
           const activeKey = keys.find((k) => k.status === 'active') || keys[0];
           const webhookStatus = await getWebhookStatus(adminDb, branchId);
 
@@ -93,9 +93,7 @@ export async function GET(req: Request) {
         if (bSnap.exists && bSnap.data()?.apiKey) {
           const rawKey = String(bSnap.data()?.apiKey);
           const webhookStatus = await getWebhookStatus(adminDb, branchId);
-          return NextResponse.json({
-            success: true,
-            key: {
+          const configKey = {
               id: `config_${branchId}`,
               key: rawKey,
               keyPreview: `${rawKey.slice(0, 4)}••••`,
@@ -103,7 +101,11 @@ export async function GET(req: Request) {
               branchId,
               status: 'active',
               createdAt: bSnap.data()?.updatedAt || new Date().toISOString(),
-            },
+            };
+          return NextResponse.json({
+            success: true,
+            key: configKey,
+            keys: [configKey],
             webhookStatus,
           });
         }

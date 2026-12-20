@@ -106,9 +106,9 @@ export async function loadPolicy(institution?:string): Promise<Policy & {localOn
   const scoped = institution ? await (await import('./institution')).loadInstitutionPolicy(institution) : undefined;
   return {...global, paused: global.paused || Boolean(scoped?.paused), localOnly:scoped?.localOnly};
 }
-export function credentials(id: Provider, policy:Policy, vision:boolean) {
+export function credentials(id: Provider, policy:Policy, vision:boolean, oidcTokenHeader?: string | null) {
   if (id !== GATEWAY_PROVIDER || (process.env.VERCEL !== '1' && process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT)) return null;
-  const key = resolveGatewayApiKey();
+  const key = resolveGatewayApiKey(oidcTokenHeader);
   const model = vision ? policy.visionModel : policy.models.vercel_gateway;
   if (!key || !isGatewayModelId(model)) return null;
   return {label:'Vercel AI Gateway', model, url:GATEWAY_BASE_URL, key};

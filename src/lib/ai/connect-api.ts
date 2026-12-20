@@ -6,13 +6,13 @@ import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 const VALID_PROVIDERS = new Set<Provider>(['vercel_gateway']);
 
-async function resolveConfiguredProviders() {
-  const base = getAiProviderDiagnostics();
+async function resolveConfiguredProviders(oidcTokenHeader?: string | null) {
+  const base = getAiProviderDiagnostics(oidcTokenHeader);
   try {
     const { credentials, loadPolicy } = await import('@/lib/ai/server-policy');
     const policy = await loadPolicy();
     return { policyAvailable: true, providers: base.map((item) => {
-      const savedCreds = credentials(item.provider as Provider, policy, false);
+      const savedCreds = credentials(item.provider as Provider, policy, false, oidcTokenHeader);
       const savedModel = policy.models?.[item.provider as Provider];
       return {
         ...item,
@@ -50,10 +50,11 @@ export async function GET(req: Request) {
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     );
   }
-  let providers = getAiProviderDiagnostics();
+  const oidcToken = req.headers.get('x-vercel-oidc-token');
+  let providers = getAiProviderDiagnostics(oidcToken);
   let policyAvailable = false;
   try {
-    const resolved = await resolveConfiguredProviders();
+    const resolved = await resolveConfiguredProviders(oidcToken);
     providers = resolved.providers;
     policyAvailable = resolved.policyAvailable;
   } catch {
@@ -109,12 +110,14 @@ export async function POST(req: Request) {
     if (!VALID_PROVIDERS.has(requestedProvider)) {
       return Response.json({ error: 'Select a valid AI provider.' }, { status: 400 });
     }
+    const oidcToken = req.headers.get('x-vercel-oidc-token');
     const result = await requestAdvisoryChatCompletion({
       module: 'diagnostics',
       actor: principal.uid || 'user',
       testProvider: requestedProvider,
       systemPrompt: 'Respond with OK for synthetic AI Connect Centre connectivity verification.',
       userPayload: 'Synthetic health check: reply OK.',
+      oidcToken,
     });
     return Response.json({
       ok: result.ok,
@@ -129,7 +132,8 @@ export async function POST(req: Request) {
 
   if (action === 'route_command') {
     const query = String(body?.query || '').toLowerCase();
-    const diagnostics = await resolveConfiguredProviders();
+    const oidcToken = req.headers.get('x-vercel-oidc-token');
+    const diagnostics = await resolveConfiguredProviders(oidcToken);
     const providers = diagnostics.policyAvailable
       ? diagnostics.providers.filter((p) => p.configured).map((p) => p.provider)
       : [];

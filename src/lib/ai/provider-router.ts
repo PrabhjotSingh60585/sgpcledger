@@ -30,10 +30,10 @@ export interface AiCompletionResult {
   status: 'healthy' | 'degraded' | 'unavailable';
 }
 
-export function getAiProviderDiagnostics(): AiProviderDiagnostic[] {
+export function getAiProviderDiagnostics(oidcTokenHeader?: string | null): AiProviderDiagnostic[] {
   const envInfo = inspectGatewayDefaultEnv();
   const isDesktop = process.env.VERCEL !== '1' && Boolean(process.env.SGPC_USER_DATA_DIR && process.env.SGPC_APP_ROOT);
-  const configured = Boolean(resolveGatewayApiKey()) && !isDesktop && envInfo.invalidEnvKeys.length === 0;
+  const configured = Boolean(resolveGatewayApiKey(oidcTokenHeader)) && !isDesktop && envInfo.invalidEnvKeys.length === 0;
   return AI_PROVIDER_CATALOGUE.map(item => ({
     ...item,
     configured,
@@ -57,6 +57,8 @@ export interface CompletionInput {
   /** Only administrator-approved saved models are eligible for diagnostics. */
   testModel?: string;
   correlationId?: string;
+  /** Request-time Vercel OIDC token forwarded from x-vercel-oidc-token header. */
+  oidcToken?: string | null;
 }
 
 function makeCorrelationId(provided?: string): string {
@@ -81,7 +83,7 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
     if (input.module !== 'diagnostics' && policy.privacy.vercel_gateway &&
         !policy.privacy.vercel_gateway.includes(input.module)) throw new Error('Module disabled');
     if (input.testProvider && input.testProvider !== GATEWAY_PROVIDER) throw new Error('Unsupported AI provider');
-    const target = credentials(GATEWAY_PROVIDER, policy, Boolean(input.imageUrl));
+    const target = credentials(GATEWAY_PROVIDER, policy, Boolean(input.imageUrl), input.oidcToken);
     if (!target) throw new Error(reason);
     const primary = input.imageUrl ? policy.visionModel : policy.models.vercel_gateway;
     const backup = input.imageUrl ? policy.visionBackupModel : policy.backupModel;
@@ -95,8 +97,10 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
     const payload = redact(input.userPayload);
     const content = input.imageUrl ? [{ type: 'text', text: payload }, { type: 'image_url', image_url: { url: input.imageUrl } }] : payload;
     const maxTokens = input.testProvider && !input.playground ? 16 : 2000;
+    let attemptedAnyModel = false;
     for (const model of new Set(order)) {
       if (!isGatewayModelId(model)) continue;
+      attemptedAnyModel = true;
       const reservation = await reserve(policy, input, GATEWAY_PROVIDER, maxTokens);
       const started = Date.now();
       let retry = false;
@@ -137,7 +141,19 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
           }
         } else {
           result.requestId = headerReqId;
-          reason = `Vercel AI Gateway returned HTTP ${response.status} [${correlationId}]`;
+          const statusHint =
+            response.status === 401
+              ? ' (invalid or expired AI_GATEWAY_API_KEY / OIDC token)'
+              : response.status === 402
+                ? ' (insufficient Vercel AI Gateway credits)'
+                : response.status === 403
+                  ? ' (forbidden by Vercel AI Gateway policy)'
+                  : response.status === 404
+                    ? ' (model not found on Vercel AI Gateway)'
+                    : response.status === 429
+                      ? ' (rate limited by Vercel AI Gateway)'
+                      : '';
+          reason = `Vercel AI Gateway returned HTTP ${response.status}${statusHint} [${correlationId}]`;
           // Retry only an explicit unavailable/rate-limited response, not auth failures or ambiguous timeouts.
           retry = response.status === 404 || response.status === 429 || response.status >= 500;
         }
@@ -148,6 +164,9 @@ export async function requestAdvisoryChatCompletion(input: CompletionInput): Pro
       await logAttempt(input, result, reservation);
       if (result.ok) return result;
       if (!retry) break;
+    }
+    if (!attemptedAnyModel) {
+      reason = 'No valid Vercel AI Gateway model ID is configured.';
     }
   } catch (error) {
     reason = error instanceof Error && (

@@ -1,6 +1,5 @@
 import { getAdminDb } from './firebase-admin';
 import { autoProcessAttendance } from './attendance-auto-process';
-import { resolveBiometricEmployee } from './biometric-employee-mapping';
 import {
   buildAbsentStaffIds,
   getTimetableDayName,
@@ -123,61 +122,18 @@ export async function refreshAttendanceMatrix(
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable');
 
-  await autoProcessAttendance(cleanBranchId, safeMonth, safeYear);
-
-  const monthStr = String(safeMonth).padStart(2, '0');
-  const prefix = `${safeYear}-${monthStr}`;
-
-  const [employeesSnap, logsSnap, matrixSnap] = await Promise.all([
-    db.collection('employees').where('branchId', '==', cleanBranchId).get(),
-    db.collection('attendance_logs').where('branchId', '==', cleanBranchId).get(),
-    db.collection('biometricData').doc(cleanBranchId).get(),
-  ]);
-
-  const employees: Employee[] = employeesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Employee));
-  let totalPunches = 0;
-  let mappedPunches = 0;
-  let unmappedPunches = 0;
-  const unmappedIds = new Set<string>();
-
-  logsSnap.docs.forEach((doc) => {
-    const log = doc.data() as any;
-    const normalizedTime = String(log.punchTime || '').replace('T', ' ');
-    if (!normalizedTime.slice(0, 7) || normalizedTime.slice(0, 7) !== prefix) return;
-    totalPunches += 1;
-    const staffName =
-      log.employeeName ||
-      log.metadata?.staffName ||
-      log.metadata?.staff_name ||
-      log.metadata?.employeeName ||
-      log.metadata?.EmployeeName ||
-      log.metadata?.Name;
-    const matched =
-      resolveBiometricEmployee(log.biometricId, staffName, employees) ||
-      (log.employeeId ? employees.find((employee) => employee.id === String(log.employeeId).trim()) : undefined);
-    if (matched) {
-      mappedPunches += 1;
-    } else {
-      unmappedPunches += 1;
-      const biometricId = String(log.biometricId || '').trim();
-      if (biometricId) unmappedIds.add(biometricId);
-    }
-  });
-
-  const matrixData = matrixSnap.exists ? matrixSnap.data() : undefined;
-  const matrixRecords = toArray(matrixData?.data).filter(
-    (record: any) => String(record?.date || '').slice(0, 7) === prefix
-  ).length;
+  const summary = await autoProcessAttendance(cleanBranchId, safeMonth, safeYear);
+  if (summary) return summary;
 
   return {
     branchId: cleanBranchId,
     month: safeMonth,
     year: safeYear,
-    totalPunches,
-    mappedPunches,
-    unmappedPunches,
-    unmappedBiometricIds: Array.from(unmappedIds).sort(),
-    matrixRecords,
+    totalPunches: 0,
+    mappedPunches: 0,
+    unmappedPunches: 0,
+    unmappedBiometricIds: [],
+    matrixRecords: 0,
   };
 }
 
