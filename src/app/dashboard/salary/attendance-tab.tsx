@@ -125,6 +125,34 @@ async function getBiometricAuthHeaders(
   };
 }
 
+type BiometricAutomationPolicy = {
+  autoAdjustTimetable: boolean;
+  halfDayThresholdHours: number;
+  singlePunchPolicy: 'half_day' | 'present' | 'absent';
+  enforceTimeLimits: boolean;
+  maxInTime: string;
+  halfDayInTimeCutoff: string;
+  minOutTime: string;
+  minFullDayHours: number;
+  minHalfDayHours: number;
+  considerSundaysAsOff: boolean;
+  includeHolidays: boolean;
+};
+
+const DEFAULT_BIOMETRIC_AUTOMATION_POLICY: BiometricAutomationPolicy = {
+  autoAdjustTimetable: false,
+  halfDayThresholdHours: 4,
+  singlePunchPolicy: 'half_day',
+  enforceTimeLimits: false,
+  maxInTime: '09:30',
+  halfDayInTimeCutoff: '11:00',
+  minOutTime: '17:00',
+  minFullDayHours: 7,
+  minHalfDayHours: 4,
+  considerSundaysAsOff: true,
+  includeHolidays: true,
+};
+
 function AttendanceSideRibbon({
   totalItems,
   onScrollToTop,
@@ -311,8 +339,10 @@ function BiometricUploadCard({
   const [isTestingLocal, setIsTestingLocal] = React.useState(false);
   const [apiKey, setApiKey] = React.useState<any>(null);
   const [webhookStatus, setWebhookStatus] = React.useState<any>(null);
+  const [biometricPolicy, setBiometricPolicy] = React.useState<BiometricAutomationPolicy>(DEFAULT_BIOMETRIC_AUTOMATION_POLICY);
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
   const [isTestingKey, setIsTestingKey] = React.useState(false);
+  const [isSavingBiometricPolicy, setIsSavingBiometricPolicy] = React.useState(false);
 
   const today = new Date();
 
@@ -631,6 +661,10 @@ function BiometricUploadCard({
           if (p.minOutTime) setMinOutTime(p.minOutTime);
           if (p.minFullDayHours !== undefined) setMinFullDayHours(Number(p.minFullDayHours));
           if (p.minHalfDayHours !== undefined) setMinHalfDayHours(Number(p.minHalfDayHours));
+          if (p.halfDayThresholdHours !== undefined) setHalfDayThresholdHours(Number(p.halfDayThresholdHours));
+          if (p.singlePunchPolicy) setSinglePunchPolicy(p.singlePunchPolicy);
+          if (typeof p.considerSundaysAsOff === 'boolean') setConsiderSundaysAsOff(p.considerSundaysAsOff);
+          if (typeof p.includeHolidays === 'boolean') setIncludeHolidays(p.includeHolidays);
         }
       }
     } catch (_) {}
@@ -658,7 +692,10 @@ function BiometricUploadCard({
             if (limits.minOutTime) setMinOutTime(limits.minOutTime);
             if (limits.minFullDayHours !== undefined) setMinFullDayHours(Number(limits.minFullDayHours));
             if (limits.minHalfDayHours !== undefined) setMinHalfDayHours(Number(limits.minHalfDayHours));
-            return;
+            if (limits.halfDayThresholdHours !== undefined) setHalfDayThresholdHours(Number(limits.halfDayThresholdHours));
+            if (limits.singlePunchPolicy) setSinglePunchPolicy(limits.singlePunchPolicy);
+            if (typeof limits.considerSundaysAsOff === 'boolean') setConsiderSundaysAsOff(limits.considerSundaysAsOff);
+            if (typeof limits.includeHolidays === 'boolean') setIncludeHolidays(limits.includeHolidays);
           }
         }
       } catch (_) {}
@@ -674,6 +711,10 @@ function BiometricUploadCard({
             if (data.minOutTime) setMinOutTime(data.minOutTime);
             if (data.minFullDayHours !== undefined) setMinFullDayHours(Number(data.minFullDayHours));
             if (data.minHalfDayHours !== undefined) setMinHalfDayHours(Number(data.minHalfDayHours));
+            if (data.halfDayThresholdHours !== undefined) setHalfDayThresholdHours(Number(data.halfDayThresholdHours));
+            if (data.singlePunchPolicy) setSinglePunchPolicy(data.singlePunchPolicy);
+            if (typeof data.considerSundaysAsOff === 'boolean') setConsiderSundaysAsOff(data.considerSundaysAsOff);
+            if (typeof data.includeHolidays === 'boolean') setIncludeHolidays(data.includeHolidays);
           }
         } catch (_) {}
       }
@@ -693,6 +734,10 @@ function BiometricUploadCard({
       minOutTime,
       minFullDayHours: Number(minFullDayHours),
       minHalfDayHours: Number(minHalfDayHours),
+      halfDayThresholdHours: Number(halfDayThresholdHours),
+      singlePunchPolicy,
+      considerSundaysAsOff,
+      includeHolidays,
       updatedAt: new Date().toISOString(),
       updatedBy: currentUser?.uid || 'branch_user',
     };
@@ -778,6 +823,77 @@ function BiometricUploadCard({
       isMounted = false;
     };
   }, [currentBranchId, currentUser, db, biometricApiOpen]);
+
+  // Load the branch attendance policy for the biometric settings editor.
+  React.useEffect(() => {
+    if (!currentBranchId || !db || !biometricApiOpen) return;
+    let isMounted = true;
+    const loadPolicy = async () => {
+      try {
+        const [policySnap, configSnap] = await Promise.all([
+          getDoc(doc(db, 'system_settings', `biometric_policy_${currentBranchId}`)),
+          getDoc(doc(db, 'system_settings', `biometric_config_${currentBranchId}`)),
+        ]);
+        const limits = configSnap.exists() ? (configSnap.data() as any)?.timeLimits || {} : {};
+        const saved = policySnap.exists() ? (policySnap.data() as Partial<BiometricAutomationPolicy>) || {} : {};
+        if (isMounted) {
+          setBiometricPolicy({
+            ...DEFAULT_BIOMETRIC_AUTOMATION_POLICY,
+            ...limits,
+            ...saved,
+            autoAdjustTimetable: saved.autoAdjustTimetable ?? limits.autoAdjustTimetable ?? false,
+          });
+        }
+      } catch (err) {
+        console.warn('Failed to load biometric policy:', err);
+      }
+    };
+    void loadPolicy();
+    return () => { isMounted = false; };
+  }, [currentBranchId, db, biometricApiOpen]);
+
+  const saveBiometricPolicy = async () => {
+    if (!currentBranchId || !currentUser) {
+      toast({ variant: 'destructive', title: 'Sign-in Required', description: 'Sign in again before saving biometric settings.' });
+      return;
+    }
+    setIsSavingBiometricPolicy(true);
+    try {
+      const payload = {
+        ...biometricPolicy,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser.uid,
+      };
+      if (db) {
+        await setDoc(doc(db, 'system_settings', `biometric_policy_${currentBranchId}`), payload, { merge: true });
+        await setDoc(doc(db, 'system_settings', `biometric_config_${currentBranchId}`), { timeLimits: payload }, { merge: true });
+      }
+      let apiSyncError: string | null = null;
+      try {
+        const response = await fetch('/api/biometric/config', {
+          method: 'POST',
+          headers: await getBiometricAuthHeaders(currentUser, true),
+          body: JSON.stringify({ branchId: currentBranchId, timeLimits: payload }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(result?.error || 'Biometric setup could not be synchronized.');
+        }
+      } catch (error) {
+        console.error('Failed to synchronize biometric policy:', error);
+        apiSyncError = error instanceof Error ? error.message : 'Biometric setup could not be synchronized.';
+      }
+      toast({
+        title: apiSyncError ? 'Settings Saved with Setup Warning' : 'Biometric Settings Saved',
+        description: apiSyncError || `Auto-adjust timetable is ${payload.autoAdjustTimetable ? 'ON' : 'OFF'}. Half-day threshold: ${payload.halfDayThresholdHours} hours.`,
+        variant: apiSyncError ? 'destructive' : undefined,
+      });
+    } catch (error: unknown) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setIsSavingBiometricPolicy(false);
+    }
+  };
 
   const saveLocalConfig = async () => {
     setIsSavingLocal(true);
@@ -2024,6 +2140,162 @@ function BiometricUploadCard({
                       )}
                     </div>
                   )}
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-wide text-amber-950 flex items-center gap-1.5">
+                        <Settings2 className="h-3.5 w-3.5" /> Timetable Auto-Adjust &amp; Half-Day Rules
+                      </p>
+                      <p className="text-[11px] text-amber-900/70">
+                        These rules apply to new webhook pulls and the attendance matrix refresh. Approved salary records are not changed.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={saveBiometricPolicy}
+                      disabled={isSavingBiometricPolicy}
+                      className="h-8 text-xs font-black gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {isSavingBiometricPolicy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      {isSavingBiometricPolicy ? 'Saving...' : 'Save Settings'}
+                    </Button>
+                  </div>
+
+                  <div className="rounded-xl border border-amber-100 bg-white p-3 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">Auto-Adjust Timetable at 10 AM</p>
+                      <p className="text-[11px] text-slate-500">
+                        When ON, the 10 AM job assigns substitutes for absent teachers and sends notifications. Default: OFF. Matrix refresh always runs.
+                      </p>
+                    </div>
+                    <Switch
+                      id="bio-auto-adjust-timetable"
+                      checked={biometricPolicy.autoAdjustTimetable}
+                      onCheckedChange={v => setBiometricPolicy(prev => ({ ...prev, autoAdjustTimetable: v }))}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-bold text-slate-700">Half-Day Threshold (hours)</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={biometricPolicy.halfDayThresholdHours}
+                        onChange={e => setBiometricPolicy(prev => ({ ...prev, halfDayThresholdHours: Number(e.target.value) }))}
+                        className="h-9 text-xs font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-bold text-slate-700">Single Punch Policy</Label>
+                      <Select
+                        value={biometricPolicy.singlePunchPolicy}
+                        onValueChange={(v: any) => setBiometricPolicy(prev => ({ ...prev, singlePunchPolicy: v }))}
+                      >
+                        <SelectTrigger className="h-9 text-xs font-bold">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="half_day">Mark as Half Day</SelectItem>
+                          <SelectItem value="present">Mark as Present</SelectItem>
+                          <SelectItem value="absent">Mark as Absent</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">Sundays Off</p>
+                        <p className="text-[11px] text-slate-500">Count Sunday as paid weekly off.</p>
+                      </div>
+                      <Switch
+                        checked={biometricPolicy.considerSundaysAsOff}
+                        onCheckedChange={v => setBiometricPolicy(prev => ({ ...prev, considerSundaysAsOff: v }))}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">Public Holidays Off</p>
+                        <p className="text-[11px] text-slate-500">Count institutional holidays as paid days.</p>
+                      </div>
+                      <Switch
+                        checked={biometricPolicy.includeHolidays}
+                        onCheckedChange={v => setBiometricPolicy(prev => ({ ...prev, includeHolidays: v }))}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-amber-100 bg-white p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">Enforce Time-Limit Cutoffs</p>
+                        <p className="text-[11px] text-slate-500">Apply morning arrival, half-day cutoff and minimum out-time rules.</p>
+                      </div>
+                      <Switch
+                        checked={biometricPolicy.enforceTimeLimits}
+                        onCheckedChange={v => setBiometricPolicy(prev => ({ ...prev, enforceTimeLimits: v }))}
+                      />
+                    </div>
+                    {biometricPolicy.enforceTimeLimits && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-700">Morning Cutoff (Max In-Time)</Label>
+                          <Input
+                            type="time"
+                            value={biometricPolicy.maxInTime}
+                            onChange={e => setBiometricPolicy(prev => ({ ...prev, maxInTime: e.target.value }))}
+                            className="h-9 text-xs font-bold"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-700">Half-Day Arrival Cutoff</Label>
+                          <Input
+                            type="time"
+                            value={biometricPolicy.halfDayInTimeCutoff}
+                            onChange={e => setBiometricPolicy(prev => ({ ...prev, halfDayInTimeCutoff: e.target.value }))}
+                            className="h-9 text-xs font-bold"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-700">Minimum Out-Time</Label>
+                          <Input
+                            type="time"
+                            value={biometricPolicy.minOutTime}
+                            onChange={e => setBiometricPolicy(prev => ({ ...prev, minOutTime: e.target.value }))}
+                            className="h-9 text-xs font-bold"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-700">Minimum Hours for Full Day</Label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={12}
+                            value={biometricPolicy.minFullDayHours}
+                            onChange={e => setBiometricPolicy(prev => ({ ...prev, minFullDayHours: Number(e.target.value) }))}
+                            className="h-9 text-xs font-bold"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-700">Minimum Hours for Half Day</Label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={12}
+                            value={biometricPolicy.minHalfDayHours}
+                            onChange={e => setBiometricPolicy(prev => ({ ...prev, minHalfDayHours: Number(e.target.value) }))}
+                            className="h-9 text-xs font-bold"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </TabsContent>
 

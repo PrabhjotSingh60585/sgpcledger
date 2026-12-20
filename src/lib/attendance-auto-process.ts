@@ -1,6 +1,6 @@
 import { getAdminDb } from './firebase-admin';
 import { aggregatePunchesIntoRecords, evaluateAttendanceRules, AttendanceParseOptions } from './attendance-parser';
-import type { Employee, AttendanceLog, BiometricRecord, Shift } from './types';
+import type { Employee, AttendanceLog, BiometricRecord, Shift, AttendanceTimeLimits } from './types';
 import {
   hasBiometricEmployeeIdentifier,
   resolveBiometricEmployee,
@@ -114,17 +114,55 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     });
   }
   
-  // 4. Process Rules
+  // 4. Process Rules — use the branch's saved attendance policy so configured
+  //    half-day thresholds, single-punch behavior and time limits apply to
+  //    webhook pushes, manual pulls and the 10 AM refresh too.
+  let branchPolicy: any = {};
+  try {
+    const policySnap = await db.collection('system_settings').doc(`biometric_policy_${branchId}`).get();
+    if (policySnap.exists) branchPolicy = { ...(policySnap.data() || {}) };
+    if (branchPolicy.halfDayThresholdHours === undefined || branchPolicy.halfDayThresholdHours === null) {
+      const configSnap = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+      const limits = configSnap.exists ? configSnap.data()?.timeLimits : null;
+      if (limits && typeof limits === 'object') branchPolicy = { ...limits, ...branchPolicy };
+    }
+  } catch (policyError) {
+    console.warn('[Attendance Auto Process] Policy load skipped:', policyError);
+  }
+
+  const configuredHalfDayHours = Number(branchPolicy.halfDayThresholdHours);
+  const halfDayThresholdHours = Number.isFinite(configuredHalfDayHours) && configuredHalfDayHours > 0
+    ? configuredHalfDayHours
+    : 4;
+  const singlePunchPolicy: AttendanceParseOptions['singlePunchPolicy'] =
+    ['half_day', 'present', 'absent'].includes(String(branchPolicy.singlePunchPolicy))
+      ? (String(branchPolicy.singlePunchPolicy) as AttendanceParseOptions['singlePunchPolicy'])
+      : 'half_day';
+  let timeLimits: AttendanceTimeLimits | undefined;
+  if (branchPolicy.enforceTimeLimits !== undefined) {
+    const configuredFullDayHours = Number(branchPolicy.minFullDayHours);
+    const configuredHalfDayLimit = Number(branchPolicy.minHalfDayHours);
+    timeLimits = {
+      enforceTimeLimits: branchPolicy.enforceTimeLimits === true,
+      maxInTime: String(branchPolicy.maxInTime || '09:30'),
+      halfDayInTimeCutoff: String(branchPolicy.halfDayInTimeCutoff || '11:00'),
+      minOutTime: String(branchPolicy.minOutTime || '17:00'),
+      minFullDayHours: Number.isFinite(configuredFullDayHours) && configuredFullDayHours > 0 ? configuredFullDayHours : 7,
+      minHalfDayHours: Number.isFinite(configuredHalfDayLimit) && configuredHalfDayLimit > 0 ? configuredHalfDayLimit : 4,
+    };
+  }
+
   const options: AttendanceParseOptions = {
     month,
     year,
     holidays: holidaysList,
     employees,
     shifts,
-    halfDayThresholdHours: 4,
-    singlePunchPolicy: 'half_day',
-    considerSundaysAsOff: true,
-    includeHolidays: true,
+    halfDayThresholdHours,
+    singlePunchPolicy,
+    considerSundaysAsOff: branchPolicy.considerSundaysAsOff !== false,
+    includeHolidays: branchPolicy.includeHolidays !== false,
+    timeLimits,
   };
   
   const records = aggregatePunchesIntoRecords(punches, employees, options);
