@@ -32,6 +32,16 @@ export async function GET(req: NextRequest) {
     }
 
     if (!foundPath) {
+      // On serverless deployments where large assets aren't bundled in the function trace,
+      // redirect directly to the official GitHub Release v1.0.0 / raw updater mirror.
+      if (targetFileName === 'SGPC Ledger Update.exe') {
+        const redirectUrl =
+          'https://github.com/PrabhjotSingh60585/sgpcledger/raw/v1.0.0/public/assets/SGPC%20Ledger%20Update.exe';
+        return NextResponse.redirect(redirectUrl, {
+          status: 302,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
       return NextResponse.json(
         { error: `File not found: ${targetFileName}. Run the OTA builder script to generate the asset package.` },
         { status: 404 }

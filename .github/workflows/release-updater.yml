@@ -1,0 +1,39 @@
+name: Publish GitHub Release & Desktop Updater
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+
+      - name: Verify updater asset exists
+        run: |
+          ls -lh "public/assets/SGPC Ledger Update.exe" version.json files-manifest.json
+
+      - name: Create GitHub Release and attach updater assets
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "SGPC Ledger ${{ github.ref_name }} (Stable 1.0)"
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            public/assets/SGPC Ledger Update.exe
+            version.json
+            files-manifest.json
+          body: |
+            ## SGPC Ledger — Stable 1.0 (${{ github.ref_name }})
+
+            Official Web & Desktop Stable 1.0 release with Authenticode-signed rapid updater.
+
+            ### Direct Updater Download
+            - Download **`SGPC Ledger Update.exe`** (88.71 MB, Authenticode Signed) directly from the release assets below.
+            - Existing Desktop installs can also update directly via **Ctrl+Shift+U** or from **https://www.sgpcledger.org/download**.
