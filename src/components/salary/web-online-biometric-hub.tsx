@@ -61,6 +61,7 @@ export function WebOnlineBiometricHub({
   // API Key State
   const [apiKey, setApiKey] = useState<string>('');
   const [isLoadingKey, setIsLoadingKey] = useState<boolean>(false);
+  const [webhookStatus, setWebhookStatus] = useState<any>(null);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedWebhook, setCopiedWebhook] = useState<boolean>(false);
   const [copiedFkUrl, setCopiedFkUrl] = useState<boolean>(false);
@@ -96,6 +97,7 @@ export function WebOnlineBiometricHub({
     try {
       const token = await getToken();
       const res = await getBiometricApiKeysAction(currentBranchId, token);
+      setWebhookStatus(res.success ? (res as any).webhookStatus || null : null);
       const active = res.success && res.keys
         ? res.keys.find((k: any) => k.status === 'active')
         : null;
@@ -425,6 +427,49 @@ export function WebOnlineBiometricHub({
                     This same key stays active until you regenerate it. Paste it in RealTime and do not regenerate unless you update RealTime too.
                   </p>
                 </div>
+              </div>
+
+              {/* Last webhook push status (diagnostics) */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                    <Activity className="h-4 w-4 text-indigo-600" />
+                    Last RealTime Webhook Push Received
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={loadApiKey}
+                    className="text-xs h-7 text-indigo-700 gap-1"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Refresh
+                  </Button>
+                </div>
+                {!webhookStatus ? (
+                  <p className="text-xs text-slate-500">
+                    No webhook push has reached the server yet. Save the RealTime panel settings, then make one punch.
+                  </p>
+                ) : (
+                  <div className="space-y-1 text-xs text-slate-700">
+                    <div>
+                      Time: <b>{webhookStatus.receivedAt ? new Date(webhookStatus.receivedAt).toLocaleString() : 'unknown'}</b>
+                      {' · '}HTTP <b>{webhookStatus.httpStatus}</b>
+                      {' · '}Result: <b className={webhookStatus.success ? 'text-emerald-700' : 'text-red-600'}>{webhookStatus.reason || (webhookStatus.success ? 'ok' : 'failed')}</b>
+                    </div>
+                    <div>
+                      Saved: <b>{webhookStatus.saved ?? 0}</b> · Duplicates: <b>{webhookStatus.duplicates ?? 0}</b> · Invalid: <b>{webhookStatus.invalid ?? 0}</b> · Total sent: <b>{webhookStatus.total ?? 0}</b>
+                    </div>
+                    {Array.isArray(webhookStatus.recordKeys) && webhookStatus.recordKeys.length > 0 && (
+                      <div className="font-mono text-[11px] text-slate-600 break-all">
+                        Received fields: {webhookStatus.recordKeys.join(', ')}
+                      </div>
+                    )}
+                    {webhookStatus.sample && (webhookStatus.invalid > 0 || webhookStatus.success === false || webhookStatus.reason === 'no_records') && (
+                      <pre className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg p-2 overflow-x-auto whitespace-pre-wrap break-all">{String(webhookStatus.sample).slice(0, 800)}</pre>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* RealTime Cloud Panel Settings */}

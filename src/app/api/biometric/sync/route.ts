@@ -9,6 +9,7 @@ import {
   ingestBiometricPunches,
   BiometricSourceConnectionType,
 } from '@/lib/attendance-ingest';
+import { recordBiometricWebhookDelivery } from '@/lib/biometric-webhook-log';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,13 @@ export async function POST(req: Request) {
     // 1. Authenticate request using configured API key or Firestore api_keys
     const auth = await authenticateBiometricRequest(req);
     if (!auth.authenticated) {
+      await recordBiometricWebhookDelivery('', {
+        httpStatus: auth.reason === 'ip_not_allowed' ? 403 : 401,
+        success: false,
+        reason: auth.reason,
+        via: auth.via,
+        clientIp: auth.clientIp,
+      });
       return NextResponse.json(buildBiometricAuthError(auth), {
         status: auth.reason === 'ip_not_allowed' ? 403 : 401,
       });
@@ -50,8 +58,22 @@ export async function POST(req: Request) {
     const branchId = await resolveBiometricBranchId(auth.branchId, db);
 
     // 2. Parse Incoming JSON Payload
-    const body = await req.json().catch(() => null);
+    const rawText = await req.text().catch(() => '');
+    let body: any = null;
+    try {
+      body = rawText ? JSON.parse(rawText) : null;
+    } catch (_) {
+      body = null;
+    }
     if (!body) {
+      await recordBiometricWebhookDelivery(branchId, {
+        httpStatus: 400,
+        success: false,
+        reason: 'invalid_json',
+        via: auth.via,
+        clientIp: auth.clientIp,
+        sample: rawText.slice(0, 800),
+      });
       return NextResponse.json({ success: false, error: 'Invalid JSON payload' }, { status: 400 });
     }
 
@@ -88,7 +110,22 @@ export async function POST(req: Request) {
       );
     }
 
+    const firstRecord = records[0];
+    const recordKeys =
+      firstRecord && typeof firstRecord === 'object' && !Array.isArray(firstRecord)
+        ? Object.keys(firstRecord).slice(0, 40)
+        : [];
+    const sample = JSON.stringify(firstRecord ?? null).slice(0, 800);
+
     if (records.length === 0) {
+      await recordBiometricWebhookDelivery(branchId, {
+        httpStatus: 200,
+        success: true,
+        reason: 'no_records',
+        via: auth.via,
+        clientIp: auth.clientIp,
+        sample: rawText.slice(0, 800),
+      });
       return NextResponse.json({
         success: true,
         message: 'No records to process.',
@@ -106,6 +143,25 @@ export async function POST(req: Request) {
       punches: records,
       sourceConnectionType,
       db,
+    });
+
+    await recordBiometricWebhookDelivery(branchId, {
+      httpStatus: 200,
+      success: result.success,
+      reason:
+        result.saved > 0
+          ? 'saved'
+          : result.invalid > 0 && result.duplicates === 0
+            ? 'invalid_records'
+            : 'duplicates_or_unmapped',
+      via: auth.via,
+      clientIp: auth.clientIp,
+      saved: result.saved,
+      duplicates: result.duplicates,
+      invalid: result.invalid,
+      total: result.total,
+      recordKeys,
+      sample,
     });
 
     return NextResponse.json({

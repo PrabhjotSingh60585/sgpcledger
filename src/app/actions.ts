@@ -5448,7 +5448,7 @@ export async function revokeBiometricApiKeyAction(keyId: string, branchId: strin
   }
 }
 
-export async function getBiometricApiKeysAction(branchId: string, token: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
+export async function getBiometricApiKeysAction(branchId: string, token: string): Promise<{ success: boolean; keys?: any[]; webhookStatus?: any; error?: string }> {
   try {
     const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
@@ -5487,7 +5487,18 @@ export async function getBiometricApiKeysAction(branchId: string, token: string)
     // Sort descending by createdAt
     keys.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-    return { success: true, keys };
+    let webhookStatus: any = null;
+    try {
+      const statusSnap = await db
+        .collection('system_settings')
+        .doc(`biometric_webhook_status_${authorizedBranchId}`)
+        .get();
+      if (statusSnap.exists) webhookStatus = statusSnap.data();
+    } catch (_) {
+      webhookStatus = null;
+    }
+
+    return { success: true, keys, webhookStatus };
   } catch (error: unknown) {
     return { success: false, error: (error instanceof Error ? error.message : String(error)) };
   }
