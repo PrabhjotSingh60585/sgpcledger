@@ -89,24 +89,12 @@ export function getClientIp(req: Request): string {
  *
  * The repository `biometric.config.json` ships with private-LAN prefixes
  * (127.0.0.1 / 192.168. / 10.) which are meaningless for a hosted deployment,
- * so enabling the whitelist implicitly rejected every cloud webhook push with
- * 403 even though the request carried a valid API key. The whitelist is now only
- * enforced when the operator opts in, either through `BIOMETRIC_ALLOWED_IPS`
- * (or `BIOMETRIC_IP_WHITELIST`) or `enforceIpWhitelist: true` in the config file.
+ * so the whitelist is only enforced when the operator explicitly opts in via
+ * `BIOMETRIC_ENFORCE_IP_WHITELIST=true` (or an env allowlist with that flag),
+ * or `enforceIpWhitelist: true` in the config file / branch settings. A bare
+ * `BIOMETRIC_ALLOWED_IPS` value alone does not block cloud webhook sources.
  */
 export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[] } {
-  const envList = process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST;
-  if (envList) {
-    const parsed = envList
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-    if (parsed.length > 0) {
-      const allowAll = parsed.includes('*');
-      return { enforced: !allowAll, allowedIPs: parsed };
-    }
-  }
-
   const disk = readDiskBiometricConfig();
   const enforceFlag = process.env.BIOMETRIC_ENFORCE_IP_WHITELIST;
   const enforceByEnv =
@@ -114,7 +102,12 @@ export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[
   const enforceByDisk = disk.enforceIpWhitelist === true;
 
   if (enforceByEnv || enforceByDisk) {
-    const allowed = (disk.allowedIPs || []).filter(Boolean);
+    const envList = process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST || '';
+    const envAllowed = envList
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const allowed = envAllowed.length > 0 ? envAllowed : (disk.allowedIPs || []).filter(Boolean);
     const allowAll = allowed.includes('*') || allowed.length === 0;
     return { enforced: !allowAll, allowedIPs: allowed };
   }
@@ -134,10 +127,18 @@ export async function isClientIpAllowed(clientIp: string, branchId = ''): Promis
     return clientIp.startsWith(value);
   });
 
+  // A deployment IP list alone does not enforce the allowlist: cloud platforms
+  // (RealTime Cloud, Vercel) publish changing addresses. Enforce only when the
+  // operator explicitly enables BIOMETRIC_ENFORCE_IP_WHITELIST or the branch
+  // config sets enforceIpWhitelist: true.
+  const enforceFlag = process.env.BIOMETRIC_ENFORCE_IP_WHITELIST;
+  const enforceByEnv =
+    !!enforceFlag && enforceFlag !== 'false' && enforceFlag !== '0';
   const deploymentList = process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST;
-  const deploymentPolicy = deploymentList
-    ? deploymentList.split(',').map((entry) => entry.trim()).filter(Boolean)
-    : null;
+  const deploymentPolicy =
+    enforceByEnv && deploymentList
+      ? deploymentList.split(',').map((entry) => entry.trim()).filter(Boolean)
+      : null;
   let branchPolicy: { enforced: boolean; allowedIPs: string[] } | null = null;
 
   try {

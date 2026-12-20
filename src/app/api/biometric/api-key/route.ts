@@ -47,12 +47,15 @@ export async function GET(req: Request) {
         if (!snapshot.empty) {
           const keys = snapshot.docs.map((doc) => {
             const data = doc.data();
+            const status = data.status || 'active';
+            const rawKey = data.key ? String(data.key) : '';
             return {
               id: doc.id,
-              keyPreview: data.key ? `${String(data.key).slice(0, 4)}••••` : '',
+              keyPreview: rawKey ? `${rawKey.slice(0, 4)}••••` : '',
+              ...(status === 'active' && rawKey ? { key: rawKey } : {}),
               name: data.name || 'Biometric Default Key',
               branchId: data.branchId || branchId,
-              status: data.status || 'active',
+              status,
               createdAt: data.createdAt || new Date().toISOString(),
               createdBy: data.createdBy || '',
               lastUsedAt: data.lastUsedAt || null,
@@ -82,6 +85,7 @@ export async function GET(req: Request) {
             success: true,
             key: {
               id: `config_${branchId}`,
+              key: rawKey,
               keyPreview: `${rawKey.slice(0, 4)}••••`,
               name: 'Biometric Default Key',
               branchId,

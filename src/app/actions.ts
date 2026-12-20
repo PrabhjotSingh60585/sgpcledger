@@ -5469,12 +5469,14 @@ export async function getBiometricApiKeysAction(branchId: string, token: string)
     const keys = snapshot.docs.map(doc => {
       const data = doc.data();
       const rawKey = String(data.key || '');
+      const status = data.status || 'active';
       return {
         id: doc.id,
         keyPreview: rawKey ? `${rawKey.slice(0, 4)}••••` : '',
+        ...(status === 'active' && rawKey ? { key: rawKey } : {}),
         name: data.name || 'Biometric Default Key',
         branchId: data.branchId || authorizedBranchId,
-        status: data.status || 'active',
+        status,
         createdAt: data.createdAt || new Date().toISOString(),
         createdBy: data.createdBy || '',
         lastUsedAt: data.lastUsedAt || null,

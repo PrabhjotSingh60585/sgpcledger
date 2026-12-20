@@ -749,7 +749,7 @@ function BiometricUploadCard({
     
     let isMounted = true;
     
-    // Retrieve only key metadata; the raw key is returned once at creation.
+    // Load the active branch key so the operator can copy and test it without regenerating.
     const fetchApiKey = async () => {
       try {
         if (!currentUser) throw new Error('Sign in again to manage biometric keys.');
@@ -762,7 +762,7 @@ function BiometricUploadCard({
         if (!apiRes.ok || !json.success) throw new Error(json.error || 'Could not load key status.');
         if (isMounted) {
           const active = json.keys?.find((key: any) => key.status === 'active') || json.key;
-          setApiKey(active ? { ...active, key: '' } : null);
+          setApiKey(active ? { ...active, key: active.key || active.keyPreview || '' } : null);
         }
       } catch (err) {
         console.error('Failed to fetch biometric key status:', err);
@@ -1913,7 +1913,7 @@ function BiometricUploadCard({
                         </Button>
                       </div>
                       <div className="flex flex-col gap-2">
-                        {!apiKey.key && <p className="text-xs text-muted-foreground">The existing key is not retrievable. Regenerate only when you can update the terminal or webhook using the new key.</p>}
+                        {!apiKey.key && <p className="text-xs text-muted-foreground">Regenerate the key once to make it viewable here. The same key stays active until you regenerate again.</p>}
                         <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
                           {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
                         </Button>

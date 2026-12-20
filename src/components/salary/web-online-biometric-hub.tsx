@@ -96,11 +96,13 @@ export function WebOnlineBiometricHub({
     try {
       const token = await getToken();
       const res = await getBiometricApiKeysAction(currentBranchId, token);
-      if (res.success && res.keys && res.keys.length > 0) {
-        const active = res.keys.find((k: any) => k.status === 'active') || res.keys[0];
-        setApiKey(active.key || active.keyPreview || '');
+      const active = res.success && res.keys
+        ? res.keys.find((k: any) => k.status === 'active')
+        : null;
+      if (active?.key) {
+        setApiKey(active.key);
       } else {
-        // Auto-generate key if missing
+        // Auto-generate only when the branch has no active key with a usable value.
         const genRes = await generateBiometricApiKeyAction(currentBranchId, 'Official Webhook Key', token);
         if (genRes.success && genRes.key) {
           setApiKey(genRes.key);
@@ -419,7 +421,8 @@ export function WebOnlineBiometricHub({
                     </Button>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Send as header <code>x-api-key</code> or query param <code>?apiKey=...</code>
+                    Send as header <code>x-api-key</code> or query param <code>?apiKey=...</code>.
+                    This same key stays active until you regenerate it. Paste it in RealTime and do not regenerate unless you update RealTime too.
                   </p>
                 </div>
               </div>
