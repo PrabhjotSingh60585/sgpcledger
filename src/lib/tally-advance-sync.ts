@@ -61,8 +61,30 @@ export interface SyncAdvancesResult {
   partyNames: string[];
 }
 
+function normalizeDateKey(dateStr?: string): string {
+  const raw = String(dateStr || '').trim();
+  const compact = raw.replace(/[^0-9]/g, '');
+  if (compact.length >= 8) {
+    return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+  }
+  return raw;
+}
+
+function buildMovementDedupKey(
+  date: string,
+  voucherNumber: string,
+  amount: number,
+  isDebit: boolean
+): string {
+  const normDate = normalizeDateKey(date);
+  const normVch = String(voucherNumber || '').trim().toUpperCase().replace(/\s+/g, '');
+  const normAmt = Math.abs(Number(amount) || 0).toFixed(2);
+  return `${normDate}_${normVch}_${normAmt}_${isDebit ? 'DR' : 'CR'}`;
+}
+
 /**
  * Extracts authentic voucher movements (debits/disbursements) for a given Tally advance/loan ledger.
+ * Deduplicates across current batch, stored batches, Day Book, and Journal Vouchers using normalized keys.
  */
 function extractVoucherMovementsForLedger(
   ledgerName: string,
@@ -84,24 +106,35 @@ function extractVoucherMovementsForLedger(
   }> = [];
 
   const seenKeys = new Set<string>();
+  const pushUnique = (
+    rawDate: string | undefined,
+    rawAmount: number,
+    rawVoucherNumber: string | undefined,
+    narration: string,
+    isDebit: boolean
+  ) => {
+    const amount = Math.abs(Number(rawAmount || 0));
+    if (amount <= 0) return;
+    const date = normalizeDateKey(rawDate) || new Date().toISOString().slice(0, 10);
+    const voucherNumber = String(rawVoucherNumber || 'TALLY-IMP').trim();
+    const key = buildMovementDedupKey(date, voucherNumber, amount, isDebit);
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    results.push({ date, amount, voucherNumber, narration, isDebit });
+  };
 
   // 1. Current import batch vouchers
   for (const v of batchVouchers) {
     const rawEntries = Array.isArray(v.entries) ? v.entries : [];
     for (const e of rawEntries) {
       if (normalizeAdvanceName(e.ledgerName) === normTarget) {
-        const vNum = v.voucherNumber || (v as any).voucherNo || 'TALLY-IMP';
-        const key = `${v.date}_${vNum}_${e.amount}_${e.isDebit}`;
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          results.push({
-            date: v.date || new Date().toISOString().slice(0, 10),
-            amount: Math.abs(Number(e.amount || 0)),
-            voucherNumber: vNum,
-            narration: v.narration || `${ledgerName} Advance Movement`,
-            isDebit: Boolean(e.isDebit),
-          });
-        }
+        pushUnique(
+          v.date,
+          e.amount,
+          v.voucherNumber || (v as any).voucherNo || 'TALLY-IMP',
+          v.narration || `${ledgerName} Advance Movement`,
+          Boolean(e.isDebit)
+        );
       }
     }
   }
@@ -115,18 +148,13 @@ function extractVoucherMovementsForLedger(
         const rawEntries = Array.isArray(bv.entries) ? bv.entries : [];
         for (const be of rawEntries) {
           if (normalizeAdvanceName(be.ledgerName || '') === normTarget) {
-            const bvNum = bv.voucherNumber || (bv as any).voucherNo || 'TALLY-IMP';
-            const key = `${bv.date}_${bvNum}_${be.amount}_${be.isDebit}`;
-            if (!seenKeys.has(key)) {
-              seenKeys.add(key);
-              results.push({
-                date: bv.date || new Date().toISOString().slice(0, 10),
-                amount: Math.abs(Number(be.amount || 0)),
-                voucherNumber: bvNum,
-                narration: bv.narration || `${ledgerName} Advance Movement`,
-                isDebit: Boolean(be.isDebit),
-              });
-            }
+            pushUnique(
+              bv.date,
+              be.amount,
+              bv.voucherNumber || (bv as any).voucherNo || 'TALLY-IMP',
+              bv.narration || `${ledgerName} Advance Movement`,
+              Boolean(be.isDebit)
+            );
           }
         }
       }
@@ -140,19 +168,13 @@ function extractVoucherMovementsForLedger(
       const dNorm = normalizeAdvanceName(entry.debitAccount || '');
       const cNorm = normalizeAdvanceName(entry.creditAccount || '');
       if (dNorm === normTarget || cNorm === normTarget) {
-        const isDebit = dNorm === normTarget;
-        const eNum = entry.voucherNumber || (entry as any).voucherNo || 'DAYBOOK';
-        const key = `${entry.date}_${eNum}_${entry.amount}_${isDebit}`;
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          results.push({
-            date: entry.date || new Date().toISOString().slice(0, 10),
-            amount: Math.abs(Number(entry.amount || 0)),
-            voucherNumber: eNum,
-            narration: entry.particulars || `${ledgerName} DayBook Entry`,
-            isDebit,
-          });
-        }
+        pushUnique(
+          entry.date,
+          entry.amount,
+          entry.voucherNumber || (entry as any).voucherNo || 'DAYBOOK',
+          entry.particulars || `${ledgerName} DayBook Entry`,
+          dNorm === normTarget
+        );
       }
     }
   } catch {}
@@ -167,17 +189,13 @@ function extractVoucherMovementsForLedger(
           const isDebit = entry.debit > 0;
           const amount = isDebit ? entry.debit : entry.credit;
           if (amount > 0) {
-            const key = `${jv.date}_${jv.voucherNumber}_${amount}_${isDebit}`;
-            if (!seenKeys.has(key)) {
-              seenKeys.add(key);
-              results.push({
-                date: jv.date || new Date().toISOString().slice(0, 10),
-                amount,
-                voucherNumber: jv.voucherNumber || 'JV-IMP',
-                narration: entry.particulars || jv.narration || `${ledgerName} Journal Voucher`,
-                isDebit,
-              });
-            }
+            pushUnique(
+              jv.date,
+              amount,
+              jv.voucherNumber || 'JV-IMP',
+              entry.particulars || jv.narration || `${ledgerName} Journal Voucher`,
+              isDebit
+            );
           }
         }
       }

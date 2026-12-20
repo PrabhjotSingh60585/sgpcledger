@@ -95,21 +95,21 @@ export function AdminSalaryApprovalCentre() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
-      <div className="rounded-3xl border bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-6 text-white shadow-lg">
+      <div className="rounded-xl border bg-card p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">
-              <ShieldCheck className="h-4 w-4" /> Central Salary Verification &amp; Approval Centre
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <ShieldCheck className="h-4 w-4 text-primary" /> Central Salary Verification &amp; Approval Centre
             </div>
-            <h1 className="mt-1 text-2xl font-black tracking-tight md:text-3xl">Salary Approval</h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-300">
+            <h1 className="mt-1 text-xl font-semibold tracking-tight text-card-foreground sm:text-2xl">Salary Approval</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               Institution-wide payroll verification, attendance audit, lock governance, and approval queue. Branch-level salary preparation remains restricted to each institution&apos;s Salary Desk.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs">Summary and workflow month</span>
+            <span className="text-xs text-muted-foreground">Summary and workflow month</span>
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger aria-label="Summary and workflow month" className="w-[160px] bg-white/10 border-white/20 text-white">
+              <SelectTrigger aria-label="Summary and workflow month" className="w-[160px] bg-background">
                 <SelectValue placeholder="All Months" />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +170,7 @@ export function AdminSalaryApprovalCentre() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1.5 rounded-2xl border bg-card p-1.5 shadow-sm">
+          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-md bg-muted p-1">
             {tabs.map((t) => {
               const count =
                 t.id === 'pending' || t.id === 'pending-approvals'
@@ -186,11 +186,11 @@ export function AdminSalaryApprovalCentre() {
                 <TabsTrigger
                   key={t.id}
                   value={t.id}
-                  className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+                  className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
                 >
                   <span>{t.label}</span>
                   {count !== null && count > 0 && (
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-foreground group-data-[state=active]:bg-white/20">
+                    <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-foreground">
                       {count}
                     </span>
                   )}

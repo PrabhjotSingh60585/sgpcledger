@@ -395,10 +395,10 @@ export default function HomePage() {
         <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 dark:from-amber-950/70 dark:via-amber-900/50 dark:to-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.16em]">
-            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · SGPC LEDGER 3.0
+            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · SGPC LEDGER · STABLE 1.0
           </span>
           <Badge className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 ml-1">
-            Version 3.0 Live
+            Stable 1.0 Live
           </Badge>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
           <button
@@ -1511,6 +1511,7 @@ export default function HomePage() {
               { icon: BookOpen, title: 'Video Lessons & Resources', punjabi: 'ਵੀਡੀਓ ਸਿੱਖਿਆ ਸਰੋਤ', desc: 'Open curated video lessons and connect them with chapter resources.', href: '/dashboard/academic-planner?tab=videos' },
               { icon: CalendarDays, title: 'Live Classroom Integration', punjabi: 'ਆਨਲਾਈਨ ਲਾਈਵ ਕਲਾਸ', desc: 'Schedule and manage remote classes, including supported Zoom sessions.', href: '/dashboard/academic-planner?tab=zoom' },
               { icon: ShieldCheck, title: 'Approval Workflows', punjabi: 'ਪ੍ਰਵਾਨਗੀ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ', desc: 'Review and process institutional requests through configured approval workflows.', href: '/dashboard/workflows' },
+              { icon: Award, title: 'Student Ranking & Analytics', punjabi: 'ਵਿਦਿਆਰਥੀ ਰੈਂਕਿੰਗ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ', desc: 'Review merit lists, class performance rankings and academic progress insights.', href: '/dashboard/student-ranking' },
             ].map(({ icon: Icon, title, punjabi, desc, href }, index) => (
               <Link
                 key={title}

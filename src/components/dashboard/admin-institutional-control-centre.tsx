@@ -140,16 +140,16 @@ export function AdminInstitutionalControlCentre() {
     { label: 'Workflow activity', count: requests.length, href: '/dashboard?tab=activity', icon: Activity },
   ];
   return <section className="space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-5 text-white">
-      <div>
-        <h1 className="text-2xl font-bold">{isPunjabi ? command.titlePa : command.titleEn}</h1>
-        <p className="text-sm text-slate-300">{scope || 'All authorized institutions'} · Loaded branch and workflow records</p>
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 shadow-sm">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight text-card-foreground sm:text-2xl">{isPunjabi ? command.titlePa : command.titleEn}</h1>
+        <p className="text-sm text-muted-foreground">{scope || 'All authorized institutions'} · Loaded branch and workflow records</p>
       </div>
-      <Button variant="secondary" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
+      <Button variant="outline" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
     </header>
-    <nav className="flex flex-wrap gap-1.5 rounded-2xl border bg-card p-1.5 shadow-sm" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
+    <nav className="sgpc-desktop-tabs-list inline-flex h-auto max-w-full flex-wrap items-center gap-1 rounded-md bg-muted p-1 text-muted-foreground" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
       {tabs.map(tab => <Link key={tab.key} href={tab.href!} scroll={false} aria-current={active === tab.key ? 'page' : undefined}
-        className="whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:shadow-sm">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
+        className="sgpc-desktop-tabs-trigger inline-flex items-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
     </nav>
     {data.isLoading ? <p role="status">Loading records…</p> : active === 'overview' ?
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -1,5 +1,11 @@
 import { getAdminDb } from './firebase-admin';
-import { aggregatePunchesIntoRecords, evaluateAttendanceRules, AttendanceParseOptions } from './attendance-parser';
+import {
+  aggregatePunchesIntoRecords,
+  evaluateAttendanceRules,
+  minutesToTimeString,
+  timeStringToMinutes,
+  AttendanceParseOptions,
+} from './attendance-parser';
 import type { Employee, AttendanceLog, BiometricRecord, Shift, AttendanceTimeLimits } from './types';
 import {
   hasBiometricEmployeeIdentifier,
@@ -162,25 +168,58 @@ export async function autoProcessAttendance(
     console.warn('[Attendance Auto Process] Policy load skipped:', policyError);
   }
 
+function deriveTimeLimitsFromShift(shifts: Shift[]): Partial<AttendanceTimeLimits> | null {
+  for (const shift of shifts) {
+    const rawTiming = String(shift?.timing || '').trim();
+    if (!rawTiming) continue;
+    const parts = rawTiming.split(/\s*(?:-|–|—|\bto\b)\s*/i);
+    if (parts.length < 2) continue;
+    const startMins = timeStringToMinutes(parts[0]);
+    const endMins = timeStringToMinutes(parts[1]);
+    if (startMins === null || endMins === null || endMins <= startMins) continue;
+    const durationHours = (endMins - startMins) / 60;
+    const lateHalfDayOffsetMins = durationHours >= 5 ? 90 : Math.round((endMins - startMins) * 0.25);
+    return {
+      enforceTimeLimits: true,
+      maxInTime: minutesToTimeString(startMins),
+      halfDayInTimeCutoff: minutesToTimeString(startMins + lateHalfDayOffsetMins),
+      minOutTime: minutesToTimeString(endMins),
+      minFullDayHours: Math.max(4, Number((durationHours - 0.5).toFixed(1))),
+      minHalfDayHours: Math.max(2, Number((durationHours / 2).toFixed(1))),
+    };
+  }
+  return null;
+}
+
+  const shiftDefaults = deriveTimeLimitsFromShift(shifts);
   const configuredHalfDayHours = Number(branchPolicy.halfDayThresholdHours);
   const halfDayThresholdHours = Number.isFinite(configuredHalfDayHours) && configuredHalfDayHours > 0
     ? configuredHalfDayHours
-    : 4;
+    : (shiftDefaults?.minHalfDayHours || 4);
   const singlePunchPolicy: AttendanceParseOptions['singlePunchPolicy'] =
     ['half_day', 'present', 'absent'].includes(String(branchPolicy.singlePunchPolicy))
       ? (String(branchPolicy.singlePunchPolicy) as AttendanceParseOptions['singlePunchPolicy'])
       : 'half_day';
   let timeLimits: AttendanceTimeLimits | undefined;
-  if (branchPolicy.enforceTimeLimits !== undefined) {
+  if (branchPolicy.enforceTimeLimits !== undefined || shiftDefaults) {
     const configuredFullDayHours = Number(branchPolicy.minFullDayHours);
     const configuredHalfDayLimit = Number(branchPolicy.minHalfDayHours);
     timeLimits = {
-      enforceTimeLimits: branchPolicy.enforceTimeLimits === true,
-      maxInTime: String(branchPolicy.maxInTime || '09:30'),
-      halfDayInTimeCutoff: String(branchPolicy.halfDayInTimeCutoff || '11:00'),
-      minOutTime: String(branchPolicy.minOutTime || '17:00'),
-      minFullDayHours: Number.isFinite(configuredFullDayHours) && configuredFullDayHours > 0 ? configuredFullDayHours : 7,
-      minHalfDayHours: Number.isFinite(configuredHalfDayLimit) && configuredHalfDayLimit > 0 ? configuredHalfDayLimit : 4,
+      enforceTimeLimits:
+        branchPolicy.enforceTimeLimits !== undefined
+          ? branchPolicy.enforceTimeLimits === true
+          : Boolean(shiftDefaults?.enforceTimeLimits),
+      maxInTime: String(branchPolicy.maxInTime || shiftDefaults?.maxInTime || '09:30'),
+      halfDayInTimeCutoff: String(branchPolicy.halfDayInTimeCutoff || shiftDefaults?.halfDayInTimeCutoff || '11:00'),
+      minOutTime: String(branchPolicy.minOutTime || shiftDefaults?.minOutTime || '17:00'),
+      minFullDayHours:
+        Number.isFinite(configuredFullDayHours) && configuredFullDayHours > 0
+          ? configuredFullDayHours
+          : (shiftDefaults?.minFullDayHours || 7),
+      minHalfDayHours:
+        Number.isFinite(configuredHalfDayLimit) && configuredHalfDayLimit > 0
+          ? configuredHalfDayLimit
+          : (shiftDefaults?.minHalfDayHours || 4),
     };
   }
 

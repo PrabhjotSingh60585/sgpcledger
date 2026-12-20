@@ -692,8 +692,8 @@ export function DesktopPortalLauncher() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             {lang === 'pa'
-              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
-              : <>SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
+              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
+              : <>SGPC Ledger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
           <div className="flex items-center gap-3">
             <button

@@ -13,7 +13,11 @@ import {
   type BenchmarkBranchInput,
   type BenchmarkKpiId,
 } from '@/lib/nextgen/institutional-benchmark';
-import { BarChart3, Info } from 'lucide-react';
+import {
+  AdminInstitutionBenchmarking,
+  isAdminBenchmarkRole,
+} from '@/components/dashboard/admin-institution-benchmarking';
+import { BarChart3, Info, ShieldAlert } from 'lucide-react';
 
 const EXCLUDED_ORDER_STATUSES = new Set([
   'Draft',
@@ -33,8 +37,18 @@ function kpiValue(id: BenchmarkKpiId, value: number | null): string {
 }
 
 export function BenchmarkClient() {
-  const { branches = [], students = [], employees = [], fixedAssets = [], purchaseOrders = [], currentBranchId } = useData();
+  const {
+    currentUserRole,
+    currentUserProfile,
+    branches = [],
+    students = [],
+    employees = [],
+    fixedAssets = [],
+    purchaseOrders = [],
+    currentBranchId,
+  } = useData();
   const { flags, loading: capabilityLoading, error } = useNextgenCapabilities();
+  const isAdmin = isAdminBenchmarkRole(currentUserProfile?.role || currentUserRole);
 
   const inputs = React.useMemo<BenchmarkBranchInput[]>(() => {
     const aliasToCanonical = new Map<string, string>();
@@ -141,19 +155,38 @@ export function BenchmarkClient() {
 
   const result = React.useMemo(() => buildInstitutionalBenchmark(inputs), [inputs]);
 
+  if (!isAdmin) {
+    return (
+      <Card className="rounded-xl border border-amber-200 bg-amber-50/60 shadow-sm">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base text-amber-900">
+            <ShieldAlert className="h-5 w-5" /> Admin Portal Only
+          </CardTitle>
+          <CardDescription className="text-amber-800">
+            Cross-institution benchmarking is restricted to Admin, Super Admin, and Auditor accounts.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
   if (capabilityLoading || flags.bench !== true) {
     return (
-      <CapabilityOffCard
-        title="Institutional Benchmarking"
-        capabilityId="bench"
-        loading={capabilityLoading}
-        error={error}
-      />
+      <div className="space-y-5">
+        <AdminInstitutionBenchmarking />
+        <CapabilityOffCard
+          title="Institutional Benchmarking"
+          capabilityId="bench"
+          loading={capabilityLoading}
+          error={error}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <AdminInstitutionBenchmarking />
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-tight text-slate-900 dark:text-white">
           <BarChart3 className="h-6 w-6 text-teal-700" /> Institutional Benchmarking

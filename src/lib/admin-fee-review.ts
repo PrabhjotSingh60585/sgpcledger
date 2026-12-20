@@ -1,4 +1,5 @@
 import { isRealizedFeeReceipt, resolveStudentFeePosition, resolveStudentFeeStructure } from './fee-calculation';
+import { sumExactPaise } from './budget-10-engine';
 import type { ClassFee, FeeDiscount, FeeStructure, Student, StudentReceipt } from './types';
 
 export type ReviewReceipt = StudentReceipt & { approvalStatus?: string; updatedAt?: string; approvedBy?: string };
@@ -28,7 +29,7 @@ export function reviewReceipts(receipts: ReviewReceipt[]) {
   }
   function total(rows: ReviewReceipt[]) {
     if (!rows.length || rows.some(row => !Number.isFinite(row.amount))) return null;
-    return rows.reduce((sum, row) => sum + row.amount, 0);
+    return sumExactPaise(rows.map((row) => row.amount));
   }
   return { pending, approved, returnedOrRejected, totalAmount: total(realized), pendingAmount: total(pending), approvedAmount: total(approved) };
 }

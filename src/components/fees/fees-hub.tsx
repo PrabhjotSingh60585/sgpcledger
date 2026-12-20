@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { AdminFeeAuditTabs, type AdminFeeAuditSavedView } from '@/components/fees/admin-fee-audit-tabs';
@@ -68,23 +69,56 @@ import { cn } from '@/lib/utils';
 import { StudentFeeLedger } from './student-fee-ledger';
 import { resolveStudentFeePosition, isRealizedFeeReceipt } from '@/lib/fee-calculation';
 import { AddStudentDialog } from './add-student-dialog';
-import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { AddClassDialog } from './add-class-dialog';
 import { EditClassDialog } from './edit-class-dialog';
 import { FeeStructureDialog } from './fee-structure-dialog';
-import ManageDiscountsTab from './manage-discounts-tab';
-import { ReportsHub } from './reports-hub';
-import { FeeAnalyticsDashboard } from './fee-analytics-dashboard';
 import { EditStudentDialog } from './edit-student-dialog';
-import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
-import { ReceiptDesigner } from './receipt-designer';
-import { BulkOperationsDialog } from './bulk-operations-dialog';
-import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
-import FineConfigurationTab from './fine-configuration-tab';
-import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
-import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
-import { CashInHandDesk } from './cash-in-hand-desk';
+
+const feeTabLoading = () => (
+  <p role="status" className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+    Loading fee module…
+  </p>
+);
+const ImportStudentsDialog = dynamic(
+  () => import('@/components/fees/import-students-dialog').then((m) => m.ImportStudentsDialog),
+  { ssr: false }
+);
+const ManageDiscountsTab = dynamic(() => import('./manage-discounts-tab'), { loading: feeTabLoading });
+const ReportsHub = dynamic(() => import('./reports-hub').then((m) => m.ReportsHub), { loading: feeTabLoading });
+const FeeAnalyticsDashboard = dynamic(
+  () => import('./fee-analytics-dashboard').then((m) => m.FeeAnalyticsDashboard),
+  { loading: feeTabLoading }
+);
+const OnlinePaymentPortal = dynamic(
+  () => import('./online-payment-portal').then((m) => m.OnlinePaymentPortal),
+  { loading: feeTabLoading }
+);
+const ReceiptDesigner = dynamic(
+  () => import('./receipt-designer').then((m) => m.ReceiptDesigner),
+  { loading: feeTabLoading }
+);
+const BulkOperationsDialog = dynamic(
+  () => import('./bulk-operations-dialog').then((m) => m.BulkOperationsDialog),
+  { ssr: false }
+);
+const ImportFeeCollectionDialog = dynamic(
+  () => import('./import-fee-collection-dialog').then((m) => m.ImportFeeCollectionDialog),
+  { ssr: false }
+);
+const FineConfigurationTab = dynamic(() => import('./fine-configuration-tab'), { loading: feeTabLoading });
+const DefaultersDemandNoticesTab = dynamic(
+  () => import('./defaulters-demand-notices-tab').then((m) => m.DefaultersDemandNoticesTab),
+  { loading: feeTabLoading }
+);
+const DailyCounterSettlementTab = dynamic(
+  () => import('./daily-counter-settlement-tab').then((m) => m.DailyCounterSettlementTab),
+  { loading: feeTabLoading }
+);
+const CashInHandDesk = dynamic(
+  () => import('./cash-in-hand-desk').then((m) => m.CashInHandDesk),
+  { loading: feeTabLoading }
+);
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 import { inrWholeFormatter as currencyFormatter } from '@/lib/indian-number-formatters';

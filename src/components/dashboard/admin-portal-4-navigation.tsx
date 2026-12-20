@@ -38,21 +38,18 @@ interface AdminPortal4NavigationProps {
   selectedScopeLabel: string;
 }
 
-const ADMIN_EIGHT_GROUPS: Array<{
+const ADMIN_SIX_GROUPS: Array<{
   key: AdminPortalGroupKey;
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { key: 'command', label: '1. Command Centre', href: '/dashboard', icon: LayoutGrid },
-  { key: 'institutions', label: '2. Institutions', href: '/dashboard?tab=overview', icon: Building2 },
-  { key: 'finance', label: '3. Finance & Accounts', href: '/dashboard/accounts', icon: Landmark },
-  { key: 'assets_transport', label: '4. Assets & Transport', href: '/dashboard?tab=operations', icon: Package },
-  { key: 'approvals', label: '5. Approvals', href: '/dashboard?tab=approvals', icon: CheckCircle2 },
-  { key: 'establishment', label: '6. Establishment & HR', href: '/dashboard/salary', icon: Users },
-  { key: 'audit', label: '7. Audit & Compliance', href: '/dashboard?tab=audit', icon: ShieldAlert },
-  { key: 'reports', label: '8. Consolidated Reports', href: '/dashboard/reports', icon: FileSpreadsheet },
-  { key: 'security', label: '9. Policies & Security', href: '/dashboard/settings', icon: ShieldCheck },
+  { key: 'command', label: '1. Command & Institutions', href: '/dashboard', icon: LayoutGrid },
+  { key: 'finance', label: '2. Finance & Accounting', href: '/dashboard/accounts', icon: Landmark },
+  { key: 'assets_transport', label: '3. Assets & Operations', href: '/dashboard?tab=operations', icon: Package },
+  { key: 'establishment', label: '4. Human Resources', href: '/dashboard/staff-documents', icon: Users },
+  { key: 'audit', label: '5. Governance & Reporting', href: '/dashboard/auditor', icon: ShieldAlert },
+  { key: 'security', label: '6. AI & Support', href: '/dashboard/ai-connect', icon: ShieldCheck },
 ];
 
 export function AdminPortal4Navigation({
@@ -64,14 +61,14 @@ export function AdminPortal4Navigation({
   selectedScopeLabel,
 }: AdminPortal4NavigationProps) {
   return (
-    <Card className="rounded-2xl border bg-white shadow-xs">
-      <CardContent className="p-3 space-y-2.5">
+    <Card className="rounded-xl border bg-card shadow-sm">
+      <CardContent className="p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
-            <Badge className="bg-slate-900 text-white font-black">Admin Portal 4.0</Badge>
-            <span className="font-bold text-slate-700">{selectedScopeLabel}</span>
+            <Badge variant="secondary" className="font-semibold">Admin Portal</Badge>
+            <span className="font-medium text-foreground">{selectedScopeLabel}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
             <Badge variant="outline" className="gap-1">
               <Building2 className="h-3 w-3" /> {institutionCount} Institution(s)
             </Badge>
@@ -84,8 +81,8 @@ export function AdminPortal4Navigation({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-9 gap-1.5">
-          {ADMIN_EIGHT_GROUPS.map((g) => {
+        <div className="sgpc-desktop-tabs-list grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1 rounded-md bg-muted p-1">
+          {ADMIN_SIX_GROUPS.map((g) => {
             const Icon = g.icon;
             const isActive = activeGroup === g.key;
             if (onSelectGroup) {
@@ -95,8 +92,10 @@ export function AdminPortal4Navigation({
                   type="button"
                   onClick={() => onSelectGroup(g.key)}
                   className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition-colors',
-                    isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    'sgpc-desktop-tabs-trigger inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,box-shadow]',
+                    isActive
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -109,8 +108,10 @@ export function AdminPortal4Navigation({
                 key={g.key}
                 href={g.href}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition-colors',
-                  isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  'sgpc-desktop-tabs-trigger inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,box-shadow]',
+                  isActive
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />

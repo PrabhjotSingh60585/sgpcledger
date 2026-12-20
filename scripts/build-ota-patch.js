@@ -232,8 +232,14 @@ if (fs.existsSync(smtpConfigSrc)) {
   fs.copyFileSync(smtpConfigSrc, path.join(otaStagingDir, '.next', 'standalone', 'src', 'lib', 'smtp-config.json'));
 }
 
-// Public directory (skipping public/assets to avoid nesting installers/zips inside the patch)
+// Public directory (skipping public/assets to avoid nesting installers/zips inside the patch).
+// Keep large user-manual PDFs in .next/standalone/public (served by Next.js) without duplicating them in root public/
+// so SGPC Ledger Update.exe stays comfortably below GitHub's 100 MB limit.
 copyFolderSync(publicDir, path.join(otaStagingDir, 'public'), { skipAssetsFolder: true });
+for (const largePdf of ['SGPC_Institution_Portal_User_Guide_English.pdf', 'SGPC_Ledger_Enterprise_User_Manual.pdf']) {
+  const dupPdf = path.join(otaStagingDir, 'public', largePdf);
+  if (fs.existsSync(dupPdf)) fs.unlinkSync(dupPdf);
+}
 copyFolderSync(publicDir, path.join(otaStagingDir, '.next', 'standalone', 'public'), { skipAssetsFolder: true });
 
 // Root .next manifests & static chunks

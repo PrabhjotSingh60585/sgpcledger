@@ -1,8 +1,8 @@
 {
   "version": "6.0.1",
-  "buildNumber": "2026.12.08-S100RC1",
-  "releaseName": "SGPC Ledger Desktop 6.0",
-  "releaseDate": "2026-12-02T10:02:34.194Z",
+  "buildNumber": "2026.12.20-STABLE100",
+  "releaseName": "SGPC Ledger Desktop 6.0.1",
+  "releaseDate": "2026-12-20T16:45:03.918Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
@@ -36,11 +36,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "d/LwIixoZY//taYDPZMeBHliVue+rW1E02tj4ZNHE5eE/q+cH2ttky2M5E17FFFuJR6kBMd1D8SWEkguslZ1+Q==",
-  "updaterSha512": "d/LwIixoZY//taYDPZMeBHliVue+rW1E02tj4ZNHE5eE/q+cH2ttky2M5E17FFFuJR6kBMd1D8SWEkguslZ1+Q==",
-  "zipSha512": "3aUX10FQMFY7gs8ZwK2rqcpA+LKqzOLTkxsnlJQjvMJFOk5HK8qL7JfyuRH1a11YSwMw48IhlsshldMf7OPclA==",
-  "sizeBytes": 102538976,
-  "updaterSizeBytes": 102538976,
-  "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
-  "minimumSupportedVersion": "5.0.0"
+  "sha512": "pHfcX9X9vdsv9OouQtut98EPDsxWxM9B+LGVUR/cNRdI+0bsJ5hpk3NYH3fbKAzleaBXSkLOK4exu3yG6KpEaA==",
+  "updaterSha512": "pHfcX9X9vdsv9OouQtut98EPDsxWxM9B+LGVUR/cNRdI+0bsJ5hpk3NYH3fbKAzleaBXSkLOK4exu3yG6KpEaA==",
+  "zipSha512": "ntwwU8wYdN/Yics9i/B+A3R0XM61yCB1uBp5/x6yq/YsI83166iW7B4I8m9Fph76LmpwtcsBgrX4H2MPWM3JFQ==",
+  "sizeBytes": 93015264,
+  "updaterSizeBytes": 93015264
 }

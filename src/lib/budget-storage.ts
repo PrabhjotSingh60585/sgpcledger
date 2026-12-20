@@ -1136,20 +1136,21 @@ export async function generateBudgetSummaryPdf(
     } catch {}
   }
 
-  // 2. Official Header
+  // 2. Official Header (balanced vertical spacing — zero overlap)
   doc.setFont(fontMain, 'bold');
-  doc.setFontSize(13);
+  doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text(
-    langMode === 'en' || !hasRaavi
-      ? 'IK ONKAR WAHEGURU JI KI FATEH'
-      : langMode === 'bilingual'
-        ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥\nIK ONKAR WAHEGURU JI KI FATEH'
-        : 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥',
-    pageWidth / 2,
-    26,
-    { align: 'center' }
-  );
+  if (langMode === 'en' || !hasRaavi) {
+    doc.text('IK ONKAR WAHEGURU JI KI FATEH', pageWidth / 2, 19, { align: 'center' });
+  } else if (langMode === 'bilingual') {
+    doc.text('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥', pageWidth / 2, 18, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(51, 65, 85);
+    doc.text('IK ONKAR WAHEGURU JI KI FATEH', pageWidth / 2, 28, { align: 'center' });
+  } else {
+    doc.text('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥', pageWidth / 2, 21, { align: 'center' });
+  }
 
   doc.setFont(fontMain, 'normal');
   doc.setFontSize(8.5);
@@ -1161,15 +1162,15 @@ export async function generateBudgetSummaryPdf(
         ? 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'
         : 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)',
     pageWidth / 2,
-    38,
+    39,
     { align: 'center' }
   );
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
+  doc.setFontSize(11.5);
   doc.setTextColor(120, 53, 15);
   const instName = (effectiveBudget.institutionName || effectiveBudget.budgetHead || 'SGPC Institutional Unit').toUpperCase();
-  doc.text(instName, pageWidth / 2, 51, { align: 'center' });
+  doc.text(instName, pageWidth / 2, 52, { align: 'center' });
 
   doc.setFont(fontMain, 'normal');
   doc.setFontSize(7.5);
@@ -1199,6 +1200,14 @@ export async function generateBudgetSummaryPdf(
     73,
     { align: 'center' }
   );
+
+  // Subtle executive double accent rule separating header from table
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.9);
+  doc.line(pageMargin, 79, pageWidth - pageMargin, 79);
+  doc.setDrawColor(180, 130, 45);
+  doc.setLineWidth(0.5);
+  doc.line(pageMargin, 81.2, pageWidth - pageMargin, 81.2);
 
   // 3. Table Column Headers matching Screen & Excel (13 Columns)
   const tableHeaders = [
@@ -1482,7 +1491,7 @@ export async function generateBudgetSummaryPdf(
   }
 
   (doc as any).autoTable({
-    startY: 82,
+    startY: 88,
     head: [filteredTableHeaders],
     body: filteredBodyData,
     theme: 'grid',
@@ -1564,120 +1573,125 @@ export async function generateBudgetSummaryPdf(
         }
       }
     },
-    didDrawPage: (data: any) => {
-      // Watermark if status is Draft
+    didDrawPage: () => {
+      // Watermark if status is Draft — use matching font so Gurmukhi never garbles
       if (showWatermark && budget.status?.toUpperCase() !== 'ACTIVE' && budget.status?.toUpperCase() !== 'APPROVED') {
         doc.saveGraphicsState();
-        doc.setFontSize(28);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(240, 240, 246);
+        const usePunjabiWatermark = langMode === 'pa' && hasRaavi;
+        doc.setFont(usePunjabiWatermark ? fontMain : 'helvetica', 'bold');
+        doc.setFontSize(26);
+        doc.setTextColor(232, 236, 244);
+        const draftWatermark = usePunjabiWatermark
+          ? 'ਮਸੌਦਾ - ਮੁੱਢਲਾ ਅਨੁਮਾਨ'
+          : 'DRAFT  •  PRELIMINARY ESTIMATE';
         try {
-          const draftWatermark = langMode === 'pa'
-            ? 'ਮਸੌਦਾ - ਮੁੱਢਲਾ ਅਨੁਮਾਨ'
-            : langMode === 'en'
-              ? 'DRAFT - PRELIMINARY ESTIMATE'
-              : 'ਮਸੌਦਾ / DRAFT - PRELIMINARY ESTIMATE';
           doc.text(draftWatermark, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
         } catch {
-          const draftWatermark = langMode === 'pa'
-            ? 'ਮਸੌਦਾ - ਮੁੱਢਲਾ ਅਨੁਮਾਨ'
-            : langMode === 'en'
-              ? 'DRAFT - PRELIMINARY ESTIMATE'
-              : 'ਮਸੌਦਾ / DRAFT - PRELIMINARY ESTIMATE';
           doc.text(draftWatermark, pageWidth / 2, pageHeight / 2, { align: 'center' });
         }
         doc.restoreGraphicsState();
       }
-
-      // Page footer
-      if (showFooter) {
-        doc.setFont(fontMain, 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(100, 116, 139);
-        const defaultFooterText = reportLabel(
-          'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
-          'Shiromani Gurdwara Parbandhak Committee (Directorate of Education) • Official Budget Report'
-        );
-        doc.text(
-          options?.pdfSettings?.footerNote || defaultFooterText,
-          pageMargin,
-          pageHeight - 14
-        );
-        doc.text(
-          reportLabel(
-            `ਪੰਨਾ ${data.pageNumber} ਵਿੱਚੋਂ ${doc.internal.pages.length - 1}`,
-            `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`
-          ),
-          pageWidth - pageMargin,
-          pageHeight - 14,
-          { align: 'right' }
-        );
-      }
-
-      // Signature Certification Block on final page (Anchored securely at the bottom of the page)
-      const pageCount = doc.internal.pages.length - 1;
-      if (showSignatures && data.pageNumber === pageCount) {
-        const sigY = pageHeight - 38;
-        const colW = (pageWidth - pageMargin * 2) / 4;
-        const sigs = [
-          {
-            name: budget.preparedBy || (langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'Principal & Accounts Section'),
-            title: langMode === 'pa'
-              ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
-              : langMode === 'en'
-                ? 'Prepared By (Accountant)'
-                : 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)\nPrepared By (Accountant)'
-          },
-          {
-            name: langMode === 'pa'
-              ? 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ'
-              : langMode === 'en'
-                ? 'Principal / Incharge / Manager'
-                : 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ\nPrincipal / Incharge / Manager',
-            title: langMode === 'pa'
-              ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
-              : langMode === 'en'
-                ? 'Verified By (Principal / Manager)'
-                : 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)\nVerified By (Principal / Manager)'
-          },
-          {
-            name: langMode === 'pa'
-              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ'
-              : langMode === 'en'
-                ? 'SGPC Internal Audit Wing'
-                : 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ\nSGPC Internal Audit Wing',
-            title: langMode === 'pa'
-              ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
-              : langMode === 'en'
-                ? 'Audited By (Internal Audit Wing)'
-                : 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)\nAudited By (Internal Audit Wing)'
-          },
-          {
-            name: budget.approvedBy || (langMode === 'pa' ? 'ਸਕੱਤਰ ਵਿੱਦਿਆ, ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'Secretary, Directorate of Education, SGPC'),
-            title: langMode === 'pa'
-              ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
-              : langMode === 'en'
-                ? 'Approved By (SGPC Directorate)'
-                : 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)\nApproved By (SGPC Directorate)'
-          },
-        ];
-
-        sigs.forEach((sig, idx) => {
-          const x = pageMargin + idx * colW + colW / 2;
-          doc.setFontSize(7);
-          doc.setFont(fontMain, 'normal');
-          doc.setTextColor(51, 65, 85);
-          doc.text(sig.name, x, sigY - 14, { align: 'center' });
-          doc.setDrawColor(148, 163, 184);
-          doc.setLineWidth(0.65);
-          doc.line(x - colW * 0.4, sigY - 10, x + colW * 0.4, sigY - 10);
-          doc.setFont(fontMain, 'bold');
-          doc.setTextColor(30, 41, 59);
-          doc.text(sig.title, x, sigY, { align: 'center' });
-        });
-      }
     }
   });
+
+  // Render footers with accurate total page count, and signature block ONLY on the final page.
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    if (showFooter) {
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.5);
+      doc.line(pageMargin, pageHeight - 21, pageWidth - pageMargin, pageHeight - 21);
+
+      doc.setFont(fontMain, 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(100, 116, 139);
+      const defaultFooterText = reportLabel(
+        'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
+        'Shiromani Gurdwara Parbandhak Committee (Directorate of Education) • Official Budget Report'
+      );
+      doc.text(
+        options?.pdfSettings?.footerNote || defaultFooterText,
+        pageMargin,
+        pageHeight - 12
+      );
+      doc.text(
+        reportLabel(
+          `ਪੰਨਾ ${p} ਵਿੱਚੋਂ ${totalPages}`,
+          `Page ${p} of ${totalPages}`
+        ),
+        pageWidth - pageMargin,
+        pageHeight - 12,
+        { align: 'right' }
+      );
+    }
+
+    if (showSignatures && p === totalPages) {
+      const lineY = pageHeight - 44;
+      const colW = (pageWidth - pageMargin * 2) / 4;
+      const sigs = [
+        {
+          name: budget.preparedBy || (langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'Principal & Accounts Section'),
+          title: langMode === 'pa'
+            ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
+            : langMode === 'en'
+              ? 'Prepared By (Accountant)'
+              : 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)\nPrepared By (Accountant)'
+        },
+        {
+          name: langMode === 'pa'
+            ? 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ'
+            : langMode === 'en'
+              ? 'Principal / Incharge / Manager'
+              : 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ\nPrincipal / Incharge / Manager',
+          title: langMode === 'pa'
+            ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
+            : langMode === 'en'
+              ? 'Verified By (Principal / Manager)'
+              : 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)\nVerified By (Principal / Manager)'
+        },
+        {
+          name: langMode === 'pa'
+            ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ'
+            : langMode === 'en'
+              ? 'SGPC Internal Audit Wing'
+              : 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ\nSGPC Internal Audit Wing',
+          title: langMode === 'pa'
+            ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
+            : langMode === 'en'
+              ? 'Audited By (Internal Audit Wing)'
+              : 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)\nAudited By (Internal Audit Wing)'
+        },
+        {
+          name: budget.approvedBy || (langMode === 'pa' ? 'ਸਕੱਤਰ ਵਿੱਦਿਆ, ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'Secretary, Directorate of Education, SGPC'),
+          title: langMode === 'pa'
+            ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
+            : langMode === 'en'
+              ? 'Approved By (SGPC Directorate)'
+              : 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)\nApproved By (SGPC Directorate)'
+        },
+      ];
+
+      sigs.forEach((sig, idx) => {
+        const x = pageMargin + idx * colW + colW / 2;
+        const nameLines = sig.name.split('\n');
+        const nameStartY = nameLines.length > 1 ? lineY - 12 : lineY - 5;
+        doc.setFontSize(6.5);
+        doc.setFont(fontMain, 'normal');
+        doc.setTextColor(51, 65, 85);
+        doc.text(sig.name, x, nameStartY, { align: 'center' });
+
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.65);
+        doc.line(x - colW * 0.4, lineY, x + colW * 0.4, lineY);
+
+        doc.setFontSize(6.8);
+        doc.setFont(fontMain, 'bold');
+        doc.setTextColor(30, 41, 59);
+        doc.text(sig.title, x, lineY + 8, { align: 'center' });
+      });
+    }
+  }
 
   return doc;
 }

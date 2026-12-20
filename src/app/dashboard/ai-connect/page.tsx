@@ -1,294 +1,483 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
-import { Bot, CheckCircle2, Cpu, Lock, RefreshCw, Settings2, ShieldCheck, XCircle, Zap } from 'lucide-react';
+import {
+  Activity,
+  Bot,
+  CheckCircle2,
+  Cpu,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  XCircle,
+  Zap,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
 import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
-import { readGatewayDiagnostics, requestAiApi } from '@/lib/ai/api-response';
-import { AI_PROVIDER_CATALOGUE } from '@/lib/ai/provider-catalog';
-import { functionsForPortal } from '@/lib/ai/function-registry';
-import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
-import { resolvePortalId } from '@/lib/portal-registry';
 import { AiConfiguration } from '@/components/integrations/ai-configuration';
-import type { AiProviderDiagnostic } from '@/lib/ai/provider-router';
+import type { GatewayModelInfo } from '@/lib/ai/gateway-client';
+import type { GatewayPolicy } from '@/lib/ai/gateway-policy';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
 
-export default function AiConnectCentrePage() {
-  const { currentUser, currentUserProfile, currentUserRole, permissionSettingsStatus, isSuperAdmin } = useData();
-  const isDeveloperPortalUser = Boolean(isSuperAdmin || ['developer', 'superadmin', 'super-admin'].includes(String(currentUserRole || currentUserProfile?.role || '').toLowerCase().trim()));
-  const authorizedCommands = useAuthorizedDesktopCommands();
-  const portal = currentUser && currentUserProfile && (currentUserProfile.uid === currentUser.uid || currentUserProfile.id === currentUser.uid) && permissionSettingsStatus === 'ready'
-    ? resolvePortalId(currentUserRole, currentUserProfile.role) : null;
-  const canOpen = (route: string) => authorizedCommands.some(command => command.path.split('?')[0] === route);
-  const fallbackFunctions = functionsForPortal(portal).filter(fn => portal === 'developer' || canOpen(fn.targetRoute));
-  const endpoint = React.useRef<string | undefined>(undefined);
-  const requestId = React.useRef(0);
-  const [providers, setProviders] = React.useState<AiProviderDiagnostic[]>([]);
-  const [live, setLive] = React.useState(false);
-  const [functions, setFunctions] = React.useState<ErpAiFunctionDef[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [loadError, setLoadError] = React.useState<string>('');
-  const [policyWarning, setPolicyWarning] = React.useState(false);
-  const [testResult, setTestResult] = React.useState<string>('');
-  const [activeTab, setActiveTab] = useWorkspaceTab(['providers', 'functions', 'security'] as const, 'providers');
+type HealthState = {
+  firebaseSession: { ok: boolean; portal?: string; role?: string };
+  firestorePolicy: { ok: boolean; error: string | null };
+  vercelGateway: {
+    ok: boolean;
+    credentialSource: string;
+    modelsOk: boolean;
+    modelCount: number;
+    error: string | null;
+  };
+};
 
-  const loadDiagnostics = React.useCallback(async () => {
-    const id = ++requestId.current;
-    if (!currentUser) {
-      setLoading(false);
-      setLive(false);
-      setProviders([]);
-      setFunctions([]);
-      endpoint.current = undefined;
-      return;
-    }
-    setLoading(true);
-    setLoadError('');
-    setPolicyWarning(false);
-    setLive(false);
-    try {
-      const response = await readGatewayDiagnostics(currentUser, endpoint.current);
-      if (id !== requestId.current) return;
-      const data = response.data;
-      if (!data?.ok || !Array.isArray(data.providers) || !Array.isArray(data.functions) || data.providers.length === 0) throw new Error('Server returned incomplete AI diagnostics.');
-      endpoint.current = response.endpoint;
-      setProviders(data.providers);
-      setPolicyWarning(data.policyAvailable === false);
-      setFunctions(data.functions);
-      setLive(true);
-    } catch (error) {
-      if (id !== requestId.current) return;
-      const message = error instanceof Error ? error.message : 'Could not connect to AI Connect Centre diagnostics.';
-      setLoadError(/authentication required|missing or expired|sign in again/i.test(message)
-        ? 'Your session is missing or has expired. Sign in again, then refresh AI Connect Centre.'
-        : message);
-    } finally {
-      if (id === requestId.current) setLoading(false);
-    }
-  }, [currentUser]);
+type GatewayLogEntry = {
+  id: string;
+  module?: string;
+  model?: string;
+  ok?: boolean;
+  latencyMs?: number;
+  totalTokens?: number | null;
+  createdAt?: string;
+  error?: string;
+};
+
+type GatewayStatusPayload = {
+  ok: boolean;
+  health: HealthState;
+  canEditPolicy: boolean;
+  policy: GatewayPolicy;
+  models: GatewayModelInfo[];
+  modelsFetchedAt?: string;
+  functions: ErpAiFunctionDef[];
+  recentEvents: GatewayLogEntry[];
+  error?: string;
+};
+
+function StatusTile({
+  label,
+  ok,
+  detail,
+}: {
+  label: string;
+  ok: boolean;
+  detail: string;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border bg-card p-4 shadow-sm">
+      <div className="min-w-0 space-y-1">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="truncate text-sm font-semibold text-card-foreground">
+          {ok ? 'Connected' : 'Unavailable'}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">{detail}</p>
+      </div>
+      {ok ? (
+        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+      ) : (
+        <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
+      )}
+    </div>
+  );
+}
+
+export default function AiConnectCentrePage() {
+  const { currentUser } = useData();
+  const [activeTab, setActiveTab] = useWorkspaceTab(
+    ['providers', 'settings', 'functions', 'security'] as const,
+    'providers'
+  );
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+  const [payload, setPayload] = React.useState<GatewayStatusPayload | null>(null);
+  const [draftPolicy, setDraftPolicy] = React.useState<GatewayPolicy | null>(null);
+  const [testMessage, setTestMessage] = React.useState('');
+  const [isTesting, setIsTesting] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [saveMessage, setSaveMessage] = React.useState('');
+
+  const loadStatus = React.useCallback(
+    async (refreshModels = false) => {
+      if (!currentUser) {
+        setLoading(false);
+        setError('Sign in to access AI Connect Centre.');
+        setPayload(null);
+        return;
+      }
+      setLoading(true);
+      setError('');
+      try {
+        const token = await currentUser.getIdToken();
+        const url = refreshModels ? '/api/ai/gateway?refresh=1' : '/api/ai/gateway';
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        const data = (await res.json()) as GatewayStatusPayload;
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || `HTTP ${res.status}`);
+        }
+        setPayload(data);
+        setDraftPolicy(data.policy);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not reach /api/ai/gateway.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [currentUser]
+  );
 
   React.useEffect(() => {
-    endpoint.current = undefined;
-    setTestResult('');
-    void loadDiagnostics();
-    return () => { requestId.current++; };
-  }, [loadDiagnostics]);
+    void loadStatus(false);
+  }, [loadStatus]);
 
-  const handleTestProvider = async (provider: string) => {
-    if (!currentUser || !live || policyWarning) {
-      setTestResult('Sign in is required to test AI Gateway.');
-      return;
-    }
-    const generation = requestId.current;
-    setTestResult(`Testing ${provider}...`);
+  const handlePing = async () => {
+    if (!currentUser) return;
+    setIsTesting(true);
+    setTestMessage('Sending synthetic test prompt to Vercel AI Gateway...');
     try {
       const token = await currentUser.getIdToken();
-      const response = await requestAiApi('diagnostics', {
+      const res = await fetch('/api/ai/gateway', {
         method: 'POST',
         headers: {
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ action: 'test_provider', provider }),
-      }, endpoint.current);
-      if (generation !== requestId.current) return;
-      const data = response.data;
-      setTestResult(
+        body: JSON.stringify({ action: 'test', model: draftPolicy?.primaryModel }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        model?: string;
+        latencyMs?: number;
+        text?: string;
+        error?: string;
+      };
+      setTestMessage(
         data.ok
-          ? `${data.provider} (${data.model}) responded in ${data.latencyMs}ms [${data.status}]`
-          : `${data.provider || provider}: ${data.fallbackReason || data.error || data.status || 'Not configured'}`
+          ? `Healthy: ${data.model} replied "${data.text}" in ${data.latencyMs}ms.`
+          : `Failed: ${data.error || `HTTP ${res.status}`}`
       );
-    } catch (error) {
-      if (generation !== requestId.current) return;
-      setTestResult(`${provider}: ${error instanceof Error ? error.message : 'Connection check failed'}`);
+      void loadStatus(false);
+    } catch (err) {
+      setTestMessage(`Failed: ${err instanceof Error ? err.message : 'Network error'}`);
+    } finally {
+      setIsTesting(false);
     }
   };
 
-  const displayedProviders = live ? providers : currentUser ? AI_PROVIDER_CATALOGUE.map(item => ({ ...item, configured: null })) : [];
-  const displayedFunctions = live ? functions : fallbackFunctions;
+  const handleSavePolicy = async () => {
+    if (!currentUser || !draftPolicy) return;
+    setIsSaving(true);
+    setSaveMessage('');
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/ai/gateway', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ action: 'save_policy', policy: draftPolicy }),
+      });
+      const data = (await res.json()) as { ok?: boolean; policy?: GatewayPolicy; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (data.policy) setDraftPolicy(data.policy);
+      setSaveMessage('Gateway policy saved.');
+      void loadStatus(false);
+    } catch (err) {
+      setSaveMessage(`Save failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const health = payload?.health;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] pb-3">
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#0E7490]">
-            SGPC Ledger Intelligence Engine
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <Bot className="h-4 w-4 text-primary" /> SGPC Ledger Intelligence Engine
           </div>
-          <h1 className="text-xl font-black text-[#102D50] flex items-center gap-2">
-            <Bot className="h-5 w-5 text-[#D4A843]" />
+          <h1 className="text-xl font-semibold tracking-tight text-card-foreground sm:text-2xl">
             AI Connect Centre
           </h1>
-          <p className="text-xs text-[#52657C]">
-            Vercel AI Gateway · one server-side connection for all approved models.
+          <p className="text-sm text-muted-foreground">
+            Single Vercel AI Gateway connection powering ERP copilot, voice, OCR, documents, and exam AI.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isDeveloperPortalUser && (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/dashboard/super-admin?tab=ai_gateway_settings">
-                <Settings2 className="h-3.5 w-3.5" /> Gateway Settings
-              </Link>
-            </Button>
-          )}
           <Button
             type="button"
+            variant="outline"
             size="sm"
-            variant="ghost"
-            onClick={() => { void loadDiagnostics(); }}
-            className="h-8 gap-1 text-xs font-semibold"
+            onClick={() => void loadStatus(true)}
+            disabled={loading}
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
           </Button>
-          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-semibold gap-1">
-            <ShieldCheck className="h-3.5 w-3.5" /> Read-Only &amp; Approval-Gated
+          <Badge variant="outline" className="gap-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            Advisory &amp; Approval-Gated
           </Badge>
         </div>
+      </header>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatusTile
+          label="Firebase Session"
+          ok={Boolean(health?.firebaseSession.ok)}
+          detail={
+            health?.firebaseSession.ok
+              ? `${health.firebaseSession.portal || 'portal'} · ${health.firebaseSession.role || 'user'}`
+              : 'Sign in required'
+          }
+        />
+        <StatusTile
+          label="Firestore Policy"
+          ok={Boolean(health?.firestorePolicy.ok)}
+          detail={
+            health?.firestorePolicy.ok
+              ? draftPolicy?.paused
+                ? 'Paused by administrator'
+                : `Primary: ${draftPolicy?.primaryModel || '—'}`
+              : health?.firestorePolicy.error || 'Waiting for server'
+          }
+        />
+        <StatusTile
+          label="Vercel AI Gateway"
+          ok={Boolean(health?.vercelGateway.ok)}
+          detail={
+            health?.vercelGateway.ok
+              ? `${health.vercelGateway.credentialSource} · ${health.vercelGateway.modelCount} live models`
+              : health?.vercelGateway.error || 'Configure AI_GATEWAY_API_KEY or OIDC'
+          }
+        />
       </div>
 
-      {loadError && (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-          {loadError}<p className="mt-1 font-normal">The built-in catalogue remains available. Saved settings and live connection tests are not available until the server responds.</p>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-4">
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto gap-1 rounded-md bg-muted p-1">
+            <TabsTrigger value="providers" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+              <Zap className="h-3.5 w-3.5" /> Status &amp; Test
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+              <Cpu className="h-3.5 w-3.5" /> Models &amp; Settings
+            </TabsTrigger>
+            <TabsTrigger value="functions" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+              <Bot className="h-3.5 w-3.5" /> ERP Function Registry
+            </TabsTrigger>
+            <TabsTrigger value="security" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+              <Activity className="h-3.5 w-3.5" /> Usage &amp; Security
+            </TabsTrigger>
+          </TabsList>
         </div>
-      )}
-
-      {policyWarning && (
-        <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Saved provider settings could not be loaded. Showing deployment configuration only; live tests require the saved policy to be available.
-        </div>
-      )}
-
-      {testResult && (
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F1F4F8] px-3 py-2 text-xs font-medium text-[#172B45]">
-          {testResult}
-        </div>
-      )}
-
-      <Tabs
-        value={activeTab}
-        onValueChange={(tab) => {
-          setActiveTab(tab);
-          if (tab === 'providers') {
-            void loadDiagnostics();
-          }
-        }}
-        className="space-y-3"
-      >
-        <TabsList className="sgpc-desktop-tabs-list">
-          <TabsTrigger value="providers" className="sgpc-desktop-tabs-trigger">Gateway ({displayedProviders.length})</TabsTrigger>
-          <TabsTrigger value="functions" className="sgpc-desktop-tabs-trigger">ERP Function Registry ({displayedFunctions.length})</TabsTrigger>
-          <TabsTrigger value="security" className="sgpc-desktop-tabs-trigger">Security &amp; Routing Policy</TabsTrigger>
-          {isDeveloperPortalUser && <TabsTrigger value="settings" className="sgpc-desktop-tabs-trigger">Gateway Settings</TabsTrigger>}
-        </TabsList>
 
         <TabsContent value="providers">
-          {loading ? (
-            <p className="text-xs text-[#52657C]">Loading AI Connect Centre diagnostics...</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {displayedProviders.map((p) => (
-                <Card key={p.provider} className="border-[#CBD5E1] shadow-xs">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-sm font-bold text-[#102D50]">{p.label}</CardTitle>
-                      {!live || policyWarning || p.configured === null ? (
-                        <Badge variant="outline" className="text-[10px] text-amber-800">Status unavailable</Badge>
-                      ) : p.configured ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] gap-1">
-                          <CheckCircle2 className="h-3 w-3" /> Configured
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] text-slate-500 gap-1">
-                          <XCircle className="h-3 w-3" /> Unconfigured
-                        </Badge>
-                      )}
-                    </div>
-                    <CardDescription className="text-[11px] font-mono">{!live ? 'Default: ' : ''}{p.model}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-xs">
-                    <div className="text-[#52657C]">Host: <span className="font-mono text-[#172B45]">{p.endpointHost}</span></div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!live || policyWarning}
-                        onClick={() => handleTestProvider(p.provider)}
-                        className="h-7 text-[11px] flex-1"
-                      >
-                        <Zap className="h-3 w-3 mr-1" /> Test Connection
-                      </Button>
-                      {isDeveloperPortalUser && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          asChild
-                          className="h-7 text-[11px]"
-                        >
-                          <Link href="/dashboard/super-admin?tab=ai_gateway_settings">Configure in Developer Portal</Link>
-                        </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="functions">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {displayedFunctions.length === 0 && <p className="text-xs text-muted-foreground">No ERP functions are available for the current portal or session.</p>}
-            {displayedFunctions.map((fn) => (
-              <Card key={fn.id} className="border-[#CBD5E1] shadow-xs">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-xs font-mono font-bold text-[#102D50]">{fn.name}</CardTitle>
-                    <Badge variant="outline" className="text-[10px]">{fn.module}</Badge>
-                  </div>
-                  <CardDescription className="text-xs">{fn.purpose}</CardDescription>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1 text-[#52657C]">
-                    <Cpu className="h-3 w-3" /> Preferred: <strong>{fn.preferredEngine}</strong>
-                  </span>
-                  {canOpen(fn.targetRoute) && <Link href={fn.targetRoute} className="font-semibold text-[#0E7490] hover:underline">
-                    Open Module →
-                  </Link>}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="security">
-          <Card className="border-[#CBD5E1]">
+          <Card className="rounded-xl shadow-sm">
             <CardHeader>
-              <CardTitle className="text-sm font-bold text-[#102D50] flex items-center gap-2">
-                <Lock className="h-4 w-4 text-[#D4A843]" />
-                AI Governance &amp; Isolation Guarantees
-              </CardTitle>
+              <CardTitle className="text-base">Live Connection Test</CardTitle>
+              <CardDescription>
+                Sends a minimal synthetic ping directly to https://ai-gateway.vercel.sh/v1/chat/completions with no failover.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-1.5 text-xs text-[#172B45]">
-              <p>• Server-side API key isolation only; zero keys in client bundles or MSI packages.</p>
-              <p>• Sensitive salary, student and local-only tasks use deterministic processing; no cloud fallback.</p>
-              <p>• Zero autonomous financial transactions; all writes require existing ERP approval chains.</p>
-              <p>• Existing ERP modules continue operating normally when the gateway is disabled.</p>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={() => void handlePing()}
+                  disabled={isTesting || !currentUser || !health?.vercelGateway.ok}
+                >
+                  <Zap className="mr-1.5 h-4 w-4" />
+                  {isTesting ? 'Testing...' : 'Test Vercel AI Gateway'}
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Model: <code className="font-mono">{draftPolicy?.primaryModel || '—'}</code>
+                </span>
+              </div>
+              {testMessage && (
+                <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs font-medium">
+                  {testMessage}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        {isDeveloperPortalUser && (
-          <TabsContent value="settings">
-            <AiConfiguration />
-          </TabsContent>
-        )}
+        <TabsContent value="settings" className="space-y-4">
+          <Card className="rounded-xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Vercel AI Gateway Policy</CardTitle>
+              <CardDescription>
+                {payload?.canEditPolicy
+                  ? 'Select approved creator/model IDs (e.g. openai/gpt-4o-mini, google/gemini-2.5-flash).'
+                  : 'Read-only view. Admin or Developer role required to edit policy.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {draftPolicy ? (
+                <>
+                  <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+                    <div>
+                      <p className="text-sm font-medium">Pause All AI Requests</p>
+                      <p className="text-xs text-muted-foreground">Emergency kill switch across Web and Desktop.</p>
+                    </div>
+                    <Switch
+                      checked={draftPolicy.paused}
+                      disabled={!payload?.canEditPolicy}
+                      onCheckedChange={(checked) => setDraftPolicy({ ...draftPolicy, paused: checked })}
+                    />
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Primary Text Model</Label>
+                      <Input
+                        value={draftPolicy.primaryModel}
+                        disabled={!payload?.canEditPolicy}
+                        onChange={(e) => setDraftPolicy({ ...draftPolicy, primaryModel: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Backup Text Model</Label>
+                      <Input
+                        value={draftPolicy.backupModel || ''}
+                        disabled={!payload?.canEditPolicy}
+                        onChange={(e) =>
+                          setDraftPolicy({ ...draftPolicy, backupModel: e.target.value.trim() || null })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Vision / OCR Model</Label>
+                      <Input
+                        value={draftPolicy.visionModel}
+                        disabled={!payload?.canEditPolicy}
+                        onChange={(e) => setDraftPolicy({ ...draftPolicy, visionModel: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Daily Request Cap</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={draftPolicy.dailyLimit}
+                        disabled={!payload?.canEditPolicy}
+                        onChange={(e) =>
+                          setDraftPolicy({ ...draftPolicy, dailyLimit: Math.max(0, Number(e.target.value) || 0) })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {payload?.canEditPolicy && (
+                    <div className="flex items-center gap-3">
+                      <Button type="button" onClick={() => void handleSavePolicy()} disabled={isSaving}>
+                        <Save className="mr-1.5 h-4 w-4" />
+                        {isSaving ? 'Saving...' : 'Save Gateway Policy'}
+                      </Button>
+                      {saveMessage && <span className="text-xs text-muted-foreground">{saveMessage}</span>}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+                  Load status to inspect gateway settings.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+          {payload?.canEditPolicy && <AiConfiguration />}
+        </TabsContent>
+
+        <TabsContent value="functions">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(payload?.functions || []).length === 0 ? (
+              <p className="col-span-full rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+                No AI functions available for this portal.
+              </p>
+            ) : (
+              (payload?.functions || []).map((fn) => (
+                <Card key={fn.id} className="rounded-xl shadow-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">{fn.name}</CardTitle>
+                    <CardDescription className="text-xs">{fn.module}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="text-xs text-muted-foreground">
+                    Route: <code className="font-mono">{fn.targetRoute}</code>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="security">
+          <Card className="rounded-xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Recent Gateway Activity &amp; Security</CardTitle>
+              <CardDescription>
+                Emails, PANs, and 12-digit identifiers are redacted automatically before leaving the server.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {(payload?.recentEvents || []).length === 0 ? (
+                <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+                  No gateway requests logged yet.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted/50 text-left uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Module</th>
+                        <th className="px-3 py-2">Model</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2 text-right">Latency</th>
+                        <th className="px-3 py-2 text-right">Tokens</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {(payload?.recentEvents || []).map((ev) => (
+                        <tr key={ev.id}>
+                          <td className="px-3 py-2 font-medium">{ev.module || '—'}</td>
+                          <td className="px-3 py-2 font-mono">{ev.model || '—'}</td>
+                          <td className="px-3 py-2">
+                            <Badge variant={ev.ok ? 'secondary' : 'destructive'}>
+                              {ev.ok ? 'OK' : 'Error'}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums">
+                            {ev.latencyMs ? `${ev.latencyMs}ms` : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums">{ev.totalTokens ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );

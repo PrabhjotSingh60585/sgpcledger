@@ -102,52 +102,68 @@ export interface DisbursementAuditItem {
   reference?: string;
 }
 
+function normalizeLedgerKey(value?: string): string {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 /**
  * 1. LIVE MANAGEMENT BANK ACCOUNTS
  * Retrieves all authorized management bank accounts with verified Tally closing balances,
  * opening balances, period movements, and reconciled available balances.
+ * Uses single-pass O(B + D) indexing, strict debit/credit side accounting, and branch scoping.
  */
 export function getManagementBankAccountsWithLiveBalances(branchId?: string): ManagementBankAccountLive[] {
   const bankAccounts = getMasterBankAccounts(branchId);
-  const dayBook = getStoredDayBook();
+  const allDayBook = getStoredDayBook();
   const batches = getStoredTallyBatches();
-  const unifiedTxns = getStoredUnifiedTransactions();
+  const allUnifiedTxns = getStoredUnifiedTransactions();
 
-  const latestBatch = batches.length > 0 ? batches[0] : undefined;
-  const lastSyncTime = latestBatch ? latestBatch.importedAt : undefined;
+  const matchesBranch = (recordBranch?: string) => {
+    if (!branchId || branchId === 'ALL' || branchId === 'central') return true;
+    return !recordBranch || recordBranch === branchId;
+  };
+
+  const dayBook = allDayBook.filter((e) => matchesBranch((e as { branchId?: string }).branchId));
+  const unifiedTxns = allUnifiedTxns.filter((t) => matchesBranch((t as { branchId?: string }).branchId));
+  const scopedBatch = branchId
+    ? batches.find((b) => matchesBranch((b as { branchId?: string }).branchId))
+    : batches[0];
+  const lastSyncTime = scopedBatch ? scopedBatch.importedAt : undefined;
+
+  // Single-pass index of Day Book inflows (debit) and outflows (credit) by normalized ledger name
+  const inflowByKey = new Map<string, number>();
+  const outflowByKey = new Map<string, number>();
+  for (const entry of dayBook) {
+    const amt = Math.abs(Number(entry.amount) || 0);
+    if (amt === 0) continue;
+    const debitKey = normalizeLedgerKey(entry.debitAccount);
+    const creditKey = normalizeLedgerKey(entry.creditAccount);
+    if (debitKey) inflowByKey.set(debitKey, (inflowByKey.get(debitKey) || 0) + amt);
+    if (creditKey) outflowByKey.set(creditKey, (outflowByKey.get(creditKey) || 0) + amt);
+  }
+
+  // Single-pass index of pending unposted debits by credit account ID
+  const pendingByAccId = new Map<string, number>();
+  for (const tx of unifiedTxns) {
+    if (!tx.isReversed && (tx.paymentStatus !== 'Paid' || tx.approvalStatus !== 'Approved') && tx.creditAccountId) {
+      pendingByAccId.set(tx.creditAccountId, (pendingByAccId.get(tx.creditAccountId) || 0) + (Number(tx.amount) || 0));
+    }
+  }
 
   return bankAccounts.map((acc) => {
     const tallyName = (acc as any).tallyMapping?.tallyLedgerName || (acc as any).tallyLedgerName || acc.name;
-    const openingBal = acc.openingBalance || 0;
+    const openingBal = Number(acc.openingBalance) || 0;
+    const keys = Array.from(new Set([normalizeLedgerKey(acc.name), normalizeLedgerKey(tallyName)].filter(Boolean)));
 
-    // Filter daybook entries affecting this bank account
-    const bankEntries = dayBook.filter((entry) => {
-      const matchDebit = entry.debitAccount?.toLowerCase() === acc.name.toLowerCase() || entry.debitAccount?.toLowerCase() === tallyName.toLowerCase();
-      const matchCredit = entry.creditAccount?.toLowerCase() === acc.name.toLowerCase() || entry.creditAccount?.toLowerCase() === tallyName.toLowerCase();
-      return matchDebit || matchCredit;
-    });
-
-    let credits = 0; // Inflow to bank (Receipts/Credits)
-    let debits = 0;  // Outflow from bank (Payments/Debits)
-
-    bankEntries.forEach((entry) => {
-      const isDebitSide = entry.debitAccount?.toLowerCase() === acc.name.toLowerCase() || entry.debitAccount?.toLowerCase() === tallyName.toLowerCase();
-      const isCreditSide = entry.creditAccount?.toLowerCase() === acc.name.toLowerCase() || entry.creditAccount?.toLowerCase() === tallyName.toLowerCase();
-
-      if (entry.voucherType === 'Receipt' || (isDebitSide && entry.voucherType !== 'Payment')) {
-        credits += entry.amount;
-      } else if (entry.voucherType === 'Payment' || isCreditSide) {
-        debits += entry.amount;
-      }
-    });
+    let credits = 0; // Inflow to bank (debit side in double-entry)
+    let debits = 0;  // Outflow from bank (credit side in double-entry)
+    for (const key of keys) {
+      credits += inflowByKey.get(key) || 0;
+      debits += outflowByKey.get(key) || 0;
+    }
 
     const tallyClosing = openingBal + credits - debits;
-
-    // Calculate pending unposted debits from SGPC Ledger
-    const pendingDebits = unifiedTxns
-      .filter((tx) => !tx.isReversed && (tx.paymentStatus !== 'Paid' || tx.approvalStatus !== 'Approved') && tx.creditAccountId === acc.id)
-      .reduce((sum, tx) => sum + tx.amount, 0);
-
+    const pendingDebits = pendingByAccId.get(acc.id) || 0;
     const availableBal = tallyClosing - pendingDebits;
 
     return {
@@ -156,9 +172,9 @@ export function getManagementBankAccountsWithLiveBalances(branchId?: string): Ma
       openingBalance: openingBal,
       periodCredits: credits,
       periodDebits: debits,
-      tallyClosingBalance: Math.max(0, tallyClosing),
+      tallyClosingBalance: tallyClosing,
       pendingDebits,
-      reconciledAvailableBalance: Math.max(0, availableBal),
+      reconciledAvailableBalance: availableBal,
       lastSyncedAt: lastSyncTime,
       isSufficientForAmount: (amount: number) => availableBal >= amount,
     };

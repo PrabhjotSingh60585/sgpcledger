@@ -72,7 +72,6 @@ export const ADMIN_SLIDES: AdminSlide[] = [
       { titleEn: 'Advances', href: '/dashboard?tab=approvals&queue=advances' },
       { titleEn: 'Budgets & Other Requests', href: '/dashboard?tab=approvals&queue=other' },
       { titleEn: 'Returned / Rejected', href: '/dashboard?tab=approvals&queue=returned' },
-      { titleEn: 'Forwarded to Secretary', href: '/dashboard?tab=approvals&queue=secretary' },
       { titleEn: 'Completed & History', href: '/dashboard?tab=approvals&queue=history' },
     ],
   },
