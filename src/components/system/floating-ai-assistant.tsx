@@ -4,7 +4,7 @@ import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
-  Bot,
+  Database,
   Mic,
   MicOff,
   Pause,
@@ -17,6 +17,12 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { SgpcAssistantIcon } from '@/components/system/sgpc-assistant-icon';
+import {
+  answerAppDataQuestion,
+  buildAppDataSummary,
+  buildGatewayAppDataContext,
+} from '@/lib/ai/app-data-assistant';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,10 +64,35 @@ type SpeechRecognitionLike = {
 export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAssistantProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser, currentUserRole, currentUserProfile } = useData();
+  const data = useData() as unknown as Record<string, unknown>;
+  const { currentUser, currentUserRole, currentUserProfile, currentBranchId } = useData();
 
   const portal = String(currentUserProfile?.role || currentUserRole || 'user').toLowerCase().trim();
   const storageKey = `sgpc_floating_ai_history_${currentUser?.uid || 'anon'}`;
+
+  const appDataSummary = React.useMemo(
+    () =>
+      buildAppDataSummary({
+        portal,
+        branchId: currentBranchId,
+        branches: data.branches as unknown[],
+        employees: (data.employees || data.staff) as unknown[],
+        students: data.students as unknown[],
+        feeReceipts: (data.feeReceipts || data.fees) as unknown[],
+        salaries: data.salaries as unknown[],
+        expenses: data.expenses as unknown[],
+        advances: data.advances as unknown[],
+        budgets: data.budgets as unknown[],
+        grants: data.grants as unknown[],
+        inventoryItems: (data.inventoryItems || data.stockItems) as unknown[],
+        vehicles: data.vehicles as unknown[],
+        leaves: data.leaves as unknown[],
+        vouchers: data.vouchers as unknown[],
+      }),
+    [portal, currentBranchId, data]
+  );
+
+  const scrollEndRef = React.useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [input, setInput] = React.useState('');
@@ -93,6 +124,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-30)));
     } catch {}
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, storageKey]);
 
   const stopSpeech = React.useCallback(() => {
@@ -208,6 +240,22 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
       return;
     }
 
+    // Instant live app-data Q&A (works offline and even if AI Gateway is unavailable)
+    const dataReply = answerAppDataQuestion(prompt, appDataSummary);
+    if (dataReply) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a_${Date.now()}`,
+          role: 'assistant',
+          text: dataReply,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      if (autoSpeak) speakText(dataReply);
+      return;
+    }
+
     // Check deterministic allowlisted command registry first (instant & offline-safe)
     const localCmd = parseLocalAssistantIntent(prompt, portal);
     if (localCmd) {
@@ -241,7 +289,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
         body: JSON.stringify({
           action: 'complete',
           module: 'copilot',
-          systemPrompt: `You are SGPC Ledger Floating AI Assistant. Context: portal=${portal}, route=${pathname}. Answer concisely in plain text. Never claim to modify data or bypass approvals.`,
+          systemPrompt: `You are SGPC Assistant, the unified AI & Voice Assistant for SGPC Ledger ERP. Context: portal=${portal}, route=${pathname}. Live ERP Snapshot (already permission-filtered, read-only): ${buildGatewayAppDataContext(appDataSummary)}. Answer concisely in plain text about app data, navigation, and reports. Never claim to modify data or bypass approvals.`,
           prompt,
         }),
       });
@@ -285,23 +333,29 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
       style={{ bottom: `${bottomPx}px`, right: `${rightPx}px` }}
       className="no-print fixed z-50 flex h-[500px] max-h-[80vh] w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-2xl"
     >
-      <header className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3.5 py-2.5">
+      <header className="flex items-center justify-between gap-2 border-b bg-gradient-to-r from-slate-950 via-emerald-950 to-teal-950 px-3.5 py-3 text-white">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <Bot className="h-4 w-4 shrink-0 text-primary" />
-            <h2 className="truncate text-sm font-semibold">SGPC AI Assistant</h2>
-            <Badge variant="outline" className="text-[10px]">Gateway</Badge>
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-200/40 bg-white/10 text-amber-300">
+              <SgpcAssistantIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h2 className="truncate text-sm font-bold tracking-tight">SGPC Assistant</h2>
+                <Badge variant="outline" className="border-emerald-300/40 bg-emerald-500/20 text-[10px] text-emerald-100">AI + Voice</Badge>
+              </div>
+              <p className="truncate text-[10px] text-emerald-100/75">
+                {portal} · {pathname}
+              </p>
+            </div>
           </div>
-          <p className="truncate text-[10px] text-muted-foreground">
-            {portal} · {pathname}
-          </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 text-white">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-7 w-7 text-white/80 hover:bg-white/15 hover:text-white"
             title="Clear history"
             onClick={() => {
               setMessages([]);
@@ -314,20 +368,27 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-7 w-7 text-white/80 hover:bg-white/15 hover:text-white"
             title={autoSpeak ? 'Mute auto-speak' : 'Enable auto-speak'}
             onClick={() => {
               if (autoSpeak) stopSpeech();
               setAutoSpeak((v) => !v);
             }}
           >
-            {autoSpeak ? <Volume2 className="h-3.5 w-3.5 text-primary" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {autoSpeak ? <Volume2 className="h-3.5 w-3.5 text-amber-300" /> : <VolumeX className="h-3.5 w-3.5" />}
           </Button>
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} title="Close">
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-white/80 hover:bg-white/15 hover:text-white" onClick={onClose} title="Close">
             <X className="h-4 w-4" />
           </Button>
         </div>
       </header>
+
+      <div className="flex items-center justify-between gap-2 border-b bg-emerald-50/60 px-3 py-1.5 text-[10px] text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100">
+        <span className="flex items-center gap-1.5 truncate font-medium">
+          <Database className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          Live data connected: {appDataSummary.staffCount} staff · {appDataSummary.studentsCount} students · {appDataSummary.expensesCount} bills
+        </span>
+      </div>
 
       <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-1">
@@ -373,21 +434,44 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
         {messages.length === 0 && (
-          <div className="space-y-2.5 pt-2">
+          <div className="space-y-3 pt-1">
             <p className="text-muted-foreground">
-              Ask a question or say a command like <span className="font-medium text-foreground">&ldquo;Open Fee Management&rdquo;</span>, <span className="font-medium text-foreground">&ldquo;Show December salary&rdquo;</span>, or <span className="font-medium text-foreground">&ldquo;Find voucher 105&rdquo;</span>.
+              Chat about your live ERP data or speak a command in <span className="font-medium text-foreground">English, Punjabi, or Hindi</span>.
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {quickActions.map((qa) => (
-                <button
-                  key={qa.label}
-                  type="button"
-                  onClick={() => void handleSend(qa.prompt)}
-                  className="rounded-lg border bg-muted/40 px-2.5 py-1 text-[11px] font-medium hover:bg-muted"
-                >
-                  {qa.label}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Ask about app data</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'App Summary', prompt: 'Give me a live app data summary' },
+                  { label: 'Fees Total', prompt: 'What is the total fee summary?' },
+                  { label: 'Pending Bills', prompt: 'How many pending expenses?' },
+                  { label: 'Staff & Students', prompt: 'How many students?' },
+                ].map((qa) => (
+                  <button
+                    key={qa.label}
+                    type="button"
+                    onClick={() => void handleSend(qa.prompt)}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100"
+                  >
+                    {qa.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Quick navigation</p>
+              <div className="flex flex-wrap gap-1.5">
+                {quickActions.map((qa) => (
+                  <button
+                    key={qa.label}
+                    type="button"
+                    onClick={() => void handleSend(qa.prompt)}
+                    className="rounded-lg border bg-muted/40 px-2.5 py-1 text-[11px] font-medium hover:bg-muted"
+                  >
+                    {qa.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -405,7 +489,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
             )}
           >
             {m.warning && <ShieldAlert className="mb-1 inline-block mr-1 h-3.5 w-3.5 text-amber-600" />}
-            <span>{m.text}</span>
+            <span className="whitespace-pre-line">{m.text}</span>
             {m.role === 'assistant' && !m.warning && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {m.command && (
@@ -435,6 +519,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
         {isSending && (
           <p className="text-[11px] text-muted-foreground">Thinking via Vercel AI Gateway…</p>
         )}
+        <div ref={scrollEndRef} />
       </div>
 
       <form

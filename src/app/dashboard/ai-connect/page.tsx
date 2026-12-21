@@ -6,6 +6,7 @@ import {
   Bot,
   CheckCircle2,
   Cpu,
+  Mic,
   RefreshCw,
   Save,
   ShieldCheck,
@@ -23,6 +24,7 @@ import { useData } from '@/context/data-context';
 import { getAuth } from 'firebase/auth';
 import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import { AiConfiguration } from '@/components/integrations/ai-configuration';
+import { VoiceClient } from '@/app/dashboard/voice/voice-client';
 import type { GatewayModelInfo } from '@/lib/ai/gateway-client';
 import type { GatewayPolicy } from '@/lib/ai/gateway-policy';
 import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
@@ -92,7 +94,7 @@ function StatusTile({
 export default function AiConnectCentrePage() {
   const { currentUser } = useData();
   const [activeTab, setActiveTab] = useWorkspaceTab(
-    ['providers', 'settings', 'functions', 'security'] as const,
+    ['providers', 'settings', 'functions', 'voice', 'security'] as const,
     'providers'
   );
   const [loading, setLoading] = React.useState(true);
@@ -305,6 +307,9 @@ export default function AiConnectCentrePage() {
             <TabsTrigger value="functions" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
               <Bot className="h-3.5 w-3.5" /> ERP Function Registry
             </TabsTrigger>
+            <TabsTrigger value="voice" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+              <Mic className="h-3.5 w-3.5" /> Voice Control
+            </TabsTrigger>
             <TabsTrigger value="security" className="gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium whitespace-nowrap">
               <Activity className="h-3.5 w-3.5" /> Usage &amp; Security
             </TabsTrigger>
@@ -497,6 +502,9 @@ export default function AiConnectCentrePage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="voice" className="mt-0">
+          <VoiceClient />
         </TabsContent>
       </Tabs>
     </div>

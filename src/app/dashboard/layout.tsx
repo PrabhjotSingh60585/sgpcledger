@@ -4,7 +4,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/sidebar';
-import { UniversalCopilot } from '@/components/system/universal-copilot';
 import { DataProvider, useData } from '@/context/data-context';
 import { FinancialYearProvider, FinancialYearSelector } from '@/context/financial-year-context';
 import { useUser, useAuth } from '@/firebase';
@@ -20,9 +19,10 @@ import { resolvePortalId } from '@/lib/portal-registry';
 import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
-import { Bot, Calculator, Loader2, Minimize } from 'lucide-react';
+import { Calculator, Loader2, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 import { FloatingAiAssistant } from '@/components/system/floating-ai-assistant';
+import { SgpcAssistantIcon } from '@/components/system/sgpc-assistant-icon';
 import { VoiceWakeListener } from '@/components/system/voice-wake-listener';
 import { VOICE_OPEN_EVENT } from '@/lib/nextgen/voice-prefs';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
@@ -577,11 +577,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               >
                   {(!isSuperAdmin || nextgenFlags.voice !== false) && (
                     <Button 
-                        variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto border-4 border-white text-white animate-in zoom-in duration-300", isAssistantOpen ? "bg-emerald-600" : "bg-gradient-to-br from-emerald-600 to-teal-800 hover:from-emerald-500 hover:to-teal-700", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
+                        variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-2xl pointer-events-auto border-2 border-amber-200/80 text-white animate-in zoom-in duration-300 ring-4 ring-emerald-500/20 transition-all hover:scale-105", isAssistantOpen ? "bg-gradient-to-br from-amber-500 to-orange-600 ring-amber-400/35" : "bg-gradient-to-br from-slate-900 via-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
                         onMouseDown={isMobileLauncher ? undefined : handleMouseDown} onClick={handleAssistantClick}
-                        title="SGPC AI & Voice Assistant (Ctrl+Shift+Space · EN / PA / HI)"
-                        aria-label="SGPC AI & Voice Assistant"
-                    ><Bot className="h-6 w-6" /></Button>
+                        title="SGPC Assistant (AI + Voice · Ctrl+Shift+Space · EN / PA / HI)"
+                        aria-label="SGPC Assistant"
+                    ><SgpcAssistantIcon className="h-7 w-7" /></Button>
                   )}
 
                   {!isSuperAdmin && (
@@ -688,7 +688,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <DataProvider key={activeUser.uid} user={activeUser}>
           <AppFinancialYearBridge>
             <ImmersiveModeProvider>
-                <DashboardContent>{children}<UniversalCopilot key={activeUser.uid}/></DashboardContent>
+                <DashboardContent>{children}</DashboardContent>
             </ImmersiveModeProvider>
           </AppFinancialYearBridge>
         </DataProvider>

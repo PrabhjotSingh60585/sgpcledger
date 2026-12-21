@@ -46,6 +46,7 @@ import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, Timet
 import { AcademicEnrichmentHub } from './academic-enrichment-hub';
 import { CampusAlumniHub } from './campus-alumni-hub';
 import { SchoolProgramsHub, PENDING_ENRICHMENT_SERVICE_MODULES } from '@/components/school-programs/school-programs-hub';
+import { AcademicReportsHub } from './academic-reports-hub';
 
 export function AcademicCommandCentre() {
   const searchParams = useSearchParams();
@@ -200,7 +201,7 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-white/95 dark:bg-slate-900/90 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-white/95 dark:bg-slate-900/90 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-10 gap-1.5 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-violet-600 data-[state=active]:text-white' },
               { value: 'students', label: 'Students', icon: Users, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white' },
@@ -208,6 +209,7 @@ export function AcademicCommandCentre() {
               { value: 'promotions_credentials', label: 'Promotions', icon: GraduationCap, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white' },
               { value: 'studio', label: 'Timetable', icon: CalendarDays, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white' },
               { value: 'performance', label: 'Performance', icon: BarChart3, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white' },
+              { value: 'academic-reports', label: 'Reports', icon: FileText, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-teal-600 data-[state=active]:to-emerald-600 data-[state=active]:text-white' },
               { value: 'enrichment', label: 'Enrichment', icon: Trophy, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-600 data-[state=active]:to-pink-600 data-[state=active]:text-white' },
               { value: 'services', label: 'Services', icon: Building, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-600 data-[state=active]:to-amber-600 data-[state=active]:text-white' },
               { value: 'alumni', label: 'Alumni Desk', icon: Heart, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-cyan-600 data-[state=active]:to-sky-600 data-[state=active]:text-white' },
@@ -462,6 +464,15 @@ export function AcademicCommandCentre() {
           <SchoolProgramsHub
             embeddedPendingServices
             initialModule={serviceParam || 'laboratory'}
+          />
+        </TabsContent>
+
+        {/* ACADEMIC REPORTS TAB */}
+        <TabsContent value="academic-reports" className="space-y-6 m-0">
+          <AcademicReportsHub
+            selectedBranchId={selectedBranchId}
+            onBranchChange={setSelectedBranchId}
+            canSelectAllBranches={isExecutiveOrAdmin}
           />
         </TabsContent>
 

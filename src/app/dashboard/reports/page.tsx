@@ -499,6 +499,18 @@ export default function ReportsPage() {
             </div>
           )}
 
+          {/* Report Templates Library Link */}
+          <Link href="/dashboard/school-customization">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 rounded-2xl font-bold text-xs gap-2 shadow-sm"
+            >
+              <Brush className="h-3.5 w-3.5 text-primary" />
+              <span>Report Templates</span>
+            </Button>
+          </Link>
+
           {/* Designer Mode Switcher */}
           {(isSuperAdmin || isExecutive) && (
             <Button

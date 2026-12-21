@@ -254,14 +254,14 @@ export default function HomePage() {
               )}
             </button>
 
-            {/* What's New 4.0 Trigger */}
+            {/* What's New 1.0 Trigger */}
             <button
               onClick={() => setWhatsNewOpen(true)}
               className="h-9 px-3 rounded-xl border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
-              title="What's New in SGPC Ledger 4.0"
+              title="What's New in SGPC Ledger 1.0"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>What&apos;s New 4.0</span>
+              <span>What&apos;s New 1.0</span>
             </button>
 
             <Link href="/dashboard/help" className="hidden lg:inline-flex">
@@ -465,7 +465,7 @@ export default function HomePage() {
             onClick={() => setWhatsNewOpen(true)}
             className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
           >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What&apos;s New in 4.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What&apos;s New in 1.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
           </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
@@ -1126,7 +1126,7 @@ export default function HomePage() {
                         <span className="h-3 w-3 rounded-full bg-rose-500" />
                         <span className="h-3 w-3 rounded-full bg-amber-500" />
                         <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-bold font-bold ml-2">SGPC-DAK-CORE-v3.0</span>
+                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-bold font-bold ml-2">SGPC-DAK-CORE-v1.0</span>
                       </div>
                       <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] font-mono">
                         LIVE REGISTRY
