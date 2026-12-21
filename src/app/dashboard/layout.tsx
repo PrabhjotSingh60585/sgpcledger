@@ -20,11 +20,9 @@ import { resolvePortalId } from '@/lib/portal-registry';
 import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
-import { Bot, Calculator, Compass, Loader2, Mic, Minimize } from 'lucide-react';
+import { Bot, Calculator, Loader2, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
-import { AppFloatingHelper } from '@/components/system/app-floating-helper';
 import { FloatingAiAssistant } from '@/components/system/floating-ai-assistant';
-import { FloatingVoiceControl } from '@/components/system/floating-voice-control';
 import { VoiceWakeListener } from '@/components/system/voice-wake-listener';
 import { VOICE_OPEN_EVENT } from '@/lib/nextgen/voice-prefs';
 import { useNextgenCapabilities } from '@/hooks/use-nextgen-capabilities';
@@ -61,10 +59,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [activeFloatingTool, setActiveFloatingTool] = useState<'none' | 'calculator' | 'voice' | 'helper' | 'assistant'>('none');
+  const [activeFloatingTool, setActiveFloatingTool] = useState<'none' | 'calculator' | 'assistant'>('none');
   const isCalculatorOpen = activeFloatingTool === 'calculator';
-  const isVoiceOpen = activeFloatingTool === 'voice';
-  const isHelperOpen = activeFloatingTool === 'helper';
   const isAssistantOpen = activeFloatingTool === 'assistant';
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
@@ -368,16 +364,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     setActiveFloatingTool(prev => (prev === 'calculator' ? 'none' : 'calculator'));
   }
 
-  const handleVoiceClick = () => {
-    if (hasMoved.current) return;
-    setActiveFloatingTool(prev => (prev === 'voice' ? 'none' : 'voice'));
-  }
-
-  const handleHelperClick = () => {
-    if (hasMoved.current) return;
-    setActiveFloatingTool(prev => (prev === 'helper' ? 'none' : 'helper'));
-  }
-
   const handleAssistantClick = () => {
     if (hasMoved.current) return;
     setActiveFloatingTool(prev => (prev === 'assistant' ? 'none' : 'assistant'));
@@ -394,11 +380,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // The background wake word asks for the assistant; open it.
+  // The background wake word opens the unified AI & Voice Assistant.
   useEffect(() => {
-    const openVoice = () => setActiveFloatingTool('voice');
-    window.addEventListener(VOICE_OPEN_EVENT, openVoice);
-    return () => window.removeEventListener(VOICE_OPEN_EVENT, openVoice);
+    const openAssistant = () => setActiveFloatingTool('assistant');
+    window.addEventListener(VOICE_OPEN_EVENT, openAssistant);
+    return () => window.removeEventListener(VOICE_OPEN_EVENT, openAssistant);
   }, []);
 
   // Phones place the voice button beside the quick-action button, above the bottom dock.
@@ -584,44 +570,26 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               )}
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <VoiceWakeListener />
-              <FloatingVoiceControl isOpen={isVoiceOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
-              <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <FloatingAiAssistant isOpen={isAssistantOpen} onClose={() => setActiveFloatingTool('none')} position={position} />
               <div 
                 className={cn("no-print fixed z-40 flex flex-col gap-3 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
                 style={isMobileLauncher ? { bottom: 84, right: 84 } : { bottom: `${position.y}px`, right: `${position.x}px` }}
               >
-                  {!isSuperAdmin && (
-                    <>
-                      <Button 
-                          variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isAssistantOpen ? "bg-emerald-600" : "bg-gradient-to-br from-emerald-600 to-teal-800 hover:from-emerald-500 hover:to-teal-700")}
-                          onMouseDown={handleMouseDown} onClick={handleAssistantClick}
-                          title="SGPC AI Assistant (Ctrl+Shift+Space)"
-                          aria-label="SGPC AI Assistant"
-                      ><Bot className="h-6 w-6" /></Button>
-
-                      <Button 
-                          variant="default" size="icon" className="hidden md:inline-flex h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-gradient-to-br from-indigo-700 to-indigo-900 text-amber-300 hover:text-white animate-in zoom-in duration-300"
-                          onMouseDown={handleMouseDown} onClick={handleHelperClick}
-                          title="Workspace Knowledge Navigator"
-                      ><Compass className="h-6 w-6" /></Button>
-
-                      <Button 
-                          variant="default" size="icon" className={cn("hidden md:inline-flex h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isCalculatorOpen ? "bg-amber-600" : "bg-slate-700")}
-                          onMouseDown={handleMouseDown} onClick={handleCalcClick}
-                          title="Smart Calculator"
-                      ><Calculator className="h-6 w-6" /></Button>
-                    </>
+                  {(!isSuperAdmin || nextgenFlags.voice !== false) && (
+                    <Button 
+                        variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto border-4 border-white text-white animate-in zoom-in duration-300", isAssistantOpen ? "bg-emerald-600" : "bg-gradient-to-br from-emerald-600 to-teal-800 hover:from-emerald-500 hover:to-teal-700", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
+                        onMouseDown={isMobileLauncher ? undefined : handleMouseDown} onClick={handleAssistantClick}
+                        title="SGPC AI & Voice Assistant (Ctrl+Shift+Space · EN / PA / HI)"
+                        aria-label="SGPC AI & Voice Assistant"
+                    ><Bot className="h-6 w-6" /></Button>
                   )}
 
-                  {/* Voice is available to every authorised role and on phones. */}
-                  {nextgenFlags.voice !== false && (
+                  {!isSuperAdmin && (
                     <Button 
-                        variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-xl pointer-events-auto border-4 border-white text-white animate-in zoom-in duration-300", isVoiceOpen ? "bg-rose-600" : "bg-blue-700 hover:bg-blue-600", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
-                        onMouseDown={isMobileLauncher ? undefined : handleMouseDown} onClick={handleVoiceClick}
-                        title="Voice Control (EN / PA / HI)"
-                        aria-label="Voice Control"
-                    ><Mic className="h-6 w-6" /></Button>
+                        variant="default" size="icon" className={cn("hidden md:inline-flex h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white text-white animate-in zoom-in duration-300", isCalculatorOpen ? "bg-amber-600" : "bg-slate-700")}
+                        onMouseDown={handleMouseDown} onClick={handleCalcClick}
+                        title="Smart Calculator"
+                    ><Calculator className="h-6 w-6" /></Button>
                   )}
               </div>
             </ClientOnly>

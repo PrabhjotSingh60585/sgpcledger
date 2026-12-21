@@ -37,6 +37,7 @@ export const ASSISTANT_MODULES: AssistantModuleDef[] = [
   { key: 'INVENTORY', label: 'Inventory', route: '/dashboard/inventory', keywords: ['inventory', 'stock', 'store', 'asset', 'grn', 'grns', 'reorder', 'low stock', 'awaiting delivery', 'maintenance', 'warranty', 'amc', 'ਭੰਡਾਰ', 'स्टॉक'] },
   { key: 'TRANSPORT', label: 'Transport & Fleet', route: '/dashboard/fleet', keywords: ['transport', 'fleet', 'bus', 'vehicle', 'driver', 'fuel', 'ਆਵਾਜਾਈ', 'बस'] },
   { key: 'ATTENDANCE', label: 'Attendance & Biometric', route: '/dashboard/attendance', keywords: ['attendance', 'biometric', 'punch', 'present', 'absent', 'ਹਾਜ਼ਰੀ', 'हाजिरी'] },
+  { key: 'TIMETABLE', label: 'Timetable Studio', route: '/dashboard/timetable', keywords: ['timetable', 'substitute', 'substitution', 'free period', 'workload', 'timetable conflict', 'ਸਮਾਂ ਸਾਰਣੀ'] },
   { key: 'LEAVES', label: 'Leave Management', route: '/dashboard/leaves', keywords: ['leave', 'leaves', 'cl', 'ml', 'lwp', 'ਛੁੱਟੀ', 'अवकाश'] },
   { key: 'STAFF', label: 'Staff & Establishment', route: '/dashboard/staff-documents', keywords: ['staff', 'employee', 'employees', 'hr', 'ਅਮਲਾ', 'कर्मचारी'] },
   { key: 'REPORTS', label: 'Report Centre', route: '/dashboard/reports', keywords: ['report', 'reports', 'analytics', 'ਰਿਪੋਰਟ', 'रिपोर्ट'] },
@@ -163,6 +164,14 @@ export function parseLocalAssistantIntent(
     else if (/\bvaluation\b/i.test(lower)) filters.tab = 'valuation';
     else if (/\bslow[-\s]?moving|without\s*movement|dead\s*stock\b/i.test(lower)) filters.tab = 'reports';
     else if (/\bmaintenance|warranty|amc\b/i.test(lower)) filters.tab = 'maintenance';
+  }
+
+  // Timetable Studio 2.0 quick filters
+  if (matched.key === 'TIMETABLE') {
+    if (/\bsubstitut/i.test(lower)) filters.tab = 'substitution';
+    else if (/\bconflict/i.test(lower)) filters.tab = 'conflicts';
+    else if (/\bworkload/i.test(lower)) filters.tab = 'workload';
+    else if (/\bfree\s*period/i.test(lower)) filters.tab = 'availability';
   }
 
   const validated = validateAssistantCommand(

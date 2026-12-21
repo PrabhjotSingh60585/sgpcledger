@@ -144,17 +144,17 @@ export type AccountsActiveTab =
 export default function AccountsHubPage() {
   const db = useFirestore();
   const router = useRouter();
-  const { 
+  const {
     currentUserRole,
-    currentUserProfile, 
-    currentBranchId, 
+    currentUserProfile,
+    currentBranchId,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     allUsers = [],
     safeNonAdminUsers = [],
-    branches = [], 
-    advances = [], 
-    expenses = [] 
+    branches = [],
+    advances = [],
+    expenses = []
   } = useData();
 
   const isAuditor = resolvePortalId(currentUserRole, currentUserProfile?.role) === 'auditor';
@@ -793,11 +793,10 @@ export default function AccountsHubPage() {
               variant="outline"
               size="sm"
               onClick={() => setActiveTab('bank_email_connector')}
-              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${
-                activeTab === 'bank_email_connector'
+              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${activeTab === 'bank_email_connector'
                   ? 'bg-orange-500 text-white border-orange-400 hover:bg-orange-500'
                   : 'bg-white/10 text-slate-100 hover:bg-white/20 hover:text-white'
-              }`}
+                }`}
             >
               <Mail className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Bank Email</span>
@@ -808,11 +807,10 @@ export default function AccountsHubPage() {
               variant="outline"
               size="sm"
               onClick={() => setActiveTab('event_log')}
-              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${
-                activeTab === 'event_log'
+              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${activeTab === 'event_log'
                   ? 'bg-orange-500 text-white border-orange-400 hover:bg-orange-500'
                   : 'bg-white/10 text-slate-100 hover:bg-white/20 hover:text-white'
-              }`}
+                }`}
             >
               <Cpu className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Event Log</span>
@@ -846,13 +844,12 @@ export default function AccountsHubPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-extrabold text-xs transition-all min-w-0 ${
-                    isActive
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-extrabold text-xs transition-all min-w-0 ${isActive
                       ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md shadow-orange-500/20'
                       : tab.isHighlight
                         ? 'bg-amber-50/90 text-amber-900 border border-amber-200/80 hover:bg-amber-100'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -860,15 +857,14 @@ export default function AccountsHubPage() {
                   </span>
                   {tab.count && (
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                        isActive
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${isActive
                           ? 'bg-white/25 text-white'
                           : (tab as any).badgeColor
                             ? (tab as any).badgeColor
                             : tab.isHighlight
                               ? 'bg-amber-400 text-slate-950'
                               : 'bg-slate-200 text-slate-800'
-                      }`}
+                        }`}
                     >
                       {tab.count}
                     </span>
@@ -885,38 +881,38 @@ export default function AccountsHubPage() {
       {/* TAB 1: EXECUTIVE FINANCIAL COMMAND CENTRE */}
       {(activeTab === 'dashboard' || activeTab === 'overview') && (
         erpDataVisible ? (
-        <AccountManagementDashboard
-          accounts={accounts}
-          dayBook={dayBook}
-          vouchers={vouchers}
-          serverJournals={serverJournals}
-          postingExceptions={postingExceptions}
-          onNavigateTab={(tab) => {
-            if (tab.startsWith('/dashboard/')) {
-              if (tab === '/dashboard/accounts') setActiveTab('dashboard');
-              else if (tab.includes('chart-of-accounts')) setActiveTab('chart_of_accounts');
-              else if (tab.includes('day-book')) setActiveTab('day_book');
-              else if (tab.includes('journal-vouchers')) setActiveTab('vouchers');
-              else if (tab.includes('reports')) setActiveTab('reports_audit');
-              else if (tab.includes('tally')) router.push('/dashboard/accounting-integration?workspace=tally');
-              else if (tab.includes('brs')) setActiveTab('tally_reconciliation');
-              else if (tab.includes('banking') || tab.includes('bank')) setActiveTab('bank_accounts');
-              else if (tab.includes('income-expenditure')) setActiveTab('income');
-              else router.push(tab);
-            } else if (tab === 'reports') {
-              setActiveTab('reports_audit');
-            } else if (tab === 'reconciliation') {
-              setActiveTab('tally_reconciliation');
-            } else if (tab === 'bank_cash') {
-              setActiveTab('bank_accounts');
-            } else if (tab === 'journal_ledger') {
-              setActiveTab('vouchers');
-            } else {
-              setActiveTab(tab as any);
-            }
-          }}
-          onRefreshData={loadLocalData}
-        />
+          <AccountManagementDashboard
+            accounts={accounts}
+            dayBook={dayBook}
+            vouchers={vouchers}
+            serverJournals={serverJournals}
+            postingExceptions={postingExceptions}
+            onNavigateTab={(tab) => {
+              if (tab.startsWith('/dashboard/')) {
+                if (tab === '/dashboard/accounts') setActiveTab('dashboard');
+                else if (tab.includes('chart-of-accounts')) setActiveTab('chart_of_accounts');
+                else if (tab.includes('day-book')) setActiveTab('day_book');
+                else if (tab.includes('journal-vouchers')) setActiveTab('vouchers');
+                else if (tab.includes('reports')) setActiveTab('reports_audit');
+                else if (tab.includes('tally')) router.push('/dashboard/accounting-integration?workspace=tally');
+                else if (tab.includes('brs')) setActiveTab('tally_reconciliation');
+                else if (tab.includes('banking') || tab.includes('bank')) setActiveTab('bank_accounts');
+                else if (tab.includes('income-expenditure')) setActiveTab('income');
+                else router.push(tab);
+              } else if (tab === 'reports') {
+                setActiveTab('reports_audit');
+              } else if (tab === 'reconciliation') {
+                setActiveTab('tally_reconciliation');
+              } else if (tab === 'bank_cash') {
+                setActiveTab('bank_accounts');
+              } else if (tab === 'journal_ledger') {
+                setActiveTab('vouchers');
+              } else {
+                setActiveTab(tab as any);
+              }
+            }}
+            onRefreshData={loadLocalData}
+          />
         ) : (
           <Card className="border-orange-200 shadow-sm">
             <CardHeader>
@@ -1074,7 +1070,7 @@ export default function AccountsHubPage() {
             </Card>
           </div>
 
-                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (15 SLIDES COMMAND BANNER) */}
+          {/* FEATURED: CENTRAL ACCOUNTING MODULE (15 SLIDES COMMAND BANNER) */}
           <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
             <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -1242,8 +1238,8 @@ export default function AccountsHubPage() {
                       type="button"
                       onClick={() => setTransactionModeFilter(mode)}
                       className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 ${transactionModeFilter === mode
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                     >
                       {mode}
@@ -1274,8 +1270,8 @@ export default function AccountsHubPage() {
                           <Badge
                             variant="outline"
                             className={`text-[10px] font-bold ${entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                                entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-                                  'bg-blue-50 text-blue-800 border-blue-200'
+                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                                'bg-blue-50 text-blue-800 border-blue-200'
                               }`}
                           >
                             {entry.voucherType}
@@ -1412,8 +1408,8 @@ export default function AccountsHubPage() {
                           <Badge
                             variant="outline"
                             className={`text-[10px] font-bold ${entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                                entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-                                  'bg-blue-50 text-blue-800 border-blue-200'
+                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                                'bg-blue-50 text-blue-800 border-blue-200'
                               }`}
                           >
                             {entry.voucherType}
@@ -1698,18 +1694,16 @@ export default function AccountsHubPage() {
                   <button
                     type="button"
                     onClick={() => setChartSubView('tree')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
-                      chartSubView === 'tree' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${chartSubView === 'tree' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
                   >
                     COA Tree
                   </button>
                   <button
                     type="button"
                     onClick={() => setChartSubView('mapping')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
-                      chartSubView === 'mapping' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${chartSubView === 'mapping' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
                   >
                     ERP / Tally Mapping
                   </button>
@@ -1749,8 +1743,8 @@ export default function AccountsHubPage() {
                         type="button"
                         onClick={() => setAccountCategoryFilter(cat)}
                         className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${accountCategoryFilter === cat
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                       >
                         {cat}
@@ -1779,9 +1773,9 @@ export default function AccountsHubPage() {
                             <Badge
                               variant="outline"
                               className={`text-[10px] ${a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
-                                  a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
-                                    a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
-                                      'bg-rose-50 text-rose-800'
+                                a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
+                                  a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
+                                    'bg-rose-50 text-rose-800'
                                 }`}
                             >
                               {a.category}
@@ -2133,13 +2127,12 @@ export default function AccountsHubPage() {
                         <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-3 px-4 whitespace-nowrap">
                             <Badge
-                              className={`text-[10px] font-black px-2 py-0.5 ${
-                                item.severity === 'Critical'
+                              className={`text-[10px] font-black px-2 py-0.5 ${item.severity === 'Critical'
                                   ? 'bg-rose-600 text-white'
                                   : item.severity === 'High'
-                                  ? 'bg-orange-500 text-white'
-                                  : 'bg-amber-100 text-amber-800 border border-amber-300'
-                              }`}
+                                    ? 'bg-orange-500 text-white'
+                                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                                }`}
                             >
                               {item.severity}
                             </Badge>

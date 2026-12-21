@@ -45,10 +45,11 @@ test('buildPortalQuickActions adapts to Admin vs Branch', () => {
   assert.ok(buildPortalQuickActions('branch').some((a) => a.label === 'Collect Fee'));
 });
 
-test('dashboard layout mounts FloatingAiAssistant with Ctrl+Shift+Space and preserves FloatingVoiceControl', () => {
+test('dashboard layout mounts unified FloatingAiAssistant with Ctrl+Shift+Space and removes separate Guide/Voice widgets', () => {
   const layout = fs.readFileSync(path.join(root, 'src/app/dashboard/layout.tsx'), 'utf8');
   assert.match(layout, /<FloatingAiAssistant /);
-  assert.match(layout, /<FloatingVoiceControl /);
+  assert.doesNotMatch(layout, /<FloatingVoiceControl /);
+  assert.doesNotMatch(layout, /<AppFloatingHelper /);
   assert.match(layout, /activeFloatingTool/);
   assert.match(layout, /Ctrl\+Shift\+Space/);
 });
