@@ -1,4 +1,5 @@
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { resolvePortalId } from '@/lib/portal-registry';
 import { functionsForPortal } from '@/lib/ai/function-registry';
 import {
@@ -31,6 +32,13 @@ export async function GET(req: Request) {
 
   if (!/^Bearer\s+\S+$/i.test(req.headers.get('authorization') || '')) {
     return Response.json({ ok: false, error: 'Authentication required.' }, { status: 401, headers: NO_STORE });
+  }
+
+  if (!getAdminAuth() || !getAdminDb()) {
+    return Response.json(
+      { ok: false, error: 'Firebase Admin is not initialized on the server.' },
+      { status: 503, headers: NO_STORE }
+    );
   }
 
   let principal: Awaited<ReturnType<typeof getRequestPrincipal>> = null;

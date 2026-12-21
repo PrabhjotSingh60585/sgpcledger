@@ -140,6 +140,83 @@ function validateTallyXmlPayload(payload: string): { valid: boolean; reason?: st
   return { valid: true };
 }
 
+function escapeXml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function buildStaticVariablesXml(params: {
+  fromDate?: string;
+  toDate?: string;
+  companyName?: string;
+}): string {
+  const parts = ['<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>'];
+  if (params.companyName && params.companyName.trim()) {
+    parts.push(`<SVCURRENTCOMPANY>${escapeXml(params.companyName.trim())}</SVCURRENTCOMPANY>`);
+  }
+  if (params.fromDate) parts.push(`<SVFROMDATE>${escapeXml(params.fromDate)}</SVFROMDATE>`);
+  if (params.toDate) parts.push(`<SVTODATE>${escapeXml(params.toDate)}</SVTODATE>`);
+  return `<STATICVARIABLES>${parts.join('')}</STATICVARIABLES>`;
+}
+
+function extractXmlTagInt(xml: string, tag: string): number {
+  const match = xml.match(new RegExp(`<${tag}>\\s*(\\d+)\\s*<\\/${tag}>`, 'i'));
+  return match ? Number(match[1]) : 0;
+}
+
+function extractXmlTagText(xml: string, tag: string): string | undefined {
+  const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+  return match ? match[1].trim() : undefined;
+}
+
+function parseTallyPushStats(xml: string) {
+  const created = extractXmlTagInt(xml, 'CREATED');
+  const altered = extractXmlTagInt(xml, 'ALTERED');
+  const deleted = extractXmlTagInt(xml, 'DELETED');
+  const errors = extractXmlTagInt(xml, 'ERRORS');
+  const exceptions = extractXmlTagInt(xml, 'EXCEPTIONS');
+  const lineError = extractXmlTagText(xml, 'LINEERROR');
+  const exceptionText = extractXmlTagText(xml, 'EXCEPTION');
+  const hasError = errors > 0 || exceptions > 0 || Boolean(lineError) || Boolean(exceptionText);
+  const ok = !hasError && (created > 0 || altered > 0 || deleted > 0 || xml.includes('<STATUS>1</STATUS>'));
+
+  return {
+    ok: ok || !hasError,
+    created,
+    altered,
+    deleted,
+    errors,
+    exceptions,
+    lineError: lineError || exceptionText,
+  };
+}
+
+export async function GET() {
+  return NextResponse.json(
+    {
+      service: 'SGPC Ledger TallyPrime XML Gateway',
+      defaultHost: '127.0.0.1',
+      defaultPort: Number(process.env.TALLY_PORT || 9000),
+      permittedPortRange: '9000-9050 (plus 8080, 9080)',
+      supportedActions: [
+        'ping',
+        'list_companies',
+        'fetch_all',
+        'fetch_masters',
+        'fetch_vouchers',
+        'query',
+        'push',
+      ],
+      supportsCompanyScoping: true,
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -182,7 +259,8 @@ export async function POST(req: NextRequest) {
     const standardTallyPorts = [9000, 9001, 9002, 9003, 9004, 9005, 9080, 8080];
     const isPortAllowed = (envPermittedPort && parsedPort === envPermittedPort) || standardTallyPorts.includes(parsedPort) || (parsedPort >= 9000 && parsedPort <= 9050);
     if (!isPortAllowed) return NextResponse.json({ success: false, error: `The requested Tally port ${parsedPort} is not in the permitted range (9000-9050).` }, { status: 403 });
-    if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query', 'push'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
+    if (!['ping', 'list_companies', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query', 'push'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
+    const companyName = body.companyName ? String(body.companyName).trim() : '';
 
     // Phase 1 SSRF & Host Whitelist Protection
     if (!isAllowedTallyHost(cleanHost)) {
@@ -206,9 +284,41 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (action === 'list_companies') {
+      const companiesPayload = `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>ListOfCompanies</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="ListOfCompanies"><TYPE>Company</TYPE><FETCH>NAME,GUID</FETCH></COLLECTION></TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
+      try {
+        const result = await executeWithFallback(cleanHost, parsedPort, companiesPayload, 6000);
+        const companies: string[] = [];
+        const re = /<COMPANY[^>]*NAME="([^"]+)"/gi;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(result.text || '')) !== null) {
+          const decoded = m[1]
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .trim();
+          if (decoded && !companies.includes(decoded)) companies.push(decoded);
+        }
+        return NextResponse.json({
+          success: result.ok,
+          hostUsed: result.hostUsed,
+          companies,
+          rawResponse: (result.text || '').substring(0, 1000),
+        }, { headers: { 'Cache-Control': 'no-store' } });
+      } catch (err: unknown) {
+        return NextResponse.json({
+          success: false,
+          companies: [],
+          error: (err instanceof Error ? err.message : String(err)) || 'Unable to list loaded Tally companies.',
+        }, { status: 200 });
+      }
+    }
+
     if (action === 'ping') {
       // Trial Balance request is supported across all TallyPrime & Tally.ERP9 versions
-      const pingPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+      const pingPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME>${buildStaticVariablesXml({ companyName })}</REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
 
       try {
         const result = await executeWithFallback(cleanHost, parsedPort, pingPayload, 5000);
@@ -240,8 +350,8 @@ export async function POST(req: NextRequest) {
       const fromDate = body.fromDate ? String(body.fromDate).replace(/-/g, '') : '';
       const toDate = body.toDate ? String(body.toDate).replace(/-/g, '') : '';
 
-      const mastersPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
-      const dayBookPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Day Book</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${fromDate ? `<SVFROMDATE>${fromDate}</SVFROMDATE>` : ''}${toDate ? `<SVTODATE>${toDate}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+      const mastersPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME>${buildStaticVariablesXml({ companyName })}</REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+      const dayBookPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Day Book</REPORTNAME>${buildStaticVariablesXml({ fromDate, toDate, companyName })}</REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
 
       try {
         let mastersText = '';
@@ -303,7 +413,7 @@ export async function POST(req: NextRequest) {
       const fromDate = body.fromDate ? String(body.fromDate).replace(/-/g, '') : '';
       const toDate = body.toDate ? String(body.toDate).replace(/-/g, '') : '';
 
-      const fetchPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>${reportName}</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${fromDate ? `<SVFROMDATE>${fromDate}</SVFROMDATE>` : ''}${toDate ? `<SVTODATE>${toDate}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+      const fetchPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>${reportName}</REPORTNAME>${buildStaticVariablesXml({ fromDate, toDate, companyName })}</REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
 
       try {
         const fetchResult = await executeWithFallback(cleanHost, parsedPort, fetchPayload, 20000);
@@ -330,14 +440,13 @@ export async function POST(req: NextRequest) {
       const pushResult = await executeWithFallback(cleanHost, parsedPort, xmlPayload, 12000);
       const responseText = pushResult.text;
 
-      const isSuccess = responseText.includes('<CREATED>1</CREATED>') || 
-                        responseText.includes('<ALTERED>1</ALTERED>') || 
-                        (!responseText.includes('<LINEERROR>') && !responseText.includes('<EXCEPTION>'));
+      const tallyStats = parseTallyPushStats(responseText);
 
       return NextResponse.json({
-        success: isSuccess,
+        success: tallyStats.ok,
         targetUrl: `http://${pushResult.hostUsed}:${parsedPort}`,
         hostUsed: pushResult.hostUsed,
+        tallyStats,
         rawResponse: responseText,
       }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (pushErr: unknown) {

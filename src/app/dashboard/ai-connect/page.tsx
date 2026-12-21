@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
+import { getAuth } from 'firebase/auth';
 import { useWorkspaceTab } from '@/hooks/use-workspace-tab';
 import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import type { GatewayModelInfo } from '@/lib/ai/gateway-client';
@@ -103,6 +104,39 @@ export default function AiConnectCentrePage() {
   const [isSaving, setIsSaving] = React.useState(false);
   const [saveMessage, setSaveMessage] = React.useState('');
 
+  const fetchWithAuth = React.useCallback(
+    async (url: string, init: RequestInit = {}) => {
+      const resolveUser = () => {
+        try {
+          const liveUser = getAuth().currentUser;
+          if (liveUser && typeof liveUser.getIdToken === 'function') return liveUser;
+        } catch {
+          // Ignore if Firebase app isn't initialized yet
+        }
+        return currentUser;
+      };
+      const user = resolveUser();
+      if (!user || typeof user.getIdToken !== 'function') {
+        throw new Error('Sign in to access AI Connect Centre.');
+      }
+
+      const send = async (forceRefresh: boolean) => {
+        const token = await user.getIdToken(forceRefresh);
+        const headers = new Headers(init.headers);
+        headers.set('Authorization', `Bearer ${token}`);
+        if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+        return fetch(url, { ...init, headers, cache: 'no-store' });
+      };
+
+      const res = await send(false);
+      if (res.status === 401) {
+        return send(true);
+      }
+      return res;
+    },
+    [currentUser]
+  );
+
   const loadStatus = React.useCallback(
     async (refreshModels = false) => {
       if (!currentUser) {
@@ -114,12 +148,8 @@ export default function AiConnectCentrePage() {
       setLoading(true);
       setError('');
       try {
-        const token = await currentUser.getIdToken();
         const url = refreshModels ? '/api/ai/gateway?refresh=1' : '/api/ai/gateway';
-        const res = await fetch(url, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-          cache: 'no-store',
-        });
+        const res = await fetchWithAuth(url);
         const data = (await res.json()) as GatewayStatusPayload;
         if (!res.ok || !data?.ok) {
           throw new Error(data?.error || `HTTP ${res.status}`);
@@ -132,7 +162,7 @@ export default function AiConnectCentrePage() {
         setLoading(false);
       }
     },
-    [currentUser]
+    [currentUser, fetchWithAuth]
   );
 
   React.useEffect(() => {
@@ -144,14 +174,9 @@ export default function AiConnectCentrePage() {
     setIsTesting(true);
     setTestMessage('Sending synthetic test prompt to Vercel AI Gateway...');
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/ai/gateway', {
+      const res = await fetchWithAuth('/api/ai/gateway', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'test', model: draftPolicy?.primaryModel }),
       });
       const data = (await res.json()) as {
@@ -179,14 +204,9 @@ export default function AiConnectCentrePage() {
     setIsSaving(true);
     setSaveMessage('');
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/ai/gateway', {
+      const res = await fetchWithAuth('/api/ai/gateway', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'save_policy', policy: draftPolicy }),
       });
       const data = (await res.json()) as { ok?: boolean; policy?: GatewayPolicy; error?: string };

@@ -1612,6 +1612,16 @@ service cloud.firestore {
       }
     }
 
+    // --- Branch Inventory & 18-Register Store (Multi-Station Sync) ---
+    match /branch_inventory_store/{branchId} {
+      allow read: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
+      allow write: if isSignedIn() && hasCompletedTwoFactor() && canAccessBranch(branchId);
+      match /{allSubcollections=**} {
+        allow read: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
+        allow write: if isSignedIn() && hasCompletedTwoFactor() && canAccessBranch(branchId);
+      }
+    }
+
     // --- Internal Audit Engine: Objections, Inspections, Calendar, Compliance & Rules ---
     match /continuous_audit_findings/{id} {
       allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (

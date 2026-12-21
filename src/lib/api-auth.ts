@@ -233,8 +233,25 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
     let decodedToken: { uid: string; email?: string | null; name?: string; role?: string; [key: string]: any } | null = null;
     try {
       decodedToken = (await adminAuth.verifyIdToken(token, true)) as any;
-    } catch {
-      return null;
+    } catch (verifyErr: any) {
+      const code = String(verifyErr?.code || '');
+      if (
+        code === 'auth/id-token-revoked' ||
+        code === 'auth/id-token-expired' ||
+        code === 'auth/user-disabled' ||
+        code === 'auth/user-not-found' ||
+        code === 'auth/argument-error'
+      ) {
+        return null;
+      }
+      // Transient revocation-check failure (e.g. Identity Toolkit timeout/network):
+      // still verify the JWT signature and expiry strictly without bypassing auth.
+      console.warn('[getRequestPrincipal] Revocation check fallback:', code || verifyErr?.message);
+      try {
+        decodedToken = (await adminAuth.verifyIdToken(token, false)) as any;
+      } catch {
+        return null;
+      }
     }
 
     if (!decodedToken || !decodedToken.uid) return null;

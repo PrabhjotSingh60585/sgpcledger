@@ -96,3 +96,53 @@ test('4. Period-based depreciation, reorder point, and 18 registers', () => {
 
   assert.equal(regs.INVENTORY_18_REGISTERS.length, 18);
 });
+
+test('5. Stock movement validation, auto reorder alerts, warranty classification & portfolio depreciation', () => {
+  const overIssue = v3.validateStockMovement({
+    type: 'material_issue',
+    quantity: 25,
+    availableStock: 10,
+    itemName: 'A4 Paper Ream',
+  });
+  assert.equal(overIssue.valid, false);
+  assert.match(overIssue.error, /negative/i);
+
+  const validReturn = v3.validateStockMovement({
+    type: 'material_return',
+    quantity: 5,
+    availableStock: 10,
+    itemName: 'A4 Paper Ream',
+  });
+  assert.equal(validReturn.valid, true);
+  assert.equal(validReturn.closingBalance, 15);
+
+  const suggestions = v3.autoBuildReorderSuggestions({
+    items: [
+      { id: '1', name: 'Chalk', quantity: 0, reorderLevel: 10 },
+      { id: '2', name: 'Markers', quantity: 5, reorderLevel: 12 },
+      { id: '3', name: 'Registers', quantity: 50, reorderLevel: 10 },
+    ],
+  });
+  assert.equal(suggestions[0].severity, 'Out of Stock');
+  assert.equal(suggestions[1].severity, 'Reorder Required');
+  assert.equal(suggestions[1].shortfall, 7);
+  assert.equal(suggestions[2].severity, 'Healthy');
+
+  assert.equal(v3.classifyWarrantyStatus('2026-12-01', '2026-12-21'), 'Expired');
+  assert.equal(v3.classifyWarrantyStatus('2027-01-10', '2026-12-21'), 'Expiring Soon');
+  assert.equal(v3.classifyWarrantyStatus('2027-06-01', '2026-12-21'), 'Active');
+  assert.equal(v3.classifyWarrantyStatus(undefined, '2026-12-21'), 'Not Recorded');
+
+  const portfolio = v3.summarizeAssetDepreciation({
+    assets: [
+      { purchaseCost: 100000, residualValue: 10000, usefulLifeYears: 5 },
+      { purchaseCost: 50000, residualValue: 5000, usefulLifeYears: 5 },
+    ],
+    method: 'straight_line',
+    startFinancialYearStart: 2026,
+  });
+  assert.equal(portfolio.assetCount, 2);
+  assert.equal(portfolio.totalAcquisitionCost, 150000);
+  assert.equal(portfolio.totalFirstYearDepreciation, 27000);
+  assert.equal(portfolio.totalNetBookValueAfterYear, 123000);
+});
