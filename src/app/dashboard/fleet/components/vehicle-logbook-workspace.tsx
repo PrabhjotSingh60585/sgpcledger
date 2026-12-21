@@ -1,9 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
+import { useFirestore } from '@/firebase/provider';
+import { collection, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,10 +28,19 @@ import {
   Download,
   AlertTriangle,
   Search,
+  Sparkles,
+  Fuel,
+  ShieldCheck,
+  Play,
 } from 'lucide-react';
 import {
   validateLogbookEntry,
   buildMonthlyLogbookClosing,
+  getNextOpeningOdometer,
+  autoBuildScheduledRouteTrips,
+  autoBuildMonthlyRouteTrips,
+  autoBuildFuelSyncTrips,
+  autoBuildMaintenanceSyncTrips,
   type JourneyPurpose,
   type VehicleLogbookEntry,
 } from '@/lib/transport/logbook-engine';
@@ -44,6 +55,7 @@ interface TyreRecord {
   serialNumber: string;
   manufacturer: string;
   vehicleReg: string;
+  vehicleId?: string;
   position: string;
   installOdometer: number;
   installDate: string;
@@ -70,6 +82,14 @@ interface IncidentRecord {
   status: 'Open' | 'Resolved';
 }
 
+interface ClosedMonthRecord {
+  id?: string;
+  vehicleId: string;
+  month: string;
+  locked: boolean;
+  closedAt?: string;
+}
+
 interface VehicleLogbookWorkspaceProps {
   branchId: string;
   vehicles: any[];
@@ -77,6 +97,12 @@ interface VehicleLogbookWorkspaceProps {
   maintenanceLogs: any[];
   students: any[];
   routes: any[];
+  feeReceipts?: any[];
+}
+
+function csvCell(val: unknown): string {
+  const s = String(val ?? '').replace(/"/g, '""');
+  return `"${s}"`;
 }
 
 export function VehicleLogbookWorkspace({
@@ -86,7 +112,9 @@ export function VehicleLogbookWorkspace({
   maintenanceLogs,
   students,
   routes,
+  feeReceipts = [],
 }: VehicleLogbookWorkspaceProps) {
+  const db = useFirestore();
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const [activeRegister, setActiveRegister] = useState<TransportRegisterId>('vehicle_logbook');
@@ -98,17 +126,19 @@ export function VehicleLogbookWorkspace({
     }
   }, [searchParams]);
 
-  useDesktopCommandHandlers({
-    op6: () => setActiveRegister('vehicle_logbook'),
-  }, []);
+  useDesktopCommandHandlers(
+    {
+      op6: () => setActiveRegister('vehicle_logbook'),
+    },
+    []
+  );
+
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('ALL');
   const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7));
   const [searchQuery, setSearchQuery] = useState('');
 
   const [entries, setEntries] = useState<VehicleLogbookEntry[]>([]);
-  const [closedMonths, setClosedMonths] = useState<
-    Array<{ vehicleId: string; month: string; locked: boolean }>
-  >([]);
+  const [closedMonths, setClosedMonths] = useState<ClosedMonthRecord[]>([]);
 
   // Supplementary operational registers (Tyres, Inspections, Accidents/Breakdowns)
   const [tyreRecords, setTyreRecords] = useState<TyreRecord[]>([]);
@@ -117,6 +147,8 @@ export function VehicleLogbookWorkspace({
 
   // Journey form
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [formVehicleId, setFormVehicleId] = useState<string>('');
+  const [formRouteId, setFormRouteId] = useState<string>('');
   const [purpose, setPurpose] = useState<JourneyPurpose>('School route');
   const [driverName, setDriverName] = useState('');
   const [startLocation, setStartLocation] = useState('School Campus');
@@ -125,6 +157,7 @@ export function VehicleLogbookWorkspace({
   const [arrivalTime, setArrivalTime] = useState('09:00');
   const [openingOdometer, setOpeningOdometer] = useState<number>(0);
   const [closingOdometer, setClosingOdometer] = useState<number>(0);
+  const [authorisingOfficer, setAuthorisingOfficer] = useState('');
 
   // Tyre quick-add state
   const [tyreSerial, setTyreSerial] = useState('');
@@ -141,6 +174,100 @@ export function VehicleLogbookWorkspace({
   const [incCategory, setIncCategory] = useState<IncidentRecord['category']>('Breakdown');
   const [incLocation, setIncLocation] = useState('');
   const [incDesc, setIncDesc] = useState('');
+
+  const canUseFirestore = Boolean(db && branchId && branchId !== 'DEFAULT' && branchId !== 'ALL');
+  const localStorageKey = `sgpc_transport_registers_${branchId || 'DEFAULT'}`;
+
+  // Load & sync from Firestore (or localStorage fallback)
+  useEffect(() => {
+    if (!canUseFirestore || !db) {
+      try {
+        const raw = localStorage.getItem(localStorageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.entries)) setEntries(parsed.entries);
+          if (Array.isArray(parsed.closedMonths)) setClosedMonths(parsed.closedMonths);
+          if (Array.isArray(parsed.tyreRecords)) setTyreRecords(parsed.tyreRecords);
+          if (Array.isArray(parsed.inspectionRecords)) setInspectionRecords(parsed.inspectionRecords);
+          if (Array.isArray(parsed.incidentRecords)) setIncidentRecords(parsed.incidentRecords);
+        }
+      } catch {
+        // Ignore corrupt local cache
+      }
+      return;
+    }
+
+    const unsubs: Array<() => void> = [];
+    const safeSub = <T,>(
+      subcol: string,
+      setter: React.Dispatch<React.SetStateAction<T[]>>,
+      sortFn?: (a: T, b: T) => number
+    ) => {
+      const colRef = collection(db, 'branch_transport_store', branchId, subcol);
+      unsubs.push(
+        onSnapshot(
+          colRef,
+          (snap) => {
+            const list = snap.docs.map((d) => d.data() as T);
+            if (sortFn) list.sort(sortFn);
+            setter(list);
+          },
+          () => {
+            // Silently ignore if offline or rules not yet deployed
+          }
+        )
+      );
+    };
+
+    safeSub<VehicleLogbookEntry>('logbook_entries', setEntries, (a, b) =>
+      `${b.date}-${b.departureTime}`.localeCompare(`${a.date}-${a.departureTime}`)
+    );
+    safeSub<ClosedMonthRecord>('closed_months', setClosedMonths);
+    safeSub<TyreRecord>('tyre_records', setTyreRecords, (a, b) =>
+      b.installDate.localeCompare(a.installDate)
+    );
+    safeSub<InspectionRecord>('inspection_records', setInspectionRecords, (a, b) =>
+      b.date.localeCompare(a.date)
+    );
+    safeSub<IncidentRecord>('incident_records', setIncidentRecords, (a, b) =>
+      b.date.localeCompare(a.date)
+    );
+
+    return () => unsubs.forEach((u) => u());
+  }, [canUseFirestore, db, branchId, localStorageKey]);
+
+  // Persist local fallback whenever state changes
+  useEffect(() => {
+    if (canUseFirestore) return;
+    try {
+      localStorage.setItem(
+        localStorageKey,
+        JSON.stringify({
+          entries,
+          closedMonths,
+          tyreRecords,
+          inspectionRecords,
+          incidentRecords,
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [canUseFirestore, localStorageKey, entries, closedMonths, tyreRecords, inspectionRecords, incidentRecords]);
+
+  const persistSubDoc = useCallback(
+    async (subcol: string, id: string, payload: Record<string, any>) => {
+      if (!canUseFirestore || !db) return;
+      try {
+        await setDoc(doc(db, 'branch_transport_store', branchId, subcol, id), payload, {
+          merge: true,
+        });
+      } catch {
+        // Local state already updated
+      }
+    },
+    [canUseFirestore, db, branchId]
+  );
 
   const selectedVehicle = useMemo(
     () => vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0],
@@ -164,6 +291,54 @@ export function VehicleLogbookWorkspace({
     return map;
   }, [routes]);
 
+  // Keep form vehicle synced with top filter or default first vehicle
+  useEffect(() => {
+    if (selectedVehicleId !== 'ALL') {
+      setFormVehicleId(selectedVehicleId);
+    } else if (!formVehicleId && vehicles.length > 0) {
+      setFormVehicleId(vehicles[0].id);
+    }
+  }, [selectedVehicleId, vehicles, formVehicleId]);
+
+  const activeFormVehicle = useMemo(
+    () => vehicleMap.get(formVehicleId) || selectedVehicle,
+    [vehicleMap, formVehicleId, selectedVehicle]
+  );
+
+  // Smart auto-fill when formVehicleId changes
+  useEffect(() => {
+    if (!activeFormVehicle) return;
+    const nextOdo = getNextOpeningOdometer({
+      vehicleId: activeFormVehicle.id,
+      entries,
+      vehicle: activeFormVehicle,
+      fuelLogs,
+    });
+    const matchedRoute = routes.find((r) => r.vehicleId === activeFormVehicle.id);
+    const estKm = Number(matchedRoute?.distanceKm ?? matchedRoute?.estimatedKm ?? 18);
+
+    setDriverName(activeFormVehicle.driverName || '');
+    setOpeningOdometer(nextOdo);
+    setClosingOdometer(nextOdo + estKm);
+    if (matchedRoute) {
+      setFormRouteId(matchedRoute.id);
+      setDestination(matchedRoute.routeName || matchedRoute.name || '');
+    } else {
+      setFormRouteId('');
+    }
+  }, [activeFormVehicle, entries, fuelLogs, routes]);
+
+  const handleSelectFormRoute = (rId: string) => {
+    setFormRouteId(rId);
+    const route = routeMap.get(rId);
+    if (!route) return;
+    const estKm = Number(route.distanceKm ?? route.estimatedKm ?? 18);
+    setDestination(route.routeName || route.name || '');
+    if (route.morningDeparture) setDepartureTime(route.morningDeparture);
+    if (route.morningArrival) setArrivalTime(route.morningArrival);
+    setClosingOdometer(Number(openingOdometer) + estKm);
+  };
+
   const q = searchQuery.trim().toLowerCase();
 
   const vehicleEntries = useMemo(() => {
@@ -176,13 +351,18 @@ export function VehicleLogbookWorkspace({
           e.vehicleRegistration.toLowerCase().includes(q) ||
           e.driverName.toLowerCase().includes(q) ||
           e.destination.toLowerCase().includes(q) ||
-          e.serialNumber.toLowerCase().includes(q)
+          e.serialNumber.toLowerCase().includes(q) ||
+          e.purpose.toLowerCase().includes(q)
       );
   }, [entries, selectedVehicleId, selectedMonth, q]);
 
   const transportStudents = useMemo(() => {
     return students
-      .filter((s) => s.transportEnrolled || s.transportRouteId || Number(s.transportFare || 0) > 0)
+      .filter((s) =>
+        s.transportEnrolled === false
+          ? false
+          : Boolean(s.transportEnrolled || s.transportRouteId || Number(s.transportFare || 0) > 0)
+      )
       .filter((s) => {
         if (selectedVehicleId === 'ALL') return true;
         const r = routeMap.get(s.transportRouteId);
@@ -193,7 +373,8 @@ export function VehicleLogbookWorkspace({
           !q ||
           String(s.name || '').toLowerCase().includes(q) ||
           String(s.admissionNumber || '').toLowerCase().includes(q) ||
-          String(s.className || s.class || '').toLowerCase().includes(q)
+          String(s.className || s.class || '').toLowerCase().includes(q) ||
+          String(routeMap.get(s.transportRouteId)?.routeName || '').toLowerCase().includes(q)
       );
   }, [students, selectedVehicleId, routeMap, q]);
 
@@ -204,30 +385,86 @@ export function VehicleLogbookWorkspace({
       .filter(
         (f) =>
           !q ||
-          String(f.vehicleNumber || f.vehicleRegistration || '').toLowerCase().includes(q) ||
-          String(f.vendorName || f.station || '').toLowerCase().includes(q)
+          String(vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || '').toLowerCase().includes(q) ||
+          String(f.fuelStation || f.vendorName || f.station || '').toLowerCase().includes(q)
       );
-  }, [fuelLogs, selectedVehicleId, selectedMonth, q]);
+  }, [fuelLogs, selectedVehicleId, selectedMonth, q, vehicleMap]);
 
   const filteredMaintenanceLogs = useMemo(() => {
     return maintenanceLogs
       .filter((m) => (selectedVehicleId === 'ALL' ? true : m.vehicleId === selectedVehicleId))
+      .filter((m) => {
+        const mDate = String(m.serviceDate || m.date || '');
+        return !selectedMonth || !mDate || mDate.startsWith(selectedMonth);
+      })
       .filter(
         (m) =>
           !q ||
-          String(m.description || m.issue || '').toLowerCase().includes(q) ||
-          String(m.vendorName || '').toLowerCase().includes(q)
+          String(m.details || m.description || m.issue || m.serviceType || '').toLowerCase().includes(q) ||
+          String(m.garageName || m.vendorName || '').toLowerCase().includes(q)
       );
-  }, [maintenanceLogs, selectedVehicleId, q]);
+  }, [maintenanceLogs, selectedVehicleId, selectedMonth, q]);
 
   const privateVanVehicles = useMemo(() => {
-    return vehicles.filter(
-      (v) =>
-        v.ownership === 'Private' ||
-        v.ownership === 'Private Van' ||
-        v.isPrivateVan === true
-    );
-  }, [vehicles]);
+    return vehicles
+      .filter(
+        (v) =>
+          v.ownership === 'Private' ||
+          v.ownership === 'Private Van' ||
+          v.isPrivateVan === true
+      )
+      .filter(
+        (v) =>
+          !q ||
+          String(v.registrationNumber || v.vehicleNumber || '').toLowerCase().includes(q) ||
+          String(v.contractorName || v.driverName || '').toLowerCase().includes(q)
+      );
+  }, [vehicles, q]);
+
+  // Scheduled Daily Trips (Morning + Afternoon per active route) for selected `date`
+  const dailyTripSchedule = useMemo(() => {
+    const rows: Array<{
+      key: string;
+      route: any;
+      vehicle: any;
+      shift: 'Morning' | 'Afternoon';
+      dep: string;
+      arr: string;
+      passengers: number;
+      loggedEntry?: VehicleLogbookEntry;
+    }> = [];
+
+    for (const r of routes) {
+      if (r.status === 'Inactive' || r.status === 'Archived') continue;
+      if (selectedVehicleId !== 'ALL' && r.vehicleId !== selectedVehicleId) continue;
+      const v = vehicleMap.get(r.vehicleId);
+      const rName = r.routeName || r.name || r.id;
+      const passengers = students.filter(
+        (s) => s.transportEnrolled !== false && s.transportRouteId === r.id
+      ).length;
+
+      for (const shift of ['Morning', 'Afternoon'] as const) {
+        const dep = shift === 'Morning' ? r.morningDeparture || '07:15' : r.afternoonDeparture || '14:15';
+        const arr = shift === 'Morning' ? r.morningArrival || '08:30' : r.afternoonArrival || '15:30';
+        const loggedEntry = entries.find(
+          (e) =>
+            e.date === date &&
+            e.vehicleId === r.vehicleId &&
+            (e.routeId === r.id || e.destination.includes(rName)) &&
+            e.departureTime === dep
+        );
+        if (
+          q &&
+          !rName.toLowerCase().includes(q) &&
+          !String(v?.registrationNumber || v?.vehicleNumber || '').toLowerCase().includes(q)
+        ) {
+          continue;
+        }
+        rows.push({ key: `${r.id}-${shift}`, route: r, vehicle: v, shift, dep, arr, passengers, loggedEntry });
+      }
+    }
+    return rows;
+  }, [routes, selectedVehicleId, vehicleMap, students, entries, date, q]);
 
   const closingStatement = useMemo(() => {
     const vId = selectedVehicle?.id || 'DEFAULT';
@@ -236,7 +473,9 @@ export function VehicleLogbookWorkspace({
       (f) => (!selectedVehicle || f.vehicleId === vId) && String(f.date || '').startsWith(selectedMonth)
     );
     const monthMaint = maintenanceLogs.filter(
-      (m) => (!selectedVehicle || m.vehicleId === vId) && String(m.date || '').startsWith(selectedMonth)
+      (m) =>
+        (!selectedVehicle || m.vehicleId === vId) &&
+        String(m.serviceDate || m.date || '').startsWith(selectedMonth)
     );
     return buildMonthlyLogbookClosing({
       branchId,
@@ -245,7 +484,10 @@ export function VehicleLogbookWorkspace({
       month: selectedMonth,
       entries,
       fuelExpenditure: monthFuel.reduce((s, f) => s + Number(f.totalCost || f.amount || 0), 0),
-      fuelPurchasedLitres: monthFuel.reduce((s, f) => s + Number(f.quantityLiters ?? f.litres ?? f.quantity ?? 0), 0),
+      fuelPurchasedLitres: monthFuel.reduce(
+        (s, f) => s + Number(f.quantityLiters ?? f.litres ?? f.quantity ?? 0),
+        0
+      ),
       maintenanceExpenditure: monthMaint.reduce((s, m) => s + Number(m.cost || 0), 0),
     });
   }, [branchId, selectedVehicle, selectedMonth, entries, fuelLogs, maintenanceLogs]);
@@ -254,9 +496,10 @@ export function VehicleLogbookWorkspace({
     (c) => c.vehicleId === (selectedVehicle?.id || 'DEFAULT') && c.month === selectedMonth && c.locked
   );
 
-  const handleAddEntry = () => {
-    const vId = selectedVehicle?.id || 'DEFAULT';
-    const vReg = selectedVehicle?.registrationNumber || selectedVehicle?.vehicleNumber || 'PB-11-XX';
+  const handleAddEntry = async () => {
+    const targetVehicle = activeFormVehicle;
+    const vId = targetVehicle?.id || 'DEFAULT';
+    const vReg = targetVehicle?.registrationNumber || targetVehicle?.vehicleNumber || 'PB-11-XX';
 
     const validation = validateLogbookEntry({
       entry: {
@@ -265,14 +508,16 @@ export function VehicleLogbookWorkspace({
         vehicleId: vId,
         vehicleRegistration: vReg,
         driverId: driverName.trim().toLowerCase().replace(/\s+/g, '_') || 'driver',
-        driverName: driverName.trim() || selectedVehicle?.driverName || 'Assigned Driver',
+        driverName: driverName.trim() || targetVehicle?.driverName || 'Assigned Driver',
         purpose,
         startLocation,
         destination: destination.trim() || 'Route Destination',
+        routeId: formRouteId || undefined,
         departureTime,
         arrivalTime,
         openingOdometer: Number(openingOdometer),
         closingOdometer: Number(closingOdometer),
+        authorisingOfficer: authorisingOfficer.trim() || undefined,
         driverAcknowledged: true,
         inchargeVerified: false,
         principalCertified: false,
@@ -293,21 +538,23 @@ export function VehicleLogbookWorkspace({
 
     const newEntry: VehicleLogbookEntry = {
       id: `LOG-${Date.now()}`,
-      serialNumber: `LOG-${selectedMonth.slice(0, 4)}-${String(entries.length + 1).padStart(4, '0')}`,
+      serialNumber: `LOG-${date.slice(0, 4)}-${String(entries.length + 1).padStart(4, '0')}`,
       branchId,
       date,
       vehicleId: vId,
       vehicleRegistration: vReg,
       driverId: driverName.trim().toLowerCase().replace(/\s+/g, '_') || 'driver',
-      driverName: driverName.trim() || selectedVehicle?.driverName || 'Assigned Driver',
+      driverName: driverName.trim() || targetVehicle?.driverName || 'Assigned Driver',
       purpose,
       startLocation,
       destination: destination.trim() || 'Route Destination',
+      routeId: formRouteId || undefined,
       departureTime,
       arrivalTime,
       openingOdometer: Number(openingOdometer),
       closingOdometer: Number(closingOdometer),
       distanceKm: validation.distanceKm,
+      authorisingOfficer: authorisingOfficer.trim() || undefined,
       driverAcknowledged: true,
       inchargeVerified: false,
       principalCertified: false,
@@ -316,16 +563,174 @@ export function VehicleLogbookWorkspace({
     };
 
     setEntries((prev) => [newEntry, ...prev]);
-    setOpeningOdometer(Number(closingOdometer));
+    await persistSubDoc('logbook_entries', newEntry.id, newEntry);
+    const nextClose = Number(closingOdometer);
+    setOpeningOdometer(nextClose);
+    setClosingOdometer(nextClose + 18);
     toast({
       title: validation.warnings.length ? 'Entry Added with Warning' : 'Logbook Entry Recorded',
       description: validation.warnings[0] || `${newEntry.serialNumber} · ${validation.distanceKm} km`,
     });
   };
 
-  const handleCloseMonth = () => {
+  const handleAutoGenerateTrips = async (onlyRouteId?: string, onlyShift?: 'Morning' | 'Afternoon') => {
+    const targetRoutes = routes.filter((r) => {
+      if (onlyRouteId && r.id !== onlyRouteId) return false;
+      if (selectedVehicleId !== 'ALL' && r.vehicleId !== selectedVehicleId) return false;
+      return true;
+    });
+
+    const { generated, skipped } = autoBuildScheduledRouteTrips({
+      branchId,
+      date,
+      vehicles,
+      routes: targetRoutes,
+      existingEntries: entries,
+      closedMonths,
+      students,
+      includeMorning: !onlyShift || onlyShift === 'Morning',
+      includeAfternoon: !onlyShift || onlyShift === 'Afternoon',
+    });
+
+    if (generated.length === 0) {
+      toast({
+        title: 'No New Trips Generated',
+        description: skipped.length
+          ? `${skipped.length} scheduled trip(s) skipped (${skipped[0].reason}).`
+          : 'No active routes with assigned vehicles found.',
+      });
+      return;
+    }
+
+    setEntries((prev) => [...generated, ...prev]);
+    for (const item of generated) {
+      await persistSubDoc('logbook_entries', item.id, item);
+    }
+
+    toast({
+      title: `Auto-Generated ${generated.length} Logbook Trip(s)`,
+      description: skipped.length
+        ? `Recorded ${generated.length} trip(s) for ${date}; skipped ${skipped.length}.`
+        : `All ${generated.length} scheduled trip(s) recorded with sequential odometers.`,
+    });
+  };
+
+  const handleAutoSyncFuel = async () => {
+    const targetFuel =
+      selectedVehicleId === 'ALL'
+        ? fuelLogs
+        : fuelLogs.filter((f) => f.vehicleId === selectedVehicleId);
+    const targetMaint =
+      selectedVehicleId === 'ALL'
+        ? maintenanceLogs
+        : maintenanceLogs.filter((m) => m.vehicleId === selectedVehicleId);
+
+    const fuelRes = autoBuildFuelSyncTrips({
+      branchId,
+      month: selectedMonth,
+      vehicles,
+      fuelLogs: targetFuel,
+      existingEntries: entries,
+      closedMonths,
+    });
+
+    const maintRes = autoBuildMaintenanceSyncTrips({
+      branchId,
+      month: selectedMonth,
+      vehicles,
+      maintenanceLogs: targetMaint,
+      existingEntries: [...entries, ...fuelRes.generated],
+      closedMonths,
+    });
+
+    const allGenerated = [...fuelRes.generated, ...maintRes.generated];
+
+    if (allGenerated.length === 0) {
+      toast({
+        title: 'Fuel & Service Registers Already Synced',
+        description: `No unlinked fuel or maintenance logs found for ${selectedMonth}.`,
+      });
+      return;
+    }
+
+    setEntries((prev) => [...allGenerated, ...prev]);
+    for (const item of allGenerated) {
+      await persistSubDoc('logbook_entries', item.id, item);
+    }
+
+    toast({
+      title: `Synced ${allGenerated.length} Fuel/Service Journey(s)`,
+      description: `Added ${fuelRes.generated.length} fuel & ${maintRes.generated.length} maintenance trip(s) for ${selectedMonth}.`,
+    });
+  };
+
+  const handleAutoGenerateMonthTrips = async () => {
+    const targetRoutes =
+      selectedVehicleId === 'ALL'
+        ? routes
+        : routes.filter((r) => r.vehicleId === selectedVehicleId);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const upToDate = selectedMonth === todayStr.slice(0, 7) ? todayStr : undefined;
+
+    const { generated, daysProcessed, skippedCount } = autoBuildMonthlyRouteTrips({
+      branchId,
+      month: selectedMonth,
+      upToDate,
+      vehicles,
+      routes: targetRoutes,
+      existingEntries: entries,
+      closedMonths,
+      students,
+    });
+
+    if (generated.length === 0) {
+      toast({
+        title: 'Month Already Populated',
+        description: `Processed ${daysProcessed} working day(s); ${skippedCount} trip(s) already logged or skipped.`,
+      });
+      return;
+    }
+
+    setEntries((prev) => [...generated, ...prev]);
+    for (const item of generated) {
+      await persistSubDoc('logbook_entries', item.id, item);
+    }
+
+    toast({
+      title: `Auto-Filled ${generated.length} Monthly Trip(s)`,
+      description: `Covered ${daysProcessed} working day(s) in ${selectedMonth} (Sundays excluded).`,
+    });
+  };
+
+  const handleToggleVerifyEntry = async (
+    entry: VehicleLogbookEntry,
+    field: 'inchargeVerified' | 'principalCertified'
+  ) => {
+    const updated = { ...entry, [field]: !entry[field] };
+    setEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)));
+    if (canUseFirestore && db) {
+      try {
+        await updateDoc(doc(db, 'branch_transport_store', branchId, 'logbook_entries', entry.id), {
+          [field]: updated[field],
+        });
+      } catch {
+        // Already updated locally
+      }
+    }
+  };
+
+  const handleCloseMonth = async () => {
     const vId = selectedVehicle?.id || 'DEFAULT';
-    setClosedMonths((prev) => [...prev, { vehicleId: vId, month: selectedMonth, locked: true }]);
+    const record: ClosedMonthRecord = {
+      id: `${vId}_${selectedMonth}`,
+      vehicleId: vId,
+      month: selectedMonth,
+      locked: true,
+      closedAt: new Date().toISOString(),
+    };
+    setClosedMonths((prev) => [...prev.filter((c) => c.id !== record.id), record]);
+    await persistSubDoc('closed_months', record.id!, record);
     toast({
       title: 'Monthly Logbook Closed & Locked',
       description: `${closingStatement.vehicleRegistration} (${selectedMonth}) certified and locked.`,
@@ -334,30 +739,233 @@ export function VehicleLogbookWorkspace({
 
   const handleExportRegisterCsv = () => {
     let lines: string[] = [];
-    if (activeRegister === 'student_transport' || activeRegister === 'transport_fee') {
-      lines = [
-        'AdmissionNo,StudentName,Class,Route,MonthlyFare,Status',
-        ...transportStudents.map(
-          (s) =>
-            `"${s.admissionNumber || ''}","${s.name || ''}","${s.className || s.class || ''}","${routeMap.get(s.transportRouteId)?.routeName || s.transportRouteId || ''}",${Number(s.transportFare || 0)},"${s.transportEnrolled === false ? 'Discontinued' : 'Active'}"`
-        ),
-      ];
-    } else if (activeRegister === 'fuel') {
-      lines = [
-        'Date,Vehicle,Litres,TotalCost,Odometer,Vendor',
-        ...filteredFuelLogs.map(
-          (f) =>
-            `${f.date || ''},"${vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || ''}",${f.quantityLiters ?? f.litres ?? f.quantity ?? 0},${f.totalCost || f.amount || 0},${f.odometer || 0},"${f.vendorName || f.station || ''}"`
-        ),
-      ];
-    } else {
-      lines = [
-        'Serial,Date,Vehicle,Purpose,Driver,OpeningKm,ClosingKm,DistanceKm',
-        ...vehicleEntries.map(
-          (e) =>
-            `${e.serialNumber},${e.date},${e.vehicleRegistration},${e.purpose},${e.driverName},${e.openingOdometer},${e.closingOdometer},${e.distanceKm}`
-        ),
-      ];
+    switch (activeRegister) {
+      case 'student_transport':
+        lines = [
+          'AdmissionNo,StudentName,Class,Route,PickupStop,Vehicle,Direction,Status',
+          ...transportStudents.map((s) => {
+            const r = routeMap.get(s.transportRouteId);
+            const v = r?.vehicleId ? vehicleMap.get(r.vehicleId) : undefined;
+            return [
+              csvCell(s.admissionNumber || s.id),
+              csvCell(s.name),
+              csvCell(s.className || s.class || ''),
+              csvCell(r?.routeName || s.transportRouteId || ''),
+              csvCell(s.transportStop || s.pickupStop || ''),
+              csvCell(v?.registrationNumber || v?.vehicleNumber || ''),
+              csvCell(s.transportDirection || 'Both Sides'),
+              csvCell(s.transportEnrolled === false ? 'Discontinued' : 'Active'),
+            ].join(',');
+          }),
+        ];
+        break;
+      case 'transport_fee':
+        lines = [
+          'AdmissionNo,StudentName,Class,Route,MonthlyFee,Concession,NetDemand,Status',
+          ...transportStudents.map((s) => {
+            const fee = Number(s.transportFare || s.monthlyTransportFee || 0);
+            const conc = Number(s.transportConcession || s.transportDiscount || 0);
+            return [
+              csvCell(s.admissionNumber || s.id),
+              csvCell(s.name),
+              csvCell(s.className || s.class || ''),
+              csvCell(routeMap.get(s.transportRouteId)?.routeName || s.transportRouteId || ''),
+              fee,
+              conc,
+              Math.max(0, fee - conc),
+              csvCell(s.transportEnrolled === false ? 'Discontinued' : 'Active'),
+            ].join(',');
+          }),
+        ];
+        break;
+      case 'daily_trip':
+        lines = [
+          'Date,Shift,Route,Vehicle,Driver,Departure,Arrival,Passengers,Status,Serial',
+          ...dailyTripSchedule.map((row) =>
+            [
+              csvCell(date),
+              csvCell(row.shift),
+              csvCell(row.route.routeName || row.route.name || row.route.id),
+              csvCell(row.vehicle?.registrationNumber || row.vehicle?.vehicleNumber || ''),
+              csvCell(row.route.driverName || row.vehicle?.driverName || ''),
+              csvCell(row.dep),
+              csvCell(row.arr),
+              row.passengers,
+              csvCell(row.loggedEntry ? 'Completed' : 'Pending'),
+              csvCell(row.loggedEntry?.serialNumber || ''),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'driver_duty':
+        lines = [
+          'Vehicle,DriverName,Phone,LicenseOrOwnership,TripsThisMonth,KmThisMonth',
+          ...vehicles.map((v) => {
+            const vTrips = vehicleEntries.filter((e) => e.vehicleId === v.id);
+            const km = vTrips.reduce((s, e) => s + e.distanceKm, 0);
+            return [
+              csvCell(v.registrationNumber || v.vehicleNumber),
+              csvCell(v.driverName || 'Unassigned'),
+              csvCell(v.driverPhone || ''),
+              csvCell(v.driverLicense || v.ownership || 'Institutional'),
+              vTrips.length,
+              km,
+            ].join(',');
+          }),
+        ];
+        break;
+      case 'fuel':
+        lines = [
+          'Date,Vehicle,Vendor,Litres,Odometer,Amount',
+          ...filteredFuelLogs.map((f) =>
+            [
+              csvCell(f.date || ''),
+              csvCell(vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || ''),
+              csvCell(f.fuelStation || f.vendorName || f.station || ''),
+              f.quantityLiters ?? f.litres ?? f.quantity ?? 0,
+              f.odometer || 0,
+              f.totalCost || f.amount || 0,
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'maintenance':
+        lines = [
+          'Date,Vehicle,Description,Vendor,Cost,Status',
+          ...filteredMaintenanceLogs.map((m) =>
+            [
+              csvCell(m.serviceDate || m.date || ''),
+              csvCell(vehicleMap.get(m.vehicleId)?.registrationNumber || m.vehicleNumber || ''),
+              csvCell(m.details || m.description || m.issue || m.serviceType || 'Service'),
+              csvCell(m.garageName || m.vendorName || ''),
+              Number(m.cost || 0),
+              csvCell(m.status || 'Recorded'),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'tyre':
+        lines = [
+          'SerialNo,Manufacturer,Vehicle,Position,InstallOdometer,InstallDate,Status',
+          ...tyreRecords.map((t) =>
+            [
+              csvCell(t.serialNumber),
+              csvCell(t.manufacturer),
+              csvCell(t.vehicleReg),
+              csvCell(t.position),
+              t.installOdometer,
+              csvCell(t.installDate),
+              csvCell(t.status),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'private_van':
+        lines = [
+          'Registration,ContractorOrDriver,Phone,Capacity,MonthlyContract,Status',
+          ...privateVanVehicles.map((v) =>
+            [
+              csvCell(v.registrationNumber || v.vehicleNumber),
+              csvCell(v.contractorName || v.driverName || ''),
+              csvCell(v.driverPhone || ''),
+              v.capacity || 0,
+              Number(v.monthlyContractAmount || v.contractAmount || 0),
+              csvCell(v.status || 'Active'),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'vehicle_inspection':
+        lines = [
+          'Date,Vehicle,Inspector,ChecklistFindings,Status',
+          ...inspectionRecords.map((r) =>
+            [
+              csvCell(r.date),
+              csvCell(r.vehicleReg),
+              csvCell(r.inspector),
+              csvCell(r.checklistSummary),
+              csvCell(r.status),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'accident_breakdown':
+        lines = [
+          'Date,Vehicle,Driver,Category,Location,Description,Status',
+          ...incidentRecords.map((inc) =>
+            [
+              csvCell(inc.date),
+              csvCell(inc.vehicleReg),
+              csvCell(inc.driverName),
+              csvCell(inc.category),
+              csvCell(inc.location),
+              csvCell(inc.description),
+              csvCell(inc.status),
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'vehicle_document':
+        lines = [
+          'Vehicle,InsuranceExpiry,FitnessExpiry,PermitOrPUC,Status',
+          ...vehicles.map((v) => {
+            const today = new Date().toISOString().slice(0, 10);
+            const expired =
+              (v.insuranceExpiry && v.insuranceExpiry < today) ||
+              (v.fitnessExpiry && v.fitnessExpiry < today);
+            return [
+              csvCell(v.registrationNumber || v.vehicleNumber),
+              csvCell(v.insuranceExpiry || 'Not recorded'),
+              csvCell(v.fitnessExpiry || 'Not recorded'),
+              csvCell(v.permitExpiry || v.pollutionExpiry || ''),
+              csvCell(expired ? 'Renewal Due' : 'Valid'),
+            ].join(',');
+          }),
+        ];
+        break;
+      case 'vehicle_movement':
+        lines = [
+          'Serial,Date,GateOut,GateIn,Vehicle,Driver,Purpose,From,To,Officer,Passengers,DistanceKm',
+          ...vehicleEntries.map((e) =>
+            [
+              csvCell(e.serialNumber),
+              csvCell(e.date),
+              csvCell(e.departureTime),
+              csvCell(e.arrivalTime),
+              csvCell(e.vehicleRegistration),
+              csvCell(e.driverName),
+              csvCell(e.purpose),
+              csvCell(e.startLocation),
+              csvCell(e.destination),
+              csvCell(e.authorisingOfficer || 'Transport In-charge'),
+              e.passengerCount ?? 0,
+              e.distanceKm,
+            ].join(',')
+          ),
+        ];
+        break;
+      case 'vehicle_logbook':
+      default:
+        lines = [
+          'Serial,Date,Departure,Arrival,Vehicle,Purpose,Driver,OpeningKm,ClosingKm,DistanceKm,InchargeVerified,PrincipalCertified',
+          ...vehicleEntries.map((e) =>
+            [
+              csvCell(e.serialNumber),
+              csvCell(e.date),
+              csvCell(e.departureTime),
+              csvCell(e.arrivalTime),
+              csvCell(e.vehicleRegistration),
+              csvCell(e.purpose),
+              csvCell(e.driverName),
+              e.openingOdometer,
+              e.closingOdometer,
+              e.distanceKm,
+              e.inchargeVerified ? 'Yes' : 'No',
+              e.principalCertified ? 'Yes' : 'No',
+            ].join(',')
+          ),
+        ];
+        break;
     }
 
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
@@ -373,7 +981,7 @@ export function VehicleLogbookWorkspace({
 
   const registerCounts: Record<TransportRegisterId, number> = {
     vehicle_logbook: vehicleEntries.length,
-    daily_trip: routes.length + vehicleEntries.length,
+    daily_trip: dailyTripSchedule.length,
     student_transport: transportStudents.length,
     driver_duty: vehicles.length,
     fuel: filteredFuelLogs.length,
@@ -399,10 +1007,37 @@ export function VehicleLogbookWorkspace({
                 Daily Operations &amp; 13-Register Transport Centre
               </CardTitle>
               <CardDescription>
-                Shared live data across Vehicles, Routes, Students, Fuel, Maintenance &amp; Logbook
+                Shared live data across Vehicles, Routes, Students, Fuel, Maintenance &amp; Automated Logbook
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                onClick={() => handleAutoGenerateTrips()}
+                disabled={isMonthLocked}
+              >
+                <Sparkles className="h-3.5 w-3.5 mr-1" /> Auto-Generate Trips ({date})
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                onClick={handleAutoGenerateMonthTrips}
+                disabled={isMonthLocked}
+              >
+                <Sparkles className="h-3.5 w-3.5 mr-1" /> Auto-Fill Month ({selectedMonth})
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs"
+                onClick={handleAutoSyncFuel}
+                disabled={isMonthLocked}
+              >
+                <Fuel className="h-3.5 w-3.5 mr-1 text-amber-600" /> Sync Fuel &amp; Service
+              </Button>
               <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleExportRegisterCsv}>
                 <Download className="h-3.5 w-3.5 mr-1" /> Export CSV
               </Button>
@@ -508,14 +1143,39 @@ export function VehicleLogbookWorkspace({
             </div>
           </div>
 
-          {/* 1, 2, 13: Logbook / Daily Trip / Vehicle Movement */}
-          {(activeRegister === 'vehicle_logbook' ||
-            activeRegister === 'daily_trip' ||
-            activeRegister === 'vehicle_movement') && (
+          {/* 1: Vehicle Logbook (with Smart Auto-Fill Form) */}
+          {activeRegister === 'vehicle_logbook' && (
             <>
               <div className="rounded-lg border p-3 bg-slate-50/70 space-y-3">
-                <div className="text-xs font-semibold text-slate-800">
-                  Add Journey Entry (Auto-populates Logbook, Daily Trip, Driver Duty &amp; Movement Registers)
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-slate-800">
+                    Add Journey Entry (Smart Auto-Fill · Odometer &amp; Driver synced automatically)
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={formVehicleId}
+                      onChange={(e) => setFormVehicleId(e.target.value)}
+                      className="h-7 rounded-md border px-2 text-xs bg-white"
+                    >
+                      {vehicles.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.registrationNumber || v.vehicleNumber || v.name || v.id}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={formRouteId}
+                      onChange={(e) => handleSelectFormRoute(e.target.value)}
+                      className="h-7 rounded-md border px-2 text-xs bg-white"
+                    >
+                      <option value="">Quick-Pick Route...</option>
+                      {routes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.routeName || r.name || r.id}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
                   <div>
@@ -579,13 +1239,14 @@ export function VehicleLogbookWorkspace({
                       <TableHead className="text-right">Opening km</TableHead>
                       <TableHead className="text-right">Closing km</TableHead>
                       <TableHead className="text-right">Distance</TableHead>
+                      <TableHead>Verification</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {vehicleEntries.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-6 text-xs text-slate-500">
-                          No journeys recorded for {selectedMonth}. Add a journey above.
+                        <TableCell colSpan={8} className="text-center py-6 text-xs text-slate-500">
+                          No journeys recorded for {selectedMonth}. Add a journey above or click Auto-Generate Trips.
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -601,11 +1262,52 @@ export function VehicleLogbookWorkspace({
                             <div className="text-slate-500">{e.driverName}</div>
                           </TableCell>
                           <TableCell className="text-xs">
-                            {e.purpose} · {e.startLocation} → {e.destination}
+                            <div>{e.purpose} · {e.startLocation} → {e.destination}</div>
+                            <div className="flex flex-wrap gap-1 mt-0.5">
+                              {e.linkedFuelEntryId && (
+                                <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700">
+                                  Fuel {e.fuelFilledLitres || 0} L
+                                </Badge>
+                              )}
+                              {e.linkedMaintenanceEntryId && (
+                                <Badge variant="outline" className="text-[10px] border-rose-300 text-rose-700">
+                                  Workshop Sync
+                                </Badge>
+                              )}
+                              {Number(e.passengerCount || 0) > 0 && (
+                                <Badge variant="outline" className="text-[10px]">
+                                  {e.passengerCount} students
+                                </Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs">{e.openingOdometer.toLocaleString('en-IN')}</TableCell>
                           <TableCell className="text-right font-mono text-xs">{e.closingOdometer.toLocaleString('en-IN')}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-xs">{e.distanceKm} km</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant={e.inchargeVerified ? 'default' : 'outline'}
+                                className="h-6 px-2 text-[10px]"
+                                disabled={isMonthLocked}
+                                onClick={() => handleToggleVerifyEntry(e, 'inchargeVerified')}
+                              >
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                {e.inchargeVerified ? 'Verified' : 'Verify'}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={e.principalCertified ? 'default' : 'outline'}
+                                className="h-6 px-2 text-[10px]"
+                                disabled={isMonthLocked}
+                                onClick={() => handleToggleVerifyEntry(e, 'principalCertified')}
+                              >
+                                <ShieldCheck className="h-3 w-3 mr-1" />
+                                {e.principalCertified ? 'Certified' : 'Certify'}
+                              </Button>
+                            </div>
+                          </TableCell>
                         </TableRow>
                       ))
                     )}
@@ -615,8 +1317,89 @@ export function VehicleLogbookWorkspace({
             </>
           )}
 
-          {/* 3 & 12: Student Transport Register & Transport Fee Register */}
-          {(activeRegister === 'student_transport' || activeRegister === 'transport_fee') && (
+          {/* 2: Daily Trip Register (Scheduled Morning & Afternoon Trips) */}
+          {activeRegister === 'daily_trip' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50 p-3">
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs font-semibold">Schedule Date:</Label>
+                  <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-40 text-xs" />
+                </div>
+                <Button
+                  size="sm"
+                  className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                  disabled={isMonthLocked}
+                  onClick={() => handleAutoGenerateTrips()}
+                >
+                  <Sparkles className="h-3.5 w-3.5 mr-1" /> Auto-Generate All Pending Trips
+                </Button>
+              </div>
+              <div className="rounded-md border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>Shift</TableHead>
+                      <TableHead>Route</TableHead>
+                      <TableHead>Vehicle &amp; Driver</TableHead>
+                      <TableHead>Scheduled Time</TableHead>
+                      <TableHead className="text-right">Students</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dailyTripSchedule.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-6 text-xs text-slate-500">
+                          No active routes configured for daily trip scheduling.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      dailyTripSchedule.map((row) => (
+                        <TableRow key={row.key}>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px]">
+                              {row.shift}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-medium">
+                            {row.route.routeName || row.route.name || row.route.id}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div>{row.vehicle?.registrationNumber || row.vehicle?.vehicleNumber || 'Unassigned'}</div>
+                            <div className="text-slate-500">{row.route.driverName || row.vehicle?.driverName || '—'}</div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">{row.dep}–{row.arr}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{row.passengers}</TableCell>
+                          <TableCell>
+                            <Badge variant={row.loggedEntry ? 'default' : 'secondary'} className="text-[10px]">
+                              {row.loggedEntry ? `Completed (${row.loggedEntry.serialNumber})` : 'Pending'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {!row.loggedEntry && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                disabled={isMonthLocked || !row.vehicle}
+                                onClick={() => handleAutoGenerateTrips(row.route.id, row.shift)}
+                              >
+                                <Play className="h-3 w-3 mr-1" /> Log Trip
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
+
+          {/* 3: Student Transport Register */}
+          {activeRegister === 'student_transport' && (
             <div className="rounded-md border overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -624,37 +1407,44 @@ export function VehicleLogbookWorkspace({
                     <TableHead>Admission No.</TableHead>
                     <TableHead>Student Name</TableHead>
                     <TableHead>Class</TableHead>
-                    <TableHead>Assigned Route</TableHead>
-                    <TableHead className="text-right">Monthly Fee</TableHead>
+                    <TableHead>Route &amp; Pickup Stop</TableHead>
+                    <TableHead>Vehicle</TableHead>
+                    <TableHead>Direction</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {transportStudents.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                      <TableCell colSpan={7} className="text-center py-6 text-xs text-slate-500">
                         No student transport allocations found.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    transportStudents.slice(0, 100).map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-mono text-xs">{s.admissionNumber || s.id}</TableCell>
-                        <TableCell className="font-medium text-xs">{s.name}</TableCell>
-                        <TableCell className="text-xs">{s.className || s.class || '—'}</TableCell>
-                        <TableCell className="text-xs">
-                          {routeMap.get(s.transportRouteId)?.routeName || s.transportRouteId || '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
-                          ₹{Number(s.transportFare || 0).toLocaleString('en-IN')}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={s.transportEnrolled === false ? 'secondary' : 'default'} className="text-[10px]">
-                            {s.transportEnrolled === false ? 'Discontinued' : 'Active'}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    transportStudents.slice(0, 100).map((s) => {
+                      const r = routeMap.get(s.transportRouteId);
+                      const v = r?.vehicleId ? vehicleMap.get(r.vehicleId) : undefined;
+                      return (
+                        <TableRow key={s.id}>
+                          <TableCell className="font-mono text-xs">{s.admissionNumber || s.id}</TableCell>
+                          <TableCell className="font-medium text-xs">{s.name}</TableCell>
+                          <TableCell className="text-xs">{s.className || s.class || '—'}</TableCell>
+                          <TableCell className="text-xs">
+                            <div>{r?.routeName || s.transportRouteId || '—'}</div>
+                            {(s.transportStop || s.pickupStop) && (
+                              <div className="text-slate-500">{s.transportStop || s.pickupStop}</div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs">{v?.registrationNumber || v?.vehicleNumber || '—'}</TableCell>
+                          <TableCell className="text-xs">{s.transportDirection || 'Both Sides'}</TableCell>
+                          <TableCell>
+                            <Badge variant={s.transportEnrolled === false ? 'secondary' : 'default'} className="text-[10px]">
+                              {s.transportEnrolled === false ? 'Discontinued' : 'Active'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -671,21 +1461,28 @@ export function VehicleLogbookWorkspace({
                     <TableHead>Driver Name</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead>Licence / Ownership</TableHead>
-                    <TableHead>Trips Logged</TableHead>
+                    <TableHead>Assigned Route</TableHead>
+                    <TableHead className="text-right">Trips (Month)</TableHead>
+                    <TableHead className="text-right">Distance (Month)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {vehicles.map((v) => (
-                    <TableRow key={v.id}>
-                      <TableCell className="font-medium text-xs">{v.registrationNumber || v.vehicleNumber}</TableCell>
-                      <TableCell className="text-xs">{v.driverName || 'Unassigned'}</TableCell>
-                      <TableCell className="text-xs">{v.driverPhone || '—'}</TableCell>
-                      <TableCell className="text-xs">{v.driverLicense || v.ownership || 'Institutional'}</TableCell>
-                      <TableCell className="text-xs">
-                        {entries.filter((e) => e.vehicleId === v.id).length}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {vehicles.map((v) => {
+                    const vTrips = vehicleEntries.filter((e) => e.vehicleId === v.id);
+                    const totalKm = vTrips.reduce((s, e) => s + e.distanceKm, 0);
+                    const assignedRoute = routes.find((r) => r.vehicleId === v.id);
+                    return (
+                      <TableRow key={v.id}>
+                        <TableCell className="font-medium text-xs">{v.registrationNumber || v.vehicleNumber}</TableCell>
+                        <TableCell className="text-xs">{v.driverName || 'Unassigned'}</TableCell>
+                        <TableCell className="text-xs">{v.driverPhone || '—'}</TableCell>
+                        <TableCell className="text-xs">{v.driverLicense || v.ownership || 'Institutional'}</TableCell>
+                        <TableCell className="text-xs">{assignedRoute?.routeName || '—'}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{vTrips.length}</TableCell>
+                        <TableCell className="text-right font-mono text-xs font-semibold">{totalKm.toLocaleString('en-IN')} km</TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -703,30 +1500,40 @@ export function VehicleLogbookWorkspace({
                     <TableHead className="text-right">Quantity</TableHead>
                     <TableHead className="text-right">Odometer</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Logbook Link</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredFuelLogs.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                      <TableCell colSpan={7} className="text-center py-6 text-xs text-slate-500">
                         No fuel logs for {selectedMonth}.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredFuelLogs.map((f, idx) => (
-                      <TableRow key={f.id || idx}>
-                        <TableCell className="text-xs">{f.date}</TableCell>
-                        <TableCell className="text-xs font-medium">
-                          {vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || f.vehicleId}
-                        </TableCell>
-                        <TableCell className="text-xs">{f.vendorName || f.station || '—'}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{f.quantityLiters ?? f.litres ?? f.quantity ?? 0} L</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{f.odometer || 0} km</TableCell>
-                        <TableCell className="text-right font-mono text-xs font-semibold">
-                          ₹{Number(f.totalCost || f.amount || 0).toLocaleString('en-IN')}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    filteredFuelLogs.map((f, idx) => {
+                      const fId = f.id || `${f.vehicleId}-${f.date}-${f.odometer || idx}`;
+                      const isLinked = entries.some((e) => e.linkedFuelEntryId === fId);
+                      return (
+                        <TableRow key={fId}>
+                          <TableCell className="text-xs">{f.date}</TableCell>
+                          <TableCell className="text-xs font-medium">
+                            {vehicleMap.get(f.vehicleId)?.registrationNumber || f.vehicleNumber || f.vehicleId}
+                          </TableCell>
+                          <TableCell className="text-xs">{f.fuelStation || f.vendorName || f.station || '—'}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{f.quantityLiters ?? f.litres ?? f.quantity ?? 0} L</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{f.odometer || 0} km</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-semibold">
+                            ₹{Number(f.totalCost || f.amount || 0).toLocaleString('en-IN')}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={isLinked ? 'default' : 'outline'} className="text-[10px]">
+                              {isLinked ? 'Synced' : 'Unlinked'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -757,12 +1564,12 @@ export function VehicleLogbookWorkspace({
                   ) : (
                     filteredMaintenanceLogs.map((m, idx) => (
                       <TableRow key={m.id || idx}>
-                        <TableCell className="text-xs">{m.date}</TableCell>
+                        <TableCell className="text-xs">{m.serviceDate || m.date}</TableCell>
                         <TableCell className="text-xs font-medium">
                           {vehicleMap.get(m.vehicleId)?.registrationNumber || m.vehicleNumber || m.vehicleId}
                         </TableCell>
-                        <TableCell className="text-xs">{m.description || m.issue || 'Service'}</TableCell>
-                        <TableCell className="text-xs">{m.vendorName || '—'}</TableCell>
+                        <TableCell className="text-xs">{m.details || m.description || m.issue || m.serviceType || 'Service'}</TableCell>
+                        <TableCell className="text-xs">{m.garageName || m.vendorName || '—'}</TableCell>
                         <TableCell className="text-right font-mono text-xs">
                           ₹{Number(m.cost || 0).toLocaleString('en-IN')}
                         </TableCell>
@@ -788,21 +1595,21 @@ export function VehicleLogbookWorkspace({
                 <Button
                   size="sm"
                   className="h-8 text-xs"
-                  onClick={() => {
+                  onClick={async () => {
                     if (!tyreSerial.trim()) return;
-                    setTyreRecords((prev) => [
-                      {
-                        id: `TYR-${Date.now()}`,
-                        serialNumber: tyreSerial.trim(),
-                        manufacturer: tyreMake.trim() || 'MRF',
-                        vehicleReg: selectedVehicleReg,
-                        position: tyrePos,
-                        installOdometer: tyreOdo,
-                        installDate: date,
-                        status: 'In Use',
-                      },
-                      ...prev,
-                    ]);
+                    const rec: TyreRecord = {
+                      id: `TYR-${Date.now()}`,
+                      serialNumber: tyreSerial.trim(),
+                      manufacturer: tyreMake.trim() || 'MRF',
+                      vehicleReg: selectedVehicleReg,
+                      vehicleId: selectedVehicle?.id,
+                      position: tyrePos,
+                      installOdometer: tyreOdo,
+                      installDate: date,
+                      status: 'In Use',
+                    };
+                    setTyreRecords((prev) => [rec, ...prev]);
+                    await persistSubDoc('tyre_records', rec.id, rec);
                     setTyreSerial('');
                   }}
                 >
@@ -852,6 +1659,7 @@ export function VehicleLogbookWorkspace({
                   <TableRow className="bg-slate-50">
                     <TableHead>Registration</TableHead>
                     <TableHead>Contractor / Driver</TableHead>
+                    <TableHead>Phone</TableHead>
                     <TableHead>Capacity</TableHead>
                     <TableHead className="text-right">Monthly Contract</TableHead>
                     <TableHead>Status</TableHead>
@@ -860,7 +1668,7 @@ export function VehicleLogbookWorkspace({
                 <TableBody>
                   {privateVanVehicles.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-6 text-xs text-slate-500">
+                      <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
                         No private/contracted vans registered.
                       </TableCell>
                     </TableRow>
@@ -869,6 +1677,7 @@ export function VehicleLogbookWorkspace({
                       <TableRow key={v.id}>
                         <TableCell className="font-medium text-xs">{v.registrationNumber || v.vehicleNumber}</TableCell>
                         <TableCell className="text-xs">{v.contractorName || v.driverName || '—'}</TableCell>
+                        <TableCell className="text-xs">{v.driverPhone || '—'}</TableCell>
                         <TableCell className="text-xs">{v.capacity || 0} seats</TableCell>
                         <TableCell className="text-right font-mono text-xs">
                           ₹{Number(v.monthlyContractAmount || v.contractAmount || 0).toLocaleString('en-IN')}
@@ -900,18 +1709,17 @@ export function VehicleLogbookWorkspace({
                 <Button
                   size="sm"
                   className="h-8 text-xs"
-                  onClick={() => {
-                    setInspectionRecords((prev) => [
-                      {
-                        id: `INSP-${Date.now()}`,
-                        date,
-                        vehicleReg: selectedVehicleReg,
-                        inspector: inspectorName.trim() || 'Transport In-charge',
-                        checklistSummary: inspNotes,
-                        status: inspStatus,
-                      },
-                      ...prev,
-                    ]);
+                  onClick={async () => {
+                    const rec: InspectionRecord = {
+                      id: `INSP-${Date.now()}`,
+                      date,
+                      vehicleReg: selectedVehicleReg,
+                      inspector: inspectorName.trim() || 'Transport In-charge',
+                      checklistSummary: inspNotes,
+                      status: inspStatus,
+                    };
+                    setInspectionRecords((prev) => [rec, ...prev]);
+                    await persistSubDoc('inspection_records', rec.id, rec);
                   }}
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Record Inspection
@@ -974,21 +1782,20 @@ export function VehicleLogbookWorkspace({
                 <Button
                   size="sm"
                   className="h-8 text-xs"
-                  onClick={() => {
+                  onClick={async () => {
                     if (!incDesc.trim()) return;
-                    setIncidentRecords((prev) => [
-                      {
-                        id: `INC-${Date.now()}`,
-                        date,
-                        vehicleReg: selectedVehicleReg,
-                        driverName: selectedVehicle?.driverName || 'Assigned Driver',
-                        category: incCategory,
-                        location: incLocation || 'Route',
-                        description: incDesc,
-                        status: 'Open',
-                      },
-                      ...prev,
-                    ]);
+                    const rec: IncidentRecord = {
+                      id: `INC-${Date.now()}`,
+                      date,
+                      vehicleReg: selectedVehicleReg,
+                      driverName: selectedVehicle?.driverName || 'Assigned Driver',
+                      category: incCategory,
+                      location: incLocation || 'Route',
+                      description: incDesc,
+                      status: 'Open',
+                    };
+                    setIncidentRecords((prev) => [rec, ...prev]);
+                    await persistSubDoc('incident_records', rec.id, rec);
                     setIncDesc('');
                   }}
                 >
@@ -1004,12 +1811,13 @@ export function VehicleLogbookWorkspace({
                       <TableHead>Category &amp; Location</TableHead>
                       <TableHead>Description</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {incidentRecords.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-6 text-xs text-slate-500">
+                        <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
                           No incidents or breakdowns reported.
                         </TableCell>
                       </TableRow>
@@ -1020,7 +1828,29 @@ export function VehicleLogbookWorkspace({
                           <TableCell className="text-xs font-medium">{inc.vehicleReg} · {inc.driverName}</TableCell>
                           <TableCell className="text-xs">{inc.category} ({inc.location})</TableCell>
                           <TableCell className="text-xs">{inc.description}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-[10px]">{inc.status}</Badge></TableCell>
+                          <TableCell>
+                            <Badge variant={inc.status === 'Resolved' ? 'default' : 'destructive'} className="text-[10px]">
+                              {inc.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[10px]"
+                              onClick={async () => {
+                                const nextStatus: IncidentRecord['status'] =
+                                  inc.status === 'Open' ? 'Resolved' : 'Open';
+                                const updated = { ...inc, status: nextStatus };
+                                setIncidentRecords((prev) =>
+                                  prev.map((row) => (row.id === inc.id ? updated : row))
+                                );
+                                await persistSubDoc('incident_records', inc.id, updated);
+                              }}
+                            >
+                              {inc.status === 'Open' ? 'Mark Resolved' : 'Reopen'}
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))
                     )}
@@ -1046,8 +1876,12 @@ export function VehicleLogbookWorkspace({
                 <TableBody>
                   {vehicles.map((v) => {
                     const today = new Date().toISOString().slice(0, 10);
+                    const soonDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
                     const insExpired = v.insuranceExpiry && v.insuranceExpiry < today;
                     const fitExpired = v.fitnessExpiry && v.fitnessExpiry < today;
+                    const expiringSoon =
+                      (v.insuranceExpiry && v.insuranceExpiry <= soonDate) ||
+                      (v.fitnessExpiry && v.fitnessExpiry <= soonDate);
                     return (
                       <TableRow key={v.id}>
                         <TableCell className="font-medium text-xs">{v.registrationNumber || v.vehicleNumber}</TableCell>
@@ -1055,13 +1889,115 @@ export function VehicleLogbookWorkspace({
                         <TableCell className="text-xs">{v.fitnessExpiry || 'Not recorded'}</TableCell>
                         <TableCell className="text-xs">{v.permitExpiry || v.pollutionExpiry || '—'}</TableCell>
                         <TableCell>
-                          <Badge variant={insExpired || fitExpired ? 'destructive' : 'default'} className="text-[10px]">
-                            {insExpired || fitExpired ? 'Renewal Due' : 'Valid'}
+                          <Badge
+                            variant={insExpired || fitExpired ? 'destructive' : expiringSoon ? 'secondary' : 'default'}
+                            className="text-[10px]"
+                          >
+                            {insExpired || fitExpired ? 'Renewal Due' : expiringSoon ? 'Expiring ≤ 30d' : 'Valid'}
                           </Badge>
                         </TableCell>
                       </TableRow>
                     );
                   })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {/* 12: Transport Fee Register */}
+          {activeRegister === 'transport_fee' && (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50">
+                    <TableHead>Admission No.</TableHead>
+                    <TableHead>Student Name</TableHead>
+                    <TableHead>Class</TableHead>
+                    <TableHead>Route</TableHead>
+                    <TableHead className="text-right">Monthly Fee</TableHead>
+                    <TableHead className="text-right">Concession</TableHead>
+                    <TableHead className="text-right">Net Demand</TableHead>
+                    <TableHead className="text-right">Receipts (Logged)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transportStudents.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-6 text-xs text-slate-500">
+                        No transport fee records found.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    transportStudents.slice(0, 100).map((s) => {
+                      const fee = Number(s.transportFare || s.monthlyTransportFee || 0);
+                      const conc = Number(s.transportConcession || s.transportDiscount || 0);
+                      const net = Math.max(0, fee - conc);
+                      const paid = feeReceipts
+                        .filter((r) => r.studentId === s.id)
+                        .reduce((sum, r) => sum + Number(r.transportFeePaid || r.transportAmount || 0), 0);
+                      return (
+                        <TableRow key={s.id}>
+                          <TableCell className="font-mono text-xs">{s.admissionNumber || s.id}</TableCell>
+                          <TableCell className="font-medium text-xs">{s.name}</TableCell>
+                          <TableCell className="text-xs">{s.className || s.class || '—'}</TableCell>
+                          <TableCell className="text-xs">{routeMap.get(s.transportRouteId)?.routeName || '—'}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">₹{fee.toLocaleString('en-IN')}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-amber-700">₹{conc.toLocaleString('en-IN')}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-semibold">₹{net.toLocaleString('en-IN')}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-emerald-700">₹{paid.toLocaleString('en-IN')}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {/* 13: Vehicle Movement Register (Gate Departure & Return) */}
+          {activeRegister === 'vehicle_movement' && (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50">
+                    <TableHead>Gate Serial</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Gate-Out / Gate-In</TableHead>
+                    <TableHead>Vehicle &amp; Driver</TableHead>
+                    <TableHead>Purpose &amp; Destination</TableHead>
+                    <TableHead>Authorising Officer</TableHead>
+                    <TableHead className="text-right">Km Run</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vehicleEntries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-6 text-xs text-slate-500">
+                        No gate movements recorded for {selectedMonth}.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    vehicleEntries.map((e) => (
+                      <TableRow key={e.id}>
+                        <TableCell className="font-mono text-xs">{e.serialNumber}</TableCell>
+                        <TableCell className="text-xs">{e.date}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          <Badge variant="outline" className="text-[10px]">
+                            OUT {e.departureTime} → IN {e.arrivalTime}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div className="font-medium">{e.vehicleRegistration}</div>
+                          <div className="text-slate-500">{e.driverName}</div>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {e.purpose} · {e.startLocation} → {e.destination}
+                        </TableCell>
+                        <TableCell className="text-xs">{e.authorisingOfficer || 'Transport In-charge'}</TableCell>
+                        <TableCell className="text-right font-mono text-xs font-semibold">{e.distanceKm} km</TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </div>

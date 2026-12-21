@@ -35,6 +35,7 @@ export interface VehicleLogbookEntry {
   fuelFilledLitres?: number;
   fuelCost?: number;
   linkedFuelEntryId?: string;
+  linkedMaintenanceEntryId?: string;
   passengerCount?: number;
   authorisingOfficer?: string;
   driverAcknowledged: boolean;
@@ -238,4 +239,557 @@ export function buildMonthlyLogbookClosing(params: {
     averageEfficiencyKmPerL,
     locked: false,
   };
+}
+
+export interface AutoTripVehicleLike {
+  id: string;
+  registrationNumber?: string;
+  vehicleNumber?: string;
+  driverName?: string;
+  currentOdometer?: number;
+  odometer?: number;
+  status?: string;
+}
+
+export interface AutoTripRouteLike {
+  id: string;
+  routeName?: string;
+  name?: string;
+  vehicleId?: string;
+  driverName?: string;
+  stops?: Array<string | { name?: string; stopName?: string }>;
+  distanceKm?: number;
+  estimatedKm?: number;
+  morningDeparture?: string;
+  morningArrival?: string;
+  afternoonDeparture?: string;
+  afternoonArrival?: string;
+  status?: string;
+}
+
+export interface AutoTripFuelLike {
+  id?: string;
+  vehicleId?: string;
+  date?: string;
+  odometer?: number;
+  quantityLiters?: number;
+  litres?: number;
+  quantity?: number;
+  totalCost?: number;
+  amount?: number;
+  vendorName?: string;
+  station?: string;
+}
+
+export interface AutoTripStudentLike {
+  transportEnrolled?: boolean;
+  transportRouteId?: string;
+  transportFare?: number;
+}
+
+/**
+ * Resolves the next expected opening odometer for a vehicle using its latest
+ * logbook entry, falling back to the vehicle's current odometer or latest fuel log.
+ */
+export function getNextOpeningOdometer(params: {
+  vehicleId: string;
+  entries: VehicleLogbookEntry[];
+  vehicle?: AutoTripVehicleLike;
+  fuelLogs?: AutoTripFuelLike[];
+}): number {
+  const { vehicleId, entries, vehicle, fuelLogs = [] } = params;
+  const vehicleEntries = entries
+    .filter((e) => e.vehicleId === vehicleId)
+    .sort((a, b) => a.closingOdometer - b.closingOdometer);
+
+  if (vehicleEntries.length > 0) {
+    return Number(vehicleEntries[vehicleEntries.length - 1].closingOdometer) || 0;
+  }
+
+  const fuelOdo = fuelLogs
+    .filter((f) => f.vehicleId === vehicleId && Number(f.odometer || 0) > 0)
+    .map((f) => Number(f.odometer || 0))
+    .sort((a, b) => a - b);
+
+  const latestFuel = fuelOdo[fuelOdo.length - 1] || 0;
+  const vehicleOdo = Number(vehicle?.currentOdometer ?? vehicle?.odometer ?? 0);
+  return Math.max(vehicleOdo, latestFuel, 0);
+}
+
+/**
+ * Automatically generates Morning & Afternoon School Route logbook entries for
+ * active routes and vehicles on a given date, enforcing all logbook validations.
+ */
+export function autoBuildScheduledRouteTrips(params: {
+  branchId: string;
+  date: string;
+  vehicles: AutoTripVehicleLike[];
+  routes: AutoTripRouteLike[];
+  existingEntries: VehicleLogbookEntry[];
+  closedMonths: Array<{ vehicleId: string; month: string; locked: boolean }>;
+  students?: AutoTripStudentLike[];
+  includeMorning?: boolean;
+  includeAfternoon?: boolean;
+  defaultRouteKm?: number;
+  createdBy?: string;
+}): {
+  generated: VehicleLogbookEntry[];
+  skipped: Array<{ routeName: string; shift: 'Morning' | 'Afternoon'; reason: string }>;
+} {
+  const {
+    branchId,
+    date,
+    vehicles,
+    routes,
+    existingEntries,
+    closedMonths,
+    students = [],
+    includeMorning = true,
+    includeAfternoon = true,
+    defaultRouteKm = 18,
+    createdBy = 'Auto-Scheduler',
+  } = params;
+
+  const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+  const workingEntries = [...existingEntries];
+  const generated: VehicleLogbookEntry[] = [];
+  const skipped: Array<{ routeName: string; shift: 'Morning' | 'Afternoon'; reason: string }> = [];
+  const year = date.slice(0, 4);
+
+  const shifts: Array<{
+    key: 'Morning' | 'Afternoon';
+    enabled: boolean;
+    defaultDep: string;
+    defaultArr: string;
+  }> = [
+    { key: 'Morning', enabled: includeMorning, defaultDep: '07:15', defaultArr: '08:30' },
+    { key: 'Afternoon', enabled: includeAfternoon, defaultDep: '14:15', defaultArr: '15:30' },
+  ];
+
+  for (const route of routes) {
+    if (route.status === 'Inactive' || route.status === 'Archived') continue;
+    const vehicle = route.vehicleId ? vehicleById.get(route.vehicleId) : undefined;
+    if (!vehicle) continue;
+
+    const routeName = route.routeName || route.name || `Route ${route.id}`;
+    const vReg = vehicle.registrationNumber || vehicle.vehicleNumber || vehicle.id;
+    const driverName = route.driverName || vehicle.driverName || 'Assigned Driver';
+    const driverId = driverName.trim().toLowerCase().replace(/\s+/g, '_') || 'driver';
+    const stops = Array.isArray(route.stops) ? route.stops : [];
+    const lastStopRaw = stops[stops.length - 1];
+    const lastStop =
+      typeof lastStopRaw === 'string'
+        ? lastStopRaw
+        : lastStopRaw?.stopName || lastStopRaw?.name || routeName;
+
+    const tripKm = Math.max(1, Number(route.distanceKm ?? route.estimatedKm ?? defaultRouteKm));
+    const passengerCount = students.filter(
+      (s) =>
+        s.transportEnrolled !== false &&
+        s.transportRouteId === route.id
+    ).length;
+
+    for (const shift of shifts) {
+      if (!shift.enabled) continue;
+
+      const dep =
+        shift.key === 'Morning'
+          ? route.morningDeparture || shift.defaultDep
+          : route.afternoonDeparture || shift.defaultDep;
+      const arr =
+        shift.key === 'Morning'
+          ? route.morningArrival || shift.defaultArr
+          : route.afternoonArrival || shift.defaultArr;
+
+      // Skip if this route & shift is already recorded for this vehicle & date
+      const duplicate = workingEntries.some(
+        (e) =>
+          e.date === date &&
+          e.vehicleId === vehicle.id &&
+          (e.routeId === route.id || e.destination.includes(routeName)) &&
+          e.departureTime === dep
+      );
+      if (duplicate) {
+        skipped.push({ routeName, shift: shift.key, reason: 'Already logged' });
+        continue;
+      }
+
+      const openingOdometer = getNextOpeningOdometer({
+        vehicleId: vehicle.id,
+        entries: workingEntries,
+        vehicle,
+      });
+      const closingOdometer = openingOdometer + tripKm;
+
+      const candidate = {
+        branchId,
+        date,
+        vehicleId: vehicle.id,
+        vehicleRegistration: vReg,
+        driverId,
+        driverName,
+        purpose: 'School route' as JourneyPurpose,
+        startLocation: shift.key === 'Morning' ? lastStop : 'School Campus',
+        destination: shift.key === 'Morning' ? `School Campus (${routeName})` : `${lastStop} (${routeName})`,
+        routeId: route.id,
+        departureTime: dep,
+        arrivalTime: arr,
+        openingOdometer,
+        closingOdometer,
+        passengerCount,
+        driverAcknowledged: true,
+        inchargeVerified: false,
+        principalCertified: false,
+        remarks: `Auto-generated ${shift.key} trip`,
+        createdBy,
+      };
+
+      const validation = validateLogbookEntry({
+        entry: candidate,
+        existingEntries: workingEntries,
+        closedMonths,
+      });
+
+      if (!validation.valid) {
+        skipped.push({
+          routeName,
+          shift: shift.key,
+          reason: validation.error || 'Validation rejected',
+        });
+        continue;
+      }
+
+      const seq = workingEntries.length + 1;
+      const created: VehicleLogbookEntry = {
+        ...candidate,
+        id: `LOG-AUTO-${date}-${vehicle.id}-${shift.key}-${seq}`,
+        serialNumber: `LOG-${year}-${String(seq).padStart(4, '0')}`,
+        distanceKm: validation.distanceKm,
+        createdAt: new Date().toISOString(),
+      };
+
+      workingEntries.push(created);
+      generated.push(created);
+    }
+  }
+
+  return { generated, skipped };
+}
+
+/**
+ * Automatically syncs unlinked Fuel Logs in the selected month into the Vehicle Logbook
+ * so fuel quantities, costs, and pump visits are reflected without manual re-entry.
+ */
+export function autoBuildFuelSyncTrips(params: {
+  branchId: string;
+  month: string;
+  vehicles: AutoTripVehicleLike[];
+  fuelLogs: AutoTripFuelLike[];
+  existingEntries: VehicleLogbookEntry[];
+  closedMonths: Array<{ vehicleId: string; month: string; locked: boolean }>;
+  createdBy?: string;
+}): {
+  generated: VehicleLogbookEntry[];
+  skippedCount: number;
+} {
+  const {
+    branchId,
+    month,
+    vehicles,
+    fuelLogs,
+    existingEntries,
+    closedMonths,
+    createdBy = 'Fuel Auto-Sync',
+  } = params;
+
+  const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+  const workingEntries = [...existingEntries];
+  const generated: VehicleLogbookEntry[] = [];
+  let skippedCount = 0;
+
+  const monthFuelLogs = fuelLogs
+    .filter((f) => f.vehicleId && f.date && String(f.date).startsWith(month))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+  for (let i = 0; i < monthFuelLogs.length; i++) {
+    const fuel = monthFuelLogs[i];
+    const fuelId = fuel.id || `${fuel.vehicleId}-${fuel.date}-${fuel.odometer || i}`;
+    if (workingEntries.some((e) => e.linkedFuelEntryId === fuelId)) {
+      skippedCount++;
+      continue;
+    }
+
+    const vehicle = fuel.vehicleId ? vehicleById.get(fuel.vehicleId) : undefined;
+    if (!vehicle) {
+      skippedCount++;
+      continue;
+    }
+
+    const vReg = vehicle.registrationNumber || vehicle.vehicleNumber || vehicle.id;
+    const driverName = vehicle.driverName || 'Assigned Driver';
+    const driverId = driverName.trim().toLowerCase().replace(/\s+/g, '_') || 'driver';
+    const prevOdo = getNextOpeningOdometer({
+      vehicleId: vehicle.id,
+      entries: workingEntries,
+      vehicle,
+    });
+    const fuelOdo = Number(fuel.odometer || 0);
+    const openingOdometer = prevOdo;
+    const closingOdometer = fuelOdo >= openingOdometer ? fuelOdo : openingOdometer + 2;
+
+    // Choose a non-overlapping afternoon slot
+    const dep = '16:00';
+    const arr = '16:25';
+    const litres = Number(fuel.quantityLiters ?? fuel.litres ?? fuel.quantity ?? 0);
+    const cost = Number(fuel.totalCost ?? fuel.amount ?? 0);
+
+    const candidate = {
+      branchId,
+      date: String(fuel.date).slice(0, 10),
+      vehicleId: vehicle.id,
+      vehicleRegistration: vReg,
+      driverId,
+      driverName,
+      purpose: 'Official duty' as JourneyPurpose,
+      startLocation: 'School Campus',
+      destination: fuel.vendorName || fuel.station ? `Fuel Station (${fuel.vendorName || fuel.station})` : 'Fuel Station',
+      departureTime: dep,
+      arrivalTime: arr,
+      openingOdometer,
+      closingOdometer,
+      fuelFilledLitres: litres,
+      fuelCost: cost,
+      linkedFuelEntryId: fuelId,
+      driverAcknowledged: true,
+      inchargeVerified: false,
+      principalCertified: false,
+      remarks: `Auto-synced from Fuel Register (${litres} L · ₹${cost})`,
+      createdBy,
+    };
+
+    const validation = validateLogbookEntry({
+      entry: candidate,
+      existingEntries: workingEntries,
+      closedMonths,
+    });
+
+    if (!validation.valid) {
+      skippedCount++;
+      continue;
+    }
+
+    const seq = workingEntries.length + 1;
+    const created: VehicleLogbookEntry = {
+      ...candidate,
+      id: `LOG-FUEL-${fuelId}`,
+      serialNumber: `LOG-${month.slice(0, 4)}-${String(seq).padStart(4, '0')}`,
+      distanceKm: validation.distanceKm,
+      createdAt: new Date().toISOString(),
+    };
+
+    workingEntries.push(created);
+    generated.push(created);
+  }
+
+  return { generated, skippedCount };
+}
+
+export interface AutoTripMaintenanceLike {
+  id?: string;
+  vehicleId?: string;
+  date?: string;
+  serviceDate?: string;
+  serviceType?: string;
+  details?: string;
+  description?: string;
+  issue?: string;
+  garageName?: string;
+  vendorName?: string;
+  odometer?: number;
+  cost?: number;
+}
+
+/**
+ * Automatically generates Morning & Afternoon School Route logbook entries across
+ * all working days (Monday–Saturday) in a given month up to `upToDate` (inclusive).
+ */
+export function autoBuildMonthlyRouteTrips(params: {
+  branchId: string;
+  month: string; // YYYY-MM
+  upToDate?: string; // YYYY-MM-DD
+  vehicles: AutoTripVehicleLike[];
+  routes: AutoTripRouteLike[];
+  existingEntries: VehicleLogbookEntry[];
+  closedMonths: Array<{ vehicleId: string; month: string; locked: boolean }>;
+  students?: AutoTripStudentLike[];
+  excludeSundays?: boolean;
+  createdBy?: string;
+}): {
+  generated: VehicleLogbookEntry[];
+  daysProcessed: number;
+  skippedCount: number;
+} {
+  const {
+    branchId,
+    month,
+    upToDate,
+    vehicles,
+    routes,
+    existingEntries,
+    closedMonths,
+    students = [],
+    excludeSundays = true,
+    createdBy = 'Monthly Auto-Scheduler',
+  } = params;
+
+  const [yStr, mStr] = month.split('-');
+  const year = Number(yStr);
+  const mon = Number(mStr);
+  if (!year || !mon || mon < 1 || mon > 12) {
+    return { generated: [], daysProcessed: 0, skippedCount: 0 };
+  }
+
+  const daysInMonth = new Date(year, mon, 0).getDate();
+  const workingEntries = [...existingEntries];
+  const generated: VehicleLogbookEntry[] = [];
+  let daysProcessed = 0;
+  let skippedCount = 0;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${yStr}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (upToDate && dateStr > upToDate) break;
+    const dow = new Date(`${dateStr}T00:00:00`).getDay();
+    if (excludeSundays && dow === 0) continue;
+
+    daysProcessed++;
+    const res = autoBuildScheduledRouteTrips({
+      branchId,
+      date: dateStr,
+      vehicles,
+      routes,
+      existingEntries: workingEntries,
+      closedMonths,
+      students,
+      createdBy,
+    });
+    workingEntries.push(...res.generated);
+    generated.push(...res.generated);
+    skippedCount += res.skipped.length;
+  }
+
+  return { generated, daysProcessed, skippedCount };
+}
+
+/**
+ * Automatically syncs unlinked Maintenance / Workshop records in the selected month
+ * into the Vehicle Logbook so workshop runs and odometers stay reconciled.
+ */
+export function autoBuildMaintenanceSyncTrips(params: {
+  branchId: string;
+  month: string;
+  vehicles: AutoTripVehicleLike[];
+  maintenanceLogs: AutoTripMaintenanceLike[];
+  existingEntries: VehicleLogbookEntry[];
+  closedMonths: Array<{ vehicleId: string; month: string; locked: boolean }>;
+  createdBy?: string;
+}): {
+  generated: VehicleLogbookEntry[];
+  skippedCount: number;
+} {
+  const {
+    branchId,
+    month,
+    vehicles,
+    maintenanceLogs,
+    existingEntries,
+    closedMonths,
+    createdBy = 'Maintenance Auto-Sync',
+  } = params;
+
+  const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+  const workingEntries = [...existingEntries];
+  const generated: VehicleLogbookEntry[] = [];
+  let skippedCount = 0;
+
+  const monthLogs = maintenanceLogs
+    .map((m, idx) => ({
+      ...m,
+      resolvedDate: String(m.serviceDate || m.date || '').slice(0, 10),
+      resolvedId: m.id || `${m.vehicleId}-${m.serviceDate || m.date}-${idx}`,
+    }))
+    .filter((m) => m.vehicleId && m.resolvedDate.startsWith(month))
+    .sort((a, b) => a.resolvedDate.localeCompare(b.resolvedDate));
+
+  for (const m of monthLogs) {
+    if (workingEntries.some((e) => e.linkedMaintenanceEntryId === m.resolvedId)) {
+      skippedCount++;
+      continue;
+    }
+
+    const vehicle = m.vehicleId ? vehicleById.get(m.vehicleId) : undefined;
+    if (!vehicle) {
+      skippedCount++;
+      continue;
+    }
+
+    const vReg = vehicle.registrationNumber || vehicle.vehicleNumber || vehicle.id;
+    const driverName = vehicle.driverName || 'Assigned Driver';
+    const driverId = driverName.trim().toLowerCase().replace(/\s+/g, '_') || 'driver';
+    const openingOdometer = getNextOpeningOdometer({
+      vehicleId: vehicle.id,
+      entries: workingEntries,
+      vehicle,
+    });
+    const maintOdo = Number(m.odometer || 0);
+    const closingOdometer = maintOdo > openingOdometer ? maintOdo : openingOdometer + 5;
+    const garage = m.garageName || m.vendorName || 'Service Workshop';
+    const serviceLabel = m.serviceType || m.details || m.description || m.issue || 'Maintenance';
+
+    const candidate = {
+      branchId,
+      date: m.resolvedDate,
+      vehicleId: vehicle.id,
+      vehicleRegistration: vReg,
+      driverId,
+      driverName,
+      purpose: 'Maintenance' as JourneyPurpose,
+      startLocation: 'School Campus',
+      destination: `${garage} (${serviceLabel})`,
+      departureTime: '10:30',
+      arrivalTime: '12:30',
+      openingOdometer,
+      closingOdometer,
+      linkedMaintenanceEntryId: m.resolvedId,
+      driverAcknowledged: true,
+      inchargeVerified: false,
+      principalCertified: false,
+      remarks: `Auto-synced from Maintenance Register (₹${Number(m.cost || 0)})`,
+      createdBy,
+    };
+
+    const validation = validateLogbookEntry({
+      entry: candidate,
+      existingEntries: workingEntries,
+      closedMonths,
+    });
+
+    if (!validation.valid) {
+      skippedCount++;
+      continue;
+    }
+
+    const seq = workingEntries.length + 1;
+    const created: VehicleLogbookEntry = {
+      ...candidate,
+      id: `LOG-MAINT-${m.resolvedId}`,
+      serialNumber: `LOG-${month.slice(0, 4)}-${String(seq).padStart(4, '0')}`,
+      distanceKm: validation.distanceKm,
+      createdAt: new Date().toISOString(),
+    };
+
+    workingEntries.push(created);
+    generated.push(created);
+  }
+
+  return { generated, skippedCount };
 }

@@ -6,7 +6,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Calculator, IndianRupee } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Calculator, IndianRupee, Route } from 'lucide-react';
 import {
   computeTransportFinancialPosition,
   calculateRouteViability,
@@ -20,6 +29,8 @@ interface TransportFinanceWorkspaceProps {
   maintenanceLogs: any[];
   privateVans: any[];
   feeReceipts?: any[];
+  routes?: any[];
+  vehicles?: any[];
 }
 
 export function TransportFinanceWorkspace({
@@ -28,6 +39,8 @@ export function TransportFinanceWorkspace({
   maintenanceLogs,
   privateVans,
   feeReceipts = [],
+  routes = [],
+  vehicles = [],
 }: TransportFinanceWorkspaceProps) {
   const [payingStudents, setPayingStudents] = useState(32);
   const [monthlyFare, setMonthlyFare] = useState(1000);
@@ -82,6 +95,57 @@ export function TransportFinanceWorkspace({
       }),
     [payingStudents, monthlyFare, contractCost, otherCosts]
   );
+
+  const routeBreakdowns = useMemo(() => {
+    const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+    const activeStudents = students.filter(isActiveTransportStudent);
+
+    return routes
+      .filter((r) => r.status !== 'Inactive' && r.status !== 'Archived')
+      .map((r) => {
+        const routeStudents = activeStudents.filter((s) => s.transportRouteId === r.id);
+        const totalDemand = routeStudents.reduce(
+          (sum, s) =>
+            sum +
+            Math.max(
+              0,
+              Number(s.transportFare || s.monthlyTransportFee || 0) -
+                Number(s.transportConcession || s.transportDiscount || 0)
+            ),
+          0
+        );
+        const avgFare =
+          routeStudents.length > 0
+            ? Math.round(totalDemand / routeStudents.length)
+            : Number(r.bothSideFare || r.fare || 1000);
+        const v = r.vehicleId ? vehicleById.get(r.vehicleId) : undefined;
+        const vCost = Number(v?.monthlyContractAmount || v?.contractAmount || 22000);
+        const vFuel = fuelLogs
+          .filter((f) => f.vehicleId === r.vehicleId)
+          .reduce((s, f) => s + Number(f.totalCost || f.amount || 0), 0);
+        const vMaint = maintenanceLogs
+          .filter((m) => m.vehicleId === r.vehicleId)
+          .reduce((s, m) => s + Number(m.cost || 0), 0);
+        const other = vFuel + vMaint;
+        const calc = calculateRouteViability({
+          payingStudents: routeStudents.length,
+          monthlyFarePerStudent: avgFare,
+          primaryVehicleOrContractCost: vCost,
+          otherMonthlyOperatingCosts: other,
+        });
+
+        return {
+          id: r.id,
+          routeName: r.routeName || r.name || r.id,
+          vehicleReg: v?.registrationNumber || v?.vehicleNumber || 'Unassigned',
+          studentCount: routeStudents.length,
+          avgFare,
+          vCost,
+          other,
+          ...calc,
+        };
+      });
+  }, [routes, vehicles, students, fuelLogs, maintenanceLogs]);
 
   return (
     <div className="space-y-4">
@@ -203,6 +267,70 @@ export function TransportFinanceWorkspace({
           </div>
         </CardContent>
       </Card>
+
+      {routeBreakdowns.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Route className="h-4 w-4 text-orange-600" />
+              Live Route-by-Route Viability &amp; Demand
+            </CardTitle>
+            <CardDescription>
+              Click &quot;Load&quot; on any route to simulate adjustments in the calculator above
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50">
+                  <TableHead>Route</TableHead>
+                  <TableHead>Vehicle</TableHead>
+                  <TableHead className="text-right">Students</TableHead>
+                  <TableHead className="text-right">Expected Demand</TableHead>
+                  <TableHead className="text-right">Operating Cost</TableHead>
+                  <TableHead className="text-right">Surplus / Deficit</TableHead>
+                  <TableHead>Simulate</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {routeBreakdowns.map((rb) => (
+                  <TableRow key={rb.id}>
+                    <TableCell className="text-xs font-medium">{rb.routeName}</TableCell>
+                    <TableCell className="text-xs">{rb.vehicleReg}</TableCell>
+                    <TableCell className="text-right font-mono text-xs">{rb.studentCount}</TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      ₹{rb.expectedMonthlyDemand.toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      ₹{rb.estimatedOperatingCost.toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      <Badge variant={rb.estimatedSurplusOrDeficit >= 0 ? 'default' : 'destructive'} className="text-[10px]">
+                        ₹{rb.estimatedSurplusOrDeficit.toLocaleString('en-IN')}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          setPayingStudents(rb.studentCount);
+                          setMonthlyFare(rb.avgFare);
+                          setContractCost(rb.vCost);
+                          setOtherCosts(rb.other);
+                        }}
+                      >
+                        Load
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

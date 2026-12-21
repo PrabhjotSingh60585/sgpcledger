@@ -2530,6 +2530,7 @@ export function FleetClient() {
             maintenanceLogs={vehicleMaintenances}
             students={students}
             routes={transportRoutes}
+            feeReceipts={studentReceipts || []}
           />
         </TabsContent>
 
@@ -2539,8 +2540,10 @@ export function FleetClient() {
             students={students}
             fuelLogs={fuelLogs}
             maintenanceLogs={vehicleMaintenances}
-            privateVans={vehicles.filter((v: any) => v.ownership === 'Private' || v.isPrivateVan)}
+            privateVans={vehicles.filter((v: any) => v.ownership === 'Private' || v.ownership === 'Private Van' || v.isPrivateVan)}
             feeReceipts={studentReceipts || []}
+            routes={transportRoutes}
+            vehicles={vehicles}
           />
         </TabsContent>
       </Tabs>
