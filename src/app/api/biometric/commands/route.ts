@@ -14,27 +14,53 @@ const ALLOWED_CMD_CODES = new Set([
   'OPEN_DOOR',
 ]);
 
-function formatDeviceTimestamp(input?: string): string {
-  if (!input) {
-    // Default IST timestamp YYYYMMDDHHMMSS matching SDK_Php_Mongo/admin.php
-    const now = new Date();
-    const ist = new Date(now.getTime() + 330 * 60 * 1000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return (
-      `${ist.getUTCFullYear()}${pad(ist.getUTCMonth() + 1)}${pad(ist.getUTCDate())}` +
-      `${pad(ist.getUTCHours())}${pad(ist.getUTCMinutes())}${pad(ist.getUTCSeconds())}`
-    );
-  }
-  const digits = String(input).replace(/\D/g, '');
-  if (digits.length >= 14) return digits.slice(0, 14);
-  if (digits.length === 8) return `${digits}000000`;
-  const parsed = new Date(input);
-  if (Number.isNaN(parsed.getTime())) return '';
+const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
+
+function isValidCalendarDate(ymd: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function toIstCompactTimestamp(date: Date): string {
+  const ist = new Date(date.getTime() + 330 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
-    `${parsed.getFullYear()}${pad(parsed.getMonth() + 1)}${pad(parsed.getDate())}` +
-    `${pad(parsed.getHours())}${pad(parsed.getMinutes())}${pad(parsed.getSeconds())}`
+    `${ist.getUTCFullYear()}${pad(ist.getUTCMonth() + 1)}${pad(ist.getUTCDate())}` +
+    `${pad(ist.getUTCHours())}${pad(ist.getUTCMinutes())}${pad(ist.getUTCSeconds())}`
   );
+}
+
+function formatDeviceTimestamp(input?: string): string {
+  if (!input) {
+    return toIstCompactTimestamp(new Date());
+  }
+  const raw = String(input).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return isValidCalendarDate(raw) ? `${raw.replace(/-/g, '')}000000` : '';
+  }
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 14) {
+    const ymd = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    return isValidCalendarDate(ymd) ? digits : '';
+  }
+  if (digits.length === 8) {
+    const ymd = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    return isValidCalendarDate(ymd) ? `${digits}000000` : '';
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return toIstCompactTimestamp(parsed);
+}
+
+function parseCmdParam(raw: unknown): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(String(raw || '{}'));
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export async function GET(req: Request) {
@@ -56,11 +82,46 @@ export async function GET(req: Request) {
       .limit(100)
       .get();
 
+    const nowMs = Date.now();
+    const staleUpdates: Promise<unknown>[] = [];
     const commands = snap.docs
-      .map((d: any) => ({ id: d.id, ...d.data() }))
+      .map((d: any) => {
+        const data = { id: d.id, ...d.data() };
+        const status = String(data.status || 'pending').toLowerCase();
+        const refTs = Date.parse(String(data.dispatchedAt || data.createdAt || '')) || 0;
+        if ((status === 'pending' || status === 'running') && refTs > 0 && nowMs - refTs > COMMAND_TIMEOUT_MS) {
+          const timeoutMsg =
+            status === 'pending'
+              ? 'Timed out waiting for biometric device to poll FKWeb endpoint (>10 min).'
+              : 'Timed out waiting for biometric device command result (>10 min).';
+          const updatedAt = new Date(nowMs).toISOString();
+          staleUpdates.push(
+            d.ref
+              .update({
+                status: 'timeout',
+                resultSummary: data.resultSummary || timeoutMsg,
+                errorDetails: timeoutMsg,
+                updatedAt,
+              })
+              .catch(() => {})
+          );
+          return {
+            ...data,
+            status: 'timeout',
+            resultSummary: data.resultSummary || timeoutMsg,
+            errorDetails: timeoutMsg,
+            updatedAt,
+          };
+        }
+        return data;
+      })
       .filter((c: any) => !devId || c.devId === devId || c.deviceId === devId)
       .sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-      .slice(0, 30);
+      .slice(0, 50);
+
+    if (staleUpdates.length > 0) {
+      await Promise.allSettled(staleUpdates);
+    }
 
     return NextResponse.json({ success: true, commands });
   } catch (error: unknown) {
@@ -91,15 +152,37 @@ export async function POST(req: Request) {
     }
 
     let cmdParamObj: Record<string, unknown> | null = null;
+    let fromDateNorm: string | null = null;
+    let toDateNorm: string | null = null;
+    const employeeFilter = String(body?.employeeId || body?.biometricId || '').trim();
+
     if (cmdCode === 'SET_TIME') {
       cmdParamObj = { time: formatDeviceTimestamp(body?.time) };
     } else if (cmdCode === 'GET_LOG_DATA') {
-      const begin = formatDeviceTimestamp(body?.fromDate || body?.beginTime) || formatDeviceTimestamp(new Date().toISOString().slice(0, 10));
-      const endRaw = formatDeviceTimestamp(body?.toDate || body?.endTime);
-      const end = endRaw && endRaw.endsWith('000000') && body?.toDate && !String(body.toDate).includes(':')
+      const todayIst = toIstCompactTimestamp(new Date()).slice(0, 8);
+      const rawFrom = body?.fromDate || body?.beginTime || `${todayIst.slice(0, 4)}-${todayIst.slice(4, 6)}-${todayIst.slice(6, 8)}`;
+      const begin = formatDeviceTimestamp(String(rawFrom));
+      if (!begin) {
+        return NextResponse.json({ success: false, error: 'Invalid fromDate. Use YYYY-MM-DD.' }, { status: 400 });
+      }
+      const rawTo = body?.toDate || body?.endTime;
+      const endRaw = rawTo ? formatDeviceTimestamp(String(rawTo)) : `${begin.slice(0, 8)}235959`;
+      if (!endRaw) {
+        return NextResponse.json({ success: false, error: 'Invalid toDate. Use YYYY-MM-DD.' }, { status: 400 });
+      }
+      const end = endRaw.endsWith('000000') && rawTo && !String(rawTo).includes(':')
         ? `${endRaw.slice(0, 8)}235959`
-        : endRaw || `${begin.slice(0, 8)}235959`;
-      cmdParamObj = { begin_time: begin, end_time: end };
+        : endRaw;
+      if (begin > end) {
+        return NextResponse.json({ success: false, error: 'fromDate cannot be after toDate.' }, { status: 400 });
+      }
+      fromDateNorm = `${begin.slice(0, 4)}-${begin.slice(4, 6)}-${begin.slice(6, 8)}`;
+      toDateNorm = `${end.slice(0, 4)}-${end.slice(4, 6)}-${end.slice(6, 8)}`;
+      cmdParamObj = {
+        begin_time: begin,
+        end_time: end,
+        ...(employeeFilter ? { user_id: employeeFilter } : {}),
+      };
     } else if (cmdCode === 'GET_USER_INFO') {
       const userId = String(body?.userId || '').trim();
       if (!userId) {
@@ -126,6 +209,36 @@ export async function POST(req: Request) {
       };
     }
 
+    // Prevent duplicate active (pending/running) commands for identical device/range/employee
+    if (cmdCode === 'GET_LOG_DATA' && !body?.force) {
+      const activeSnap = await db
+        .collection('biometric_commands')
+        .where('branchId', '==', branchId)
+        .limit(50)
+        .get();
+      const nowMs = Date.now();
+      const existingActive = activeSnap.docs
+        .map((d: any) => ({ id: d.id, ...d.data() }))
+        .find((c: any) => {
+          const st = String(c.status || '').toLowerCase();
+          if (st !== 'pending' && st !== 'running') return false;
+          const refTs = Date.parse(String(c.dispatchedAt || c.createdAt || '')) || 0;
+          if (refTs > 0 && nowMs - refTs > COMMAND_TIMEOUT_MS) return false;
+          if ((c.devId || c.deviceId) !== devId || c.cmdCode !== cmdCode) return false;
+          const prevParam = parseCmdParam(c.cmdParam);
+          return (
+            String(prevParam.begin_time || '') === String(cmdParamObj?.begin_time || '') &&
+            String(prevParam.end_time || '') === String(cmdParamObj?.end_time || '') &&
+            String(prevParam.user_id || '') === String(cmdParamObj?.user_id || '')
+          );
+        });
+      if (existingActive) {
+        return NextResponse.json({ success: true, deduplicated: true, command: existingActive });
+      }
+    }
+
+    const retryOf = typeof body?.retryOf === 'string' ? body.retryOf.trim() : '';
+    const attemptCount = retryOf ? Math.max(2, Number(body?.attemptCount) || 2) : 1;
     const transId = String(Math.floor(10000 + Math.random() * 89999));
     const now = new Date().toISOString();
     const id = `${branchId}_${devId}_${transId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -138,17 +251,24 @@ export async function POST(req: Request) {
       transId,
       cmdCode,
       cmdParam: cmdParamObj ? JSON.stringify(cmdParamObj) : '',
+      fromDate: fromDateNorm,
+      toDate: toDateNorm,
+      employeeFilter: employeeFilter || null,
       status: 'pending',
       protocol: 'fkweb',
       result: null,
       resultSummary: null,
+      resultMetrics: null,
+      errorDetails: null,
+      retryOf: retryOf || null,
+      attemptCount,
       createdAt: now,
       updatedAt: now,
     };
 
     await db.collection('biometric_commands').doc(id).set(docData);
 
-    return NextResponse.json({ success: true, command: docData });
+    return NextResponse.json({ success: true, deduplicated: false, command: docData });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to queue command' }, { status: 500 });
   }

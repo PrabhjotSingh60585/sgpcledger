@@ -602,7 +602,7 @@ export function AppSidebar() {
           {
             tab: 'accounts',
             href: '/dashboard/accounts',
-            label: isPunjabi ? 'ਖਾਤੇ ਅਤੇ ਲੇਖਾ ਜੋਖਾ' : 'Accounts & General Ledger',
+            label: isPunjabi ? 'ਵਿੱਤੀ ਲੇਖਾ ਕੇਂਦਰ' : 'Financial Accounting Centre',
             icon: Landmark,
             color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800',
           },
@@ -784,18 +784,10 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         {
-          href: '/dashboard/accounting-integration',
-          label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Integration',
-          icon: Layers,
-          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
-          duty: 'canManageBankDetails',
-          featureId: 'accounts',
-        },
-        {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ' : 'Account Management',
-          icon: Building2,
-          color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
+          label: isPunjabi ? 'ਵਿੱਤੀ ਲੇਖਾ ਕੇਂਦਰ' : 'Financial Accounting Centre',
+          icon: Landmark,
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800',
           duty: 'canManageBankDetails',
           featureId: 'accounts',
         },
@@ -1049,7 +1041,6 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: itemsFor([
-        '/dashboard/accounting-integration',
         '/dashboard/accounts',
         '/dashboard/salary',
         '/dashboard/fee-management',

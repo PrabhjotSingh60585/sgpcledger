@@ -42,7 +42,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Budget Allocation', description: 'Review budgets, allocations and utilization.', href: '/dashboard/budgets', icon: Wallet },
       { title: 'Fee Approval', description: 'Verify, audit, and approve institutional fee collections and concessions.', href: '/dashboard/fee-management', icon: Banknote },
       { title: 'Salary Approval', description: 'Verify, audit, and approve institutional salary batches.', href: '/dashboard/salary', icon: Banknote },
-      { title: 'Accounts & Ledgers', description: 'Open the central accounting workspace, journals and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
+      { title: 'Financial Accounting Centre', description: 'Unified workspace for accounts, Tally integration, journals, reconciliation and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
       { title: 'Advances', description: 'Review staff advances, recovery and settlement workflows.', href: '/dashboard/advances', icon: Wallet },
       { title: 'Grants', description: 'Review grant records, allocation and utilization.', href: '/dashboard/grant', icon: Banknote },
       { title: 'Bill Approval', description: 'Verify, audit, and approve institutional bill submissions.', href: '/dashboard/bill-management', icon: ClipboardCheck },

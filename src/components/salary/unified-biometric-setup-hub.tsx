@@ -7,9 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/context/data-context';
-import { Cloud, HardDrive, Info, Settings2 } from 'lucide-react';
+import { CalendarDays, Cloud, HardDrive, Info, Settings2 } from 'lucide-react';
 import { DesktopDirectBiometricHub } from './desktop-direct-biometric-hub';
 import { OfflineBiometricImporter } from './offline-biometric-importer';
+import { BiometricDataPullCentre } from './biometric-data-pull-centre';
 
 /**
  * Unified Biometric Setup Hub:
@@ -85,13 +86,21 @@ export function UnifiedBiometricSetupHub({
       )}
 
       {isDesktop ? (
-        <DesktopDirectBiometricHub
-          currentBranchId={activeBranchId}
-          attendanceMonth={attendanceMonth}
-          attendanceYear={attendanceYear}
-          onAttendancePeriodChange={onAttendancePeriodChange}
-          onPunchesPulled={onPunchesPulled}
-        />
+        <div className="space-y-6">
+          <DesktopDirectBiometricHub
+            currentBranchId={activeBranchId}
+            attendanceMonth={attendanceMonth}
+            attendanceYear={attendanceYear}
+            onAttendancePeriodChange={onAttendancePeriodChange}
+            onPunchesPulled={onPunchesPulled}
+          />
+          <BiometricDataPullCentre
+            currentBranchId={activeBranchId}
+            onPullCompleted={async () => {
+              if (onPunchesPulled) await onPunchesPulled([], []);
+            }}
+          />
+        </div>
       ) : (
         <Tabs defaultValue="api" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,6 +110,12 @@ export function UnifiedBiometricSetupHub({
                 className="gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
               >
                 <Cloud className="h-3.5 w-3.5" /> API Biometric (Cloud Push)
+              </TabsTrigger>
+              <TabsTrigger
+                value="pull"
+                className="gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+              >
+                <CalendarDays className="h-3.5 w-3.5" /> Biometric Data Pull Centre
               </TabsTrigger>
               <TabsTrigger
                 value="offline"
@@ -147,6 +162,15 @@ export function UnifiedBiometricSetupHub({
                 <b>Offline Biometric (USB / File)</b> tab to upload exported logs directly.
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="pull" className="space-y-4 mt-0">
+            <BiometricDataPullCentre
+              currentBranchId={activeBranchId}
+              onPullCompleted={async () => {
+                if (onPunchesPulled) await onPunchesPulled([], []);
+              }}
+            />
           </TabsContent>
 
           <TabsContent value="offline" className="space-y-4 mt-0">

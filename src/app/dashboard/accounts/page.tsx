@@ -6,6 +6,7 @@ import { resolvePortalId } from '@/lib/portal-registry';
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import nextDynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -68,6 +69,30 @@ import { AccountMappingMatrix } from '@/components/accounting/account-mapping-ma
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { PeriodClosingTab } from '@/components/accounting/period-closing-tab';
 import { matchesBranchKeys, resolveBranchKeys } from '@/lib/branch-alias-resolver';
+import {
+  FINANCIAL_ACCOUNTING_SECTIONS,
+  FinancialAccountingKpiSummary,
+  sectionToInternalTab,
+  type FinancialAccountingSection,
+} from '@/components/accounts/financial-accounting-centre-shell';
+
+const facLoading = () => (
+  <p role="status" className="rounded-xl border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+    Loading accounting section…
+  </p>
+);
+const EmbeddedTallyWorkbench = nextDynamic(
+  () => import('@/app/dashboard/accounts/tally-integration/page'),
+  { loading: facLoading }
+);
+const EmbeddedFinancialManagementCentre = nextDynamic(
+  () => import('@/components/finance-centre/financial-management-centre').then((m) => m.FinancialManagementCentre),
+  { loading: facLoading }
+);
+const EmbeddedThreeWayRecon = nextDynamic(
+  () => import('@/components/accounting/acc5/three-way-reconciliation-5').then((m) => m.ThreeWayReconciliation5Panel),
+  { loading: facLoading }
+);
 
 export const dynamic = 'force-dynamic';
 
@@ -487,7 +512,13 @@ export default function AccountsHubPage() {
 
   const searchParams = useSearchParams();
   useEffect(() => {
+    const sectionParam = searchParams?.get('section');
     const tabParam = searchParams?.get('tab');
+    const mappedSectionTab = sectionToInternalTab(sectionParam);
+    if (mappedSectionTab && !tabParam) {
+      setActiveTab(mappedSectionTab as AccountsActiveTab);
+      return;
+    }
     if (!tabParam) return;
     if (tabParam === 'accounting' || tabParam === 'financial_centre') setActiveTab('financial_centre');
     else if (tabParam === 'overview') setActiveTab('dashboard');
@@ -496,11 +527,12 @@ export default function AccountsHubPage() {
     else if (tabParam === 'journal_ledger') setActiveTab('vouchers');
     else if (tabParam === 'reconciliation') setActiveTab('tally_reconciliation');
     else if (tabParam === 'reports') setActiveTab('reports_audit');
+    else if (tabParam === 'mapping') setActiveTab('chart_of_accounts');
     else if ([
       'dashboard', 'bank_accounts', 'period_closing', 'cheque_register', 'brs', 'day_book', 'vouchers', 'chart_of_accounts',
-      'tally_reconciliation', 'financial_centre', 'reports_audit', 'income',
+      'tally_reconciliation', 'tally_gateway', 'financial_centre', 'reports_audit', 'income',
       'fee_integration', 'bills', 'advances', 'purchases', 'salary',
-      'general_ledger', 'audit', 'approvals',
+      'general_ledger', 'audit', 'approvals', 'event_log', 'bank_email_connector',
     ].includes(tabParam)) {
       setActiveTab(tabParam as AccountsActiveTab);
     }
@@ -646,25 +678,48 @@ export default function AccountsHubPage() {
   // Core Accounting Workflows (Important Functions at a Glance)
   // Daily Operations & Statutory Reports (Primary Top Tabs)
   // Streamlined Top Navigation Tabs (clean, organized, easy to remember like Fee Hub)
+  // Unified Financial Accounting Centre — 10 canonical workspace sections
+  const unpostedVouchersCount = useMemo(() => {
+    const localDrafts = vouchers.filter((v) => String((v as any).status || 'draft').toLowerCase() !== 'posted').length;
+    const serverDrafts = serverJournals.filter((j) => String(j.status || '').toLowerCase() !== 'posted').length;
+    return localDrafts + serverDrafts;
+  }, [vouchers, serverJournals]);
+
+  const currentFyLabel = useMemo(() => {
+    const now = new Date();
+    const startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    return `FY ${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
+  }, []);
+
+  const totalAccountBalanceFormatted = useMemo(() => {
+    const total = Number(bankAndCashStats.totalBankBalance || 0) + Number(bankAndCashStats.cashBalance || 0);
+    return `₹${Math.round(total).toLocaleString('en-IN')}`;
+  }, [bankAndCashStats.totalBankBalance, bankAndCashStats.cashBalance]);
+
   const dailyNavTabs: {
     id: AccountsActiveTab;
+    sectionKey: FinancialAccountingSection;
     label: string;
     icon: typeof LayoutGrid;
     count: string | null;
     isHighlight?: boolean;
     badgeColor?: string;
-  }[] = [
-    { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
-    { id: 'tally_reconciliation', label: 'Bank Reconciliation', icon: Scale, count: null },
-    { id: 'chart_of_accounts', label: 'Chart of Accounts & Groups', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
-    { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
-    { id: 'vouchers', label: 'Journal Voucher Reports', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
-    { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
-    ...(!isAuditor ? [{ id: 'brs' as const, label: 'BRS Reconciliation', icon: Scale, count: null }] : []),
-    { id: 'reports_audit', label: 'Financial Reports & Audit', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
-    { id: 'bank_accounts', label: 'Bank Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
-    { id: 'period_closing', label: 'Period Closing & Year-End', icon: Lock, count: null },
-  ];
+  }[] = FINANCIAL_ACCOUNTING_SECTIONS.map((sec) => {
+    let count: string | null = null;
+    if (sec.key === 'coa' && accounts.length > 0) count = `${accounts.length}`;
+    else if (sec.key === 'vouchers' && (vouchers.length + serverJournals.length) > 0) count = `${vouchers.length + serverJournals.length}`;
+    else if (sec.key === 'ledgers' && bankAndCashStats.totalDayBookCount > 0) count = `${bankAndCashStats.totalDayBookCount}`;
+    else if (sec.key === 'bank_cash' && bankAndCashStats.bankCount > 0) count = `${bankAndCashStats.bankCount}`;
+    else if (sec.key === 'reconciliation' && postingExceptions.length > 0) count = `${postingExceptions.length}`;
+    else if (sec.key === 'reports') count = health.balanced ? '🟢' : '⚖️';
+    return {
+      id: sec.internalTab as AccountsActiveTab,
+      sectionKey: sec.key,
+      label: sec.label,
+      icon: sec.icon,
+      count,
+    };
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
@@ -692,13 +747,13 @@ export default function AccountsHubPage() {
 
             <div>
               <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
-                Accounts Management Bureau
+                Financial Accounting Centre
               </h1>
               <p className="text-xs md:text-sm font-bold text-amber-300 uppercase tracking-widest mt-0.5">
-                ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਅਤੇ ਲੇਖਾ ਕੇਂਦਰ • Full Double-Entry Accounting Architecture
+                ਵਿੱਤੀ ਲੇਖਾ ਕੇਂਦਰ • Unified Account Management &amp; Tally Integration
               </p>
               <p className="mt-1 max-w-2xl text-xs md:text-sm text-slate-300 leading-relaxed font-medium">
-                Unified master financial database connecting bank accounts, cash counter, daily vouchers, Tally-reconciled ledgers, and institutional reports.
+                One unified financial workspace for chart of accounts, Tally integration, vouchers, ledgers, bank reconciliation, controls, and institutional reporting.
               </p>
             </div>
           </div>
@@ -765,6 +820,19 @@ export default function AccountsHubPage() {
           </div>
         </div>
       </section>
+
+      {/* 1B. LIVE UNIFIED KPI SUMMARY */}
+      <FinancialAccountingKpiSummary
+        accountBalanceFormatted={totalAccountBalanceFormatted}
+        unpostedVouchersCount={unpostedVouchersCount}
+        reconciliationPendingCount={postingExceptions.length}
+        financialPeriodLabel={currentFyLabel}
+        periodBalanced={health.balanced}
+        onSelectSection={(sec) => {
+          const target = sectionToInternalTab(sec);
+          if (target) setActiveTab(target as AccountsActiveTab);
+        }}
+      />
 
       {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
       <div className="sticky top-3 z-40">
@@ -1734,12 +1802,30 @@ export default function AccountsHubPage() {
         </div>
       )}
 
+      {activeTab === 'tally_gateway' && (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <EmbeddedTallyWorkbench />
+        </div>
+      )}
+
       {activeTab === 'tally_reconciliation' && (
-        <Button asChild><Link href="/dashboard/banking?tab=brs">Open Bank Reconciliation</Link></Button>
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <EmbeddedThreeWayRecon />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/dashboard/banking?tab=brs">Open Bank Reconciliation (BRS)</Link>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setActiveTab('cheque_register')}>
+              Open Cheque Register
+            </Button>
+          </div>
+        </div>
       )}
 
       {activeTab === 'financial_centre' && (
-        <Button asChild><Link href="/dashboard/accounting-integration">Open Accounting Integration</Link></Button>
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <EmbeddedFinancialManagementCentre />
+        </div>
       )}
 
       {/* TAB 8: STATUTORY REPORTS & AUDIT TRAIL */}

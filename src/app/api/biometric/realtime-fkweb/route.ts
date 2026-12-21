@@ -181,6 +181,10 @@ export async function POST(req: Request) {
 
         const cmdData = cmdDoc?.data();
         let resultSummary = cmdReturnCode === 'ok' ? 'Command completed cleanly.' : `Device error: ${cmdReturnCode}`;
+        let resultMetrics: Record<string, unknown> | null = null;
+        let errorDetails: string | null = cmdReturnCode === 'ok' ? null : `Device returned ${cmdReturnCode}`;
+        const startedMs = Date.parse(String(cmdData?.dispatchedAt || cmdData?.createdAt || '')) || 0;
+        const durationMs = startedMs > 0 ? Math.max(0, Date.now() - startedMs) : null;
 
         if (cmdReturnCode === 'ok' && cmdData) {
           if (cmdData.cmdCode === 'GET_LOG_DATA' && cmdBodyBuffer.length > 0) {
@@ -194,9 +198,11 @@ export async function POST(req: Request) {
             const allRecords = extractAllLeadingJsons(cmdBodyBuffer);
             const beginTimeStr = String(parsedRange.begin_time || '');
             const endTimeStr = String(parsedRange.end_time || '');
+            const employeeFilter = String(parsedRange.user_id || cmdData.employeeFilter || '').trim().toLowerCase();
 
             const filteredPunches = allRecords
               .filter((r) => r && r.user_id && r.io_time)
+              .filter((r) => !employeeFilter || String(r.user_id).trim().toLowerCase() === employeeFilter)
               .map((r) => {
                 const parsedDt = parseFkDateTime(String(r.io_time));
                 const compactDt = `${parsedDt.logDate.replace(/-/g, '')}${parsedDt.logTime.replace(/:/g, '')}`;
@@ -224,9 +230,33 @@ export async function POST(req: Request) {
                 sourceConnectionType: 'cloud_fk',
               });
               savedLogsCount = ingestRes.saved;
-              resultSummary = `Pulled ${filteredPunches.length} log(s): ${ingestRes.saved} new, ${ingestRes.duplicates} existing.`;
+              resultMetrics = {
+                totalReceived: allRecords.length,
+                matchedRange: filteredPunches.length,
+                saved: ingestRes.saved,
+                duplicates: ingestRes.duplicates,
+                invalid: ingestRes.invalid,
+                affectedPeriods: ingestRes.affectedPeriods,
+                durationMs,
+              };
+              const periodSuffix =
+                ingestRes.affectedPeriods.length > 0
+                  ? ` Refreshed: ${ingestRes.affectedPeriods.join(', ')}.`
+                  : '';
+              resultSummary = `Pulled ${filteredPunches.length} log(s): ${ingestRes.saved} new, ${ingestRes.duplicates} existing${ingestRes.invalid > 0 ? `, ${ingestRes.invalid} invalid` : ''}.${periodSuffix}`;
             } else {
-              resultSummary = 'Device replied OK; 0 attendance logs in requested range.';
+              resultMetrics = {
+                totalReceived: allRecords.length,
+                matchedRange: 0,
+                saved: 0,
+                duplicates: 0,
+                invalid: 0,
+                affectedPeriods: [],
+                durationMs,
+              };
+              resultSummary = employeeFilter
+                ? `Device replied OK; 0 logs matching employee "${employeeFilter}" in requested range.`
+                : 'Device replied OK; 0 attendance logs in requested range.';
             }
           } else if (cmdData.cmdCode === 'GET_USER_ID_LIST' && cmdBodyBuffer.length > 0) {
             const ids = parseFkUserIdList(cmdBodyBuffer);
@@ -261,6 +291,8 @@ export async function POST(req: Request) {
             status: cmdReturnCode === 'ok' ? 'done' : 'error',
             result: cmdReturnCode,
             resultSummary,
+            resultMetrics,
+            errorDetails,
             completedAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           });

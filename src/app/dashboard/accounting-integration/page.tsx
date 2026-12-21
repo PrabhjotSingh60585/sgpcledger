@@ -1,43 +1,47 @@
 'use client';
 
 import * as React from 'react';
-import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
-import {
-  AccountingIntegrationShell,
-  type AccountingIntegrationTabKey,
-} from '@/components/accounts/accounting-page-shell';
+import { useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { Loader2, ArrowRight } from 'lucide-react';
+import { resolveLegacyAccountingIntegrationTarget } from '@/components/accounts/financial-accounting-centre-shell';
 
-const loading = () => (
-  <p role="status" className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
-    Loading accounting workspace…
-  </p>
-);
-const FinancialManagementCentre = dynamic(
-  () => import('@/components/finance-centre/financial-management-centre').then((module) => module.FinancialManagementCentre),
-  { loading }
-);
-const TallyWorkbench = dynamic(
-  () => import('@/app/dashboard/accounts/tally-integration/page'),
-  { loading }
-);
-
+/**
+ * Backward-compatible redirect bridge.
+ * Accounting Integration and Account Management have been merged into one unified slide:
+ * Financial Accounting Centre (`/dashboard/accounts`).
+ */
 export default function AccountingIntegrationDashboardPage() {
+  const router = useRouter();
   const params = useSearchParams();
-  const workspace = params.get('workspace');
-  const view = params.get('view');
-  const tab = params.get('tab');
-  const isTally = workspace === 'tally';
+  const target = React.useMemo(
+    () =>
+      resolveLegacyAccountingIntegrationTarget({
+        workspace: params.get('workspace'),
+        view: params.get('view'),
+        tab: params.get('tab'),
+      }),
+    [params]
+  );
 
-  let activeTab: AccountingIntegrationTabKey = 'readiness';
-  if (isTally && tab === 'three-way-recon') activeTab = 'reconciliation';
-  else if (isTally) activeTab = 'tally';
-  else if (view === 'mapping') activeTab = 'mapping';
-  else if (view === 'exceptions' || view === 'event_log') activeTab = 'audit';
+  useEffect(() => {
+    router.replace(target);
+  }, [router, target]);
 
   return (
-    <AccountingIntegrationShell activeTab={activeTab}>
-      {isTally ? <TallyWorkbench /> : <FinancialManagementCentre />}
-    </AccountingIntegrationShell>
+    <div className="mx-auto flex min-h-[320px] max-w-xl flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-muted/20 p-8 text-center">
+      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <h1 className="text-lg font-bold tracking-tight">Opening Financial Accounting Centre…</h1>
+      <p className="text-sm text-muted-foreground">
+        Accounting Integration and Account Management are now unified into a single workspace.
+      </p>
+      <Link
+        href={target}
+        className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+      >
+        Continue to Financial Accounting Centre <ArrowRight className="h-4 w-4" />
+      </Link>
+    </div>
   );
 }
