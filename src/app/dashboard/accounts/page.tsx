@@ -711,20 +711,20 @@ export default function AccountsHubPage() {
     else if (sec.key === 'ledgers' && bankAndCashStats.totalDayBookCount > 0) count = `${bankAndCashStats.totalDayBookCount}`;
     else if (sec.key === 'bank_cash' && bankAndCashStats.bankCount > 0) count = `${bankAndCashStats.bankCount}`;
     else if (sec.key === 'reconciliation' && postingExceptions.length > 0) count = `${postingExceptions.length}`;
-    else if (sec.key === 'reports') count = health.balanced ? '🟢' : '⚖️';
     return {
       id: sec.internalTab as AccountsActiveTab,
       sectionKey: sec.key,
       label: sec.label,
       icon: sec.icon,
       count,
+      ...(sec.key === 'reports' ? { badgeColor: health.balanced ? 'bg-emerald-500' : 'bg-amber-500' } : {}),
     };
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
+    <div className="space-y-4 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
       {/* 1. TOP HERO EXECUTIVE BANNER */}
-      <section className="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-slate-950 via-[#0f2744] to-slate-900 p-6 md:p-7 text-white shadow-2xl">
+      <section className="relative overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-slate-950 via-[#0f2744] to-slate-900 px-5 py-4 md:px-6 md:py-5 text-white shadow-xl">
         <div className="pointer-events-none absolute -top-16 -right-16 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl" />
         <div className="pointer-events-none absolute -bottom-16 left-1/4 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl" />
 
@@ -833,9 +833,9 @@ export default function AccountsHubPage() {
       />
 
       {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
-      <div className="sticky top-3 z-40">
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-2xl shadow-sm">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
+      <div className="sticky top-2 z-40">
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-1.5 rounded-2xl shadow-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1">
             {dailyNavTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = tab.icon;
@@ -844,31 +844,32 @@ export default function AccountsHubPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-extrabold text-xs transition-all min-w-0 ${isActive
-                      ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md shadow-orange-500/20'
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-all min-w-0 ${isActive
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm shadow-orange-500/25'
                       : tab.isHighlight
                         ? 'bg-amber-50/90 text-amber-900 border border-amber-200/80 hover:bg-amber-100'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/90'
                     }`}
                 >
-                  <span className="flex items-center gap-2 min-w-0">
+                  <span className="flex items-center gap-1.5 min-w-0">
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{tab.label}</span>
                   </span>
-                  {tab.count && (
+                  {tab.sectionKey === 'reports' ? (
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${isActive
+                      className={`h-2 w-2 rounded-full shrink-0 ${isActive ? 'bg-white' : tab.badgeColor || 'bg-emerald-500'}`}
+                      title={health.balanced ? 'Trial balance matched' : 'Review balance'}
+                    />
+                  ) : tab.count ? (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums shrink-0 ${isActive
                           ? 'bg-white/25 text-white'
-                          : (tab as any).badgeColor
-                            ? (tab as any).badgeColor
-                            : tab.isHighlight
-                              ? 'bg-amber-400 text-slate-950'
-                              : 'bg-slate-200 text-slate-800'
+                          : 'bg-slate-200/80 text-slate-800'
                         }`}
                     >
                       {tab.count}
                     </span>
-                  )}
+                  ) : null}
                 </button>
               );
             })}

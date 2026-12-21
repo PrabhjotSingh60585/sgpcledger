@@ -254,16 +254,6 @@ export default function HomePage() {
               )}
             </button>
 
-            {/* What's New 1.0 Trigger */}
-            <button
-              onClick={() => setWhatsNewOpen(true)}
-              className="h-9 px-3 rounded-xl border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
-              title="What's New in SGPC Ledger 1.0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>What&apos;s New 1.0</span>
-            </button>
-
             <Link href="/dashboard/help" className="hidden lg:inline-flex">
               <Button size="sm" className="h-9 rounded-xl border border-cyan-600/40 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-900 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 text-xs font-black gap-1.5 px-3">
                 <Headphones className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" /> Help Desk
@@ -459,14 +449,6 @@ export default function HomePage() {
               <Cpu className="w-5 h-5 text-slate-950 dark:text-white" /> ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Accounting Engine)
             </Button>
           </a>
-          <Button
-            size="lg"
-            variant="outline"
-            onClick={() => setWhatsNewOpen(true)}
-            className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
-          >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What&apos;s New in 1.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
-          </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
               <Building2 className="w-4 h-4 text-amber-500" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
@@ -1849,14 +1831,13 @@ export default function HomePage() {
               </span>
               <span>•</span>
               <span className="text-amber-800 dark:text-amber-400 font-black">
-                SGPC Ledger Desktop {CURRENT_APP_VERSION}
+                SGPC Ledger 1.0
               </span>
             </div>
           </div>
 
         </div>
       </footer>
-      <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} defaultScope="Web" />
       <SpeedInsights />
 
     </div>

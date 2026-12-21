@@ -77,65 +77,92 @@ export function FinancialAccountingKpiSummary({
     title: string;
     value: string;
     subtitle: string;
-    accent: string;
+    icon: typeof Landmark;
+    topAccent: string;
+    iconBox: string;
   }> = [
     {
       key: 'bank_cash',
       title: 'Account balances',
       value: accountBalanceFormatted,
       subtitle: 'Live ledger summary',
-      accent: 'border-emerald-200/80 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/20',
+      icon: Landmark,
+      topAccent: 'border-t-emerald-500',
+      iconBox: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
     },
     {
       key: 'vouchers',
       title: 'Unposted vouchers',
       value: String(unpostedVouchersCount),
-      subtitle: 'Pending verification',
-      accent: unpostedVouchersCount > 0
-        ? 'border-amber-200/80 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/20'
-        : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40',
+      subtitle: unpostedVouchersCount > 0 ? 'Pending verification' : 'All vouchers posted',
+      icon: FileCheck2,
+      topAccent: unpostedVouchersCount > 0 ? 'border-t-amber-500' : 'border-t-slate-300',
+      iconBox:
+        unpostedVouchersCount > 0
+          ? 'bg-amber-50 text-amber-600 ring-amber-100'
+          : 'bg-slate-100 text-slate-600 ring-slate-200/70',
     },
     {
       key: 'reconciliation',
       title: 'Reconciliation',
       value: String(reconciliationPendingCount),
-      subtitle: 'Unmatched entries',
-      accent: reconciliationPendingCount > 0
-        ? 'border-rose-200/80 bg-rose-50/40 dark:border-rose-900/50 dark:bg-rose-950/20'
-        : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40',
+      subtitle: reconciliationPendingCount > 0 ? 'Unmatched entries' : 'Fully reconciled',
+      icon: Scale,
+      topAccent: reconciliationPendingCount > 0 ? 'border-t-rose-500' : 'border-t-teal-500',
+      iconBox:
+        reconciliationPendingCount > 0
+          ? 'bg-rose-50 text-rose-600 ring-rose-100'
+          : 'bg-teal-50 text-teal-600 ring-teal-100',
     },
     {
       key: 'periods',
       title: 'Financial period',
       value: financialPeriodLabel,
       subtitle: periodBalanced ? 'Balanced · FY active' : 'Review trial balance',
-      accent: 'border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-900/50 dark:bg-indigo-950/20',
+      icon: Calendar,
+      topAccent: periodBalanced ? 'border-t-indigo-500' : 'border-t-amber-500',
+      iconBox: periodBalanced
+        ? 'bg-indigo-50 text-indigo-600 ring-indigo-100'
+        : 'bg-amber-50 text-amber-600 ring-amber-100',
     },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card) => (
-        <button
-          key={card.key}
-          type="button"
-          onClick={() => onSelectSection?.(card.key)}
-          className={cn(
-            'rounded-2xl border p-4 text-left shadow-xs transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary/40',
-            card.accent
-          )}
-        >
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            {card.title}
-          </p>
-          <p className="mt-1.5 text-2xl font-black tracking-tight text-foreground">
-            {card.value}
-          </p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-            {card.subtitle}
-          </p>
-        </button>
-      ))}
+      {cards.map((card) => {
+        const Icon = card.icon;
+        return (
+          <button
+            key={card.key}
+            type="button"
+            onClick={() => onSelectSection?.(card.key)}
+            className={cn(
+              'group flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 border-t-[3px] bg-white px-4 py-3.5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-800 dark:bg-slate-900',
+              card.topAccent
+            )}
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {card.title}
+              </p>
+              <p className="mt-1 truncate text-xl font-black tracking-tight text-slate-950 tabular-nums dark:text-white">
+                {card.value}
+              </p>
+              <p className="mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {card.subtitle}
+              </p>
+            </div>
+            <span
+              className={cn(
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform group-hover:scale-105',
+                card.iconBox
+              )}
+            >
+              <Icon className="h-4 w-4" />
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
