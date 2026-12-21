@@ -194,53 +194,71 @@ export function AuditorControlCentrePage() {
   const [testResult, setTestResult] = React.useState<{ verified: boolean; text: string } | null>(null);
   const [keyFilterSearch, setKeyFilterSearch] = React.useState<string>('');
 
+  const needsJournals = activeTab === 'overview' || activeTab === 'institutions' || activeTab === 'fee_reconciliation' || activeTab === 'objections';
+  const needsCashCustody = activeTab === 'overview' || activeTab === 'fee_reconciliation';
+  const needsRules = activeTab === 'rules';
+  const needsKeys = activeTab === 'keys';
+
+  const buildBranchScopedQuery = React.useCallback((colName: string, branchField = 'branchId') => {
+    const base = collection(db!, colName);
+    if (selectedBranchFilter && selectedBranchFilter !== 'ALL') {
+      return query(base, where(branchField, '==', selectedBranchFilter), limit(500));
+    }
+    return query(base, limit(1000));
+  }, [db, selectedBranchFilter]);
+
+  // Core overview/audit listeners (posting exceptions + objections)
   React.useEffect(() => {
     if (!db) return;
-    const scopeQuery = (colName: string, branchField = 'branchId') => {
-      const base = collection(db, colName);
-      if (selectedBranchFilter && selectedBranchFilter !== 'ALL') {
-        return query(base, where(branchField, '==', selectedBranchFilter), limit(500));
-      }
-      return query(base, limit(1000));
-    };
-
-    const unsubEx = onSnapshot(scopeQuery('accounting_posting_exceptions'), (snap) => {
+    const unsubEx = onSnapshot(buildBranchScopedQuery('accounting_posting_exceptions'), (snap) => {
       setPostingExceptions(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Exceptions listener:', err));
 
-    const unsubJ = onSnapshot(scopeQuery('accounting_journal_entries'), (snap) => {
-      setServerJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    }, (err) => console.warn('[Auditor] Journals listener:', err));
-
-    const unsubObj = onSnapshot(scopeQuery('audit_objections'), (snap) => {
+    const unsubObj = onSnapshot(buildBranchScopedQuery('audit_objections'), (snap) => {
       setAuditObjections(snap.docs.map((d) => ({ id: d.id, ...d.data() } as AuditObjection)));
     }, (err) => console.warn('[Auditor] Objections listener:', err));
 
-    const unsubRules = onSnapshot(query(collection(db, 'audit_rule_configs'), limit(200)), (snap) => {
-      setRuleConfigs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as AuditRuleConfig)));
-    }, (err) => console.warn('[Auditor] Rule configs listener:', err));
+    return () => {
+      unsubEx();
+      unsubObj();
+    };
+  }, [db, buildBranchScopedQuery]);
 
-    const unsubCash = onSnapshot(scopeQuery('fee_cash_handovers'), (snap) => {
+  // Lazy listener: Journals (skipped on rules, inspections, keys tabs)
+  React.useEffect(() => {
+    if (!db || !needsJournals) return;
+    return onSnapshot(buildBranchScopedQuery('accounting_journal_entries'), (snap) => {
+      setServerJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (err) => console.warn('[Auditor] Journals listener:', err));
+  }, [db, needsJournals, buildBranchScopedQuery]);
+
+  // Lazy listener: Cash Custody (only overview & fee_reconciliation tabs)
+  React.useEffect(() => {
+    if (!db || !needsCashCustody) return;
+    return onSnapshot(buildBranchScopedQuery('fee_cash_handovers'), (snap) => {
       setCashCustodyRecords(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Cash custody listener:', err));
+  }, [db, needsCashCustody, buildBranchScopedQuery]);
 
-    const unsubKeys = onSnapshot(query(collection(db, 'branch_unlock_keys'), limit(200)), (snap) => {
+  // Lazy listener: Rule Configs (only rules tab)
+  React.useEffect(() => {
+    if (!db || !needsRules) return;
+    return onSnapshot(query(collection(db, 'audit_rule_configs'), limit(200)), (snap) => {
+      setRuleConfigs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as AuditRuleConfig)));
+    }, (err) => console.warn('[Auditor] Rule configs listener:', err));
+  }, [db, needsRules]);
+
+  // Lazy listener: Unlock Keys (only keys tab)
+  React.useEffect(() => {
+    if (!db || !needsKeys) return;
+    return onSnapshot(query(collection(db, 'branch_unlock_keys'), limit(200)), (snap) => {
       const map: Record<string, BranchUnlockKeyRecord> = {};
       snap.docs.forEach((d) => {
         map[d.id] = { branchId: d.id, ...d.data() } as BranchUnlockKeyRecord;
       });
       setBranchUnlockKeys(map);
     }, (err) => console.warn('[Auditor] Unlock keys listener:', err));
-
-    return () => {
-      unsubEx();
-      unsubJ();
-      unsubObj();
-      unsubRules();
-      unsubCash();
-      unsubKeys();
-    };
-  }, [db, selectedBranchFilter]);
+  }, [db, needsKeys]);
 
   // Consolidated Deterministic Audit Snapshot (Real Data Only, Zero Demo Figures)
   const snapshot = React.useMemo(

@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Activity, ArrowUpRight, Building2, ChartNoAxesCombined, ClipboardCheck,
-  FileBarChart, Landmark, LockKeyhole, MessageSquare,
+  Download, FileBarChart, Landmark, LockKeyhole, MessageSquare,
   Package, ShieldCheck, Users, Wallet, Banknote, CalendarDays, BookOpen, AlertTriangle,
 } from 'lucide-react';
 import { ADMIN_SLIDES } from '@/lib/admin-slides';
@@ -95,6 +95,8 @@ export function AdminInstitutionalControlCentre() {
   const requested = searchParams.get('tab') || 'overview';
   const { isPunjabi } = useLanguage();
   const [search, setSearch] = React.useState('');
+  const deferredSearch = React.useDeferredValue(search);
+  const [visibleLimit, setVisibleLimit] = React.useState(50);
   const aliases: Record<string, string> = {
     'data-access': '/dashboard/schools-directory?tab=records',
     records: '/dashboard/schools-directory?tab=records',
@@ -107,6 +109,114 @@ export function AdminInstitutionalControlCentre() {
     if (destination) router.replace(destination);
   }, [destination, router]);
 
+  React.useEffect(() => {
+    setVisibleLimit(50);
+  }, [requested, deferredSearch]);
+
+  const command = React.useMemo(() => ADMIN_SLIDES.find(slide => slide.id === 'command')!, []);
+  const tabs = React.useMemo(
+    () => command.tabs.map(tab => ({ ...tab, key: new URL(tab.href!, 'https://local').searchParams.get('tab') || 'overview' })),
+    [command]
+  );
+  const active = React.useMemo(
+    () => tabs.find(tab => tab.key === requested)?.key || 'overview',
+    [tabs, requested]
+  );
+
+  const { branches, approvalRequests } = data;
+  const scope = data.selectedUserIdForAdmin;
+  const q = active === 'overview' ? '' : deferredSearch.trim().toLowerCase();
+
+  const keys = React.useMemo(
+    () => (scope ? resolveBranchKeys(scope, { branches, allUsers: data.safeNonAdminUsers }) : null),
+    [scope, branches, data.safeNonAdminUsers]
+  );
+
+  const institutions = React.useMemo(
+    () =>
+      branches.filter(
+        b =>
+          (!keys || matchesBranchKeys(b, keys, b.id)) &&
+          (!q || [b.branchName, b.id, b.branchId].some(v => String(v ?? '').toLowerCase().includes(q)))
+      ),
+    [branches, keys, q]
+  );
+
+  const requests = React.useMemo(
+    () =>
+      approvalRequests.filter(
+        r =>
+          !q ||
+          [r.referenceTitle, r.referenceId, r.module, r.branchId].some(v =>
+            String(v ?? '').toLowerCase().includes(q)
+          )
+      ),
+    [approvalRequests, q]
+  );
+
+  const pending = React.useMemo(
+    () => requests.filter(r => isAdminPending(r, data.currentUser?.uid)),
+    [requests, data.currentUser?.uid]
+  );
+  const exceptions = React.useMemo(() => requests.filter(isReturned), [requests]);
+
+  const rows = React.useMemo(() => {
+    if (active === 'action') return [...pending, ...exceptions];
+    if (active === 'exceptions') return exceptions;
+    if (active === 'pending') return pending;
+    return [...requests].sort((a, b) =>
+      (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')
+    );
+  }, [active, pending, exceptions, requests]);
+
+  const pendingIdSet = React.useMemo(() => new Set(pending.map(p => p.id)), [pending]);
+
+  const tabCounts: Record<string, number> = React.useMemo(
+    () => ({
+      action: pending.length + exceptions.length,
+      pending: pending.length,
+      exceptions: exceptions.length,
+      readiness: institutions.length,
+      activity: requests.length,
+    }),
+    [pending.length, exceptions.length, institutions.length, requests.length]
+  );
+
+  const metrics = React.useMemo(
+    () => [
+      { label: 'Institution readiness', count: institutions.length, href: '/dashboard?tab=readiness', icon: Building2 },
+      { label: 'Pending my review', count: pending.length, href: '/dashboard?tab=approvals', icon: ClipboardCheck },
+      { label: 'Returned or rejected', count: exceptions.length, href: '/dashboard?tab=approvals&queue=returned', icon: AlertTriangle },
+      { label: 'Workflow activity', count: requests.length, href: '/dashboard?tab=activity', icon: Activity },
+    ],
+    [institutions.length, pending.length, exceptions.length, requests.length]
+  );
+
+  const handleExportCsv = React.useCallback(() => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines =
+      active === 'readiness'
+        ? [
+            'BranchID,BranchName,Status,PrincipalVerification',
+            ...institutions.map(b =>
+              [esc(b.id), esc(b.branchName || b.id), esc(b.status || ''), esc(b.principalRegistrationStatus || 'Unknown')].join(',')
+            ),
+          ]
+        : [
+            'RequestID,Title,Branch,Module,Amount,Status,UpdatedAt',
+            ...rows.map(r =>
+              [esc(r.id), esc(r.referenceTitle || r.referenceId), esc(r.branchId), esc(r.module), Number(r.amount || 0), esc(r.status), esc(r.updatedAt || r.createdAt || '')].join(',')
+            ),
+          ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sgpc-admin-${active}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [active, institutions, rows]);
+
   if (destination) return <p role="status">Opening workspace…</p>;
   if (requested === 'approvals') return <AdminMultiBranchApprovalsHub central key={data.currentUser?.uid} />;
   // Keep existing bookmarked module collections accessible without another sidebar.
@@ -117,55 +227,64 @@ export function AdminInstitutionalControlCentre() {
     <ModuleGrid items={legacy.items} />
   </section>;
 
-  const command = ADMIN_SLIDES.find(slide => slide.id === 'command')!;
-  const tabs = command.tabs.map(tab => ({ ...tab, key: new URL(tab.href!, 'https://local').searchParams.get('tab') || 'overview' }));
-  const active = tabs.find(tab => tab.key === requested)?.key || 'overview';
-  const { branches, approvalRequests } = data;
-  const q = active === 'overview' ? '' : search.trim().toLowerCase();
-  const matches = (...fields: unknown[]) => fields.some(value => String(value ?? '').toLowerCase().includes(q));
-  const scope = data.selectedUserIdForAdmin;
-  const keys = scope ? resolveBranchKeys(scope, { branches, allUsers: data.safeNonAdminUsers }) : null;
-  const institutions = branches.filter(b => (!keys || matchesBranchKeys(b, keys, b.id)) && matches(b.branchName, b.id, b.branchId));
-  const requests = approvalRequests.filter(r => matches(r.referenceTitle, r.referenceId, r.module, r.branchId));
-  const pending = requests.filter(r => isAdminPending(r, data.currentUser?.uid));
-  const exceptions = requests.filter(isReturned);
-  const rows = active === 'action' ? [...pending, ...exceptions]
-    : active === 'exceptions' ? exceptions
-    : active === 'pending' ? pending
-    : [...requests].sort((a,b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
-  const metrics = [
-    { label: 'Institution readiness', count: institutions.length, href: '/dashboard?tab=readiness', icon: Building2 },
-    { label: 'Pending my review', count: pending.length, href: '/dashboard?tab=approvals', icon: ClipboardCheck },
-    { label: 'Returned or rejected', count: exceptions.length, href: '/dashboard?tab=approvals&queue=returned', icon: AlertTriangle },
-    { label: 'Workflow activity', count: requests.length, href: '/dashboard?tab=activity', icon: Activity },
-  ];
+  const activeList = active === 'readiness' ? institutions : rows;
+  const visibleInstitutions = institutions.slice(0, visibleLimit);
+  const visibleRows = rows.slice(0, visibleLimit);
+
   return <section className="space-y-4">
     <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 shadow-sm">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight text-card-foreground sm:text-2xl">{isPunjabi ? command.titlePa : command.titleEn}</h1>
         <p className="text-sm text-muted-foreground">{scope || 'All authorized institutions'} · Loaded branch and workflow records</p>
       </div>
-      <Button variant="outline" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {active !== 'overview' && (
+          <Button variant="outline" size="sm" onClick={handleExportCsv}>
+            <Download className="mr-1.5 h-4 w-4" /> Export CSV
+          </Button>
+        )}
+        <Button variant="outline" onClick={() => router.push('/dashboard/reports')}>Report Centre</Button>
+      </div>
     </header>
     <nav className="sgpc-desktop-tabs-list inline-flex h-auto max-w-full flex-wrap items-center gap-1 rounded-md bg-muted p-1 text-muted-foreground" aria-label={isPunjabi ? command.titlePa : command.titleEn}>
-      {tabs.map(tab => <Link key={tab.key} href={tab.href!} scroll={false} aria-current={active === tab.key ? 'page' : undefined}
-        className="sgpc-desktop-tabs-trigger inline-flex items-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm">{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</Link>)}
+      {tabs.map(tab => {
+        const count = tabCounts[tab.key];
+        return (
+          <Link key={tab.key} href={tab.href!} scroll={false} aria-current={active === tab.key ? 'page' : undefined}
+            className="sgpc-desktop-tabs-trigger inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm">
+            <span>{isPunjabi ? adminTaskPunjabi(tab.titleEn) : tab.titleEn}</span>
+            {typeof count === 'number' && count > 0 && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">{count}</span>
+            )}
+          </Link>
+        );
+      })}
     </nav>
     {data.isLoading ? <p role="status">Loading records…</p> : active === 'overview' ?
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map(m => <Link key={m.href} href={m.href}><Metric label={m.label} value={m.count || '—'} hint={m.count ? 'View loaded records' : 'No records available'} icon={m.icon} /></Link>)}
       </div> :
       <Card className="divide-y">
-        <div className="p-3"><input className="w-full rounded-lg border bg-background px-3 py-2 text-sm" type="search" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search loaded records" placeholder="Search loaded records" /></div>
-        {active === 'readiness' ? institutions.map(b =>
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <input className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" type="search" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search loaded records" placeholder="Search loaded records" />
+          <span className="text-xs text-muted-foreground tabular-nums">{activeList.length} matching</span>
+        </div>
+        {active === 'readiness' ? visibleInstitutions.map(b =>
           <Link key={b.id} href={'/dashboard/schools-directory?tab=setup&institution=' + encodeURIComponent(b.id)} className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
             <strong>{b.branchName || b.id}</strong><span>{b.status || 'Status unavailable'} · Principal verification — {b.principalRegistrationStatus || 'Unknown'}</span>
-          </Link>) : rows.map(r =>
-          <Link key={r.id} href={'/dashboard?tab=approvals&queue=' + (isReturned(r) ? 'returned' : pending.includes(r) ? 'pending' : r.approvalStage === 'secretary_education' ? 'secretary' : r.approvalStage === 'principal' ? 'pending_institutions' : 'history') + '&request=' + encodeURIComponent(r.id)}
+          </Link>) : visibleRows.map(r =>
+          <Link key={r.id} href={'/dashboard?tab=approvals&queue=' + (isReturned(r) ? 'returned' : pendingIdSet.has(r.id) ? 'pending' : r.approvalStage === 'secretary_education' ? 'secretary' : r.approvalStage === 'principal' ? 'pending_institutions' : 'history') + '&request=' + encodeURIComponent(r.id)}
             className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
             <strong>{r.referenceTitle || r.referenceId} · {r.branchId}</strong><span>{r.status} · {r.updatedAt || r.createdAt || 'Date unavailable'}</span>
           </Link>)}
-        {!(active === 'readiness' ? institutions : rows).length && <p role="status" className="p-4">No matching records loaded.</p>}
+        {!activeList.length && <p role="status" className="p-4">No matching records loaded.</p>}
+        {activeList.length > visibleLimit && (
+          <div className="flex justify-center p-3">
+            <Button variant="outline" size="sm" onClick={() => setVisibleLimit(prev => prev + 50)}>
+              Show more ({activeList.length - visibleLimit} remaining)
+            </Button>
+          </div>
+        )}
       </Card>}
   </section>;
 }
