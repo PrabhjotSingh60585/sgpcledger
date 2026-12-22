@@ -74,11 +74,12 @@ export async function syncBranchBankEmails(
   }
 
   const connections = await getBranchGmailConnections(branchId);
-  // The stored refresh token (not a cached boolean flag) proves authorization:
-  // older connection records can hold a valid token while hasRefreshToken is false.
+  // Accept any Connected Gmail account authorised for banking (either via explicit
+  // purpose='banking'/'both' or granted gmail.readonly scope during unified OAuth).
   const connection = connections.find(item => (!options.connectionId || item.id === options.connectionId) &&
-    (item.purpose === 'banking' || item.purpose === 'both') && item.status === 'Connected');
-  if (!connection) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 0, alerts: [], message: 'No verified banking Gmail OAuth connection exists for this institution.' };
+    item.status === 'Connected' &&
+    (item.purpose === 'banking' || item.purpose === 'both' || (item.scopes || []).some(s => String(s).includes('gmail.readonly'))));
+  if (!connection) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 0, alerts: [], message: 'No verified banking Gmail OAuth connection exists for this institution. Connect Gmail with Banking (Read-Only) permission first.' };
 
   const tokenResult = await getValidAccessToken(connection.id);
   if (!tokenResult.accessToken) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 1, alerts: [], message: tokenResult.error || 'Gmail authorization is unavailable. Reconnect the account.' };
@@ -202,7 +203,10 @@ export async function syncBranchBankEmails(
           parsed.hashKey = hash;
           parsed.createdAt = new Date().toISOString();
           parsed.updatedAt = new Date().toISOString();
-          tx.create(transactionRef, parsed);
+          const cleanParsed = Object.fromEntries(
+            Object.entries(parsed).filter(([, value]) => value !== undefined)
+          );
+          tx.create(transactionRef, cleanParsed);
           tx.create(messageRef, { branchId, connectionId: connection.id, messageId: item.id, transactionId: hash, importedAt: new Date().toISOString() });
           return true;
         });

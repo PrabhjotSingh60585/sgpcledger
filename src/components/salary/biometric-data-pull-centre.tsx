@@ -143,7 +143,8 @@ export function BiometricDataPullCentre({
   const [errorMessage, setErrorMessage] = React.useState('');
 
   const getToken = React.useCallback(
-    async () => (currentUser ? await currentUser.getIdToken() : ''),
+    async (forceRefresh = false) =>
+      currentUser ? await currentUser.getIdToken(forceRefresh) : '',
     [currentUser]
   );
 
@@ -151,53 +152,73 @@ export function BiometricDataPullCentre({
     if (!currentBranchId) return;
     setIsLoadingDevices(true);
     try {
-      const token = await getToken();
-      const res = await getBiometricDevicesAction(currentBranchId, token);
+      let token = await getToken(false);
+      let res = await getBiometricDevicesAction(currentBranchId, token);
+      if (!res.success && /auth|token|session|expired/i.test(res.error || '') && currentUser) {
+        token = await getToken(true);
+        res = await getBiometricDevicesAction(currentBranchId, token);
+      }
       if (res.success && Array.isArray(res.devices)) {
         setDevices(res.devices);
-        if (!selectedDevId && res.devices.length > 0) {
+        if (res.devices.length > 0) {
           const firstDev = String(
             (res.devices[0] as any).serialNumber || (res.devices[0] as any).deviceId || res.devices[0].id || ''
           ).trim();
-          setSelectedDevId(firstDev);
+          setSelectedDevId((prev) => prev || firstDev);
         }
+      } else if (!res.success && res.error) {
+        setErrorMessage(res.error);
       }
     } catch {
       setErrorMessage('Could not load registered biometric devices.');
     } finally {
       setIsLoadingDevices(false);
     }
-  }, [currentBranchId, getToken, selectedDevId]);
+  }, [currentBranchId, currentUser, getToken]);
 
-  const loadCommands = React.useCallback(async () => {
-    if (!currentBranchId || !currentUser) return;
-    setIsLoadingCommands(true);
-    setErrorMessage('');
-    try {
-      const token = await getToken();
-      const url = `/api/biometric/commands?branchId=${encodeURIComponent(currentBranchId)}${
-        selectedDevId ? `&devId=${encodeURIComponent(selectedDevId)}` : ''
-      }`;
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
-      setCommands(Array.isArray(data.commands) ? data.commands : []);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load command status.');
-    } finally {
-      setIsLoadingCommands(false);
-    }
-  }, [currentBranchId, currentUser, getToken, selectedDevId]);
+  const loadCommands = React.useCallback(
+    async (devFilter?: string) => {
+      if (!currentBranchId || !currentUser) return;
+      setIsLoadingCommands(true);
+      setErrorMessage('');
+      try {
+        const activeFilter = (devFilter ?? selectedDevId).trim();
+        const url = `/api/biometric/commands?branchId=${encodeURIComponent(currentBranchId)}${
+          activeFilter ? `&devId=${encodeURIComponent(activeFilter)}` : ''
+        }`;
+        let token = await getToken(false);
+        let res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          token = await getToken(true);
+          res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+            cache: 'no-store',
+          });
+        }
+        const data = await res.json();
+        if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+        setCommands(Array.isArray(data.commands) ? data.commands : []);
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Failed to load command status.');
+      } finally {
+        setIsLoadingCommands(false);
+      }
+    },
+    [currentBranchId, currentUser, getToken, selectedDevId]
+  );
 
   React.useEffect(() => {
     void loadDevices();
   }, [loadDevices]);
 
   React.useEffect(() => {
-    void loadCommands();
+    const timer = setTimeout(() => {
+      void loadCommands();
+    }, 250);
+    return () => clearTimeout(timer);
   }, [loadCommands]);
 
   const hasActiveCommands = React.useMemo(
@@ -487,12 +508,19 @@ export function BiometricDataPullCentre({
                 size="sm"
                 onClick={() => void queuePull(fromDate, toDate, employeeFilter)}
                 disabled={isQueuing || plannedBatches.length === 0 || !selectedDevId.trim()}
+                title={!selectedDevId.trim() ? 'Enter or select a registered device serial number first' : 'Queue GET_LOG_DATA pull'}
               >
                 <Download className="mr-1.5 h-3.5 w-3.5" />
                 {isQueuing ? 'Queuing...' : 'Pull Attendance'}
               </Button>
             </div>
           </div>
+
+          {!isLoadingDevices && devices.length === 0 && !selectedDevId.trim() && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              No registered biometric device found for this branch yet. Enter your device serial number above (or register it in <strong>API Biometric (Cloud Push)</strong>) to enable <strong>Pull Attendance</strong>.
+            </div>
+          )}
 
           {errorMessage && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">

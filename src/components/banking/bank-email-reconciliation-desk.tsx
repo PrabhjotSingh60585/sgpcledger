@@ -59,10 +59,22 @@ export function BankEmailReconciliationDesk() {
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
 
-  const getAuthHeaders = React.useCallback(async () => {
+  const getAuthHeaders = React.useCallback(async (forceRefresh = false) => {
     if (!currentUser) throw new Error('Sign in is required.');
-    return { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
+    return { Authorization: 'Bearer ' + await currentUser.getIdToken(forceRefresh), 'Content-Type': 'application/json' };
   }, [currentUser]);
+
+  const fetchWithAuth = React.useCallback(async (url: string, init: RequestInit = {}) => {
+    const send = async (forceRefresh: boolean) => {
+      const headers = new Headers(init.headers);
+      const auth = await getAuthHeaders(forceRefresh);
+      headers.set('Authorization', auth.Authorization);
+      if (!headers.has('Content-Type')) headers.set('Content-Type', auth['Content-Type']);
+      return fetch(url, { ...init, headers });
+    };
+    const res = await send(false);
+    return res.status === 401 ? send(true) : res;
+  }, [getAuthHeaders]);
 
   const fetchTransactions = React.useCallback(async () => {
     if (!currentUser) {
@@ -72,7 +84,7 @@ export function BankEmailReconciliationDesk() {
     try {
       setIsLoading(true);
       const params = new URLSearchParams({ branchId, startDate, endDate });
-      const res = await fetch(`/api/gmail/bank-transactions?${params.toString()}`, { headers: await getAuthHeaders() });
+      const res = await fetchWithAuth(`/api/gmail/bank-transactions?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load bank emails.');
       setAlerts(data.alerts || []);
@@ -85,7 +97,7 @@ export function BankEmailReconciliationDesk() {
     } finally {
       setIsLoading(false);
     }
-  }, [branchId, startDate, endDate, currentUser, getAuthHeaders]);
+  }, [branchId, startDate, endDate, currentUser, fetchWithAuth]);
 
   React.useEffect(() => {
     fetchTransactions();
@@ -94,12 +106,12 @@ export function BankEmailReconciliationDesk() {
   const handleScanEmails = async () => {
     try {
       setIsScanning(true);
-      const res = await fetch('/api/gmail/bank-sync', {
+      setLoadError('');
+      const res = await fetchWithAuth('/api/gmail/bank-sync', {
         method: 'POST',
-        headers: await getAuthHeaders(),
         body: JSON.stringify({ branchId, startDate, endDate }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         toast({
           title: data.newAlertsCount ? 'Bank email sync complete' : 'Bank email scan complete',
@@ -109,12 +121,14 @@ export function BankEmailReconciliationDesk() {
       } else {
         const rawMsg = data.message || data.error || 'Could not scan Gmail.';
         const is2FaAuthError = /2fa|two_factor|two-step|invalid_grant|unauthorized|app password/i.test(rawMsg);
+        const fullMsg = is2FaAuthError
+          ? `${rawMsg} • Notice: Google 2-Step Verification (2FA) accounts require reconnecting via Gmail OAuth or verifying 2FA session.`
+          : rawMsg;
+        setLoadError(fullMsg);
         toast({
           variant: 'destructive',
           title: is2FaAuthError ? 'Gmail 2FA / Authentication Alert' : 'Sync Warning',
-          description: is2FaAuthError
-            ? `${rawMsg} • Notice: Google 2-Step Verification (2FA) accounts require reconnecting via Gmail OAuth or using a dedicated 16-character Google App Password (myaccount.google.com/apppasswords).`
-            : rawMsg,
+          description: fullMsg,
         });
       }
     } catch (err: unknown) {
