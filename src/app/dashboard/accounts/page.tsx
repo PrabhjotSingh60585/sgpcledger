@@ -75,6 +75,7 @@ import {
   sectionToInternalTab,
   type FinancialAccountingSection,
 } from '@/components/accounts/financial-accounting-centre-shell';
+import { computeFinancialIntegrityReport } from '@/lib/accounting/financial-accounts-integrity';
 
 const facLoading = () => (
   <p role="status" className="rounded-xl border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
@@ -587,7 +588,18 @@ export default function AccountsHubPage() {
     };
   }, [db, currentUserProfile?.role, effectiveActiveBranchId, activeBranchKeys]);
 
-  // General Ledger Health Calculation
+  // Authoritative Financial Integrity Report (posted journals only; detects duplicates & local divergence)
+  const integrity = useMemo(
+    () =>
+      computeFinancialIntegrityReport({
+        serverJournals,
+        localVouchersCount: vouchers.length,
+        localDayBookCount: dayBook.length,
+      }),
+    [serverJournals, vouchers.length, dayBook.length]
+  );
+
+  // General Ledger Health Calculation (ONLY posted server journals count toward official totals)
   const health = useMemo(() => {
     const totals = accounts.reduce(
       (sum, account) => {
@@ -601,12 +613,16 @@ export default function AccountsHubPage() {
       { debit: 0, credit: 0 }
     );
 
-    const serverDebitTotal = serverJournals.reduce((acc, j) => acc + (j.totalDebit || 0), 0);
-    const serverCreditTotal = serverJournals.reduce((acc, j) => acc + (j.totalCredit || 0), 0);
-    const serverDifference = Math.abs(serverDebitTotal - serverCreditTotal);
+    const serverDebitTotal = integrity.postedDebitTotal;
+    const serverCreditTotal = integrity.postedCreditTotal;
+    const serverDifference = integrity.postedDifference;
 
     const difference = Math.abs(totals.debit - totals.credit);
-    const isBalanced = accounts.length > 0 && difference < 0.05 && serverDifference < 0.05;
+    const isBalanced =
+      accounts.length > 0 &&
+      difference < 0.05 &&
+      integrity.isPostedBalanced &&
+      integrity.duplicateSourceKeys.length === 0;
 
     return {
       ...totals,
@@ -616,7 +632,7 @@ export default function AccountsHubPage() {
       serverDifference,
       balanced: isBalanced,
     };
-  }, [accounts, serverJournals]);
+  }, [accounts, integrity]);
 
   // Operational Bank Statistics
   const bankAndCashStats = useMemo(() => {
@@ -717,7 +733,7 @@ export default function AccountsHubPage() {
       label: sec.label,
       icon: sec.icon,
       count,
-      ...(sec.key === 'reports' ? { badgeColor: health.balanced ? 'bg-emerald-500' : 'bg-amber-500' } : {}),
+      ...(sec.key === 'reports' ? { badgeColor: integrity.isOfficialVerified && health.balanced ? 'bg-emerald-500' : 'bg-amber-500' } : {}),
     };
   });
 
@@ -823,14 +839,23 @@ export default function AccountsHubPage() {
       <FinancialAccountingKpiSummary
         accountBalanceFormatted={totalAccountBalanceFormatted}
         unpostedVouchersCount={unpostedVouchersCount}
-        reconciliationPendingCount={postingExceptions.length}
+        reconciliationPendingCount={postingExceptions.length + integrity.duplicateSourceKeys.length}
         financialPeriodLabel={currentFyLabel}
-        periodBalanced={health.balanced}
+        periodBalanced={integrity.isOfficialVerified && health.balanced}
         onSelectSection={(sec) => {
           const target = sectionToInternalTab(sec);
           if (target) setActiveTab(target as AccountsActiveTab);
         }}
       />
+
+      {integrity.warnings.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950"
+        >
+          <span className="font-bold">Data Integrity Notice:</span> {integrity.warnings.join(' · ')}
+        </div>
+      )}
 
       {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
       <div className="sticky top-2 z-40">
