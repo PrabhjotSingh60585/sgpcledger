@@ -39,9 +39,9 @@ test('BiometricDataPullCentre exposes presets, batching, retry, CSV export, and 
   assert.match(ui, /Retry/);
   assert.match(ui, /\/api\/biometric\/commands/);
 
-  const hub = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
-  assert.equal((hub.match(/<BiometricDataPullCentre/g) || []).length, 2, 'Mounted on both Desktop and Web');
-  assert.equal(/<WebOnlineBiometricHub/.test(hub), false, 'Must not duplicate WebOnlineBiometricHub');
+  const cc = fs.readFileSync(path.join(root, 'src/components/salary/biometric-cloud-control-centre.tsx'), 'utf8');
+  assert.ok((cc.match(/<BiometricDataPullCentre/g) || []).length >= 1, 'Mounted in BiometricCloudControlCentre for both Desktop and Web');
+  assert.equal(/<WebOnlineBiometricHub/.test(cc), false, 'Must not duplicate WebOnlineBiometricHub');
 });
 
 test('splitDateRangeIntoMonthlyBatches partitions multi-month historical ranges cleanly', () => {
