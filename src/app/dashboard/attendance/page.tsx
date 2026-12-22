@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import AttendanceTab from '@/app/dashboard/salary/attendance-tab';
+import { AttendanceDeskIntegrationsBar } from '@/components/salary/attendance-desk-integrations-bar';
 import { useData } from '@/context/data-context';
 import { resolvePortalId } from '@/lib/portal-registry';
 import { AdminAttendanceReview } from '@/components/salary/admin-attendance-review';
@@ -15,7 +16,8 @@ export default function BiometricAttendancePage() {
     return <AdminAttendanceReview key={selectedUserIdForAdmin} />;
   }
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-5">
+      <AttendanceDeskIntegrationsBar />
       <AttendanceTab />
     </div>
   );

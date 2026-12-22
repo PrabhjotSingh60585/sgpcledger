@@ -58,3 +58,11 @@ test('/api/biometric/test removes MySQL and ZKLib socket probing', () => {
   assert.doesNotMatch(src, /node-zklib/);
   assert.match(src, /evaluateCloudBiometricDiagnostics/);
 });
+
+test('GET /api/biometric/sync supports server-side date/employee/device filtering and returns discoveredDevices', () => {
+  const src = fs.readFileSync(path.join(process.cwd(), 'src/app/api/biometric/sync/route.ts'), 'utf8');
+  assert.match(src, /fromDate/);
+  assert.match(src, /toDate/);
+  assert.match(src, /discoveredDevices/);
+  assert.match(src, /serialNumber/);
+});

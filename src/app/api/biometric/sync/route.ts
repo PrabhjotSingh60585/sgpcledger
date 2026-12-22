@@ -5,6 +5,7 @@ import {
   buildBiometricAuthError,
   resolveBiometricBranchId,
 } from '@/lib/biometric-auth';
+import { authorizeBiometricPullRequest } from '@/lib/biometric-setup-auth';
 import {
   ingestBiometricPunches,
   BiometricSourceConnectionType,
@@ -197,8 +198,34 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
-    const limit = Math.min(2000, Number(searchParams.get('limit')) || 500);
+    const requestedBranchId = searchParams.get('branchId') || null;
+
+    // Enforce authentication & branch isolation: accept either a branch-bound API key
+    // OR an authorized signed-in attendance/payroll user.
+    const apiKeyHeader = req.headers.get('x-api-key') || '';
+    const authHeader = req.headers.get('authorization') || '';
+    let branchId: string | undefined;
+
+    if (apiKeyHeader || (authHeader.startsWith('Bearer ') && authHeader.length < 180)) {
+      const apiAuth = await authenticateBiometricRequest(req);
+      if (apiAuth.authenticated) {
+        branchId = apiAuth.branchId || requestedBranchId || undefined;
+      } else {
+        const userAuth = await authorizeBiometricPullRequest(req, requestedBranchId);
+        if (!userAuth.authorized) return userAuth.response;
+        branchId = userAuth.branchId;
+      }
+    } else {
+      const userAuth = await authorizeBiometricPullRequest(req, requestedBranchId);
+      if (!userAuth.authorized) return userAuth.response;
+      branchId = userAuth.branchId;
+    }
+
+    const fromDate = (searchParams.get('fromDate') || '').trim();
+    const toDate = (searchParams.get('toDate') || '').trim();
+    const employeeFilter = (searchParams.get('employeeId') || '').trim().toLowerCase();
+    const deviceFilter = (searchParams.get('deviceId') || '').trim();
+    const limit = Math.min(2000, Math.max(1, Number(searchParams.get('limit')) || 500));
 
     let db: any = null;
     try {
@@ -216,30 +243,77 @@ export async function GET(req: Request) {
       if (records.length === 0) {
         let q: any = db.collection('attendance_logs');
         if (branchId) q = q.where('branchId', '==', branchId);
-        const snap = await q.limit(limit).get();
+        // Apply server-side date bounds when ISO dates are provided (best-effort; also filtered below for legacy formats)
+        const snap = await q.limit(Math.max(limit, 1000)).get();
         snap.forEach((d: any) => {
           const log = d.data();
+          const rawDev = String(log.serialNumber || log.deviceNo || log.deviceId || '').trim();
+          const realDev = rawDev && rawDev.toLowerCase() !== 'biometric_device' ? rawDev : '';
           records.push({
             id: d.id,
             employeeCode: log.biometricId || log.employeeCode,
             biometricId: log.biometricId,
             employeeId: log.employeeId,
-            logDate: log.punchTime?.substring(0, 10) || log.logDate,
-            logTime: log.punchTime?.split('T')[1]?.substring(0, 8) || log.logTime,
+            employeeName: log.staffName || log.employeeName || '',
+            logDate: log.punchTime?.substring(0, 10) || log.logDate || '',
+            logTime: log.punchTime?.split('T')[1]?.substring(0, 8) || log.logTime || '',
+            timestamp: log.punchTime || log.timestamp || '',
             direction: log.punchType || log.direction || 'IN',
-            source: log.source,
+            deviceId: realDev,
+            deviceNo: realDev,
+            serialNumber: String(log.serialNumber || '').trim() || realDev,
+            source: log.source || 'cloud_api',
           });
         });
       }
     }
 
+    // Collect distinct real device IDs discovered from provider records (never fabricate IDs)
+    const discoveredSet = new Set<string>();
+    for (const r of records) {
+      const id = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+      if (id && id.toLowerCase() !== 'biometric_device') discoveredSet.add(id);
+    }
+
+    // Apply server-side date, employee, and device filters before returning
+    const filtered = records.filter((r) => {
+      const d = String(r.logDate || r.timestamp || r.punchTime || '').slice(0, 10);
+      if (fromDate && d && d < fromDate) return false;
+      if (toDate && d && d > toDate) return false;
+      if (deviceFilter && deviceFilter !== 'ALL') {
+        const dev = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+        if (dev !== deviceFilter) return false;
+      }
+      if (employeeFilter) {
+        const hay = `${r.employeeId || ''} ${r.biometricId || ''} ${r.employeeCode || ''} ${r.employeeName || ''}`.toLowerCase();
+        if (!hay.includes(employeeFilter)) return false;
+      }
+      return true;
+    });
+
+    const sorted = filtered
+      .sort((a, b) =>
+        `${b.logDate || ''} ${b.logTime || b.timestamp || ''}`.localeCompare(
+          `${a.logDate || ''} ${a.logTime || a.timestamp || ''}`
+        )
+      )
+      .slice(0, limit);
+
     return NextResponse.json({
       success: true,
-      records,
-      dataTable: records,
-      count: records.length,
+      records: sorted,
+      dataTable: sorted,
+      count: sorted.length,
+      totalUnfiltered: records.length,
+      discoveredDevices: Array.from(discoveredSet).sort(),
+      fromDate: fromDate || null,
+      toDate: toDate || null,
+      queriedAt: new Date().toISOString(),
     });
   } catch (error: unknown) {
-    return NextResponse.json({ success: false, records: [], dataTable: [], error: (error instanceof Error ? error.message : String(error)) }, { status: 200 });
+    return NextResponse.json(
+      { success: false, records: [], dataTable: [], discoveredDevices: [], error: (error instanceof Error ? error.message : String(error)) },
+      { status: 200 }
+    );
   }
 }

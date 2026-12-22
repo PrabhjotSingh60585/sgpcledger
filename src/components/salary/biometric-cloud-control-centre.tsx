@@ -7,6 +7,7 @@ import {
   Cloud,
   Cpu,
   Database,
+  Download,
   FileSearch,
   Lock,
   RefreshCw,
@@ -19,6 +20,7 @@ import { getAuth } from 'firebase/auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
 import { getBiometricDevicesAction } from '@/app/actions';
@@ -28,19 +30,34 @@ import {
   DEPRECATED_BIOMETRIC_METHODS,
   type CloudDiagnosticsResult,
 } from '@/lib/biometric-cloud-diagnostics';
+import { computeDailyAttendanceFromPunches } from '@/lib/biometric-attendance-calculator';
 
 interface BiometricLogRecord {
   id?: string;
   employeeId?: string;
   biometricId?: string;
   employeeName?: string;
+  logDate?: string;
+  logTime?: string;
   timestamp?: string;
   punchTime?: string;
   direction?: string;
   deviceId?: string;
+  deviceNo?: string;
+  serialNumber?: string;
   branchId?: string;
   source?: string;
   status?: string;
+}
+
+function getTodayYmd(): string {
+  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function shiftYmd(ymd: string, deltaDays: number): string {
+  const dt = new Date(`${ymd}T00:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
 }
 
 interface DiagnosticsPayload {
@@ -82,6 +99,12 @@ export function BiometricCloudControlCentre({
   const [devices, setDevices] = React.useState<BiometricDevice[]>([]);
   const [error, setError] = React.useState('');
 
+  // Date-wise Attendance Log filters (no manual device registration gate required!)
+  const [logFromDate, setLogFromDate] = React.useState(() => getTodayYmd());
+  const [logToDate, setLogToDate] = React.useState(() => getTodayYmd());
+  const [logEmployeeFilter, setLogEmployeeFilter] = React.useState('');
+  const [logDeviceFilter, setLogDeviceFilter] = React.useState('ALL');
+
   const getToken = React.useCallback(async (): Promise<string> => {
     try {
       const live = getAuth().currentUser;
@@ -121,12 +144,22 @@ export function BiometricCloudControlCentre({
     try {
       const token = await getToken();
       const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch(`/api/biometric/sync?branchId=${encodeURIComponent(branchId)}&limit=50`, {
+      const qs = new URLSearchParams({ branchId, limit: '500' });
+      if (logFromDate) qs.set('fromDate', logFromDate);
+      if (logToDate) qs.set('toDate', logToDate);
+      if (logEmployeeFilter.trim()) qs.set('employeeId', logEmployeeFilter.trim());
+      if (logDeviceFilter !== 'ALL') qs.set('deviceId', logDeviceFilter);
+      const res = await fetch(`/api/biometric/sync?${qs.toString()}`, {
         headers,
         cache: 'no-store',
       });
       if (!res.ok) return;
-      const data = (await res.json()) as { logs?: BiometricLogRecord[]; records?: BiometricLogRecord[]; data?: BiometricLogRecord[] };
+      const data = (await res.json()) as {
+        logs?: BiometricLogRecord[];
+        records?: BiometricLogRecord[];
+        data?: BiometricLogRecord[];
+        discoveredDevices?: string[];
+      };
       const list = Array.isArray(data.logs)
         ? data.logs
         : Array.isArray(data.records)
@@ -138,7 +171,7 @@ export function BiometricCloudControlCentre({
     } catch {
       // Keep UI clean; diagnostics surfaces connection errors
     }
-  }, [branchId, getToken]);
+  }, [branchId, getToken, logFromDate, logToDate, logEmployeeFilter, logDeviceFilter]);
 
   const loadDevices = React.useCallback(async () => {
     if (!branchId) return;
@@ -162,6 +195,66 @@ export function BiometricCloudControlCentre({
 
   const cloud = diagnostics?.cloudApi;
   const isConnected = cloud?.status === 'connected';
+
+  // Auto-discover real device IDs returned inside the received attendance logs (never fabricate IDs).
+  const discoveredDeviceIds = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) {
+      const id = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+      if (id && id.toLowerCase() !== 'biometric_device') set.add(id);
+    }
+    return Array.from(set).sort();
+  }, [records]);
+
+  const filteredRecords = React.useMemo(() => {
+    const empQ = logEmployeeFilter.trim().toLowerCase();
+    return records.filter((r) => {
+      const dateStr = String(r.logDate || r.timestamp || r.punchTime || '').slice(0, 10);
+      if (logFromDate && dateStr && dateStr < logFromDate) return false;
+      if (logToDate && dateStr && dateStr > logToDate) return false;
+      const devId = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+      if (logDeviceFilter !== 'ALL' && devId !== logDeviceFilter) return false;
+      if (empQ) {
+        const hay = `${r.employeeId || ''} ${r.biometricId || ''} ${r.employeeName || ''}`.toLowerCase();
+        if (!hay.includes(empQ)) return false;
+      }
+      return true;
+    });
+  }, [records, logFromDate, logToDate, logDeviceFilter, logEmployeeFilter]);
+
+  const dailyAttendance = React.useMemo(
+    () => computeDailyAttendanceFromPunches({ punches: filteredRecords }),
+    [filteredRecords]
+  );
+
+  const unmappedEmployeeIds = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) {
+      const id = String(r.biometricId || r.employeeId || '').trim();
+      const name = String(r.employeeName || '').trim().toLowerCase();
+      if (id && (!name || name === 'unmapped')) set.add(id);
+    }
+    return Array.from(set).sort();
+  }, [records]);
+
+  const exportLiveLogsCsv = () => {
+    const header = 'Employee ID,Name,Date/Time,Device ID,Direction,Source\n';
+    const body = filteredRecords
+      .map((r) => {
+        const realDev = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+        const showDev = realDev && realDev.toLowerCase() !== 'biometric_device' ? realDev : 'Unavailable';
+        const dt = r.logDate && r.logTime ? `${r.logDate} ${r.logTime}` : r.timestamp || r.punchTime || '';
+        return `"${r.employeeId || r.biometricId || ''}","${(r.employeeName || 'Unmapped').replace(/"/g, '""')}","${dt}","${showDev}","${r.direction || ''}","${r.source || 'cloud_api'}"`;
+      })
+      .join('\n');
+    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SGPC_Biometric_Logs_${branchId || 'branch'}_${logFromDate || 'all'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-4">
@@ -223,33 +316,71 @@ export function BiometricCloudControlCentre({
       {/* Live DB-backed KPI strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Records received', value: cloud ? String(cloud.metrics.received) : '—' },
-          { label: 'Records saved', value: cloud ? String(cloud.metrics.saved) : '—' },
-          { label: 'Duplicates', value: cloud ? String(cloud.metrics.duplicated) : '—' },
-          { label: 'Rejected records', value: cloud ? String(cloud.metrics.rejected) : '—' },
-        ].map((kpi) => (
-          <Card key={kpi.label} className="rounded-2xl">
-            <CardContent className="p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {kpi.label}
-              </p>
-              <p className="mt-1 text-2xl font-black tabular-nums">{kpi.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+          {
+            label: 'Records received',
+            value: cloud ? String(cloud.metrics.received) : '—',
+            accent: 'border-t-indigo-500',
+            icon: Activity,
+            iconBox: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
+          },
+          {
+            label: 'Records saved',
+            value: cloud ? String(cloud.metrics.saved) : '—',
+            accent: 'border-t-emerald-500',
+            icon: CheckCircle2,
+            iconBox: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+          },
+          {
+            label: 'Duplicates',
+            value: cloud ? String(cloud.metrics.duplicated) : '—',
+            accent: 'border-t-amber-500',
+            icon: Database,
+            iconBox: 'bg-amber-50 text-amber-600 ring-amber-100',
+          },
+          {
+            label: 'Rejected records',
+            value: cloud ? String(cloud.metrics.rejected) : '—',
+            accent: cloud && cloud.metrics.rejected > 0 ? 'border-t-rose-500' : 'border-t-slate-300',
+            icon: XCircle,
+            iconBox:
+              cloud && cloud.metrics.rejected > 0
+                ? 'bg-rose-50 text-rose-600 ring-rose-100'
+                : 'bg-slate-100 text-slate-600 ring-slate-200/70',
+          },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <Card
+              key={kpi.label}
+              className={`rounded-2xl border-slate-200/90 border-t-[3px] shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md ${kpi.accent}`}
+            >
+              <CardContent className="flex items-start justify-between gap-2 p-4">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                    {kpi.label}
+                  </p>
+                  <p className="mt-1 text-2xl font-black tabular-nums">{kpi.value}</p>
+                </div>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${kpi.iconBox}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {/* 8-Tab Control Centre */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as (typeof TABS)[number]['key'])} className="space-y-4">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-full gap-1 rounded-2xl border bg-muted/60 p-1.5">
+          <TabsList className="inline-flex h-auto min-w-full gap-1 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             {TABS.map((t) => {
               const Icon = t.icon;
               return (
                 <TabsTrigger
                   key={t.key}
                   value={t.key}
-                  className="gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                  className="gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 transition-all hover:bg-slate-100 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white data-[state=active]:shadow-sm"
                 >
                   <Icon className="h-3.5 w-3.5" /> {t.label}
                 </TabsTrigger>
@@ -348,9 +479,120 @@ export function BiometricCloudControlCentre({
         {/* 04. Biometric Records Monitor */}
         <TabsContent value="records" className="mt-0">
           <Card className="rounded-2xl">
-            <CardHeader>
-              <CardTitle className="text-base">Recent Persisted Biometric Records</CardTitle>
-              <CardDescription>Loaded directly from Firestore via <code>GET /api/biometric/sync</code>.</CardDescription>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Date-Wise Attendance Logs (No Serial Gate)</CardTitle>
+                  <CardDescription>
+                    Viewing received cloud logs directly from Firestore via <code>GET /api/biometric/sync</code>.{' '}
+                    {cloud?.mode === 'webhook_push_only'
+                      ? 'Current mode receives pushed cloud logs; outbound historical pull awaits the provider API.'
+                      : 'Select any date range to filter logs.'}
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="tabular-nums text-[11px]">
+                  {filteredRecords.length} / {records.length} shown
+                </Badge>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    const t = getTodayYmd();
+                    setLogFromDate(t);
+                    setLogToDate(t);
+                  }}
+                >
+                  Today
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    const y = shiftYmd(getTodayYmd(), -1);
+                    setLogFromDate(y);
+                    setLogToDate(y);
+                  }}
+                >
+                  Yesterday
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    const t = getTodayYmd();
+                    setLogFromDate(shiftYmd(t, -6));
+                    setLogToDate(t);
+                  }}
+                >
+                  Last 7 Days
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    setLogFromDate('');
+                    setLogToDate('');
+                    setLogDeviceFilter('ALL');
+                    setLogEmployeeFilter('');
+                  }}
+                >
+                  All Recent
+                </Button>
+                <Input
+                  type="date"
+                  value={logFromDate}
+                  onChange={(e) => setLogFromDate(e.target.value)}
+                  className="h-8 w-36 text-xs"
+                  aria-label="From date"
+                />
+                <span className="text-xs text-muted-foreground">to</span>
+                <Input
+                  type="date"
+                  value={logToDate}
+                  onChange={(e) => setLogToDate(e.target.value)}
+                  className="h-8 w-36 text-xs"
+                  aria-label="To date"
+                />
+                <Input
+                  value={logEmployeeFilter}
+                  onChange={(e) => setLogEmployeeFilter(e.target.value)}
+                  placeholder="Employee ID / name..."
+                  className="h-8 w-44 text-xs"
+                />
+                <select
+                  aria-label="Filter by discovered device ID"
+                  value={logDeviceFilter}
+                  onChange={(e) => setLogDeviceFilter(e.target.value)}
+                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                >
+                  <option value="ALL">All Devices ({discoveredDeviceIds.length || 0})</option>
+                  {discoveredDeviceIds.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={exportLiveLogsCsv}
+                  disabled={filteredRecords.length === 0}
+                >
+                  <Download className="h-3.5 w-3.5" /> CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -358,27 +600,33 @@ export function BiometricCloudControlCentre({
                   <tr>
                     <th className="p-2.5">Employee ID</th>
                     <th className="p-2.5">Name</th>
-                    <th className="p-2.5">Timestamp</th>
-                    <th className="p-2.5">Device</th>
+                    <th className="p-2.5">Date / Time</th>
+                    <th className="p-2.5">Device ID (Provider)</th>
                     <th className="p-2.5">Direction</th>
                     <th className="p-2.5">Source</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {records.slice(0, 50).map((r, idx) => (
-                    <tr key={r.id || idx}>
-                      <td className="p-2.5 font-mono">{r.employeeId || r.biometricId || '—'}</td>
-                      <td className="p-2.5 font-medium">{r.employeeName || 'Unmapped'}</td>
-                      <td className="p-2.5 tabular-nums">{r.timestamp || r.punchTime || '—'}</td>
-                      <td className="p-2.5">{r.deviceId || '—'}</td>
-                      <td className="p-2.5">{r.direction || '—'}</td>
-                      <td className="p-2.5">{r.source || 'cloud_api'}</td>
-                    </tr>
-                  ))}
-                  {records.length === 0 && (
+                  {filteredRecords.slice(0, 100).map((r, idx) => {
+                    const realDev = String(r.serialNumber || r.deviceId || r.deviceNo || '').trim();
+                    const showDev = realDev && realDev.toLowerCase() !== 'biometric_device' ? realDev : 'Unavailable';
+                    return (
+                      <tr key={r.id || idx}>
+                        <td className="p-2.5 font-mono">{r.employeeId || r.biometricId || '—'}</td>
+                        <td className="p-2.5 font-medium">{r.employeeName || 'Unmapped'}</td>
+                        <td className="p-2.5 tabular-nums">
+                          {r.logDate && r.logTime ? `${r.logDate} ${r.logTime}` : r.timestamp || r.punchTime || '—'}
+                        </td>
+                        <td className="p-2.5 font-mono">{showDev}</td>
+                        <td className="p-2.5">{r.direction || '—'}</td>
+                        <td className="p-2.5">{r.source || 'cloud_api'}</td>
+                      </tr>
+                    );
+                  })}
+                  {filteredRecords.length === 0 && (
                     <tr>
                       <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                        No biometric records found in Firestore for branch {branchId || '—'}.
+                        No received attendance logs match the selected date/filter for branch {branchId || '—'}.
                       </td>
                     </tr>
                   )}
@@ -390,21 +638,107 @@ export function BiometricCloudControlCentre({
 
         {/* 05. Employee Mapping */}
         <TabsContent value="mapping" className="mt-0">
-          <Card className="rounded-2xl p-6 text-xs text-muted-foreground space-y-2">
-            <h3 className="text-sm font-bold text-foreground">Employee &amp; Device Mapping</h3>
-            <p>
-              Biometric punches are matched strictly by <b>employee ID</b> (`lib/biometric-employee-mapping.ts`) — never guessed by name alone. Unmapped IDs are preserved as exceptions for review without corrupting payroll.
-            </p>
+          <Card className="rounded-2xl">
+            <CardHeader>
+              <CardTitle className="text-base">Employee &amp; Device Mapping</CardTitle>
+              <CardDescription>
+                Biometric punches are matched strictly by <b>employee ID</b> — never guessed by name alone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">Registered Devices: {devices.length}</Badge>
+                <Badge variant="outline">Discovered Device IDs: {discoveredDeviceIds.length}</Badge>
+                <Badge variant={unmappedEmployeeIds.length > 0 ? 'destructive' : 'secondary'}>
+                  Unmapped Employee IDs: {unmappedEmployeeIds.length}
+                </Badge>
+              </div>
+              {unmappedEmployeeIds.length > 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-1.5">
+                  <p className="font-bold text-amber-950">Unmapped Biometric IDs Detected</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {unmappedEmployeeIds.map((id) => (
+                      <Badge key={id} variant="outline" className="font-mono text-[11px] bg-white">
+                        {id}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">No unmapped employee IDs found in the currently loaded biometric logs.</p>
+              )}
+            </CardContent>
           </Card>
         </TabsContent>
 
         {/* 06. Attendance Processing */}
         <TabsContent value="processing" className="mt-0">
-          <Card className="rounded-2xl p-6 text-xs text-muted-foreground space-y-2">
-            <h3 className="text-sm font-bold text-foreground">Attendance Matrix &amp; ERP Integration</h3>
-            <p>
-              Validated cloud punches flow through the central Attendance Ingestion Engine (`lib/attendance-ingest.ts`) and Attendance Auto-Process Engine (`lib/attendance-auto-process.ts`) into Staff Attendance, Timetable Studio 2.0 availability checks, Leave, and Salary Approval. Finalized salary periods remain locked.
-            </p>
+          <Card className="rounded-2xl">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Live Daily Attendance Register (Calculated)</CardTitle>
+                  <CardDescription>
+                    Computed deterministically from raw immutable punches (First In · Last Out · Duration · Grace · Missing Punch verification).
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="tabular-nums text-[11px]">
+                  {dailyAttendance.length} employee-day row(s)
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b bg-muted/40 text-[11px] uppercase text-muted-foreground">
+                  <tr>
+                    <th className="p-2.5">Date</th>
+                    <th className="p-2.5">Employee ID</th>
+                    <th className="p-2.5">Name</th>
+                    <th className="p-2.5">First In</th>
+                    <th className="p-2.5">Last Out</th>
+                    <th className="p-2.5">Duration</th>
+                    <th className="p-2.5">Status</th>
+                    <th className="p-2.5">Verification Flags</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {dailyAttendance.slice(0, 100).map((row) => (
+                    <tr key={row.key}>
+                      <td className="p-2.5 tabular-nums">{row.date}</td>
+                      <td className="p-2.5 font-mono">{row.employeeKey}</td>
+                      <td className="p-2.5 font-medium">{row.employeeName}</td>
+                      <td className="p-2.5 tabular-nums">{row.firstIn || '—'}</td>
+                      <td className="p-2.5 tabular-nums">{row.lastOut || '—'}</td>
+                      <td className="p-2.5 tabular-nums">{row.durationFormatted}</td>
+                      <td className="p-2.5">
+                        <Badge
+                          variant={
+                            row.status === 'missing_punch'
+                              ? 'destructive'
+                              : row.status === 'present' || row.status === 'leave_approved'
+                                ? 'secondary'
+                                : 'outline'
+                          }
+                          className="text-[10px] capitalize"
+                        >
+                          {row.status.replace('_', ' ')}
+                        </Badge>
+                      </td>
+                      <td className="p-2.5 text-[11px] text-muted-foreground">
+                        {row.flags.join(' · ') || 'OK'}
+                      </td>
+                    </tr>
+                  ))}
+                  {dailyAttendance.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="p-6 text-center text-muted-foreground">
+                        No punches available in the selected date range to compute attendance.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </CardContent>
           </Card>
         </TabsContent>
 
