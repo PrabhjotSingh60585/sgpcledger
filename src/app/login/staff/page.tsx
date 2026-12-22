@@ -851,7 +851,7 @@ export default function StaffLoginPage() {
                   <span>{isSignUp ? 'Staff Portal · Registration' : 'Staff Portal'}</span>
                 </div>
                 <h1 className="text-3xl font-black text-white tracking-tight">{isSignUp ? 'Staff Signup' : 'Staff Access'}</h1>
-                <p className="text-white/40 text-xs font-semibold leading-relaxed">
+                <p className="text-slate-300 text-xs font-semibold leading-relaxed">
                   {isSignUp ? 'Register to get Staff Access' : 'Self Service · Leaves · Profiles · Salary Slips'}
                 </p>
               </div>
@@ -898,7 +898,7 @@ export default function StaffLoginPage() {
                         }}
                         required
                         disabled={isValidatingCode}
-                        className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider pr-10"
+                        className="h-12 rounded-xl text-white placeholder:text-slate-400 font-mono font-bold tracking-wider pr-10"
                         style={{
                           background: 'rgba(16,185,129,0.07)',
                           border: codeLookupError ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(16,185,129,0.22)',
@@ -913,7 +913,7 @@ export default function StaffLoginPage() {
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {codeLookupError}
                       </p>
                     ) : (
-                      <p className="text-[10px] text-white/40 font-medium">
+                      <p className="text-[11px] text-slate-300/80 font-medium">
                         Signup is strictly single-use and tied to your official SGPC employee dossier.
                       </p>
                     )}
@@ -979,16 +979,16 @@ export default function StaffLoginPage() {
                       
                       <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-500/20">
                         <div>
-                          <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Official Name</p>
+                          <p className="text-[9px] uppercase tracking-wider text-slate-300 font-bold">Official Name</p>
                           <p className="font-black text-white truncate">{verifiedStaffInfo.officialName}</p>
                         </div>
                         <div>
-                          <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Designation</p>
+                          <p className="text-[9px] uppercase tracking-wider text-slate-300 font-bold">Designation</p>
                           <p className="font-semibold text-emerald-200 truncate">{verifiedStaffInfo.designation || 'Staff'}</p>
                         </div>
                         {verifiedStaffInfo.branchName && (
                           <div className="col-span-2">
-                            <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Assigned Branch</p>
+                            <p className="text-[9px] uppercase tracking-wider text-slate-300 font-bold">Assigned Branch</p>
                             <p className="font-semibold text-emerald-200 truncate">{verifiedStaffInfo.branchName}</p>
                           </div>
                         )}
@@ -1027,15 +1027,15 @@ export default function StaffLoginPage() {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     required
                     disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
-                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                    className="h-12 rounded-xl text-white placeholder:text-slate-400 font-medium"
                     style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                   />
                   {isSignUp ? (
-                    <p className="text-[10px] text-white/40 font-medium">
+                    <p className="text-[11px] text-slate-300/80 font-medium">
                       This email will be linked permanently to your official Staff Dossier.
                     </p>
                   ) : (
-                    <p className="text-[10px] text-white/40 font-medium">
+                    <p className="text-[11px] text-slate-300/80 font-medium">
                       Enter your registered Email address, Employee ID, or Staff Signup Code.
                     </p>
                   )}
@@ -1057,16 +1057,16 @@ export default function StaffLoginPage() {
                       required
                       minLength={6}
                       disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
-                      className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                      className="h-12 rounded-xl text-white placeholder:text-slate-400 font-medium pr-12"
                       style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                     />
                     <button type="button" onClick={() => setShowPassword((p: boolean) => !p)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 hover:text-emerald-400 transition-colors">
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                   {isSignUp && (
-                    <p className="text-[10px] text-white/40 font-medium">
+                    <p className="text-[11px] text-slate-300/80 font-medium">
                       Minimum 6 characters. Use letters and numbers for higher security.
                     </p>
                   )}
@@ -1110,7 +1110,7 @@ export default function StaffLoginPage() {
                 <div className="flex items-center justify-between pt-2">
                   {!isSignUp && (
                     <button type="button" onClick={() => setIsResetDialogOpen(true)}
-                      className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
+                      className="text-[11px] text-slate-300 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
                       Forgot Password? Reset
                     </button>
                   )}
@@ -1133,7 +1133,7 @@ export default function StaffLoginPage() {
           </div>
         </div>
 
-        <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
+        <p className="text-center text-[10px] text-slate-400 font-bold uppercase tracking-[3px] mt-6">
           SGPC Ledger · Staff Portal
         </p>
       </div>

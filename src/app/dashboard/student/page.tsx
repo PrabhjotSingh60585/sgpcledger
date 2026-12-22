@@ -146,10 +146,10 @@ export default function StudentParentPortalPage() {
       if (admissionNo && s.admissionNo?.toLowerCase() === admissionNo) return true;
       if (userEmail && ((s.fatherEmail || '').toLowerCase() === userEmail || (s.parentEmail || '').toLowerCase() === userEmail)) return true;
       if (userPhone && userPhone.length >= 7) {
-        const cleanUserPhone = userPhone.replace(/\\D/g, '');
-        const cleanFatherPhone = (s.fatherPhone || '').replace(/\\D/g, '');
-        const cleanParentPhone = (s.parentPhone || '').replace(/\\D/g, '');
-        const cleanContact = (s.phoneNumber || s.contactNumber || '').replace(/\\D/g, '');
+        const cleanUserPhone = userPhone.replace(/\D/g, '');
+        const cleanFatherPhone = (s.fatherPhone || '').replace(/\D/g, '');
+        const cleanParentPhone = (s.parentPhone || '').replace(/\D/g, '');
+        const cleanContact = (s.phoneNumber || s.contactNumber || '').replace(/\D/g, '');
         if ([cleanFatherPhone, cleanParentPhone, cleanContact].some(phone => phone && phone.endsWith(cleanUserPhone.slice(-10)))) return true;
       }
       return false;
@@ -919,7 +919,37 @@ export default function StudentParentPortalPage() {
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600"><span>View Class Academics</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </button>
+              <button type="button" onClick={() => { setActiveService(null); setActiveTab('history'); }} className="block w-full text-left group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600"><Receipt className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">Fee Receipts &amp; History</h3><p className="text-xs text-muted-foreground">Review verified payments, filter dates, and reprint receipts.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600"><span>Open Receipts</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </button>
+              <button type="button" onClick={exportFeeReport} className="block w-full text-left group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-teal-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-teal-500/15 border border-teal-500/25 flex items-center justify-center text-teal-600"><Download className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-teal-600 transition-colors">Download Fee Statement</h3><p className="text-xs text-muted-foreground">Export your complete fee receipt history as CSV.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-teal-600"><span>Export CSV</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </button>
             </div>
+            {/* Quick Student Profile Summary Card */}
+            <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-primary" />
+                  <h3 className="text-sm font-bold">Student Profile Summary</h3>
+                </div>
+                <Badge variant="outline" className="text-[10px]">
+                  <ShieldCheck className="mr-1 h-3 w-3 text-emerald-600" /> Verified School Record
+                </Badge>
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-3 text-xs sm:grid-cols-4">
+                <div><p className="text-[10px] font-bold uppercase text-muted-foreground">Admission No.</p><p className="mt-0.5 font-mono font-bold">{currentStudent.admissionNo || '—'}</p></div>
+                <div><p className="text-[10px] font-bold uppercase text-muted-foreground">Class &amp; Section</p><p className="mt-0.5 font-bold">{currentStudent.className || currentStudent.currentClass || '—'} {currentStudent.section || ''}</p></div>
+                <div><p className="text-[10px] font-bold uppercase text-muted-foreground">Father / Guardian</p><p className="mt-0.5 font-bold">{currentStudent.fatherName || '—'}</p></div>
+                <div><p className="text-[10px] font-bold uppercase text-muted-foreground">Transport</p><p className="mt-0.5 font-bold">{currentStudent.transportEnrolled || currentStudent.transportRouteId ? 'Enrolled' : 'Not Assigned'}</p></div>
+              </div>
+            </Card>
             {activeService && activeService !== 'academic' && (
               <div ref={servicePanelRef} className="scroll-mt-6">
               <Card className="rounded-2xl border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 overflow-hidden">

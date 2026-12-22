@@ -1489,7 +1489,7 @@ export function StaffSelfServiceDashboard() {
                   Overview of student strength, fee collections, dues, and student details for your assigned classes.
                 </CardDescription>
               </div>
-              <Link href="/dashboard/fees">
+              <Link href="/dashboard/fee-management">
                 <Button variant="outline" size="sm" className="h-8 rounded-xl text-xs font-bold border-orange-200 dark:border-orange-800 bg-white dark:bg-slate-900 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-orange-700 dark:text-orange-300">
                   <span>Open Full Fee Hub</span>
                   <ExternalLink className="h-3.5 w-3.5 ml-1.5" />
