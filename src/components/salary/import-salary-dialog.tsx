@@ -2080,7 +2080,7 @@ export function ImportSalaryDialog({
             otherDeductions: row.otherDeductions,
             netSalary: row.netSalary,
             status: isHistoricalMode ? 'approved' : 'draft',
-            approvalStatus: isHistoricalMode ? 'Approved — Historical Import' : undefined,
+            approvalStatus: isHistoricalMode ? 'Approved — Historical Import' : 'Draft',
             isHistoricalImport: isHistoricalMode,
             importedAt: new Date().toISOString(),
             importedBy: currentUser?.email || currentUser?.uid || 'Unknown',
@@ -2099,7 +2099,10 @@ export function ImportSalaryDialog({
                 : null,
           };
 
-          batch.set(salaryDocRef, draftSalaryData, { merge: true });
+          const cleanSalaryData = Object.fromEntries(
+            Object.entries(draftSalaryData).filter(([, value]) => value !== undefined)
+          );
+          batch.set(salaryDocRef, cleanSalaryData, { merge: true });
 
           if (existingSalary) {
             totalUpdated++;
