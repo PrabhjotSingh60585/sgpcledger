@@ -13,8 +13,10 @@
  */
 
 const DATE_PREFIX_RE = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/;
+const DMY_DATE_RE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/;
+const COMPACT_YMD_RE = /^(\d{4})(\d{2})(\d{2})/;
 const TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i;
-const DATE_WITH_SEPARATOR_RE = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}[T\s]/;
+const DATE_WITH_SEPARATOR_RE = /^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})[T\s]/;
 
 export type NormalizedPunchType = 'IN' | 'OUT' | 'OFF';
 
@@ -58,9 +60,23 @@ export function normalizePunchDate(value: unknown): string {
 
   const withoutTime = raw.replace('T', ' ').split(' ')[0];
   const match = withoutTime.match(DATE_PREFIX_RE);
-  if (!match) return '';
+  if (match) {
+    return buildYmd(Number(match[1]), Number(match[2]), Number(match[3]));
+  }
 
-  return buildYmd(Number(match[1]), Number(match[2]), Number(match[3]));
+  // Indian / RealTime / eSSL format: DD-MM-YYYY or DD/MM/YYYY
+  const dmyMatch = withoutTime.match(DMY_DATE_RE);
+  if (dmyMatch) {
+    return buildYmd(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+  }
+
+  // Compact format: YYYYMMDD or YYYYMMDDHHmmss
+  const compactMatch = withoutTime.match(COMPACT_YMD_RE);
+  if (compactMatch && (withoutTime.length === 8 || withoutTime.length === 14)) {
+    return buildYmd(Number(compactMatch[1]), Number(compactMatch[2]), Number(compactMatch[3]));
+  }
+
+  return '';
 }
 
 /**

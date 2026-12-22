@@ -65,22 +65,38 @@ export function normalizeRawPunch(
   const empCode = String(
     record.biometricId ??
     record.BiometricID ??
+    record.BiometricId ??
+    record.biometric_id ??
     record.EmployeeCode ??
     record.employeeCode ??
     // RealTime Cloud "Parallel Data Export" (Third-Party API) snake_case keys
     record.employee_code ??
+    record.employee_id ??
+    record.EmployeeId ??
+    record.employeeId ??
     record.emp_code ??
+    record.emp_id ??
     record.EmpCode ??
     record.empId ??
     record.empCode ??
     record.UserId ??
     record.userId ??
     record.user_id ??
+    record.userid ??
+    record.user_code ??
+    record.UserCode ??
     record.PIN ??
     record.pin ??
     record.EnrollmentId ??
+    record.EnrollId ??
+    record.enroll_id ??
     record.Badgenumber ??
+    record.badge_number ??
     record.CardNo ??
+    record.card_no ??
+    record.CardNumber ??
+    record.rfid ??
+    record.id_no ??
     ''
   ).trim();
 
@@ -92,25 +108,36 @@ export function normalizeRawPunch(
     record.UserName ??
     record.staffName ??
     record.staff_name ??
+    record.employee_name ??
+    record.emp_name ??
     ''
   ).trim();
 
   let logDate = String(
-    record.LogDate ?? record.logDate ?? record.log_date ?? record.PunchDate ?? record.Date ?? record.AttDate ?? ''
+    record.LogDate ?? record.logDate ?? record.log_date ?? record.PunchDate ?? record.punch_date ?? record.Date ?? record.date ?? record.AttDate ?? record.att_date ?? ''
   ).trim();
   let logTime = String(
-    record.LogTime ?? record.logTime ?? record.log_time ?? record.PunchTime ?? record.Time ?? record.AttTime ?? ''
+    record.LogTime ?? record.logTime ?? record.log_time ?? record.PunchTime ?? record.Time ?? record.time ?? record.AttTime ?? record.att_time ?? ''
   ).trim();
 
   const rawDateTime = String(
     record.PunchDateAndTime ??
     record.PunchDateTime ??
+    record.punchDateTime ??
+    record.punch_datetime ??
     record.LogDateTime ??
     record.log_datetime ??
+    record.log_date_time ??
+    record.AttDateTime ??
     record.DateTime ??
+    record.datetime ??
+    record.date_time ??
+    record.Timestamp ??
+    record.timestamp ??
     record.ioTime ??
     record.io_time ??
     record.punchTime ??
+    record.punch_time ??
     ''
   ).trim();
 
@@ -127,6 +154,16 @@ export function normalizeRawPunch(
       // 14-digit format: YYYYMMDDHHmmss
       logDate = `${rawDateTime.slice(0, 4)}-${rawDateTime.slice(4, 6)}-${rawDateTime.slice(6, 8)}`;
       logTime = `${rawDateTime.slice(8, 10)}:${rawDateTime.slice(10, 12)}:${rawDateTime.slice(12, 14)}`;
+    }
+  }
+
+  // Handle Unix epoch timestamps (seconds or milliseconds) in timestamp/punch_time
+  if ((!logDate || !logTime) && /^\d{10,13}$/.test(rawDateTime)) {
+    const ms = rawDateTime.length === 13 ? Number(rawDateTime) : Number(rawDateTime) * 1000;
+    const ist = new Date(ms + 330 * 60 * 1000);
+    if (!Number.isNaN(ist.getTime())) {
+      if (!logDate) logDate = ist.toISOString().slice(0, 10);
+      if (!logTime) logTime = ist.toISOString().slice(11, 19);
     }
   }
 

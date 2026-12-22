@@ -91,13 +91,23 @@ export async function POST(req: Request) {
         sourceConnectionType = 'cloud_fk';
       }
 
-      const possibleKeys = ['data', 'Data', 'logs', 'Logs', 'records', 'Records', 'punches', 'Punches'];
+      const possibleKeys = ['data', 'Data', 'logs', 'Logs', 'records', 'Records', 'punches', 'Punches', 'attendance', 'Attendance'];
       let found = false;
       for (const k of possibleKeys) {
         if (Array.isArray(body[k])) {
           records = body[k];
           found = true;
           break;
+        }
+      }
+      if (!found) {
+        const singleObjectKeys = ['data', 'Data', 'record', 'Record', 'punch', 'Punch', 'log', 'Log', 'attendance', 'Attendance', 'payload', 'Payload'];
+        for (const k of singleObjectKeys) {
+          if (body[k] && typeof body[k] === 'object' && !Array.isArray(body[k])) {
+            records = [body[k]];
+            found = true;
+            break;
+          }
         }
       }
       if (!found) records = [body];
