@@ -429,3 +429,205 @@ export function buildTimetableDailyBriefing(params: {
     impacts,
   };
 }
+
+export interface SubstitutionAllocationProposal {
+  date: string;
+  day: string;
+  periodId: string;
+  periodNumber: number;
+  className: string;
+  section?: string;
+  subject: string;
+  originalTeacherId: string;
+  originalTeacherName: string;
+  condition: StaffAttendanceCondition;
+  /** 'proposed' = clash-free draft ready for coordinator confirmation; 'pending_verification' = sync failed/missing punch; 'unassigned' = no free teacher */
+  allocationStatus: 'proposed' | 'pending_verification' | 'unassigned';
+  substituteTeacherId?: string;
+  substituteTeacherName?: string;
+  matchTier?: 'primary_qualified' | 'secondary_qualified' | 'general_available';
+  warning?: string;
+  reason: string;
+}
+
+/**
+ * Deterministic, clash-free daily substitution allocator.
+ * - Never mutates permanent timetable entries (returns separate dated proposals).
+ * - Never treats `sync_pending` or `record_missing` as confirmed absence.
+ * - Prevents assigning the same substitute to two classes in the same period.
+ * - Balances daily + newly assigned substitution workload across simultaneous absences.
+ */
+export function allocateSubstitutionsForDay(params: {
+  date: string;
+  day: string;
+  periods: PeriodSlotInput[];
+  mappings: TeacherMappingInput[];
+  attendanceSignals: StaffAttendanceSignal[];
+}): {
+  proposals: SubstitutionAllocationProposal[];
+  proposedCount: number;
+  pendingVerificationCount: number;
+  unassignedCount: number;
+} {
+  const { date, day, periods, mappings, attendanceSignals } = params;
+  const impacts = analyzeAbsenceImpact({ day, periods, attendanceSignals });
+  const dayLower = day.toLowerCase();
+
+  // Track slots dynamically occupied by newly proposed substitutions so no clashes occur.
+  const virtualBusy = new Set<string>(); // `${periodNumber}::${teacherId}`
+  const virtualSubCount = new Map<string, number>();
+
+  const proposals: SubstitutionAllocationProposal[] = [];
+
+  for (const impact of impacts) {
+    if (impact.alreadyCoveredBy) continue;
+
+    // Do not auto-assign when biometric sync failed or punch is missing.
+    if (impact.condition === 'sync_pending' || impact.condition === 'record_missing') {
+      proposals.push({
+        date,
+        day: impact.day,
+        periodId: impact.periodId,
+        periodNumber: impact.periodNumber,
+        className: impact.className,
+        section: impact.section,
+        subject: impact.subject,
+        originalTeacherId: impact.originalTeacherId,
+        originalTeacherName: impact.originalTeacherName,
+        condition: impact.condition,
+        allocationStatus: 'pending_verification',
+        reason: impact.reason,
+        warning: 'Attendance not verified yet; coordinator verification required before substitution.',
+      });
+      continue;
+    }
+
+    const targetPeriod = periods.find((p) => p.id === impact.periodId);
+    if (!targetPeriod) continue;
+
+    // Rank candidates using verified attendance + existing timetable + dynamic virtual load.
+    const augmentedPeriods: PeriodSlotInput[] = [
+      ...periods,
+      ...Array.from(virtualBusy).map((k, idx) => {
+        const [pNum, tId] = k.split('::');
+        return {
+          id: `virtual-sub-${idx}`,
+          day,
+          periodNumber: Number(pNum),
+          className: 'Substitution',
+          subject: 'Substitution',
+          teacherId: tId,
+          teacherName: tId,
+        };
+      }),
+    ];
+
+    const ranked = rankSubstituteCandidates({
+      targetPeriod,
+      allPeriods: augmentedPeriods,
+      mappings,
+      attendanceSignals,
+    });
+
+    const eligibleQualified = ranked.filter((r) => r.status !== 'ineligible');
+    if (eligibleQualified.length > 0) {
+      const chosen = eligibleQualified[0];
+      virtualBusy.add(`${impact.periodNumber}::${chosen.teacherId}`);
+      virtualSubCount.set(chosen.teacherId, (virtualSubCount.get(chosen.teacherId) || 0) + 1);
+      proposals.push({
+        date,
+        day: impact.day,
+        periodId: impact.periodId,
+        periodNumber: impact.periodNumber,
+        className: impact.className,
+        section: impact.section,
+        subject: impact.subject,
+        originalTeacherId: impact.originalTeacherId,
+        originalTeacherName: impact.originalTeacherName,
+        condition: impact.condition,
+        allocationStatus: 'proposed',
+        substituteTeacherId: chosen.teacherId,
+        substituteTeacherName: chosen.teacherName,
+        matchTier: chosen.isPrimarySubject ? 'primary_qualified' : 'secondary_qualified',
+        reason: chosen.reasons.join(' · '),
+      });
+      continue;
+    }
+
+    // Fallback: general available teacher (attendance present + free in period + under daily cap)
+    const generalPool = mappings
+      .filter((m) => m.teacherId !== impact.originalTeacherId)
+      .map((m) => {
+        const signal = attendanceSignals.find((s) => s.employeeId === m.teacherId) || null;
+        const avail = resolveTeacherPeriodAvailability({
+          employeeId: m.teacherId,
+          periodNumber: impact.periodNumber,
+          periodStartTime: targetPeriod.startTime,
+          periodEndTime: targetPeriod.endTime,
+          signal,
+        });
+        const isBusy =
+          virtualBusy.has(`${impact.periodNumber}::${m.teacherId}`) ||
+          periods.some(
+            (p) =>
+              p.day.toLowerCase() === dayLower &&
+              p.periodNumber === impact.periodNumber &&
+              (p.teacherId === m.teacherId || p.substitutionTeacherId === m.teacherId)
+          );
+        const dailyLoad =
+          periods.filter((p) => p.day.toLowerCase() === dayLower && p.teacherId === m.teacherId).length +
+          (virtualSubCount.get(m.teacherId) || 0);
+        const maxDaily = m.maxPeriodsPerDay ?? 6;
+        return { m, avail, isBusy, dailyLoad, maxDaily };
+      })
+      .filter((x) => x.avail.isAvailableForPeriod && !x.isBusy && x.dailyLoad < x.maxDaily)
+      .sort((a, b) => a.dailyLoad - b.dailyLoad);
+
+    if (generalPool.length > 0) {
+      const picked = generalPool[0];
+      virtualBusy.add(`${impact.periodNumber}::${picked.m.teacherId}`);
+      virtualSubCount.set(picked.m.teacherId, (virtualSubCount.get(picked.m.teacherId) || 0) + 1);
+      proposals.push({
+        date,
+        day: impact.day,
+        periodId: impact.periodId,
+        periodNumber: impact.periodNumber,
+        className: impact.className,
+        section: impact.section,
+        subject: impact.subject,
+        originalTeacherId: impact.originalTeacherId,
+        originalTeacherName: impact.originalTeacherName,
+        condition: impact.condition,
+        allocationStatus: 'proposed',
+        substituteTeacherId: picked.m.teacherId,
+        substituteTeacherName: picked.m.teacherName,
+        matchTier: 'general_available',
+        warning: `No ${impact.subject}-qualified teacher free; general available teacher proposed.`,
+        reason: `Free in Period ${impact.periodNumber} (${picked.dailyLoad}/${picked.maxDaily} periods).`,
+      });
+    } else {
+      proposals.push({
+        date,
+        day: impact.day,
+        periodId: impact.periodId,
+        periodNumber: impact.periodNumber,
+        className: impact.className,
+        section: impact.section,
+        subject: impact.subject,
+        originalTeacherId: impact.originalTeacherId,
+        originalTeacherName: impact.originalTeacherName,
+        condition: impact.condition,
+        allocationStatus: 'unassigned',
+        warning: 'No available teacher found for this vacant period.',
+        reason: impact.reason,
+      });
+    }
+  }
+
+  return {
+    proposals,
+    proposedCount: proposals.filter((p) => p.allocationStatus === 'proposed').length,
+    pendingVerificationCount: proposals.filter((p) => p.allocationStatus === 'pending_verification').length,
+    unassignedCount: proposals.filter((p) => p.allocationStatus === 'unassigned').length,
+  };
+}

@@ -49,6 +49,7 @@ export interface BudgetCheckResult {
   availableAmount: number;
   requestedAmount: number;
   isAllowed: boolean;
+  budgetStatus?: 'CONFIGURED' | 'UNCONFIGURED';
   utilizationPercent: number;
   approvalTier: 'Principal / Admin Level' | 'Secretary Education (>= ₹5,000 Threshold)';
   warning?: string;
@@ -97,58 +98,80 @@ export function checkBudgetAvailability(params: {
   branchId?: string;
   fiscalYear?: string;
 }): BudgetCheckResult {
-  const { budgetHeadId, amount, branchId } = params;
+  const { budgetHeadId, amount } = params;
   const accounts = getStoredAccounts();
-  const targetAccount = accounts.find((a) => a.id === budgetHeadId || a.code === budgetHeadId || a.name.toLowerCase() === budgetHeadId.toLowerCase()) || {
-    id: budgetHeadId,
-    name: budgetHeadId,
-    category: 'Expense' as const,
-    currentBalance: 0,
-  };
+  const targetAccount = accounts.find(
+    (a) => a.id === budgetHeadId || a.code === budgetHeadId || a.name.toLowerCase() === budgetHeadId.toLowerCase()
+  );
 
-  // Check stored budget allocations
-  let allocated = 500000; // Default baseline allocated ceiling
+  // Check stored budget allocations — NEVER invent a default ₹5,00,000 ceiling
+  let allocated: number | null = null;
   let committed = 0;
   let spent = 0;
+  let hasConfiguredAllocation = false;
 
   if (typeof window !== 'undefined') {
     try {
       const rawBudgets = localStorage.getItem(BUDGET_ALLOCATIONS_STORAGE_KEY);
       if (rawBudgets) {
         const budgets = JSON.parse(rawBudgets);
-        const item = budgets.find((b: any) => b.headId === budgetHeadId || b.accountName === targetAccount.name);
-        if (item) {
-          allocated = Number(item.allocatedAmount || item.limit || 500000);
+        const targetName = targetAccount?.name;
+        const item = budgets.find(
+          (b: any) => b.headId === budgetHeadId || (targetName && b.accountName === targetName)
+        );
+        if (item && Number.isFinite(Number(item.allocatedAmount ?? item.limit))) {
+          allocated = Number(item.allocatedAmount ?? item.limit);
           committed = Number(item.committedAmount || 0);
           spent = Number(item.spentAmount || 0);
+          hasConfiguredAllocation = true;
         }
       }
     } catch {
-      // fallback to baseline
+      hasConfiguredAllocation = false;
     }
   }
 
   // Also accumulate real expenses from DayBook
   const dayBook = getStoredDayBook();
+  const lookupName = targetAccount?.name || budgetHeadId;
   const dayBookSpent = dayBook
-    .filter((e) => e.debitAccount === targetAccount.name || e.accountHead === targetAccount.name)
+    .filter((e) => e.debitAccount === lookupName || e.accountHead === lookupName)
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
   spent = Math.max(spent, dayBookSpent);
+  const approvalTier = resolveApprovalTier(amount);
+
+  if (!hasConfiguredAllocation || allocated === null) {
+    return {
+      budgetHeadId: targetAccount?.id || budgetHeadId,
+      budgetHeadName: lookupName,
+      allocatedAmount: 0,
+      committedAmount: committed,
+      spentAmount: spent,
+      availableAmount: 0,
+      requestedAmount: amount,
+      isAllowed: false,
+      budgetStatus: 'UNCONFIGURED',
+      utilizationPercent: 0,
+      approvalTier,
+      warning: `UNCONFIGURED: No approved budget allocation found for "${lookupName}". Configure an approved budget ceiling before approving expenditure.`,
+    };
+  }
+
   const availableAmount = Math.max(0, allocated - committed - spent);
   const isAllowed = availableAmount >= amount;
   const utilizationPercent = allocated > 0 ? Math.min(100, Math.round(((spent + committed + amount) / allocated) * 100)) : 0;
-  const approvalTier = resolveApprovalTier(amount);
 
   return {
-    budgetHeadId: targetAccount.id,
-    budgetHeadName: targetAccount.name,
+    budgetHeadId: targetAccount?.id || budgetHeadId,
+    budgetHeadName: lookupName,
     allocatedAmount: allocated,
     committedAmount: committed,
     spentAmount: spent,
     availableAmount,
     requestedAmount: amount,
     isAllowed,
+    budgetStatus: 'CONFIGURED',
     utilizationPercent,
     approvalTier,
     warning: !isAllowed
@@ -419,14 +442,25 @@ export function disbursePayrollViaBank(params: {
     return { success: false, message: 'Disbursement amount must be greater than zero.' };
   }
 
+  if (Math.abs(totalGross - (totalEpf + totalTds + netDisbursement)) >= 0.05) {
+    return {
+      success: false,
+      message: 'Payroll journal is unbalanced: gross salary must equal EPF + TDS + net disbursement.',
+    };
+  }
+
   try {
     const today = new Date().toISOString().slice(0, 10);
     const accounts = getStoredAccounts();
-    const bankAccount = accounts.find((a) => a.id === bankAccountId || a.code === bankAccountId) || accounts.find((a) => a.subCategory === 'Bank Accounts' && a.isActive) || {
-      id: 'acc-bank-sal',
-      name: 'State Bank of India (Salary Disbursement A/c)',
-      currentBalance: 1000000,
-    };
+    const bankAccount = accounts.find(
+      (a) => (a.id === bankAccountId || a.code === bankAccountId) && a.isActive !== false
+    );
+    if (!bankAccount) {
+      return {
+        success: false,
+        message: 'Authorized active bank account is required for payroll disbursement. No assumed fallback account or balance is allowed.',
+      };
+    }
 
     const jvId = `JV-PAYROLL-${Date.now().toString().slice(-6)}`;
     const journalVouchers = getStoredJournalVouchers();

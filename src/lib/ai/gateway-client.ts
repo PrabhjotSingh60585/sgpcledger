@@ -105,7 +105,11 @@ export function redactSensitiveText(input: string): string {
     .replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g, '[identifier removed]');
 }
 
-export function describeGatewayHttpError(status: number, correlationId: string): string {
+export function describeGatewayHttpError(
+  status: number,
+  correlationId: string,
+  upstreamDetail?: string | null
+): string {
   const hint =
     status === 401
       ? 'Invalid or expired AI_GATEWAY_API_KEY / OIDC token.'
@@ -120,7 +124,10 @@ export function describeGatewayHttpError(status: number, correlationId: string):
               : status >= 500
                 ? 'Vercel AI Gateway upstream error.'
                 : 'Unexpected gateway error.';
-  return `HTTP ${status}: ${hint} [${correlationId}]`;
+  const cleanDetail = upstreamDetail ? redactSensitiveText(upstreamDetail).trim().slice(0, 180) : '';
+  return cleanDetail
+    ? `HTTP ${status}: ${hint} (${cleanDetail}) [${correlationId}]`
+    : `HTTP ${status}: ${hint} [${correlationId}]`;
 }
 
 function makeCorrelationId(provided?: string): string {
@@ -358,7 +365,24 @@ export async function runGatewayCompletion(
         }
         lastError = `Empty completion returned by ${model} [${correlationId}].`;
       } else {
-        lastError = describeGatewayHttpError(response.status, correlationId);
+        let upstreamDetail: string | null = null;
+        try {
+          const errBody = (await response.json()) as {
+            error?: { message?: string; code?: string; type?: string } | string;
+            message?: string;
+          };
+          if (typeof errBody?.error === 'string') {
+            upstreamDetail = errBody.error;
+          } else if (errBody?.error && typeof errBody.error === 'object') {
+            const parts = [errBody.error.code || errBody.error.type, errBody.error.message].filter(Boolean);
+            upstreamDetail = parts.join(': ') || null;
+          } else if (typeof errBody?.message === 'string') {
+            upstreamDetail = errBody.message;
+          }
+        } catch {
+          upstreamDetail = null;
+        }
+        lastError = describeGatewayHttpError(response.status, correlationId, upstreamDetail);
         shouldRetry = response.status === 404 || response.status === 429 || response.status >= 500;
       }
     } catch {

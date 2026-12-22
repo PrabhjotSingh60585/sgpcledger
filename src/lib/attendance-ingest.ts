@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { extractDeviceIdentity } from '@/lib/biometric-device-identity';
 import type { AttendanceLog } from '@/lib/types';
 import { autoProcessAttendance } from '@/lib/attendance-auto-process';
 import {
@@ -178,22 +179,16 @@ export function normalizeRawPunch(
     record.Direction ?? record.direction ?? record.PunchMode ?? record.PunchType ?? record.io_mode ?? 'In'
   ).trim();
 
-  const deviceNo = String(
-    record.DeviceSerialNumber ??
-    record.DeviceipAddress ??
-    record.DeviceId ??
-    record.DevicesId ??
-    record.devId ??
-    record.dev_id ??
-    record.device_sn ??
-    record.device_serial ??
-    record.SerialNo ??
-    record.DeviceName ??
-    record.deviceNo ??
-    record.MachineNo ??
-    record.TerminalId ??
-    'BIOMETRIC_DEVICE'
-  ).trim();
+  const extractedDevice = extractDeviceIdentity(record);
+  const deviceNo =
+    extractedDevice.serialNumber ||
+    extractedDevice.cloudDeviceId ||
+    extractedDevice.rawDeviceId ||
+    '';
+
+  if (!deviceNo) {
+    return null;
+  }
 
   return {
     biometricId: empCode,

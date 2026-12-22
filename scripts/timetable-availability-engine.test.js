@@ -5,6 +5,7 @@ import {
   analyzeAbsenceImpact,
   rankSubstituteCandidates,
   buildTimetableDailyBriefing,
+  allocateSubstitutionsForDay,
 } from '../src/lib/timetable-availability-engine.ts';
 import { parseLocalAssistantIntent } from '../src/lib/ai/floating-assistant-commands.ts';
 
@@ -125,4 +126,42 @@ test('Timetable AI voice commands route to the right Timetable Studio tab', () =
   assert.equal(parseLocalAssistantIntent('Suggest a substitute for Class 7-A', 'branch')?.route, '/dashboard/timetable?tab=substitution');
   assert.equal(parseLocalAssistantIntent('Show timetable conflicts for tomorrow', 'admin')?.route, '/dashboard/timetable?tab=conflicts');
   assert.equal(parseLocalAssistantIntent('Which teachers have the highest workload?', 'admin')?.route, '/dashboard/timetable?tab=workload');
+});
+
+test('allocateSubstitutionsForDay prevents clashes across simultaneous absences and flags sync_pending', () => {
+  const periods = [
+    { id: 'v1', day: 'Monday', periodNumber: 1, className: 'VII-A', subject: 'Mathematics', teacherId: 'T-ABS-1', teacherName: 'Mr A' },
+    { id: 'v2', day: 'Monday', periodNumber: 1, className: 'VIII-A', subject: 'Mathematics', teacherId: 'T-ABS-2', teacherName: 'Mr D' },
+    { id: 'v3', day: 'Monday', periodNumber: 2, className: 'VI-A', subject: 'Science', teacherId: 'T-SYNC', teacherName: 'Ms Sync' },
+  ];
+  const mappings = [
+    { teacherId: 'T-ABS-1', teacherName: 'Mr A', primarySubjects: ['Mathematics'], maxPeriodsPerDay: 6 },
+    { teacherId: 'T-ABS-2', teacherName: 'Mr D', primarySubjects: ['Mathematics'], maxPeriodsPerDay: 6 },
+    { teacherId: 'T-SYNC', teacherName: 'Ms Sync', primarySubjects: ['Science'], maxPeriodsPerDay: 6 },
+    { teacherId: 'T-SUB-MATH', teacherName: 'Mr B', primarySubjects: ['Mathematics'], maxPeriodsPerDay: 6 },
+    { teacherId: 'T-SUB-GEN', teacherName: 'Ms C', primarySubjects: ['Hindi'], maxPeriodsPerDay: 6 },
+  ];
+  const signals = [
+    { employeeId: 'T-ABS-1', date: '2026-12-22', status: 'absent' },
+    { employeeId: 'T-ABS-2', date: '2026-12-22', status: 'absent' },
+    { employeeId: 'T-SYNC', date: '2026-12-22', status: 'pending_sync' },
+    { employeeId: 'T-SUB-MATH', date: '2026-12-22', status: 'present', checkInTime: '08:15' },
+    { employeeId: 'T-SUB-GEN', date: '2026-12-22', status: 'present', checkInTime: '08:15' },
+  ];
+
+  const out = allocateSubstitutionsForDay({ date: '2026-12-22', day: 'Monday', periods, mappings, attendanceSignals: signals });
+  assert.equal(out.proposedCount, 2);
+  assert.equal(out.pendingVerificationCount, 1);
+  assert.equal(out.unassignedCount, 0);
+
+  const p1A = out.proposals.find((p) => p.periodId === 'v1');
+  const p1B = out.proposals.find((p) => p.periodId === 'v2');
+  const pSync = out.proposals.find((p) => p.periodId === 'v3');
+
+  assert.equal(p1A?.substituteTeacherId, 'T-SUB-MATH');
+  assert.equal(p1A?.matchTier, 'primary_qualified');
+  assert.equal(p1B?.substituteTeacherId, 'T-SUB-GEN');
+  assert.equal(p1B?.matchTier, 'general_available');
+  assert.match(p1B?.warning || '', /No Mathematics-qualified teacher free/);
+  assert.equal(pSync?.allocationStatus, 'pending_verification');
 });

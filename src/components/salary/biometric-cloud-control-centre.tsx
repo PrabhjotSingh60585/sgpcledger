@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useData } from '@/context/data-context';
+import { getBiometricDevicesAction } from '@/app/actions';
+import type { BiometricDevice } from '@/lib/types';
 import { BiometricDataPullCentre } from './biometric-data-pull-centre';
 import {
   DEPRECATED_BIOMETRIC_METHODS,
@@ -77,6 +79,7 @@ export function BiometricCloudControlCentre({
   const [loading, setLoading] = React.useState(false);
   const [diagnostics, setDiagnostics] = React.useState<DiagnosticsPayload | null>(null);
   const [records, setRecords] = React.useState<BiometricLogRecord[]>([]);
+  const [devices, setDevices] = React.useState<BiometricDevice[]>([]);
   const [error, setError] = React.useState('');
 
   const getToken = React.useCallback(async (): Promise<string> => {
@@ -137,10 +140,25 @@ export function BiometricCloudControlCentre({
     }
   }, [branchId, getToken]);
 
+  const loadDevices = React.useCallback(async () => {
+    if (!branchId) return;
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await getBiometricDevicesAction(branchId, token);
+      if (res.success && Array.isArray(res.devices)) {
+        setDevices(res.devices);
+      }
+    } catch {
+      // Keep list empty; never show fake/demo devices
+    }
+  }, [branchId, getToken]);
+
   React.useEffect(() => {
     void runDiagnostics();
     void loadRecentRecords();
-  }, [runDiagnostics, loadRecentRecords]);
+    void loadDevices();
+  }, [runDiagnostics, loadRecentRecords, loadDevices]);
 
   const cloud = diagnostics?.cloudApi;
   const isConnected = cloud?.status === 'connected';
@@ -268,6 +286,23 @@ export function BiometricCloudControlCentre({
               <div className="rounded-xl border p-3.5 space-y-1">
                 <p className="font-bold text-muted-foreground uppercase text-[10px]">Last Verified Sync</p>
                 <p className="font-bold">{cloud?.metrics.lastDeliveryAt || 'None recorded'}</p>
+              </div>
+              <div className="rounded-xl border p-3.5 space-y-1.5 sm:col-span-3">
+                <p className="font-bold text-muted-foreground uppercase text-[10px]">Registered Real Biometric Devices ({devices.length})</p>
+                {devices.length === 0 ? (
+                  <p className="text-muted-foreground">No biometric devices registered for this branch yet. Register a real device serial number to enable automatic pulls — no demo devices are shown.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {devices.map((d, idx) => {
+                      const devId = String((d as any).serialNumber || (d as any).deviceId || d.id || '');
+                      return (
+                        <Badge key={devId || idx} variant="outline" className="font-mono text-[11px]">
+                          {(d as any).name || 'Device'} · ID: {devId}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

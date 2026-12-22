@@ -33,6 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { getBiometricDevicesAction } from '@/app/actions';
@@ -141,6 +142,8 @@ export function BiometricDataPullCentre({
   const [isLoadingCommands, setIsLoadingCommands] = React.useState(false);
   const [isQueuing, setIsQueuing] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState('');
+  const [autoPullEnabled, setAutoPullEnabled] = React.useState(false);
+  const [autoPullMinutes, setAutoPullMinutes] = React.useState<15 | 30 | 60>(30);
 
   const getToken = React.useCallback(
     async (forceRefresh = false) =>
@@ -234,6 +237,19 @@ export function BiometricDataPullCentre({
     }, 8000);
     return () => clearInterval(timer);
   }, [hasActiveCommands, loadCommands]);
+
+  // Automatic pull using the real selected registered device ID (today's logs).
+  React.useEffect(() => {
+    if (!autoPullEnabled || !currentBranchId || !currentUser || !selectedDevId.trim()) return;
+    if (hasActiveCommands || isQueuing) return;
+    const ms = autoPullMinutes * 60 * 1000;
+    const timer = setInterval(() => {
+      const istToday = getIstTodayYmd();
+      void queuePull(istToday, istToday, employeeFilter);
+    }, ms);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPullEnabled, autoPullMinutes, currentBranchId, currentUser, selectedDevId, hasActiveCommands, isQueuing, employeeFilter]);
 
   const queuePull = async (
     rangeFrom: string,
@@ -394,11 +410,43 @@ export function BiometricDataPullCentre({
             </div>
             <Badge variant="outline" className="gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Reuses GET_LOG_DATA &amp; Central Ingestion
+              Live Device Only · No Demo Data
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3.5 py-2.5 text-xs">
+            <div className="space-y-0.5">
+              <p className="font-bold text-emerald-950">Automatic Pull by Real Device ID</p>
+              <p className="text-[11px] text-emerald-900/75">
+                {selectedDevId.trim()
+                  ? `Automatically queues today's GET_LOG_DATA pull for device ${selectedDevId.trim()} when idle.`
+                  : 'Register and select a real biometric device ID to enable automatic pulls.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Select
+                value={String(autoPullMinutes)}
+                onValueChange={(v) => setAutoPullMinutes(Number(v) as 15 | 30 | 60)}
+                disabled={!selectedDevId.trim()}
+              >
+                <SelectTrigger className="h-8 w-24 bg-white text-xs font-semibold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="15">15 min</SelectItem>
+                  <SelectItem value="30">30 min</SelectItem>
+                  <SelectItem value="60">60 min</SelectItem>
+                </SelectContent>
+              </Select>
+              <Switch
+                id="bio-auto-pull-device"
+                checked={autoPullEnabled && Boolean(selectedDevId.trim())}
+                onCheckedChange={(checked) => setAutoPullEnabled(Boolean(checked && selectedDevId.trim()))}
+                disabled={!selectedDevId.trim()}
+              />
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset('today')}>Today</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset('yesterday')}>Yesterday</Button>
