@@ -21,6 +21,9 @@ export interface UnifiedBiometricSetupHubProps {
 
 export function UnifiedBiometricSetupHub({
   currentBranchId: propBranchId,
+  attendanceMonth,
+  attendanceYear,
+  onAttendancePeriodChange,
   onPunchesPulled,
   onOpenApiSettings,
 }: UnifiedBiometricSetupHubProps) {
@@ -72,6 +75,9 @@ export function UnifiedBiometricSetupHub({
 
       <BiometricCloudControlCentre
         branchId={activeBranchId}
+        attendanceMonth={attendanceMonth}
+        attendanceYear={attendanceYear}
+        onAttendancePeriodChange={onAttendancePeriodChange}
         onOpenApiSettings={onOpenApiSettings}
         onSyncCompleted={async () => {
           if (onPunchesPulled) await onPunchesPulled([], []);

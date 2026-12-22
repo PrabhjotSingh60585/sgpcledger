@@ -31,20 +31,25 @@ export const dynamic = 'force-dynamic';
  * 3. Direct internal delegation to centralized Attendance Ingestion Engine
  *    (No local HTTP loopback, zero dependency on localhost port 34567)
  */
-async function resolveAuthorizedDevice(devId: string): Promise<{ branchId: string; docId: string }> {
-  if (!devId || devId.includes('/')) return { branchId: '', docId: '' };
+async function resolveAuthorizedDevice(devId: string): Promise<{ branchId: string; docId: string; serialNumber: string; deviceId: string }> {
+  if (!devId || devId.includes('/')) return { branchId: '', docId: '', serialNumber: '', deviceId: '' };
   const db = getAdminDb();
-  if (!db) return { branchId: '', docId: '' };
+  if (!db) return { branchId: '', docId: '', serialNumber: '', deviceId: '' };
   const direct = await db.collection('biometric_devices').doc(devId).get();
-  const matches = await Promise.all(['deviceId', 'serialNumber'].map(field =>
+  const matches = await Promise.all(['deviceId', 'serialNumber', 'cloudDeviceId'].map(field =>
     db.collection('biometric_devices').where(field, '==', devId).limit(2).get()));
   const candidates = new Map<string, any>();
   if (direct.exists) candidates.set(direct.id, direct.data());
   for (const match of matches) for (const d of match.docs) candidates.set(d.id, d.data());
-  if (candidates.size !== 1) return { branchId: '', docId: '' };
+  if (candidates.size !== 1) return { branchId: '', docId: '', serialNumber: '', deviceId: '' };
   const [[docId, device]] = Array.from(candidates.entries());
   const isActive = Boolean(device?.branchId && device.status !== 'disabled' && device.status !== 'inactive');
-  return { branchId: isActive ? device.branchId : '', docId: isActive ? docId : '' };
+  return {
+    branchId: isActive ? device.branchId : '',
+    docId: isActive ? docId : '',
+    serialNumber: isActive ? String(device?.serialNumber || '') : '',
+    deviceId: isActive ? String(device?.deviceId || '') : '',
+  };
 }
 
 async function touchDeviceHeartbeat(docId: string, clientIp: string, punchIncrement = 0) {
@@ -100,12 +105,18 @@ export async function POST(req: Request) {
   });
   let branchId: string;
   let deviceDocId: string;
+  let deviceAliases: Set<string>;
   let clientIp = getClientIp(req);
   try {
     const auth = await authenticateBiometricRequest(req);
     const resolved = await resolveAuthorizedDevice(devId);
     branchId = resolved.branchId;
     deviceDocId = resolved.docId;
+    deviceAliases = new Set(
+      [devId, resolved.docId, resolved.deviceId, resolved.serialNumber]
+        .map((s) => String(s || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
     clientIp = auth.clientIp || clientIp;
     if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) return fail(403, 'device_not_authorized');
   } catch { return fail(503, 'registry_unavailable'); }
@@ -120,12 +131,16 @@ export async function POST(req: Request) {
           .collection('biometric_commands')
           .where('branchId', '==', branchId)
           .where('status', '==', 'pending')
-          .limit(20)
+          .limit(100)
           .get();
 
         const pendingCmd = pendingSnap.docs
           .map((d: any) => ({ docRef: d.ref, ...d.data() }))
-          .filter((c: any) => c.protocol === 'fkweb' && (c.devId === devId || c.deviceId === devId))
+          .filter((c: any) => {
+            if (c.protocol !== 'fkweb') return false;
+            const cDev = String(c.devId || c.deviceId || '').trim().toLowerCase();
+            return Boolean(cDev && deviceAliases.has(cDev));
+          })
           .sort((a: any, b: any) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))[0];
 
         if (pendingCmd) {
@@ -176,7 +191,8 @@ export async function POST(req: Request) {
 
         const cmdDoc = cmdSnap.docs.find((d: any) => {
           const data = d.data();
-          return data.devId === devId || data.deviceId === devId;
+          const cDev = String(data.devId || data.deviceId || '').trim().toLowerCase();
+          return Boolean(cDev && deviceAliases.has(cDev));
         });
 
         const cmdData = cmdDoc?.data();

@@ -9,6 +9,7 @@ import {
   Database,
   Download,
   FileSearch,
+  HardDrive,
   Lock,
   RefreshCw,
   Settings2,
@@ -26,6 +27,7 @@ import { useData } from '@/context/data-context';
 import { getBiometricDevicesAction } from '@/app/actions';
 import type { BiometricDevice } from '@/lib/types';
 import { BiometricDataPullCentre } from './biometric-data-pull-centre';
+import { OfflineBiometricImporter } from './offline-biometric-importer';
 import {
   DEPRECATED_BIOMETRIC_METHODS,
   type CloudDiagnosticsResult,
@@ -71,6 +73,9 @@ interface DiagnosticsPayload {
 
 export interface BiometricCloudControlCentreProps {
   branchId: string;
+  attendanceMonth?: number;
+  attendanceYear?: number;
+  onAttendancePeriodChange?: (month: number, year: number) => void;
   onOpenApiSettings?: () => void;
   onSyncCompleted?: () => void | Promise<void>;
 }
@@ -79,6 +84,7 @@ const TABS = [
   { key: 'overview', label: 'Overview', icon: Activity },
   { key: 'config', label: 'Cloud API Config', icon: Settings2 },
   { key: 'sync', label: 'Data Sync Centre', icon: Cloud },
+  { key: 'offline', label: 'Offline Upload', icon: HardDrive },
   { key: 'records', label: 'Records Monitor', icon: FileSearch },
   { key: 'mapping', label: 'Employee Mapping', icon: Users },
   { key: 'processing', label: 'Attendance Processing', icon: Cpu },
@@ -88,6 +94,9 @@ const TABS = [
 
 export function BiometricCloudControlCentre({
   branchId,
+  attendanceMonth = new Date().getMonth() + 1,
+  attendanceYear = new Date().getFullYear(),
+  onAttendancePeriodChange,
   onOpenApiSettings,
   onSyncCompleted,
 }: BiometricCloudControlCentreProps) {
@@ -465,10 +474,32 @@ export function BiometricCloudControlCentre({
         </TabsContent>
 
         {/* 03. Data Synchronisation Centre */}
-        <TabsContent value="sync" className="mt-0">
+        <TabsContent value="sync" className="mt-0 space-y-3">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950 space-y-1">
+            <p className="font-bold">Why does a command stay on &ldquo;pending — Waiting for device poll…&rdquo;?</p>
+            <p className="text-[11px] leading-relaxed">
+              Queued <code className="font-mono">GET_LOG_DATA</code> commands execute only when your physical terminal polls{' '}
+              <code className="font-mono">POST /api/biometric/realtime-fkweb</code> with <code className="font-mono">request_code=receive_cmd</code>, its registered <code className="font-mono">dev_id</code>, and the branch API key. If the device is offline or not pointing to this URL, switch to the{' '}
+              <button type="button" className="font-bold underline" onClick={() => setActiveTab('offline')}>Offline Upload</button> tab to import exported USB/CSV/Excel logs immediately.
+            </p>
+          </div>
           <BiometricDataPullCentre
             currentBranchId={branchId}
             onPullCompleted={async () => {
+              await runDiagnostics();
+              await loadRecentRecords();
+              if (onSyncCompleted) await onSyncCompleted();
+            }}
+          />
+        </TabsContent>
+
+        {/* 03B. Offline File Upload (USB / CSV / Excel / .dat) */}
+        <TabsContent value="offline" className="mt-0">
+          <OfflineBiometricImporter
+            attendanceMonth={attendanceMonth}
+            attendanceYear={attendanceYear}
+            onAttendancePeriodChange={onAttendancePeriodChange}
+            onImported={async () => {
               await runDiagnostics();
               await loadRecentRecords();
               if (onSyncCompleted) await onSyncCompleted();
