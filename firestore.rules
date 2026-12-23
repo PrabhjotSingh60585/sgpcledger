@@ -226,7 +226,15 @@ service cloud.firestore {
       allow read: if isSuperAdmin() &&
         collection != 'ai_private' &&
         collection != 'student_portal_secrets' &&
-        collection != 'student_portal_challenges';
+        collection != 'student_portal_challenges' &&
+        !(collection in [
+          'organisation_nodes',
+          'legal_entities',
+          'organisation_memberships',
+          'organisation_delegations',
+          'budget_allocations',
+          'consolidation_rules'
+        ]);
       allow write: if false;
     }
 
@@ -1694,6 +1702,95 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
         (isAdmin() || isSecretaryEducation());
       allow delete: if false;
+    }
+
+    // --- EduLedger 2.0 Section 31.9: Tenant-Isolated Organisation Hierarchy ---
+    // Assumed Data Model (all mutations are server-side via Admin SDK in /api/admin/org-hierarchy):
+    //   - organisation_nodes/{nodeId}: tenantId (string, required), nodeType, parentNodeId, legalEntityId, displayName, status, effectiveFrom, effectiveTo
+    //   - legal_entities/{legalEntityId}: tenantId (string, required), legalName, accountingIdentity, status
+    //   - organisation_memberships/{membershipId}: tenantId (string, required), userId (string, required), nodeId, role, permissions, validFrom, validTo, status
+    //   - organisation_delegations/{delegationId}: tenantId (string, required), delegatorUserId (string, required), delegateUserId (string, required), scopeNodeId, permittedActions, startsAt, endsAt, revokedAt
+    //   - budget_allocations/{allocationId}: tenantId (string, required), sourceNodeId, destinationNodeId, budgetHead, financialYear, allocatedAmount, committedAmount, actualExpenditure, status
+    //   - consolidation_rules/{ruleId}: tenantId (string, required), includedEntityIds
+    //
+    // Security invariants:
+    //   - Unauthenticated access is completely denied.
+    //   - Verified tenantId is derived only from the Auth custom claim or active user profile (never client input); missing tenant defaults to deny.
+    //   - Client writes (create/update/delete) are strictly forbidden (`allow write: if false;`).
+    //   - All mutations go through /api/admin/org-hierarchy for cycle, cross-tenant, and maker-checker validation.
+    function verifiedCallerTenantId() {
+      return isActiveUser()
+        ? (
+            (request.auth.token.get('tenantId', '') is string &&
+              request.auth.token.get('tenantId', '') != '')
+              ? request.auth.token.get('tenantId', '')
+              : (currentProfile().data.get('tenantId', '') is string
+                  ? currentProfile().data.get('tenantId', '')
+                  : '')
+          )
+        : '';
+    }
+
+    function matchesVerifiedTenant(targetTenantId) {
+      let callerTenant = verifiedCallerTenantId();
+      return callerTenant != '' &&
+        targetTenantId is string &&
+        targetTenantId != '' &&
+        targetTenantId == callerTenant;
+    }
+
+    function isOrgHierarchyOversight() {
+      return isActiveUser() && (
+        isSuperAdmin() ||
+        isAdmin() ||
+        isExecutive() ||
+        isHeadOffice()
+      );
+    }
+
+    match /organisation_nodes/{nodeId} {
+      allow read: if isOrgHierarchyOversight() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', ''));
+      allow write: if false;
+    }
+
+    match /legal_entities/{legalEntityId} {
+      allow read: if isOrgHierarchyOversight() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', ''));
+      allow write: if false;
+    }
+
+    match /organisation_memberships/{membershipId} {
+      allow read: if isActiveUser() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', '')) &&
+        (
+          isOrgHierarchyOversight() ||
+          resource.data.get('userId', '') == request.auth.uid
+        );
+      allow write: if false;
+    }
+
+    match /organisation_delegations/{delegationId} {
+      allow read: if isActiveUser() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', '')) &&
+        (
+          isOrgHierarchyOversight() ||
+          resource.data.get('delegatorUserId', '') == request.auth.uid ||
+          resource.data.get('delegateUserId', '') == request.auth.uid
+        );
+      allow write: if false;
+    }
+
+    match /budget_allocations/{allocationId} {
+      allow read: if isOrgHierarchyOversight() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', ''));
+      allow write: if false;
+    }
+
+    match /consolidation_rules/{ruleId} {
+      allow read: if isOrgHierarchyOversight() &&
+        matchesVerifiedTenant(resource.data.get('tenantId', ''));
+      allow write: if false;
     }
   }
 }

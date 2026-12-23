@@ -8,7 +8,23 @@
  *  - Storage paths are always scoped under `tenants/{tenantId}/...`.
  */
 
-import { validateTenantIsolation } from './tenant-config.ts';
+/**
+ * Fail-closed tenant match check (kept inline so both `tsc --noEmit` / Next.js
+ * and Node's native `--test` runner load this module without import-extension friction).
+ */
+function checkTenantMatch(
+  authenticatedTenantId: string | null | undefined,
+  resourceTenantId: string | null | undefined
+): { allowed: boolean; reason?: string } {
+  const authT = String(authenticatedTenantId || '').trim();
+  const resT = String(resourceTenantId || '').trim();
+  if (!authT) return { allowed: false, reason: 'Missing authenticated tenantId.' };
+  if (!resT) return { allowed: false, reason: 'Resource is missing tenantId binding.' };
+  if (authT !== resT) {
+    return { allowed: false, reason: `Cross-tenant access blocked (${authT} cannot access ${resT}).` };
+  }
+  return { allowed: true };
+}
 
 export interface VerifiedSessionContext {
   uid: string;
@@ -86,7 +102,7 @@ export function assertTenantRecordAccess(
   verifiedTenantId: string,
   resourceTenantId: string | null | undefined
 ): { ok: true } | { ok: false; httpStatus: 403; code: 'cross_tenant_denied'; message: string } {
-  const check = validateTenantIsolation(verifiedTenantId, resourceTenantId);
+  const check = checkTenantMatch(verifiedTenantId, resourceTenantId);
   if (!check.allowed) {
     return {
       ok: false,
