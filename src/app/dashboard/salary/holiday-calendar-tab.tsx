@@ -135,7 +135,7 @@ export default function HolidayCalendarTab() {
       return merged;
     });
     toast({
-      title: 'EduLedger Gurpurabs Added',
+      title: 'Institutional / Gurpurabs Added',
       description: `Added ${sgpc.length} sacred Gurpurabs for ${year}. Click "Save Holidays" to save.`
     });
   };
@@ -307,7 +307,7 @@ export default function HolidayCalendarTab() {
             </Button>
             <Button variant="outline" size="sm" onClick={handleSyncSgpc} disabled={isSaving} className="h-9 text-xs font-bold rounded-xl border-amber-200 hover:bg-amber-50 text-amber-700">
                 <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                EduLedger Gurpurabs ({currentMonth.getFullYear()})
+                Institutional / Gurpurabs ({currentMonth.getFullYear()})
             </Button>
             <Button variant="outline" size="sm" onClick={handleCalendarSync} disabled={isSyncingCalendar || isSaving} className="h-9 text-xs font-bold rounded-xl">
                 {isSyncingCalendar ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CalendarDays className="mr-1.5 h-3.5 w-3.5" />}

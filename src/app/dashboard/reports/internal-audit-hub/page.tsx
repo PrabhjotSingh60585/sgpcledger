@@ -644,7 +644,7 @@ export default function InternalAuditMakerPage() {
 
               {/* Major Grants */}
               <div className="space-y-2 pt-2">
-                <h4 className="font-bold text-sm text-slate-800">Approved EduLedger Grants Status</h4>
+                <h4 className="font-bold text-sm text-slate-800">Approved Management / Society Grants Status</h4>
                 <div className="border rounded-xl overflow-hidden">
                   <Table className="text-xs">
                     <TableHeader className="bg-slate-50">

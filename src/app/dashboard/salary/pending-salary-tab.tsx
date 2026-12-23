@@ -952,7 +952,7 @@ export default function PendingSalaryTab({
                       <span className="font-mono font-bold text-emerald-600">₹{Math.round(netSurplusBalance).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="border-t pt-2 flex justify-between font-black text-sm text-rose-700 dark:text-rose-400">
-                      <span>Net EduLedger Aid Required:</span>
+                      <span>Net Management / Society Aid Required:</span>
                       <span className="font-mono">₹{Math.round(netGrantRequiredFromSgpc).toLocaleString('en-IN')}</span>
                     </div>
                   </div>

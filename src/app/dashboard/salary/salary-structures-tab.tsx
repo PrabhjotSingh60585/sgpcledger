@@ -209,10 +209,10 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                         <CardContent className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 <FormField control={form.control} name="predefinedGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Predefined Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined EduLedger Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined Branch / School Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="liabilityPercentage" render={({ field }) => (<FormItem><FormLabel>Liability (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="adjustableGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Adjustable Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable EduLedger Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable Branch / School Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
                             <FormField
                                 control={form.control}

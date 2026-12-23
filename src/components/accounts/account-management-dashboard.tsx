@@ -583,7 +583,7 @@ export function AccountManagementDashboard({
       } else if (/interest|ਵਿਆਜ਼|fdr|dividend/.test(text)) {
         source = 'Bank Interest & FDR Yields';
       } else if (/grant|aid|ਸਹਾਇਤਾ|sgpc|ਸ਼੍ਰੋਮਣੀ/.test(text)) {
-        source = 'EduLedger Grants & Support';
+        source = 'Management / Society Grants & Support';
       } else if (/fee|ਫ਼ੀਸ/.test(text)) {
         source = 'Student Fees';
       }

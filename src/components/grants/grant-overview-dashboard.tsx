@@ -127,7 +127,7 @@ export function GrantOverviewDashboard({
                 <div className="text-[10px] text-muted-foreground">{intelligence.pendingUcCount} grant(s) pending UC</div>
               </div>
               <div className="rounded-xl border bg-slate-50/70 dark:bg-slate-900 p-3">
-                <div className="text-[11px] text-muted-foreground">EduLedger Grant Dependency</div>
+                <div className="text-[11px] text-muted-foreground">Management / Society Grant Dependency</div>
                 <div className="text-xl font-black text-blue-700">{intelligence.grantDependencyRatioPct}%</div>
                 <div className="text-[10px] text-muted-foreground">of institutional budget income</div>
               </div>

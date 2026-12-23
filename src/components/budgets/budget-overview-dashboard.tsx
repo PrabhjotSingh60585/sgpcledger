@@ -341,7 +341,7 @@ export function BudgetOverviewDashboard({
               <Badge variant="outline" className="font-mono font-black">{summary.salaryBurdenRatioPct}% of Income</Badge>
             </div>
             <div className="rounded-2xl border bg-slate-50 p-3 flex items-center justify-between">
-              <span className="font-bold text-slate-700">EduLedger Grant Dependency</span>
+              <span className="font-bold text-slate-700">Management / Society Grant Dependency</span>
               <Badge variant="outline" className="font-mono font-black">{summary.grantDependencyRatioPct}%</Badge>
             </div>
           </CardContent>

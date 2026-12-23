@@ -251,7 +251,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
             <div>
               <CardTitle className="text-base font-bold flex items-center gap-2">
                 <FilePlus2 className="h-4 w-4 text-blue-600" />
-                Register Sanctioned EduLedger Grant &amp; Multi-Source Funding Split
+                Register Sanctioned Management / Society Grant &amp; Multi-Source Funding Split
               </CardTitle>
               <CardDescription className="text-xs">
                 Import directly from Dispatch Archive or paste scanned sanction letter text for automatic extraction.
@@ -355,7 +355,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-blue-700">EduLedger Grant Assistance (₹) *</Label>
+                <Label className="text-[11px] font-bold text-blue-700">Management / Society Grant Assistance (₹) *</Label>
                 <Input
                   type="number"
                   min={1}

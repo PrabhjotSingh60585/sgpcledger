@@ -1095,7 +1095,7 @@ function BiometricUploadCard({
       }
       await updateHolidays({ holidays: newDates, holidayItems: newItems });
       toast({
-        title: 'EduLedger Gurpurabs Synced',
+        title: 'Institutional / Gurpurabs Synced',
         description: `Imported ${sgpc.length} official EduLedger sacred Gurpurabs for ${year}.`
       });
     } catch (e: unknown) {
@@ -1719,7 +1719,7 @@ function BiometricUploadCard({
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Official holidays for Punjab Govt and EduLedger Gurpurabs automatically count as paid non-working days.
+                    Official holidays for Punjab Govt and Institutional / Gurpurabs automatically count as paid non-working days.
                   </p>
                 </div>
               </div>
@@ -1744,7 +1744,7 @@ function BiometricUploadCard({
                   className="h-8 text-xs font-bold border-amber-200 text-amber-900 hover:bg-amber-50 bg-white"
                 >
                   <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  EduLedger Gurpurabs ({calendarMonth.getFullYear()})
+                  Institutional / Gurpurabs ({calendarMonth.getFullYear()})
                 </Button>
                 <Button
                   type="button"

@@ -271,7 +271,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase text-emerald-800">EduLedger Aid Received (₹)</Label>
+              <Label className="text-[9px] font-black uppercase text-emerald-800">Management / Society Aid Received (₹)</Label>
               <Input
                 type="number"
                 value={sgpcGrant}

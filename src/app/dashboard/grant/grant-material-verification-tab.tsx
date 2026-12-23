@@ -298,7 +298,7 @@ export function GrantMaterialVerificationTab() {
           approvalStatus: 'Admin Sanctioned',
           isApproved: true,
           approverName: 'EduLedger Central Audit Panel',
-          signatoryAuthority: 'EduLedger Grant Verification & Procurement Authority',
+          signatoryAuthority: 'Management / Society Grant Verification & Procurement Authority',
         }
       );
 
