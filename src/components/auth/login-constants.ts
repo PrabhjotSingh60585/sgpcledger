@@ -68,7 +68,7 @@ export const ROLE_PORTAL_DETAILS: Record<
     portalName: 'Admin Portal',
     badge: 'Auditor Clearance',
     badgeColor: 'bg-indigo-600 text-white font-black',
-    description: 'Central audit and administration portal with the existing Auditor permissions across SGPC institutions.',
+    description: 'Central audit and administration portal with the existing Auditor permissions across EduLedger institutions.',
     icon: ShieldCheck,
     placeholder: 'admin@sgpcledger.org',
     scope: 'Audit & Central Administration',

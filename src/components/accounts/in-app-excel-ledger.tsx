@@ -562,7 +562,7 @@ export function InAppExcelLedger() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-slate-900">
-                  SGPC In-App Excel Ledger & Spreadsheet Suite
+                  EduLedger In-App Excel Ledger & Spreadsheet Suite
                 </h1>
                 <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
                   Full Offline Ready

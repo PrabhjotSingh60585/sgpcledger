@@ -31,7 +31,7 @@ export function UniversalCopilot() {
     }catch{setReply('Connect to Ledger to ask Copilot.');}finally{setBusy(false);}
   }
   return <Dialog><DialogTrigger asChild><Button className="fixed bottom-4 right-4 z-40 print:hidden">Ask Copilot</Button></DialogTrigger>
-    <DialogContent><DialogTitle>SGPC Copilot 2.0</DialogTitle><p className="text-sm text-muted-foreground">{screen} · {selectedFinancialYear}</p>
+    <DialogContent><DialogTitle>EduLedger Copilot 2.0</DialogTitle><p className="text-sm text-muted-foreground">{screen} · {selectedFinancialYear}</p>
       <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void submit();}}>
         <textarea required maxLength={1000} className="rounded border p-3" aria-label="Question about this workspace" placeholder="What would you like to check?" value={question} onChange={e=>ask(e.target.value)}/>
         <Button disabled={busy || !question.trim()}>{busy?'Checking…':'Ask about this workspace'}</Button>

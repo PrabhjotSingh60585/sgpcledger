@@ -197,7 +197,7 @@ export function SaraiClient() {
       // Title & Gurdwara Header
       doc.setFontSize(18);
       doc.setTextColor(30, 41, 59);
-      doc.text('SGPC SARAI & GUEST HOUSE ALLOCATION SLIP', 105, 25, { align: 'center' });
+      doc.text('EduLedger SARAI & GUEST HOUSE ALLOCATION SLIP', 105, 25, { align: 'center' });
 
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
@@ -257,11 +257,11 @@ export function SaraiClient() {
           creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Sarai Manager',
           creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
           creatorRole: currentUserProfile?.role || 'Branch User',
-          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Sarai Desk',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'EduLedger Sarai Desk',
           approvalStatus: 'Branch Approved',
           isApproved: true,
           approverName: currentUserProfile?.displayName || 'Sarai Desk Officer',
-          signatoryAuthority: 'SGPC Sarai Administration',
+          signatoryAuthority: 'EduLedger Sarai Administration',
         }
       );
 

@@ -329,7 +329,7 @@ export function AttendanceSettingsPanel() {
 
             <SettingRow
               label="Public Holidays Off"
-              hint="Mark gazetted Punjab / SGPC holidays as paid days (no deduction)."
+              hint="Mark gazetted Punjab / EduLedger holidays as paid days (no deduction)."
             >
               <Switch
                 id="att-holidays-off"

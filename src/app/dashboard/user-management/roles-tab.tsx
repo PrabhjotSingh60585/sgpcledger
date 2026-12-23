@@ -248,7 +248,7 @@ export function RolesTab({ records }: RolesTabProps) {
             className="h-10 rounded-2xl font-bold text-xs gap-2 border-primary/30 text-primary hover:bg-primary/5"
           >
             {isSeeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-            <span>Seed Standard SGPC Designations</span>
+            <span>Seed Standard EduLedger Designations</span>
           </Button>
         </CardHeader>
 

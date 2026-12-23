@@ -85,18 +85,18 @@ const SAMPLE_ALUMNI: AlumniProfile[] = [
     batch: '2015-16', graduationYear: 2016, className: '12th (Science)',
     currentRole: 'Software Engineer', currentOrganization: 'Google India',
     location: 'Bangalore', email: 'gurdeep.sidhu@example.com',
-    bio: 'SGPC schooling gave me a foundation rooted in values and academic rigor. Proud to give back to the community.',
+    bio: 'EduLedger schooling gave me a foundation rooted in values and academic rigor. Proud to give back to the community.',
     status: 'Verified', achievements: ['IIT JEE AIR 487', 'Google Pre-Placement Offer'],
     willingToMentor: true, contributionType: 'Guest Lecture',
     tags: ['Tech', 'IIT', 'Mentor'], createdAt: null,
   },
   {
     id: 'al2', fullName: 'Harjot Kaur Brar', fullNamePunjabi: 'ਹਰਜੋਤ ਕੌਰ ਬਰਾੜ',
-    branchId: '', branchName: 'SGPC School, Amritsar',
+    branchId: '', branchName: 'EduLedger School, Amritsar',
     batch: '2018-19', graduationYear: 2019, className: '10th',
     currentRole: 'Medical Officer (MBBS)', currentOrganization: 'PGI Chandigarh',
     location: 'Chandigarh', email: 'harjot.brar@example.com',
-    bio: 'The discipline and Gurmat teachings at our SGPC school shaped my commitment to serve humanity through medicine.',
+    bio: 'The discipline and Gurmat teachings at our EduLedger school shaped my commitment to serve humanity through medicine.',
     status: 'Verified', achievements: ['NEET AIR 1203', 'State Merit Scholarship'],
     willingToMentor: true, contributionType: 'Scholarship',
     tags: ['Medical', 'NEET', 'PGI', 'Mentor'], createdAt: null,
@@ -113,7 +113,7 @@ const SAMPLE_ALUMNI: AlumniProfile[] = [
   },
   {
     id: 'al4', fullName: 'Simranpreet Kaur Dhaliwal',
-    branchId: '', branchName: 'SGPC Girls School, Patiala',
+    branchId: '', branchName: 'EduLedger Girls School, Patiala',
     batch: '2017-18', graduationYear: 2018, className: '12th (Arts)',
     currentRole: 'Civil Services Officer (IAS Probationer)', currentOrganization: 'Government of Punjab',
     location: 'Chandigarh', bio: 'Public service is the highest calling. SGPC instilled that in me from day one.',
@@ -127,7 +127,7 @@ const SAMPLE_TESTIMONIALS: AlumniTestimonial[] = [
   {
     id: 'at1', alumniId: 'al1', alumniName: 'Gurdeep Singh Sidhu', batch: '2015-16',
     currentRole: 'Software Engineer, Google India',
-    quote: 'The values, discipline, and academic culture at my SGPC school built the foundation for everything I achieved. I am forever grateful to my teachers who gave us more than just textbook knowledge.',
+    quote: 'The values, discipline, and academic culture at my EduLedger school built the foundation for everything I achieved. I am forever grateful to my teachers who gave us more than just textbook knowledge.',
     createdAt: null,
   },
   {
@@ -139,7 +139,7 @@ const SAMPLE_TESTIMONIALS: AlumniTestimonial[] = [
   {
     id: 'at3', alumniId: 'al4', alumniName: 'Simranpreet Kaur Dhaliwal', batch: '2017-18',
     currentRole: 'IAS Probationer, Govt. of Punjab',
-    quote: 'I credit my analytical thinking and ethical grounding entirely to my teachers at the SGPC school. These are the quiet building blocks behind every answer I wrote in the UPSC exam.',
+    quote: 'I credit my analytical thinking and ethical grounding entirely to my teachers at the EduLedger school. These are the quiet building blocks behind every answer I wrote in the UPSC exam.',
     createdAt: null,
   },
 ];
@@ -279,7 +279,7 @@ function AlumniFormDialog({ open, onClose, alumni, onSaved }: {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl">
         <DialogHeader>
           <DialogTitle className="font-black text-lg">{alumni ? 'Edit Alumni Profile' : 'Register Alumni'}</DialogTitle>
-          <DialogDescription>Add an SGPC school graduate to the alumni network.</DialogDescription>
+          <DialogDescription>Add an EduLedger school graduate to the alumni network.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -506,7 +506,7 @@ export function CampusAlumniHub() {
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">Our Pride, Our Legacy</h1>
             <p className="max-w-2xl text-xs md:text-sm text-indigo-200 leading-relaxed">
-              A living directory of SGPC graduates who carry the institution&apos;s values into every profession — connecting generations, sharing success, and giving back.
+              A living directory of EduLedger graduates who carry the institution&apos;s values into every profession — connecting generations, sharing success, and giving back.
             </p>
           </div>
           <div className="flex flex-wrap gap-4">
@@ -699,7 +699,7 @@ export function CampusAlumniHub() {
               <div>
                 <h3 className="font-black text-sm text-violet-900 dark:text-violet-200">Alumni Mentorship Programme</h3>
                 <p className="text-xs text-violet-700 dark:text-violet-300 mt-1 leading-relaxed">
-                  Connect with verified SGPC alumni who have volunteered to guide current students in career planning, exam preparation, college selection, and professional development.
+                  Connect with verified EduLedger alumni who have volunteered to guide current students in career planning, exam preparation, college selection, and professional development.
                 </p>
               </div>
             </div>

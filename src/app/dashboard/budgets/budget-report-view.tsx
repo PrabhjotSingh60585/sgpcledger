@@ -56,7 +56,7 @@ const defaultBudgetPdfSettings: PdfSettings = {
   repeatTableHeaders: true,
   linkQuarterColumns: false,
   footerNote: '',
-  presetName: 'SGPC Official A4 Landscape',
+  presetName: 'Institutional A4 Landscape',
 };
 
 
@@ -80,7 +80,7 @@ const BUDGET_PDF_PRESETS: ReadonlyArray<{
   patch: Partial<PdfSettings>;
 }> = [
   {
-    name: 'SGPC Official A4 Landscape',
+    name: 'Institutional A4 Landscape',
     patch: { pageSize: 'a4', orientation: 'landscape', fontSize: 7, cellPadding: 2, minCellHeight: 0, lineWidth: 0.35, pageMarginPt: 24, isHeaderBold: true },
   },
   {
@@ -688,12 +688,12 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੀਵਿਊ'
               : langMode === 'bilingual'
               ? 'Official Budget Preview (ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੀਵਿਊ)'
-              : 'Official SGPC Budget Preview'}
+              : 'Official Institutional Budget Preview'}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {previewMode === 'pdf'
               ? 'Authoritative print-exact PDF viewer — identical output across Preview, Direct Print, and Downloaded PDF.'
-              : 'Data Sheet inspector matching the authoritative 13-column SGPC comparative matrix.'}
+              : 'Data Sheet inspector matching the authoritative 13-column EduLedger comparative matrix.'}
           </p>
         </div>
 
@@ -1143,7 +1143,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <Switch id="show-sigs-sw" checked={pdfSettings.showSignatures !== false} onCheckedChange={v => setPdfSettings(p => ({ ...p, showSignatures: v }))} />
                 </div>
                 <div className="rounded-xl border bg-white p-3 text-xs text-slate-600">
-                  Signatories: <strong>Accountant</strong> · <strong>Principal</strong> · <strong>Internal Audit Wing</strong> · <strong>SGPC Directorate</strong>
+                  Signatories: <strong>Accountant</strong> · <strong>Principal</strong> · <strong>Internal Audit Wing</strong> · <strong>Central Directorate</strong>
                 </div>
               </div>
             )}
@@ -1271,7 +1271,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <iframe
                   ref={pdfIframeRef}
                   key={`${pdfViewerSrc}`}
-                  title="Official SGPC Budget Authoritative PDF Preview"
+                  title="Official Institutional Budget Authoritative PDF Preview"
                   src={pdfViewerSrc}
                   className={cn(
                     'w-full bg-white transition-all',
@@ -1281,7 +1281,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               ) : (
                 <div className="flex h-[620px] items-center justify-center gap-2 text-sm text-slate-300">
                   <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
-                  <span>Generating official SGPC PDF preview…</span>
+                  <span>Generating official EduLedger PDF preview…</span>
                 </div>
               )}
             </div>
@@ -1702,7 +1702,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
               <div className="space-y-6">
                 <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
-                  SGPC Internal Audit Wing
+                  EduLedger Internal Audit Wing
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
@@ -1716,13 +1716,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
               <div className="space-y-6">
                 <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
-                  {budget.approvedBy || 'Director / Secretary, SGPC'}
+                  {budget.approvedBy || 'Director / Secretary, EduLedger'}
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
                     ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
                     : langMode === 'bilingual'
-                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (SGPC)'
+                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (EduLedger)'
                     : 'Approved By (Secretary / President)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Directorate of Education</p>

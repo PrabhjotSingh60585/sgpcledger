@@ -315,7 +315,7 @@ function BankStatementContent() {
 
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.text('SGPC Bank Ledger & Verification Report', pageWidth / 2, 20, { align: 'center' });
+    doc.text('Institutional Bank Ledger & Verification Report', pageWidth / 2, 20, { align: 'center' });
 
     doc.setFontSize(11);
     doc.text(`${bankDetail.bankName} - ${bankDetail.accountNumber}`, 14, 30);
@@ -499,7 +499,7 @@ function BankStatementContent() {
         {/* Card 2: EduLedger Balance */}
         <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm p-4">
           <div className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-            SGPC Running Balance (All-Time)
+            EduLedger Running Balance (All-Time)
           </div>
           <div className="text-2xl font-black text-slate-900 mt-1 font-mono">
             ₹{currencyFormatter.format(allTimeInternal?.calculatedLedgerBalance || 0)}

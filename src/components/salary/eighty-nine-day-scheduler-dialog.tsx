@@ -74,7 +74,7 @@ export function EightyNineDaySchedulerDialog({
   initialStartDate,
   customHolidays = [],
   onApplySchedule,
-  branchName = 'SGPC Educational / Institutional Branch',
+  branchName = 'EduLedger Educational / Institutional Branch',
 }: EightyNineDaySchedulerDialogProps) {
   const { toast } = useToast();
 
@@ -334,7 +334,7 @@ export function EightyNineDaySchedulerDialog({
           <div class="header">
             <div class="inst-title">${branchName}</div>
             <div class="sub-title">Official 89-Day Contractual Service & Tenure Ledger</div>
-            <div style="font-size: 9pt; color: #64748b; margin-top: 4px;">Formulated under SGPC Service Rules & Punjab Working Break Regulations</div>
+            <div style="font-size: 9pt; color: #64748b; margin-top: 4px;">Formulated under EduLedger Service Rules & Punjab Working Break Regulations</div>
           </div>
 
           <div class="staff-card">
@@ -429,7 +429,7 @@ export function EightyNineDaySchedulerDialog({
                 Annual 89-Day Tenure & Break Calculator
               </DialogTitle>
               <DialogDescription className="text-xs md:text-sm text-slate-600 dark:text-slate-400 font-medium">
-                Accurately automates 89-day cycles, 2 working days break, skipping Sundays & official Punjab Govt / SGPC holidays.
+                Accurately automates 89-day cycles, 2 working days break, skipping Sundays & official Punjab Govt / EduLedger holidays.
               </DialogDescription>
             </div>
 
@@ -501,7 +501,7 @@ export function EightyNineDaySchedulerDialog({
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
                   <SelectItem value="1">1 Working Day</SelectItem>
-                  <SelectItem value="2">2 Working Days (SGPC Norm)</SelectItem>
+                  <SelectItem value="2">2 Working Days (EduLedger Norm)</SelectItem>
                   <SelectItem value="3">3 Working Days</SelectItem>
                   <SelectItem value="4">4 Working Days</SelectItem>
                 </SelectContent>
@@ -512,7 +512,7 @@ export function EightyNineDaySchedulerDialog({
             <div className="space-y-2 flex flex-col justify-center">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Skip Punjab / SGPC Offs
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Skip Punjab / EduLedger Offs
                 </span>
                 <Switch
                   checked={includePunjabGovt && includeSgpc}
@@ -763,7 +763,7 @@ export function EightyNineDaySchedulerDialog({
         <DialogFooter className="p-6 pt-4 bg-slate-50/80 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            Fully compliant with SGPC 89-day contractual norms and holiday rules.
+            Fully compliant with EduLedger 89-day contractual norms and holiday rules.
           </div>
 
           <div className="flex items-center gap-2">

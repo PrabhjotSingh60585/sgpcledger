@@ -465,7 +465,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
       toast({
         title: 'Sign In Successful',
-        description: 'Access granted to SGPC Institutional ERP.',
+        description: 'Access granted to EduLedger Institutional ERP.',
       });
       
       // Best-effort server-side audit; authentication succeeds even if audit storage is temporarily unavailable.
@@ -616,7 +616,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
         toast({
           title: 'Sign In Successful',
-          description: 'Access granted to SGPC Institutional ERP.',
+          description: 'Access granted to EduLedger Institutional ERP.',
         });
         
         // Best-effort server-side audit after successful credential/profile verification.
@@ -698,7 +698,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     });
     toast({
       title: '2-Step Verification Passed 🟢',
-      description: 'Identity verified. Access granted to SGPC Institutional ERP.',
+      description: 'Identity verified. Access granted to EduLedger Institutional ERP.',
     });
     
     router.push(getPortalLandingPath(activeRole));
@@ -728,7 +728,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
             <Logo />
             <div className="hidden lg:block border-l border-white/10 pl-3">
               <span className="text-[10px] font-semibold text-amber-400 tracking-wider uppercase">
-                SGPC Sri Amritsar Sahib
+                EduLedger Sri Amritsar Sahib
               </span>
             </div>
           </div>
@@ -771,7 +771,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">
-              EduLedger ERP provides an audit-compliant double-entry accounting platform for institutional ledgers, instant donation receipts, and cryptographic multi-factor security across all SGPC branches.
+              EduLedger ERP provides an audit-compliant double-entry accounting platform for institutional ledgers, instant donation receipts, and cryptographic multi-factor security across all EduLedger branches.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -897,7 +897,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     Auditor Portal
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
-                    Central audit and administration access with the existing Auditor permissions across SGPC institutions.
+                    Central audit and administration access with the existing Auditor permissions across EduLedger institutions.
                   </p>
                 </div>
               </div>
@@ -1026,12 +1026,12 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   <span>About the Platform</span>
                 </div>
                 <h2 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-tight leading-tight">
-                  One connected system for all SGPC institutions
+                  One connected system for all EduLedger institutions
                 </h2>
               </div>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-medium">
-                EduLedger ERP supports consistent digital record management and real-time financial transparency for historic Gurdwaras, colleges, hospitals, and administrative branches working under <strong>SGPC Sri Amritsar Sahib</strong>. It provides dedicated, role-authorized access to treasury controllers, branch managers, and operational staff through their respective secure portals.
+                EduLedger ERP supports consistent digital record management and real-time financial transparency for historic Gurdwaras, colleges, hospitals, and administrative branches working under <strong>EduLedger Sri Amritsar Sahib</strong>. It provides dedicated, role-authorized access to treasury controllers, branch managers, and operational staff through their respective secure portals.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -1167,7 +1167,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               {/* Direct Buttons */}
               <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/10">
                 <a
-                  href="mailto:prabhjotsinghmusic2@gmail.com?subject=SGPC%20EduLedger%20ERP%20Support%20Inquiry"
+                  href="mailto:prabhjotsinghmusic2@gmail.com?subject=EduLedger%20EduLedger%20ERP%20Support%20Inquiry"
                   className="inline-flex items-center h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95"
                 >
                   <Mail className="h-3.5 w-3.5 mr-2" />
@@ -1201,7 +1201,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   </div>
                   <div>
                     <h4 className="text-base font-black text-white uppercase tracking-tight">
-                      SGPC Sri Amritsar Sahib
+                      EduLedger Sri Amritsar Sahib
                     </h4>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                       
@@ -1260,7 +1260,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 <ShieldCheck className="h-4 w-4" /> TLS 1.3 / RFC 6238 2FA
               </span>
               <span>•</span>
-              <span>SGPC Sri Amritsar Sahib</span>
+              <span>EduLedger Sri Amritsar Sahib</span>
               <span>•</span>
               <span>© {new Date().getFullYear()} EduLedger</span>
             </div>

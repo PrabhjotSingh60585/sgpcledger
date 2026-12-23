@@ -159,7 +159,7 @@ export default function PendingSalaryTab({
     [allUsers, currentUserProfile]
   );
 
-  const currentInstName = selectedBranch === 'all' ? 'All SGPC Governed Institutions' : getBranchLabel(selectedBranch);
+  const currentInstName = selectedBranch === 'all' ? 'All EduLedger Governed Institutions' : getBranchLabel(selectedBranch);
 
   // Departments list from employees
   const availableDepartments = React.useMemo(() => {
@@ -499,7 +499,7 @@ export default function PendingSalaryTab({
 
       toast({
         title: 'Directorate Excel Exported 🟢',
-        description: 'Complete multi-section SGPC Directorate statement downloaded successfully.',
+        description: 'Complete multi-section Central Directorate statement downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({
@@ -543,7 +543,7 @@ export default function PendingSalaryTab({
 
       toast({
         title: 'Directorate PDF Generated 📑',
-        description: 'Official SGPC Directorate Statement (PDF) created.',
+        description: 'Official Central Directorate Statement (PDF) created.',
       });
     } catch (e: unknown) {
       toast({
@@ -563,7 +563,7 @@ export default function PendingSalaryTab({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 uppercase text-[9px] font-black tracking-widest px-2.5 py-0.5">
-                  SGPC Directorate Standard 30-09-2026
+                  Central Directorate Standard 30-09-2026
                 </Badge>
                 <span className="text-white/40 text-xs">•</span>
                 <span className="text-emerald-200 text-xs font-semibold">{currentInstName}</span>
@@ -573,7 +573,7 @@ export default function PendingSalaryTab({
                 Executive Pending Salary &amp; Financial Position Desk
               </CardTitle>
               <CardDescription className="text-slate-300 text-xs md:text-sm mt-1 max-w-3xl">
-                Comprehensive Directorate Statement integrating institutional bank balances, fee realisations, committed university/board dues, SGPC aid grants, and staff pending salary liabilities.
+                Comprehensive Directorate Statement integrating institutional bank balances, fee realisations, committed university/board dues, EduLedger aid grants, and staff pending salary liabilities.
               </CardDescription>
             </div>
 
@@ -940,7 +940,7 @@ export default function PendingSalaryTab({
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">SGPC Financial Aid Received:</span>
+                      <span className="text-muted-foreground">EduLedger Financial Aid Received:</span>
                       <span className="font-mono font-bold">₹{Math.round(sgpcGrantReceived).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex justify-between">
@@ -952,7 +952,7 @@ export default function PendingSalaryTab({
                       <span className="font-mono font-bold text-emerald-600">₹{Math.round(netSurplusBalance).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="border-t pt-2 flex justify-between font-black text-sm text-rose-700 dark:text-rose-400">
-                      <span>Net SGPC Aid Required:</span>
+                      <span>Net EduLedger Aid Required:</span>
                       <span className="font-mono">₹{Math.round(netGrantRequiredFromSgpc).toLocaleString('en-IN')}</span>
                     </div>
                   </div>
@@ -964,10 +964,10 @@ export default function PendingSalaryTab({
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-                      SGPC Internal Audit Department — Directorate Submission Statement
+                      EduLedger Internal Audit Department — Directorate Submission Statement
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      Authoritative consolidated position as requested by the Secretary, SGPC for audit clearance on 02-10-2026.
+                      Authoritative consolidated position as requested by the Secretary, EduLedger for audit clearance on 02-10-2026.
                     </p>
                   </div>
                   <Button
@@ -1016,7 +1016,7 @@ export default function PendingSalaryTab({
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-bold">5</TableCell>
-                        <TableCell className="font-semibold">SGPC Financial Aid Received for Salaries</TableCell>
+                        <TableCell className="font-semibold">EduLedger Financial Aid Received for Salaries</TableCell>
                         <TableCell className="text-right font-mono font-bold">₹{Math.round(sgpcGrantReceived).toLocaleString('en-IN')}</TableCell>
                         <TableCell className="text-muted-foreground">Disbursed for {sgpcUsedMonths}</TableCell>
                       </TableRow>
@@ -1210,7 +1210,7 @@ export default function PendingSalaryTab({
                     Institutional Bank Account Balances (Cut-off: 01-10-2026)
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Required under Section 05 of SGPC Directorate Proforma with verified statement balances.
+                    Required under Section 05 of Central Directorate Proforma with verified statement balances.
                   </p>
                 </div>
                 <Badge className="bg-emerald-600 text-white font-mono font-bold">
@@ -1313,7 +1313,7 @@ export default function PendingSalaryTab({
                     School Bus &amp; Fleet Revenue Account (April to September 2026)
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Required under Section 03 &amp; Item 10-14 of the SGPC Directorate Proforma.
+                    Required under Section 03 &amp; Item 10-14 of the Central Directorate Proforma.
                   </p>
                 </div>
               </div>

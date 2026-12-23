@@ -202,27 +202,27 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
 
   const applyTemplate = (type: 'circular' | 'fee' | 'memo') => {
     if (type === 'circular') {
-      setComposeSubject('SGPC Institutional Circular: Academic & Administrative Notice');
+      setComposeSubject('EduLedger Institutional Circular: Academic & Administrative Notice');
       setComposeBody(
         `<p>Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh.</p>
         <p>This is an official administrative circular from SGPC Directorate for all faculty and branch staff members.</p>
         <p><strong>Subject:</strong> Institutional Calendar Compliance & Period Schedule</p>
         <p>Kindly ensure all department records and attendance logs are updated in EduLedger.</p>
-        <br/><p>With Gurmat Regards,<br/><strong>SGPC Institutional Directorate</strong></p>`
+        <br/><p>With Gurmat Regards,<br/><strong>EduLedger Institutional Directorate</strong></p>`
       );
     } else if (type === 'fee') {
-      setComposeSubject('SGPC Educational Institution: Student Fee Schedule Reminder');
+      setComposeSubject('EduLedger Educational Institution: Student Fee Schedule Reminder');
       setComposeBody(
         `<p>Dear Parent,</p>
         <p>This is a gentle reminder regarding the upcoming term fee installment for Session 2026-27.</p>
-        <p>You can review detailed fee breakdown and download official stamped receipts via the <strong>SGPC Parent & Student Portal</strong>.</p>
+        <p>You can review detailed fee breakdown and download official stamped receipts via the <strong>EduLedger Parent & Student Portal</strong>.</p>
         <br/><p>Regards,<br/><strong>Accounts & Fee Department</strong></p>`
       );
     } else {
       setComposeSubject('Internal Administrative Memorandum: Duty Allotment');
       setComposeBody(
         `<p>Respected Principal & Branch Heads,</p>
-        <p>Please note the duty allocation and inspection schedule as approved by SGPC Education Committee.</p>
+        <p>Please note the duty allocation and inspection schedule as approved by Central Education Committee.</p>
         <br/><p>Yours sincerely,<br/><strong>Central Oversight Office</strong></p>`
       );
     }

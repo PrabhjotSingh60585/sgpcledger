@@ -431,7 +431,7 @@ export function IncomeExpenditureStatement() {
           signatories: [
             { title: 'Accountant / Bursar', designation: 'Accounts Directorate' },
             { title: 'Auditor / Superintendent', designation: 'Audit Section' },
-            { title: 'Secretary Education / Director', designation: 'SGPC Central Office' },
+            { title: 'Secretary Education / Director', designation: 'EduLedger Central Office' },
           ],
         },
         tableData: {
@@ -499,7 +499,7 @@ export function IncomeExpenditureStatement() {
           signatories: [
             { title: 'Accountant / Bursar', designation: 'Accounts Directorate' },
             { title: 'Auditor / Superintendent', designation: 'Audit Section' },
-            { title: 'Secretary Education / Director', designation: 'SGPC Central Office' },
+            { title: 'Secretary Education / Director', designation: 'EduLedger Central Office' },
           ],
         },
         tableData: {
@@ -515,7 +515,7 @@ export function IncomeExpenditureStatement() {
 
       toast({
         title: 'PDF Export Complete 🟢',
-        description: 'Official SGPC Profit & Loss statement saved with institutional headers and signatures.',
+        description: 'Official EduLedger Profit & Loss statement saved with institutional headers and signatures.',
       });
     } catch (err: unknown) {
       toast({

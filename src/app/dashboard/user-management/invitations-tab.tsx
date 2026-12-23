@@ -72,7 +72,7 @@ export function InvitationsTab({
     setSendingId(userItem.id);
     try {
       const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Institutional Branch';
+      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Institutional Branch';
 
       const res = await sendEmailInvitationAction({
         recipientEmail: userItem.email,
@@ -122,7 +122,7 @@ export function InvitationsTab({
 
 Dear ${userItem.name},
 
-You have been onboarded to the SGPC Institutional Financial Ledger as:
+You have been onboarded to the EduLedger Institutional Financial Ledger as:
 • Designation: ${userItem.role}
 • Registered Email: ${userItem.email}
 
@@ -153,7 +153,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
     let failCount = 0;
 
     const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Institutional Branch';
+    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Institutional Branch';
 
     for (let i = 0; i < pendingQueue.length; i++) {
       const u = pendingQueue[i];

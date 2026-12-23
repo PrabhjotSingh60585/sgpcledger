@@ -76,7 +76,7 @@ interface StaffDossierDialogProps {
 const SGPC_ESSENTIAL_DOCS = [
   { name: '10th DMC (DOB Proof)', type: 'DMC / Academic Transcript', icon: GraduationCap },
   { name: 'Duty Joining Report', type: 'Joining Report / Joining Letter', icon: FileCheck },
-  { name: 'SGPC Appointment Letter', type: 'Appointment / Offer Letter', icon: FileText },
+  { name: 'EduLedger Appointment Letter', type: 'Appointment / Offer Letter', icon: FileText },
   { name: 'Degree / Diploma Certificates', type: 'Degree / Diploma Certificate', icon: Award },
   { name: 'Identity Proof (Aadhaar Card)', type: 'Identity Proof (Aadhaar / Voter ID)', icon: User },
   { name: 'PAN Card', type: 'PAN Card', icon: CreditCard },
@@ -411,7 +411,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
 
       await updateEmployee(currentEmp.id, updates);
       toast({
-        title: "SGPC Dossier Updated",
+        title: "EduLedger Dossier Updated",
         description: `Service book attributes for ${currentEmp.name} have been preserved.`,
       });
       setIsEditing(false);
@@ -433,19 +433,19 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
       toast({
         variant: "destructive",
         title: "Popup Blocked",
-        description: "Please allow popups to generate the printable SGPC Service Dossier.",
+        description: "Please allow popups to generate the printable EduLedger Service Dossier.",
       });
       return;
     }
 
-    const branchName = currentUserProfile?.branchId || "SGPC Institution";
+    const branchName = currentUserProfile?.branchId || "Institution";
     const todayStr = format(new Date(), 'dd MMMM yyyy');
 
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
-        <title>SGPC Staff Dossier - ${currentEmp.name}</title>
+        <title>Institution Staff Dossier - ${currentEmp.name}</title>
         <style>
           @page { size: A4; margin: 12mm 15mm; }
           body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #1e293b; line-height: 1.4; margin: 0; padding: 0; }
@@ -646,7 +646,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
             (ਲੇਖਾਕਾਰ / ਦਫ਼ਤਰ ਸੁਪਰਡੈਂਟ)
           </div>
           <div class="sig-box">
-            Principal / Secretary SGPC<br>
+            Principal / Secretary EduLedger<br>
             (ਪ੍ਰਿੰਸੀਪਲ / ਸਕੱਤਰ, ਸ਼੍ਰੋ.ਗੁ.ਪ੍ਰ.ਕ.)
           </div>
         </div>
@@ -672,7 +672,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
               className="h-8 rounded-xl font-bold text-xs gap-1.5 shadow-sm hover:border-primary hover:text-primary"
             >
               <FileText className="h-3.5 w-3.5 text-primary" />
-              <span>SGPC Dossier</span>
+              <span>EduLedger Dossier</span>
             </Button>
           )}
         </DialogTrigger>
@@ -684,7 +684,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="bg-primary/10 text-primary font-black uppercase text-[10px] tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5" /> SGPC Institutional Service Book
+                    <ShieldCheck className="h-3.5 w-3.5" /> EduLedger Institutional Service Book
                   </span>
                   <Badge variant="outline" className="font-black text-[10px] uppercase border-primary/20 bg-white text-slate-700">
                     Index #{currentEmp.srNo || 'N/A'}
@@ -915,7 +915,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                   className="rounded-t-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4 border-b-2 data-[state=active]:border-primary"
                 >
                   <User className="h-3.5 w-3.5" />
-                  <span>SGPC Service Book</span>
+                  <span>EduLedger Service Book</span>
                 </TabsTrigger>
 
                 <TabsTrigger
@@ -1121,7 +1121,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase text-indigo-700">Amritdhari Status (SGPC Norm)</Label>
+                        <Label className="text-[10px] font-black uppercase text-indigo-700">Amritdhari Status (EduLedger Norm)</Label>
                         <Select
                           value={editFormData.amritdhariStatus}
                           onValueChange={(val: any) => setEditFormData({ ...editFormData, amritdhariStatus: val })}
@@ -1166,11 +1166,11 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">SGPC Appointment Order No.</Label>
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">EduLedger Appointment Order No.</Label>
                         <Input
                           value={editFormData.appointmentOrderNo}
                           onChange={(e) => setEditFormData({ ...editFormData, appointmentOrderNo: e.target.value })}
-                          placeholder="e.g. SGPC/ED/2024/782"
+                          placeholder="e.g. EduLedger/ED/2024/782"
                           className="h-10 rounded-xl bg-white font-bold"
                         />
                       </div>
@@ -1337,7 +1337,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                           </div>
 
                           <div className="flex justify-between py-1 border-b border-dashed">
-                            <span className="text-muted-foreground font-semibold">Amritdhari Status (SGPC)</span>
+                            <span className="text-muted-foreground font-semibold">Amritdhari Status (EduLedger)</span>
                             <span className="font-bold text-indigo-700">
                               {currentEmp.amritdhariStatus || 'Non-Amritdhari'}
                             </span>
@@ -1802,7 +1802,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-black text-slate-900">Mandatory Document Dossier Checklist</h3>
-                    <p className="text-xs text-muted-foreground">Essential institutional compliance credentials as per SGPC guidelines.</p>
+                    <p className="text-xs text-muted-foreground">Essential institutional compliance credentials as per EduLedger guidelines.</p>
                   </div>
                   <UploadStaffDocumentDialog
                     preselectedEmployeeId={currentEmp.id}

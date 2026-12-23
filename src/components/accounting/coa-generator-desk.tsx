@@ -200,7 +200,7 @@ export function CoaGeneratorDesk() {
     });
   }, [approvedPunjabiHeads, existingMappings, mappingFilter, categoryFilter, mappingSearch]);
 
-  const companyName = currentUserProfile?.branchName || 'SGPC Institutional Unit';
+  const companyName = currentUserProfile?.branchName || 'EduLedger Institutional Unit';
 
   const generatedXml = useMemo(() => {
     return buildTallyCoaXml({

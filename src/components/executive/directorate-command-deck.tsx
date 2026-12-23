@@ -462,14 +462,14 @@ export function DirectorateCommandDeck({
               <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl flex items-center justify-center border-2 border-indigo-400/40 shadow-xl bg-gradient-to-br from-indigo-600/40 to-emerald-700/40 text-emerald-300 ring-2 ring-emerald-400/30">
                 <ShieldCheck className="h-10 w-10 md:h-12 md:w-12" />
               </div>
-              <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md ring-2 ring-slate-900 font-bold" title="Directorate of Education, SGPC">
+              <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md ring-2 ring-slate-900 font-bold" title="Directorate of Education, EduLedger">
                 <ShieldCheck className="h-3.5 w-3.5" />
               </span>
             </div>
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black uppercase tracking-widest">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                {isPunjabi ? ' • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'SGPC Directorate of Education • Executive Council'}
+                {isPunjabi ? ' • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'Central Directorate of Education • Executive Council'}
               </div>
               <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
                 {isPunjabi ? portalHeadingPunjabi : portalHeading}
@@ -612,7 +612,7 @@ export function DirectorateCommandDeck({
                   <CardDescription className="text-xs">
                     {isPunjabi
                       ? 'ਸਾਰੀਆਂ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੰਸਥਾਵਾਂ ਦਾ ਵਿੱਤੀ ਸੰਤੁਲਨ, ਵਿਦਿਆਰਥੀ-ਅਧਿਆਪਕ ਅਨੁਪਾਤ, ਬਜਟ ਖਰਚ ਅਤੇ ਪੈਂਡਿੰਗ ਮਨਜ਼ੂਰੀਆਂ ਦੀ ਤੁਲਨਾਤਮਕ ਰਿਪੋਰਟ।'
-                      : 'Comprehensive comparative inspection of student rolls, faculty load, fee collections, operational burn, and pending Directorate sanctions for all SGPC branches.'}
+                      : 'Comprehensive comparative inspection of student rolls, faculty load, fee collections, operational burn, and pending Directorate sanctions for all EduLedger branches.'}
                   </CardDescription>
                 </div>
                 <Badge variant="outline" className="font-bold text-xs bg-indigo-50 text-indigo-800 border-indigo-200">

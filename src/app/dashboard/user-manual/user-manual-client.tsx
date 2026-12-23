@@ -164,7 +164,7 @@ const CHAPTERS: ManualChapter[] = [
     ],
     operationalSteps: [
       { step: 1, title: 'Configure Gateway in Stage 1', desc: 'Open /dashboard/fee-management > Setup Fee tab > Scroll to "Branch Payment Gateway Setup".' },
-      { step: 2, title: 'Verify Gateway Health', desc: 'Enter branch merchant VPA / credentials and click "Test SGPC Gateway Connection". Confirm green 200 OK status.' },
+      { step: 2, title: 'Verify Gateway Health', desc: 'Enter branch merchant VPA / credentials and click "Test EduLedger Gateway Connection". Confirm green 200 OK status.' },
       { step: 3, title: 'Allocate Fee Slabs (Stage 2)', desc: 'Assign tuition, admission, computer, and transport fees to class batches.' },
       { step: 4, title: 'Counter Collection (Stage 3)', desc: 'Search student by Admission Number, select installments, choose payment mode, and print receipt.' },
       { step: 5, title: 'Payment Verification (Stage 5)', desc: 'Reconcile student online payments against bank statements using UTR numbers.' },
@@ -182,18 +182,18 @@ const CHAPTERS: ManualChapter[] = [
   {
     id: 'budget-engine',
     category: 'finance',
-    titleEn: '4. Official SGPC Budget Engine & 13-Column Matrix',
+    titleEn: '4. Official Institutional Budget Engine & 13-Column Matrix',
     titlePa: '੪. ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅਧਿਕਾਰਤ ਬਜਟ ਇੰਜਣ ਤੇ ੧੩-ਕਾਲਮੀ ਪ੍ਰੋਫਾਰਮਾ',
     route: '/dashboard/budgets',
     authorizedRoles: ['Central Admin', 'Secretary Education', 'Auditor', 'Branch Principal'],
     summaryEn: '61 standardized Chart of Accounts heads, 13-column comparative matrix, strict Gurmukhi Punjabi terminology auto-healer, multi-year actuals, and PDF/Excel parity.',
     summaryPa: '੬੧ ਮੱਦਾਂ, ੧੩ ਕਾਲਮ, ਗੁਰਮੁਖੀ ਪੰਜਾਬੀ ਸ਼ੁੱਧੀਕਰਨ (ਵਿੱਤੀ ਸਹਾਇਤਾ, ਨਾਮ ਖਾਤਾ, ਪ੍ਰਵਾਨਿਤ), ਅਤੇ ਐਕਸਲ/ਪੀ.ਡੀ.ਐਫ.',
     screenshots: [
-      { filename: 'budget_system.png', caption: 'SGPC Official 13-Column Comparative Budget Matrix (/dashboard/budgets)' },
+      { filename: 'budget_system.png', caption: 'Institutional 13-Column Comparative Budget Matrix (/dashboard/budgets)' },
       { filename: 'budget_official_proforma.jpg', caption: 'Directorate Signed Budget Proforma with Verified Gurmukhi Headings' },
     ],
     keyFeatures: [
-      'Standardized 61-Head Chart of Accounts: 12 Revenue heads, 4 Central SGPC grants, 45 Operating expenditure heads.',
+      'Standardized 61-Head Chart of Accounts: 12 Revenue heads, 4 Central EduLedger grants, 45 Operating expenditure heads.',
       'Official 13-Column Proforma: S.No, Account Head, Past 3 Years Actuals, Q1-Q3 Actuals, Q4 Estimate, Total, Approved, Demand.',
       'Gurmukhi Punjabi Auto-Heal Map: Intercepts misspelt terms like "ਵੰਡੀ ਸਹਾਇਤਾ -> ਵਿੱਤੀ ਸਹਾਇਤਾ", "ਯੂਨੀਫਾਰਮੋ -> ਸ਼੍ਰੋਮਣੀ", "ਪ੍ਰਵਾਨਗਿਤ -> ਪ੍ਰਵਾਨਿਤ", "ਮੱਦ ਖਾਤਾ -> ਨਾਮ ਖਾਤਾ".',
       'Variance Intelligence: Real-time warnings when expenditure vouchers approach sanctioned allocation limits.',
@@ -204,10 +204,10 @@ const CHAPTERS: ManualChapter[] = [
       { step: 2, title: 'Input Actuals & Estimates', desc: 'Fill past actuals and quarterly figures for all 61 heads. The system auto-calculates Q1-Q3 totals and Annual totals.' },
       { step: 3, title: 'Propose Next Year Demand', desc: 'Enter proposed allocation in "Demand Next FY" column with institutional justification.' },
       { step: 4, title: 'Verify Orthography', desc: 'The auto-healer automatically ensures all headings match Directorate Gurmukhi standards.' },
-      { step: 5, title: 'Export Proforma', desc: 'Click "Export SGPC 13-Column PDF" or "Export Excel" for submission to the Executive Committee.' },
+      { step: 5, title: 'Export Proforma', desc: 'Click "Export EduLedger 13-Column PDF" or "Export Excel" for submission to the Executive Committee.' },
     ],
     fieldReference: [
-      { field: 'Head Code', type: 'Alphanumeric', purpose: 'Standardized SGPC accounting classification code' },
+      { field: 'Head Code', type: 'Alphanumeric', purpose: 'Standardized EduLedger accounting classification code' },
       { field: 'Gurmukhi Head', type: 'Punjabi Text', purpose: 'Official vernacular nomenclature printed on Directorate submissions' },
       { field: 'Approved Budget', type: 'Currency (INR)', purpose: 'Sanctioned annual spending ceiling approved by Executive Committee' },
     ],
@@ -372,15 +372,15 @@ const CHAPTERS: ManualChapter[] = [
     titlePa: '੧੦. ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਸੈਂਟਰ ਅਤੇ ਆਡਿਟ ਰਜਿਸਟਰ',
     route: '/dashboard/reports',
     authorizedRoles: ['All Authorized Roles', 'Internal Auditors', 'Directorate Officers'],
-    summaryEn: 'Master suite of 22+ live operational reports: BRS, Tally Prime XML Sync, SGPC Budget Proforma, Dak Diary Register, Staff Duty Rosters, and Stock Movement.',
+    summaryEn: 'Master suite of 22+ live operational reports: BRS, Tally Prime XML Sync, Institutional Budget Proforma, Dak Diary Register, Staff Duty Rosters, and Stock Movement.',
     summaryPa: '੨੨+ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਾਂ: ਬੀ.ਆਰ.ਐਸ., ਟੈਲੀ ਐਕਸਪੋਰਟ, ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ, ਡਾਕ ਰਜਿਸਟਰ, ਅਤੇ ਸਟਾਕ ਮੂਵਮੈਂਟ।',
     screenshots: [
       { filename: 'reports_audit.png', caption: 'Executive Audit & Financial Reports Suite (/dashboard/reports)' },
     ],
     keyFeatures: [
       'Financial Reports: Consolidated Cash Book, Day Book, BRS Statement, Trial Balance, Balance Sheet.',
-      'Tally Prime XML Sync: 1-click XML export for seamless integration with central SGPC Tally instances.',
-      'SGPC 13-Column Budget Proforma: Complete export with verified Gurmukhi headings.',
+      'Tally Prime XML Sync: 1-click XML export for seamless integration with central EduLedger Tally instances.',
+      'EduLedger 13-Column Budget Proforma: Complete export with verified Gurmukhi headings.',
       'Operational Registers: Combined Dak Diary Register, Staff Duty Rosters, Fee Concession Audit.',
       'Format Parity: All reports export with identical formatting to both Microsoft Excel (.xlsx) and printable PDF.',
     ],
@@ -770,7 +770,7 @@ export function UserManualClient() {
 
             <CardFooter className="bg-slate-50/50 dark:bg-slate-900/30 border-t flex flex-col sm:flex-row items-center justify-between gap-3 py-4">
               <div className="text-xs text-muted-foreground">
-                Documented under SGPC Directorate Operational Standards v3.2.0
+                Documented under Central Directorate Operational Standards v3.2.0
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" asChild>

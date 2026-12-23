@@ -44,6 +44,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
+import { LanguageSwitcherTabs } from '@/components/layout/language-switcher';
+import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 import { useLanguage } from '@/context/language-context';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
@@ -325,21 +327,8 @@ export function Header() {
                     </div>
                 )}
 
-                {/* 5b. LANGUAGE SWITCHER (English / ਪੰਜਾਬੀ) */}
-                <Button
-                    variant="outline"
-                    onClick={toggleLanguage}
-                    className="h-10 px-3 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all font-black text-xs gap-1.5 shadow-sm text-slate-800 dark:text-slate-100"
-                    title={isPunjabi ? 'Switch interface to English' : 'ਪੰਜਾਬੀ ਭਾਸ਼ਾ ਚੁਣੋ (Switch to Gurmukhi Punjabi)'}
-                >
-                    <Languages className="h-4 w-4 text-primary" />
-                    <span className="hidden sm:inline font-bold tracking-tight">
-                        {isPunjabi ? 'ਪੰਜਾਬੀ' : 'English'}
-                    </span>
-                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 uppercase font-mono ml-0.5 bg-primary/10 text-primary border-none">
-                        {isPunjabi ? 'PA' : 'EN'}
-                    </Badge>
-                </Button>
+                {/* 5b. REFINED MULTI-LANGUAGE SWITCHER TABS (EN | हिं | ਪੰ + 5 more languages) */}
+                <LanguageSwitcherTabs variant="tabs" />
 
                 {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSettings', currentUserRole, currentUserProfile?.assignedDuties)) && (
                     <Button
@@ -637,15 +626,20 @@ export function Header() {
                                 </span>
                             </DropdownMenuSubTrigger>
                             <DropdownMenuPortal>
-                                <DropdownMenuSubContent className="shadow-2xl border rounded-2xl p-2 min-w-[170px]">
-                                    <DropdownMenuItem onClick={() => setLanguage('en')} className="font-bold text-[10px] h-10 rounded-xl px-4 flex items-center justify-between">
-                                        <span>English (Institutional)</span>
-                                        {language === 'en' && <span className="text-primary font-black">✓</span>}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => setLanguage('pa')} className="font-bold text-[11px] h-10 rounded-xl px-4 flex items-center justify-between">
-                                        <span>ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)</span>
-                                        {language === 'pa' && <span className="text-primary font-black">✓</span>}
-                                    </DropdownMenuItem>
+                                <DropdownMenuSubContent className="shadow-2xl border rounded-2xl p-2 min-w-[200px]" data-no-translate="true">
+                                    {SUPPORTED_LANGUAGES.map((lang) => (
+                                        <DropdownMenuItem
+                                            key={lang.code}
+                                            onClick={() => setLanguage(lang.code)}
+                                            className="font-bold text-[11px] h-9 rounded-xl px-3 flex items-center justify-between"
+                                        >
+                                            <span className="flex items-center gap-2">
+                                                <span className="text-[9px] font-black uppercase font-mono px-1.5 py-0.5 rounded bg-muted">{lang.badge}</span>
+                                                <span>{lang.nativeName}</span>
+                                            </span>
+                                            {language === lang.code && <span className="text-primary font-black">✓</span>}
+                                        </DropdownMenuItem>
+                                    ))}
                                 </DropdownMenuSubContent>
                             </DropdownMenuPortal>
                         </DropdownMenuSub>

@@ -117,7 +117,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
       );
       toast({
         title: 'Excel Generated',
-        description: 'SGPC Pending Salary Proforma (.xlsx) downloaded successfully.',
+        description: 'EduLedger Pending Salary Proforma (.xlsx) downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({
@@ -146,7 +146,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
       );
       toast({
         title: 'PDF Generated',
-        description: 'Official SGPC Pending Salary Proforma (PDF) downloaded successfully.',
+        description: 'Official EduLedger Pending Salary Proforma (PDF) downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({
@@ -175,7 +175,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
         <DialogHeader className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-6 md:p-8">
           <div className="flex items-center gap-2 mb-2">
             <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 uppercase text-[9px] font-black tracking-widest px-2.5 py-0.5">
-              SGPC Format Generator
+              Standard Format Generator
             </Badge>
             <span className="text-white/40 text-xs">•</span>
             <span className="text-emerald-200 text-xs font-semibold">
@@ -187,7 +187,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
             Make Pending Salary Files & Audit Proforma
           </DialogTitle>
           <DialogDescription className="text-slate-300 text-xs md:text-sm">
-            Generate authentic SGPC Directorate Pending Salary statement files (.xlsx &amp; PDF) populated with your institution&apos;s current staff records, attendance, and bank balance metrics.
+            Generate authentic Central Directorate Pending Salary statement files (.xlsx &amp; PDF) populated with your institution&apos;s current staff records, attendance, and bank balance metrics.
           </DialogDescription>
         </DialogHeader>
 
@@ -271,7 +271,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[9px] font-black uppercase text-emerald-800">SGPC Aid Received (₹)</Label>
+              <Label className="text-[9px] font-black uppercase text-emerald-800">EduLedger Aid Received (₹)</Label>
               <Input
                 type="number"
                 value={sgpcGrant}
@@ -337,7 +337,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
           <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200">
             <div className="flex items-center gap-2 text-amber-800 text-xs font-semibold">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-              <span>Need to upload and reconcile an existing SGPC Audit or Pending Salary Excel?</span>
+              <span>Need to upload and reconcile an existing Institutional Audit or Pending Salary Excel?</span>
             </div>
             <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-amber-900 hover:bg-amber-100">
               <Link href="/dashboard/reports/internal-audit-hub" onClick={() => setOpen(false)}>

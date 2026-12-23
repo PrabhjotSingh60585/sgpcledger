@@ -219,7 +219,7 @@ export function FinancialReconciliationCentre() {
 
     toast({
       title: '🟢 Match Confirmed & Linked',
-      description: `Imported voucher #${selectedResult.imported.voucherNo} paired with SGPC Journal #${selectedResult.ledger.voucherNumber}.`,
+      description: `Imported voucher #${selectedResult.imported.voucherNo} paired with EduLedger Journal #${selectedResult.ledger.voucherNumber}.`,
     });
     setDialogAction(null);
     setSelectedResult(null);
@@ -526,7 +526,7 @@ export function FinancialReconciliationCentre() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md">
         <div>
           <div className="flex items-center gap-2 text-indigo-300 font-black uppercase tracking-wider text-[11px] mb-1">
-            <ShieldCheck className="h-4 w-4" /> SGPC Central Financial Control Architecture
+            <ShieldCheck className="h-4 w-4" /> EduLedger Central Financial Control Architecture
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
             Financial Reconciliation Centre &amp; Audit Engine
@@ -937,7 +937,7 @@ export function FinancialReconciliationCentre() {
       <Dialog open={dialogAction === 'MAP'} onOpenChange={(open) => !open && setDialogAction(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base font-black">Map to Existing SGPC Journal</DialogTitle>
+            <DialogTitle className="text-base font-black">Map to Existing EduLedger Journal</DialogTitle>
             <DialogDescription className="text-xs">
               Select the appropriate journal voucher from the authoritative general ledger.
             </DialogDescription>
@@ -950,7 +950,7 @@ export function FinancialReconciliationCentre() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Target SGPC Journal Entry</Label>
+                <Label className="text-xs font-bold">Target EduLedger Journal Entry</Label>
                 <Select value={selectedLedgerIdForMap} onValueChange={setSelectedLedgerIdForMap}>
                   <SelectTrigger className="text-xs rounded-xl">
                     <SelectValue placeholder="Select candidate journal voucher..." />

@@ -4,7 +4,7 @@ import { TallyReadinessGuard } from '@/components/accounts/tally-readiness-guard
 
 export const metadata: Metadata = {
   title: 'Financial Reconciliation Centre | EduLedger',
-  description: 'Authoritative reconciliation and transaction matching centre for Tally ERP, bank statements, and SGPC General Ledger books.',
+  description: 'Authoritative reconciliation and transaction matching centre for Tally ERP, bank statements, and EduLedger General Ledger books.',
 };
 
 export const dynamic = 'force-dynamic';

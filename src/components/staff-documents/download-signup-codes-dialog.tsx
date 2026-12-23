@@ -532,7 +532,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       <!DOCTYPE html>
       <html>
       <head>
-        <title>SGPC Staff Signup Slips</title>
+        <title>Institution Staff Signup Slips</title>
         <style>
           @page { size: A4; margin: 15mm; }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 0; color: #0f172a; }

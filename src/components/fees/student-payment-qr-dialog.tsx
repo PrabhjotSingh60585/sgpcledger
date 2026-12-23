@@ -31,7 +31,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const [copiedSgpc, setCopiedSgpc] = React.useState(false);
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [upiVpa, setUpiVpa] = React.useState('');
-  const [instituteName, setInstituteName] = React.useState('SGPC Institution');
+  const [instituteName, setInstituteName] = React.useState('Institution');
   const [receivingAccount, setReceivingAccount] = React.useState<any>(null);
   const [customAmount, setCustomAmount] = React.useState<number>(defaultAmount);
   const [eligibleOutstanding, setEligibleOutstanding] = React.useState<number | null>(null);
@@ -208,8 +208,8 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     navigator.clipboard.writeText(sgpcPortalUrl);
     setCopiedSgpc(true);
     toast({ 
-      title: '📋 SGPC Gateway Link Copied', 
-      description: `Official SGPC Gateway portal link copied for ${student.name} (₹${customAmount || 0}).` 
+      title: '📋 EduLedger Gateway Link Copied', 
+      description: `Official EduLedger Gateway portal link copied for ${student.name} (₹${customAmount || 0}).` 
     });
     setTimeout(() => setCopiedSgpc(false), 2500);
   };
@@ -239,7 +239,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       ? `\n• Settlement: ${sgpcConfig.bankName} (A/C: ${sgpcConfig.accountNumber}, IFSC: ${sgpcConfig.ifscCode})` 
       : '';
     const msg = encodeURIComponent(
-      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using the official SGPC Institutional Gateway Portal:\n\n${sgpcPortalUrl}${merchantText}${bankText}\n\nSupports instant NetBanking, UPI, and Card fee settlement.`
+      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using the official EduLedger Institutional Gateway Portal:\n\n${sgpcPortalUrl}${merchantText}${bankText}\n\nSupports instant NetBanking, UPI, and Card fee settlement.`
     );
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(waUrl, '_blank');
@@ -347,7 +347,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
               {student.name}
             </DialogTitle>
             <DialogDescription className="text-xs font-medium text-white/90">
-              {student.fatherName ? `S/O ${student.fatherName} • ` : ''}SGPC Official Gateway &amp; Institutional Channels
+              {student.fatherName ? `S/O ${student.fatherName} • ` : ''}Institutional Gateway &amp; Institutional Channels
             </DialogDescription>
           </DialogHeader>
 
@@ -384,7 +384,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
             <Tabs defaultValue="sgpc" className="w-full">
               <TabsList className={`grid ${receivingAccount?.accountNumber ? 'grid-cols-4' : 'grid-cols-3'} bg-slate-100 p-1 rounded-xl`}>
                 <TabsTrigger value="sgpc" className="rounded-lg text-[10px] font-black uppercase tracking-wider gap-1 data-[state=active]:bg-amber-600 data-[state=active]:text-white text-amber-800">
-                  <ShieldCheck className="h-3 w-3" /> SGPC
+                  <ShieldCheck className="h-3 w-3" /> EduLedger
                 </TabsTrigger>
                 {receivingAccount?.accountNumber && (
                   <TabsTrigger value="bank" className="rounded-lg text-[10px] font-black uppercase tracking-wider gap-1 data-[state=active]:bg-white data-[state=active]:text-sky-600">
@@ -404,14 +404,14 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                 {isSgpcLoading ? (
                   <div className="p-6 flex flex-col items-center justify-center space-y-2 bg-amber-50/50 rounded-2xl border border-amber-100">
                     <Loader2 className="h-6 w-6 animate-spin text-amber-600" />
-                    <p className="text-xs font-bold text-amber-800">Checking SGPC Gateway link...</p>
+                    <p className="text-xs font-bold text-amber-800">Checking EduLedger Gateway link...</p>
                   </div>
                 ) : isSgpcConfigured && sgpcConfig ? (
                   <div className="p-3.5 bg-gradient-to-br from-amber-50/90 via-amber-50/50 to-yellow-50/80 border border-amber-200/90 rounded-2xl space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <Badge className="bg-amber-600 text-white font-black text-[9px] uppercase tracking-wider gap-1">
-                          <ShieldCheck className="h-2.5 w-2.5" /> SGPC Gateway Active
+                          <ShieldCheck className="h-2.5 w-2.5" /> EduLedger Gateway Active
                         </Badge>
                         <span className="text-[10px] font-mono font-bold text-amber-950">
                           {sgpcConfig.merchantId}
@@ -455,7 +455,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <Label className="text-[10px] font-black uppercase tracking-wider text-amber-900">
-                          Official SGPC Gateway Link
+                          Official EduLedger Gateway Link
                         </Label>
                         <span className="text-[9px] text-amber-700 font-medium">Prefilled for {student.admissionNo}</span>
                       </div>

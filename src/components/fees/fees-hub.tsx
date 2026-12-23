@@ -693,7 +693,7 @@ export function FeesHub() {
                         <div className="space-y-2 relative z-10">
                             <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[11px]">
                                 <Landmark className="h-4 w-4" />
-                                SGPC Institutional Financial Registry
+                                EduLedger Institutional Financial Registry
                             </div>
                             <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
                                 Fees & Collections Bureau
@@ -1112,7 +1112,7 @@ export function FeesHub() {
                             </div>
                             <h2 className="text-2xl font-black tracking-tight text-slate-900">Overdue Fee Recovery & Demand Notice Desk</h2>
                             <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                                Track student dues aging, export recovery registers, and print official SGPC demand notices with QR payment gateways.
+                                Track student dues aging, export recovery registers, and print official EduLedger demand notices with QR payment gateways.
                             </p>
                         </div>
                     </div>

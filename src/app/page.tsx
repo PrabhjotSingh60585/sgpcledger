@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
+import { LanguageSwitcherTabs } from '@/components/layout/language-switcher';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { CURRENT_APP_VERSION } from '@/lib/desktop-release-manifest';
@@ -103,7 +104,7 @@ export default function HomePage() {
       num: 3,
       title: 'Validation & Approval',
       punjabi: 'ਪੜਤਾਲ ਤੇ ਪ੍ਰਵਾਨਗੀ',
-      desc: 'Verifies required workflow thresholds (< ₹5,000 Admin approval vs >= ₹5,000 Secretary Education approval) and verifies the accounting period is open.',
+      desc: 'Verifies required workflow thresholds (< ₹5,000 Admin approval vs >= ₹5,000 Central Executive approval) and verifies the accounting period is open.',
       icon: ShieldCheck,
       tag: 'GOVERNANCE'
     },
@@ -228,6 +229,9 @@ export default function HomePage() {
 
           {/* Right Action Trigger (Always visible and priority-rendered) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 z-10">
+            {/* Multi-Language Switcher Tabs (EN | हिं | ਪੰ + 5 more) */}
+            <LanguageSwitcherTabs variant="tabs" className="h-9 hidden sm:inline-flex" />
+
             {/* Light / Dark Mode Toggle */}
             <button
               onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
@@ -653,10 +657,10 @@ export default function HomePage() {
                   <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20 space-y-1">
                     <div className="flex items-center gap-1.5 font-black text-sky-800 dark:text-sky-300 text-xs">
                       <Landmark className="w-3.5 h-3.5 shrink-0" />
-                      <span>2. Head Office <span className="font-normal text-sky-700 dark:text-sky-400">(ਮੁੱਖ ਦਫ਼ਤਰ)</span></span>
+                      <span>2. Central Executive Desk <span className="font-normal text-sky-700 dark:text-sky-400">(ਕੇਂਦਰੀ ਕਾਰਜਕਾਰੀ ਡੈਸਕ)</span></span>
                     </div>
                     <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-snug pl-5">
-                      Consolidated trial balance across the multi-branch network, bank positions, and Secretary approvals.
+                      Consolidated trial balance across the multi-branch network, bank positions, and executive approvals.
                     </p>
                   </div>
 
@@ -1370,7 +1374,7 @@ export default function HomePage() {
               <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Outward Dispatch & DAK</h3>
               <p className="text-xs text-sky-400 font-bold mt-0.5">ਨਿਕਾਸੀ ਡਾਕ ਤੇ ਦਫ਼ਤਰੀ ਪੱਤਰ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
-                Outward Dispatch registry, document uploads, postal Speed Post tracking, Head Office duty tracking, and Raavi letter editor.
+                Outward Dispatch registry, document uploads, postal Speed Post tracking, Central Office duty tracking, and multilingual letter editor.
               </p>
             </div>
 

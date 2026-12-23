@@ -275,7 +275,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         title: 'Preliminary Draft Salary Bill',
         filename: `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}`,
         periodText,
-        branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+        branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'EduLedger Institutional Branch',
         statusType: 'Draft',
         includeQrCode: true,
         pdfSettings: currentUserProfile?.salaryPdfSettings,
@@ -415,7 +415,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         {
           creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
           creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'EduLedger Institutional Branch',
           institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
           approvalStatus: 'Draft',
           isApproved: false,

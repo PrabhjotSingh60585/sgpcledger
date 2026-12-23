@@ -173,7 +173,7 @@ export function ReportDesignerClient({
   // Sync latest school settings into current report template
   const handleSyncSchoolSettings = () => {
     if (!template) return;
-    const sName = schoolIdentity?.schoolName || template.pdf.schoolName || 'SGPC Institutional School';
+    const sName = schoolIdentity?.schoolName || template.pdf.schoolName || 'EduLedger Institutional School';
     const sAddr = schoolIdentity?.address || template.pdf.address || '';
     const sPhone = schoolIdentity?.phone || template.pdf.phone || '';
     const sEmail = schoolIdentity?.email || template.pdf.email || '';
@@ -449,7 +449,7 @@ export function ReportDesignerClient({
     const newSig: PdfSignatoryConfig = {
       id: `sig_${Date.now()}`,
       title: 'Authorized Official',
-      designation: 'SGPC Institution',
+      designation: 'Institution',
       showSignatureLine: true,
     };
     setTemplate({
@@ -690,7 +690,7 @@ export function ReportDesignerClient({
                   )}
                   <div>
                     <h4 className="font-black text-base sm:text-lg tracking-wide leading-tight">
-                      {template.pdf.schoolName || schoolIdentity?.schoolName || 'SGPC INSTITUTIONAL NETWORK'}
+                      {template.pdf.schoolName || schoolIdentity?.schoolName || 'EduLedger INSTITUTIONAL NETWORK'}
                     </h4>
                     {(template.pdf.address || schoolIdentity?.address) && (
                       <p className="text-[10px] opacity-85 leading-tight mt-0.5">
@@ -1712,7 +1712,7 @@ export function ReportDesignerClient({
                       <Label className="text-[10px] text-muted-foreground">Watermark Text (Diagonal Translucent)</Label>
                       <Input
                         value={template.pdf.watermarkText || ''}
-                        placeholder="e.g. OFFICIAL SGPC RECORD, AUDIT VERIFIED"
+                        placeholder="e.g. OFFICIAL EduLedger RECORD, AUDIT VERIFIED"
                         onChange={(e) => {
                           setTemplate({ ...template, pdf: { ...template.pdf, watermarkText: e.target.value } });
                           setIsDirty(true);
@@ -1725,7 +1725,7 @@ export function ReportDesignerClient({
                       <Label className="text-[10px] text-muted-foreground">Confidentiality Statement</Label>
                       <Input
                         value={template.pdf.confidentialityNotice || ''}
-                        placeholder="e.g. Confidential: For SGPC Governing Committee use only."
+                        placeholder="e.g. Confidential: For EduLedger Governing Committee use only."
                         onChange={(e) => {
                           setTemplate({ ...template, pdf: { ...template.pdf, confidentialityNotice: e.target.value } });
                           setIsDirty(true);
@@ -1882,7 +1882,7 @@ export function ReportDesignerClient({
                   Full-Screen Live Document Preview: {template.pdf.reportTitle || reportDef.title}
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  {template.pdf.schoolName || schoolIdentity?.schoolName || 'SGPC School'} • {template.pdf.paperSize} ({template.pdf.orientation.toUpperCase()})
+                  {template.pdf.schoolName || schoolIdentity?.schoolName || 'EduLedger School'} • {template.pdf.paperSize} ({template.pdf.orientation.toUpperCase()})
                 </p>
               </div>
             </div>

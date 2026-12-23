@@ -524,7 +524,7 @@ export function StudentRankingHub() {
               <strong>Scoring Formula:</strong> Academic (40%) + Behaviour (15%) + Classwork (15%) + Homework (15%) + Attendance (15%). Joint ranks applied automatically for identical scores.
             </span>
             <Badge className="bg-amber-500/20 text-amber-800 border-amber-500/30 text-[10px]">
-              SGPC Policy Compliant
+              Institutional Policy Compliant
             </Badge>
           </div>
 

@@ -105,7 +105,7 @@ export function ReconciliationRulesTab({ branchId = 'global', canEdit = true }: 
   const handleResetToDefault = () => {
     setRules(DEFAULT_SGPC_RECONCILIATION_RULES);
     toast({
-      title: 'Reset to SGPC Standard',
+      title: 'Reset to Standard',
       description: 'Default statutory rules restored.',
     });
   };
@@ -314,7 +314,7 @@ export function ReconciliationRulesTab({ branchId = 'global', canEdit = true }: 
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
             <span>Continuous Auto-Matching Engine Enabled · High Confidence (&ge;90%) matches qualify for 1-Click Batch Reconciliation.</span>
           </div>
-          <span className="text-[11px] font-bold">SGPC Directorate of Education</span>
+          <span className="text-[11px] font-bold">Central Directorate of Education</span>
         </CardFooter>
       </Card>
     </div>

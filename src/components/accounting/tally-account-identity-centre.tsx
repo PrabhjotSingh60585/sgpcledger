@@ -490,32 +490,32 @@ export function TallyAccountIdentityCentre({
     const templateData = [
       {
         'Tally Ledger Name': 'Electricity Expenses',
-        'Mapped SGPC Budget Head': 'Electricity Charges',
+        'Mapped Institutional Budget Head': 'Electricity Charges',
         'Tally Group': 'Indirect Expenses',
       },
       {
         'Tally Ledger Name': 'Staff Salaries',
-        'Mapped SGPC Budget Head': 'Staff Salaries',
+        'Mapped Institutional Budget Head': 'Staff Salaries',
         'Tally Group': 'Indirect Expenses',
       },
       {
         'Tally Ledger Name': 'Punjab National Bank A/c 1092',
-        'Mapped SGPC Budget Head': 'PNB Bank Account',
+        'Mapped Institutional Budget Head': 'PNB Bank Account',
         'Tally Group': 'Bank Accounts',
       },
       {
         'Tally Ledger Name': 'Cash',
-        'Mapped SGPC Budget Head': 'Cash in Hand',
+        'Mapped Institutional Budget Head': 'Cash in Hand',
         'Tally Group': 'Cash-in-Hand',
       },
       {
         'Tally Ledger Name': 'Student Fee Collection',
-        'Mapped SGPC Budget Head': 'Tuition Fee Income',
+        'Mapped Institutional Budget Head': 'Tuition Fee Income',
         'Tally Group': 'Direct Income',
       },
       {
         'Tally Ledger Name': 'Building Maintenance',
-        'Mapped SGPC Budget Head': 'Campus Repairs & Maintenance',
+        'Mapped Institutional Budget Head': 'Campus Repairs & Maintenance',
         'Tally Group': 'Indirect Expenses',
       },
     ];
@@ -545,7 +545,7 @@ export function TallyAccountIdentityCentre({
       onMappingComplete?.(defaultSeeds);
       toast({
         title: 'Basic 1:1 Mapping Applied',
-        description: `Auto-mapped ${defaultSeeds.length} standard SGPC Chart of Accounts heads directly 1:1.`,
+        description: `Auto-mapped ${defaultSeeds.length} standard EduLedger Chart of Accounts heads directly 1:1.`,
       });
       return;
     }
@@ -576,7 +576,7 @@ export function TallyAccountIdentityCentre({
     onMappingComplete?.(updated);
     toast({
       title: 'Basic 1:1 Mapping Applied',
-      description: `Mapped ${updated.length} Tally ledger(s) directly 1:1 to SGPC Chart of Accounts. All accounts confirmed.`,
+      description: `Mapped ${updated.length} Tally ledger(s) directly 1:1 to EduLedger Chart of Accounts. All accounts confirmed.`,
     });
   }, [importedLedgers, mappings, erpAccounts, branches, selectedFinancialYear, toast, onMappingComplete]);
 
@@ -825,7 +825,7 @@ export function TallyAccountIdentityCentre({
                       <th className="p-3.5">Tally Ledger Name</th>
                       <th className="p-3.5">Tally Group</th>
                       <th className="p-3.5 text-center w-8"></th>
-                      <th className="p-3.5">Mapped SGPC Budget Head / Account</th>
+                      <th className="p-3.5">Mapped Institutional Budget Head / Account</th>
                       <th className="p-3.5">Status</th>
                       <th className="p-3.5 pr-6 text-right w-28">Actions</th>
                     </tr>
@@ -979,7 +979,7 @@ export function TallyAccountIdentityCentre({
                                 onValueChange={(val) => handleUpdateMapping(m.id, val)}
                               >
                                 <SelectTrigger className="h-8 w-full max-w-sm text-xs font-bold rounded-xl border-slate-300 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xs">
-                                  <SelectValue placeholder={displayLabel || "Select SGPC Head"}>
+                                  <SelectValue placeholder={displayLabel || "Select EduLedger Head"}>
                                     {displayLabel}
                                   </SelectValue>
                                 </SelectTrigger>
@@ -1207,7 +1207,7 @@ export function TallyAccountIdentityCentre({
               </Card>
               <Card className="rounded-2xl border shadow-sm p-4 bg-slate-50/80 border-slate-200">
                 <span className="text-[10px] font-black uppercase text-slate-600">Mapping Architecture</span>
-                <p className="text-sm font-black text-slate-800 mt-1">Direct 1:1 SGPC Sync</p>
+                <p className="text-sm font-black text-slate-800 mt-1">Direct 1:1 EduLedger Sync</p>
               </Card>
             </div>
           </div>

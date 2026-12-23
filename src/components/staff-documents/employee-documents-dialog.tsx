@@ -116,7 +116,7 @@ export function EmployeeDocumentsDialog({ employee, trigger }: EmployeeDocuments
                       className="rounded-xl font-black uppercase text-[10px] tracking-wider gap-1.5 border-primary/30 text-primary hover:bg-primary/5 shadow-sm h-9"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      <span>Full SGPC Service Book</span>
+                      <span>Full EduLedger Service Book</span>
                     </Button>
                   }
                 />

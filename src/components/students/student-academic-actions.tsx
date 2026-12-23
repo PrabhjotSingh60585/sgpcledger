@@ -27,7 +27,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
   const { classFees, updateStudent, currentUserProfile, currentBranchId, selectedUserIdForAdmin } = useData();
   const db = useFirestore();
   const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
-  const [documentSettings, setDocumentSettings] = React.useState<any>({ accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by SGPC Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 });
+  const [documentSettings, setDocumentSettings] = React.useState<any>({ accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by EduLedger Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 });
   const [schoolAddress, setSchoolAddress] = React.useState('');
   const [schoolPhone, setSchoolPhone] = React.useState('');
   const [schoolEmail, setSchoolEmail] = React.useState('');
@@ -42,7 +42,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
   const yearNow = new Date().getFullYear();
   const [academicYear, setAcademicYear] = React.useState(() => new Date().getMonth() >= 3 ? `${yearNow}-${String(yearNow + 1).slice(-2)}` : `${yearNow - 1}-${String(yearNow).slice(-2)}`);
   const [busy, setBusy] = React.useState(false);
-  const [schoolName, setSchoolName] = React.useState(String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
+  const [schoolName, setSchoolName] = React.useState(String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'EduLedger School'));
 
   React.useEffect(() => { setTargetClassId(student.classId || ''); setTargetSection(student.section || 'A'); }, [student.id, student.classId, student.section]);
 
@@ -55,7 +55,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         if (cancelled || !snapshot.exists()) return;
         const settings = snapshot.data().settings || {};
         setDocumentSettings((previous: Record<string, unknown>) => ({ ...previous, ...(settings.documents || {}) }));
-        setSchoolName(String(settings.schoolName || currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
+        setSchoolName(String(settings.schoolName || currentUserProfile?.branchName || currentUserProfile?.schoolName || 'EduLedger School'));
         setSchoolAddress(String(settings.address || ''));
         setSchoolPhone(String(settings.phone || ''));
         setSchoolEmail(String(settings.email || ''));
@@ -98,7 +98,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     if (documentSettings.borderStyle === 'double' && !idCard) pdf.roundedRect(10,10,w-20,h-20,2,2);
     pdf.setTextColor(rgb[0],rgb[1],rgb[2]); pdf.setFont(pdfFont,'bold'); pdf.setFontSize(idCard ? 9 : 18);
     if (documentSettings.headerText) { pdf.setFontSize(idCard ? 5 : 8); pdf.text(String(documentSettings.headerText),w/2,idCard ? 11 : 15,{align:'center',maxWidth:w-24}); }
-    pdf.setFontSize(idCard ? 9 : 18); pdf.text(schoolName || 'SGPC School',w/2,idCard ? 18 : 25,{align:'center',maxWidth:w-28});
+    pdf.setFontSize(idCard ? 9 : 18); pdf.text(schoolName || 'EduLedger School',w/2,idCard ? 18 : 25,{align:'center',maxWidth:w-28});
     pdf.setFontSize(idCard ? 7 : 13); pdf.text(title[kind],w/2,idCard ? 24 : 43,{align:'center'});
     if (documentSettings.showLogo && schoolLogoUrl) { try { const response = await fetch(schoolLogoUrl, { mode: 'cors' }); if (response.ok) { const blob = await response.blob(); const reader = new FileReader(); const dataUrl: string = await new Promise((resolve, reject) => { reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); }); pdf.addImage(dataUrl, 'PNG', 13, idCard ? 10 : 18, idCard ? 10 : 18, idCard ? 10 : 18); } } catch { /* External logo may block cross-origin embedding; other branding still prints. */ } }
     pdf.setTextColor(35,45,60); pdf.setFont(pdfFont,'normal');

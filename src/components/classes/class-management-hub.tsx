@@ -219,7 +219,7 @@ export function ClassManagementHub() {
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-2 text-indigo-400 font-black uppercase tracking-[0.2em] text-[11px]">
             <GraduationCap className="h-4 w-4" />
-            SGPC Academic Hierarchy & Class Bureau
+            EduLedger Academic Hierarchy & Class Bureau
           </div>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
             Class & Section Management

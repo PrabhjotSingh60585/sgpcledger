@@ -163,7 +163,7 @@ export function BudgetOverviewDashboard({
         <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-purple-500 shadow-xs hover:shadow-md transition-all">
           <CardContent className="p-4 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">SGPC Assistance</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">EduLedger Assistance</span>
               <Coins className="h-4 w-4 text-purple-600" />
             </div>
             <div className="text-2xl font-black tracking-tight text-slate-900">{fmtCompact(summary.financialAssistance)}</div>
@@ -341,7 +341,7 @@ export function BudgetOverviewDashboard({
               <Badge variant="outline" className="font-mono font-black">{summary.salaryBurdenRatioPct}% of Income</Badge>
             </div>
             <div className="rounded-2xl border bg-slate-50 p-3 flex items-center justify-between">
-              <span className="font-bold text-slate-700">SGPC Grant Dependency</span>
+              <span className="font-bold text-slate-700">EduLedger Grant Dependency</span>
               <Badge variant="outline" className="font-mono font-black">{summary.grantDependencyRatioPct}%</Badge>
             </div>
           </CardContent>

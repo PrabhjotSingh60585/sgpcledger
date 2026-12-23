@@ -560,7 +560,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
               <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 font-semibold tracking-wide text-amber-300">
-                SGPC INSTITUTIONAL DIRECTORATE
+                EduLedger INSTITUTIONAL DIRECTORATE
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-medium text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

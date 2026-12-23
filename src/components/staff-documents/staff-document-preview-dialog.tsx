@@ -521,7 +521,7 @@ export function StaffDocumentPreviewDialog({
               Confirm Document Verification
             </DialogTitle>
             <DialogDescription className="text-xs font-medium text-muted-foreground">
-              This will mark <b>{document.documentTitle}</b> as authentic and verified in the SGPC institutional personnel archive.
+              This will mark <b>{document.documentTitle}</b> as authentic and verified in the EduLedger institutional personnel archive.
             </DialogDescription>
           </DialogHeader>
 

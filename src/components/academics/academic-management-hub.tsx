@@ -12,7 +12,7 @@ export function AcademicManagementHub({ defaultTab = 'students' }: { defaultTab?
       <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
         <div className="flex items-center gap-3 text-indigo-200">
           <GraduationCap className="h-7 w-7" />
-          <span className="text-xs font-black uppercase tracking-[0.2em]">SGPC Academic Operations</span>
+          <span className="text-xs font-black uppercase tracking-[0.2em]">EduLedger Academic Operations</span>
         </div>
         <h1 className="mt-2 text-2xl md:text-4xl font-black tracking-tight">Student & Class Management</h1>
         <p className="mt-2 max-w-3xl text-sm text-slate-300">One academic workspace for student records, classes and sections, daily attendance, exam scheduling and downloadable reports.</p>

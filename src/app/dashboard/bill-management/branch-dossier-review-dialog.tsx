@@ -82,7 +82,7 @@ export function BranchDossierReviewDialog({
   const billFormInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const branchName = React.useMemo(() => {
-    return (branches || []).find((b: any) => b.id === po.branchId)?.name || currentUserProfile?.branchName || 'SGPC Institutional Branch';
+    return (branches || []).find((b: any) => b.id === po.branchId)?.name || currentUserProfile?.branchName || 'EduLedger Institutional Branch';
   }, [branches, po.branchId, currentUserProfile]);
 
   const budgetHeadName = React.useMemo(() => {

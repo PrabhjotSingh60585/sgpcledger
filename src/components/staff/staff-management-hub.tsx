@@ -568,7 +568,7 @@ export function StaffManagementHub() {
     orderNumber: '',
     newDesignation: '',
     newBasicPay: '',
-    authorizedBy: 'Secretary, SGPC',
+    authorizedBy: 'Secretary, EduLedger',
   });
 
   const handleCreateServiceBookEntry = async () => {
@@ -588,7 +588,7 @@ export function StaffManagementHub() {
     try {
       await saveRecord('serviceEntry', result.payload);
       setIsAddServiceBookOpen(false);
-      setNewServiceEntryForm({ entryType: 'Promotion', entryDate: todayStr, title: '', description: '', orderNumber: '', newDesignation: '', newBasicPay: '', authorizedBy: 'Secretary, SGPC' });
+      setNewServiceEntryForm({ entryType: 'Promotion', entryDate: todayStr, title: '', description: '', orderNumber: '', newDesignation: '', newBasicPay: '', authorizedBy: 'Secretary, EduLedger' });
       toast({ title: 'Service entry saved', description: `"${result.payload.title}" is saved as pending verification.` });
     } catch (error: unknown) {
       toast({ variant: 'destructive', title: 'Service entry not saved', description: (error instanceof Error ? error.message : String(error)) || 'The service entry could not be saved.' });
@@ -1761,7 +1761,7 @@ export function StaffManagementHub() {
                           <Input
                             value={newServiceEntryForm.orderNumber}
                             onChange={e => setNewServiceEntryForm(p => ({ ...p, orderNumber: e.target.value }))}
-                            placeholder="SGPC/EDU/2026/..."
+                            placeholder="EduLedger/EDU/2026/..."
                             className="h-9 rounded-xl"
                           />
                         </div>
@@ -1830,7 +1830,7 @@ export function StaffManagementHub() {
                         <h4 className="text-sm font-black text-slate-900">{entry.title}</h4>
                         <p className="text-xs text-slate-600 leading-relaxed">{entry.description}</p>
                         <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                          <span>Sanction: {entry.orderNumber || 'SGPC Secretariat Order'}</span>
+                          <span>Sanction: {entry.orderNumber || 'EduLedger Secretariat Order'}</span>
                           <span>Authorized by: {entry.authorizedBy || 'Not recorded'}</span>
                         </div>
                       </div>

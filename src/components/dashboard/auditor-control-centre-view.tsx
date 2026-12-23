@@ -1398,7 +1398,7 @@ export function AuditorControlCentrePage() {
                   <Scale className="h-4 w-4 text-emerald-600" /> Multi-Branch Fee Receipt, Cash Custody &amp; Bank Deposit Consolidation
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Consolidated read-only oversight across all authorized SGPC institutions ({selectedFinancialYear}). Unreconciled differences require verification and never auto-penalize staff.
+                  Consolidated read-only oversight across all authorized EduLedger institutions ({selectedFinancialYear}). Unreconciled differences require verification and never auto-penalize staff.
                 </CardDescription>
               </div>
               <Button

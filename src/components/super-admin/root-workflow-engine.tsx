@@ -141,7 +141,7 @@ export function RootWorkflowEngine() {
       'superAdminPolicyChange',
       {
         title: 'Authorize Root Workflow Engine Updates',
-        description: 'Applying systemic business rule modifications across all SGPC ERP institutional branches.',
+        description: 'Applying systemic business rule modifications across all EduLedger ERP institutional branches.',
       },
       async () => {
         setIsSaving(true);
@@ -205,7 +205,7 @@ export function RootWorkflowEngine() {
   const handleResetToDefaults = () => {
     setRules(defaultRootWorkflowRules);
     toast({
-      title: 'Reset to SGPC Standard Defaults',
+      title: 'Reset to Standard Defaults',
       description: 'Click "Deploy Rules to Institution" to commit defaults to cloud.',
     });
   };

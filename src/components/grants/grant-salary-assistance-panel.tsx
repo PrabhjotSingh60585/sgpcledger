@@ -66,7 +66,7 @@ export function GrantSalaryAssistancePanel({ grants }: GrantSalaryAssistancePane
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
             <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              <strong>{summary.excludedDraftCount} Draft / Pending Review payroll record(s)</strong> were excluded so unapproved estimates never overstate SGPC salary grant claims.
+              <strong>{summary.excludedDraftCount} Draft / Pending Review payroll record(s)</strong> were excluded so unapproved estimates never overstate EduLedger salary grant claims.
             </span>
           </div>
         )}

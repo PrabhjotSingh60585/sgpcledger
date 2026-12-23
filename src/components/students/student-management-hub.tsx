@@ -690,7 +690,7 @@ export function StudentManagementHub() {
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-2 text-sky-400 font-black uppercase tracking-[0.2em] text-[11px]">
             <Users className="h-4 w-4" />
-            SGPC Institutional Student Registry
+            EduLedger Institutional Student Registry
           </div>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
             Student Management Hub

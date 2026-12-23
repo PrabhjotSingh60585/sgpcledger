@@ -413,7 +413,7 @@ export function SgpcGatewayDialog({
           <DialogTitle className="text-sm font-bold flex items-center justify-between">
             <span className="flex items-center gap-2">
               <Command className="h-4 w-4 text-[#D4A843]" />
-              SGPC Gateway 5.1 — Commands, Vouchers, Staff &amp; Reports
+              EduLedger Gateway 5.1 — Commands, Vouchers, Staff &amp; Reports
             </span>
             <Badge className="bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40 text-[10px] font-mono">
               Ctrl + K · Esc

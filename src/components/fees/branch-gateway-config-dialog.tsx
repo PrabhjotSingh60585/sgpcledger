@@ -97,7 +97,7 @@ export function BranchGatewayConfigDialog({
         // Pre-fill defaults
         const cleanBranchPrefix = branchId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
         setMerchantId(`SGPC-${cleanBranchPrefix || 'BR'}-FEE`);
-        setPayeeName(branchName || 'SGPC Institutional Collection');
+        setPayeeName(branchName || 'EduLedger Institutional Collection');
         if (branchBankAccounts.length > 0) {
           const firstBank = branchBankAccounts[0];
           setBankName(firstBank.bankName || 'Punjab & Sind Bank');
@@ -145,7 +145,7 @@ export function BranchGatewayConfigDialog({
 
     setTimeout(() => {
       if (!merchantId.trim()) {
-        setTestResult({ success: false, message: 'SGPC Gateway Merchant ID cannot be empty.' });
+        setTestResult({ success: false, message: 'EduLedger Gateway Merchant ID cannot be empty.' });
       } else if (!accountNumber.trim()) {
         setTestResult({ success: false, message: 'Settlement Bank Account Number is required.' });
       } else if (!ifscCode.trim() || ifscCode.trim().length < 8) {
@@ -153,7 +153,7 @@ export function BranchGatewayConfigDialog({
       } else {
         setTestResult({ 
           success: true, 
-          message: `Connected: SGPC Gateway Merchant "${merchantId.toUpperCase()}" routing to ${bankName} (${ifscCode.toUpperCase()}) verified.` 
+          message: `Connected: EduLedger Gateway Merchant "${merchantId.toUpperCase()}" routing to ${bankName} (${ifscCode.toUpperCase()}) verified.` 
         });
       }
       setTesting(false);
@@ -162,7 +162,7 @@ export function BranchGatewayConfigDialog({
 
   const handleSave = async () => {
     if (!merchantId.trim()) {
-      toast({ variant: 'destructive', title: 'Merchant ID Required', description: 'Please enter the branch SGPC Gateway Merchant ID.' });
+      toast({ variant: 'destructive', title: 'Merchant ID Required', description: 'Please enter the branch EduLedger Gateway Merchant ID.' });
       return;
     }
     if (!accountNumber.trim() || !ifscCode.trim()) {
@@ -209,7 +209,7 @@ export function BranchGatewayConfigDialog({
       }
 
       toast({
-        title: '✅ SGPC Gateway Account Configured',
+        title: '✅ EduLedger Gateway Account Configured',
         description: `Branch account linked to Merchant ${merchantId.toUpperCase()} with active settlement routing.`,
       });
 
@@ -236,7 +236,7 @@ export function BranchGatewayConfigDialog({
         <DialogHeader className="p-6 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white shrink-0">
           <div className="flex items-center justify-between">
             <Badge className="bg-white/20 text-white border-none text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> SGPC Institutional Gateway
+              <ShieldCheck className="h-3 w-3" /> EduLedger Institutional Gateway
             </Badge>
             <Badge className="bg-black/20 text-white font-mono text-[10px]">
               Branch ID: {branchId}
@@ -244,7 +244,7 @@ export function BranchGatewayConfigDialog({
           </div>
           <DialogTitle className="text-xl font-black tracking-tight text-white mt-2 flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            Setup Branch SGPC Gateway Account
+            Setup Branch EduLedger Gateway Account
           </DialogTitle>
           <DialogDescription className="text-xs font-medium text-white/90">
             Allow {branchName || 'your branch'} to accept direct online fee collections with independent merchant identification, custom fee portal, and official bank settlement.
@@ -270,7 +270,7 @@ export function BranchGatewayConfigDialog({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-slate-700">SGPC Merchant ID *</Label>
+                    <Label className="text-xs font-bold text-slate-700">EduLedger Merchant ID *</Label>
                     <button
                       type="button"
                       onClick={handleAutoGenerateMerchant}
@@ -285,7 +285,7 @@ export function BranchGatewayConfigDialog({
                     onChange={e => setMerchantId(e.target.value.toUpperCase())}
                     className="font-mono text-xs uppercase font-bold h-10 rounded-xl bg-slate-50 border-slate-200"
                   />
-                  <p className="text-[10px] text-slate-400">Official merchant identifier assigned by SGPC Head Office</p>
+                  <p className="text-[10px] text-slate-400">Official merchant identifier assigned by Central Office</p>
                 </div>
 
                 <div className="space-y-1.5">

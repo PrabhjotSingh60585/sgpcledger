@@ -437,7 +437,7 @@ export default function ChartOfAccountsPage() {
                 Chart of Accounts
               </h1>
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ • SGPC Institutional General Ledger Master
+                ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ • EduLedger Institutional General Ledger Master
               </p>
             </div>
           </div>
@@ -501,7 +501,7 @@ export default function ChartOfAccountsPage() {
                   {editingAccount ? 'Edit Account Head' : 'Add New Account Head'}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground font-medium">
-                  Define accounting master parameters for SGPC financial general ledger.
+                  Define accounting master parameters for EduLedger financial general ledger.
                 </DialogDescription>
               </DialogHeader>
 
@@ -887,7 +887,7 @@ export default function ChartOfAccountsPage() {
                 </button>
               </div>
               <p className="text-[10px] text-slate-500 font-medium">
-                Authorized for SGPC Internal Audit &amp; Branch Administration.
+                Authorized for EduLedger Internal Audit &amp; Branch Administration.
               </p>
             </div>
 

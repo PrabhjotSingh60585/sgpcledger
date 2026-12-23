@@ -1209,7 +1209,7 @@ export default function JournalVouchersPage() {
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Reference / Bill # (Optional)</Label>
                     <Input 
-                      placeholder="e.g. BILL-9941 or SANCTION-SGPC" 
+                      placeholder="e.g. BILL-9941 or SANCTION-EduLedger" 
                       value={formRef} 
                       onChange={e => setFormRef(e.target.value)}
                       className="h-10 rounded-xl"
@@ -2115,7 +2115,7 @@ export default function JournalVouchersPage() {
                   Issue Reversal Voucher (ਉਲਟਾਉਣਾ ਵਾਊਚਰ)
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground font-medium">
-                  Financial GAAP & SGPC Directorate Audit Guard
+                  Financial GAAP & Central Directorate Audit Guard
                 </DialogDescription>
               </div>
             </div>
@@ -2181,7 +2181,7 @@ export default function JournalVouchersPage() {
                   {[
                     'Data entry error in account head',
                     'Duplicate transaction recorded',
-                    'Sanction cancelled by SGPC Directorate',
+                    'Sanction cancelled by Central Directorate',
                     'Bank cheque dishonoured / cancelled',
                   ].map(quick => (
                     <button

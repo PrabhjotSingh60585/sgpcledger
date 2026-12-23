@@ -681,7 +681,7 @@ export function FeedbackGrievanceClient() {
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-muted-foreground">Branch Unit:</span>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      {currentUserProfile?.branchName || 'SGPC Institutional Unit'}
+                      {currentUserProfile?.branchName || 'EduLedger Institutional Unit'}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1.5">

@@ -262,7 +262,7 @@ export function MarketIntelligenceTab() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-indigo-600" />
-            SGPC Market Intelligence Engine (SMIE) &amp; Purchase Price Firewall
+            EduLedger Market Intelligence Engine (SMIE) &amp; Purchase Price Firewall
           </CardTitle>
           <CardDescription>
             Loads real Purchase Orders &amp; Bills, fetches live online shop prices, computes median market benchmark, and blocks overpriced purchases

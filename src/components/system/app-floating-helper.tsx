@@ -178,7 +178,7 @@ const KNOWLEDGE_CATALOG: FeatureGuide[] = [
     module: 'DAK & Dispatch Management (ਆਮਦ / ਜਾਵਕ)',
     category: 'Operations & DAK',
     action: 'Where to View Inward DAK, Outward DAK & Emails',
-    summary: 'Track official correspondence, SGPC head office circulars, registered post, and connected institutional email alerts.',
+    summary: 'Track official correspondence, EduLedger head office circulars, registered post, and connected institutional email alerts.',
     stepByStep: [
       'Click "DAK & Dispatch" in the sidebar or open /dashboard/dispatch.',
       'Tab 1 (Inward DAK / ਆਮਦ): Letters received from SGPC Amritsar, Punjab Govt, or parents, with dispatch diary numbers and scanned attachments.',

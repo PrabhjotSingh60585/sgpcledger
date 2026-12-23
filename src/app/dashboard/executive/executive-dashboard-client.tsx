@@ -247,7 +247,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   const availableInstitutions = useMemo(() => {
     const list: Array<{ id: string; name: string; city?: string }> = (branches || []).map(b => ({
       id: b.id,
-      name: b.name || (b as any).branchName || 'SGPC Institution',
+      name: b.name || (b as any).branchName || 'Institution',
       city: b.city,
     }));
 
@@ -668,7 +668,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
               <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl flex items-center justify-center border-2 border-emerald-600/30 shadow-lg bg-gradient-to-br from-emerald-700 to-teal-900 text-white">
                 <ShieldCheck className="h-8 w-8 md:h-10 md:w-10" />
               </div>
-              <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs ring-2 ring-white" title="Secretary Education, SGPC">
+              <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs ring-2 ring-white" title="Secretary Education, EduLedger">
                 <ShieldCheck className="h-3 w-3" />
               </span>
             </div>
@@ -682,7 +682,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                 </Badge>
               </div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mt-1">
-                SGPC Directorate of Education · Centralized Multi-School Governance & Administrative Sanctions
+                Central Directorate of Education · Centralized Multi-School Governance & Administrative Sanctions
               </p>
             </div>
           </div>
@@ -877,7 +877,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
         onSelectTab={setActiveMainTab}
         portalRole={portalRole}
         selectedFy={selectedFy}
-        selectedBranchLabel={selectedBranchId === 'ALL' ? 'All SGPC Institutions' : getBranchName(selectedBranchId)}
+        selectedBranchLabel={selectedBranchId === 'ALL' ? 'All Network Institutions' : getBranchName(selectedBranchId)}
         pendingApprovalsCount={pendingApprovalsCount}
         brsStatus={bankingMetrics.brsStatus}
       />
@@ -1073,7 +1073,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                         Institutional Governance Summary
                       </CardTitle>
                       <CardDescription className="text-xs">
-                        Consolidated key metrics across SGPC managed schools, colleges, and branch centers.
+                        Consolidated key metrics across EduLedger managed schools, colleges, and branch centers.
                       </CardDescription>
                     </div>
                     <Badge variant="outline" className="font-bold text-xs border-emerald-300 text-emerald-800">
@@ -1764,7 +1764,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                     Consolidated Academic & Timetable Intelligence
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Comprehensive cross-institution academic master scheduling, curriculum workload analytics, active students and faculty allocations across all SGPC schools & colleges.
+                    Comprehensive cross-institution academic master scheduling, curriculum workload analytics, active students and faculty allocations across all EduLedger schools & colleges.
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1827,7 +1827,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                       return (
                         <TableRow key={b.id} className="hover:bg-slate-50/60">
                           <TableCell className="font-bold text-xs text-slate-900">
-                            {b.name || (b as any).branchName || 'SGPC Institution'}
+                            {b.name || (b as any).branchName || 'Institution'}
                             <div className="text-[10px] text-muted-foreground font-normal">{b.city || 'Punjab'}</div>
                           </TableCell>
                           <TableCell className="text-xs">

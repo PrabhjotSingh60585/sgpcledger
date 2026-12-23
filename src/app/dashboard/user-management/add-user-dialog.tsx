@@ -389,7 +389,7 @@ export function AddUserDialog() {
 
     try {
       const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Desk';
+      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Branch Desk';
 
       const res = await sendEmailInvitationAction({
         recipientEmail: createdInvite.email,
@@ -463,7 +463,7 @@ export function AddUserDialog() {
 
 Dear ${createdInvite.name},
 
-You have been onboarded to the SGPC Institutional Financial Ledger as:
+You have been onboarded to the EduLedger Institutional Financial Ledger as:
 • Designation: ${createdInvite.designation} (${createdInvite.role.toUpperCase()})
 • Operational Clearance Preset: ${createdInvite.presetName}
 • Registered Email: ${createdInvite.email}
@@ -956,7 +956,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                       <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
                         <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span className="text-[11px] font-medium leading-tight">
-                          <b>Institutional Policy:</b> Only SGPC Central Admin can create new Branch IDs. This user will be created under your branch.
+                          <b>Institutional Policy:</b> Only EduLedger Central Admin can create new Branch IDs. This user will be created under your branch.
                         </span>
                       </div>
                     )}

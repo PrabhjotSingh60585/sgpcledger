@@ -2006,7 +2006,7 @@ export function FixedAssetsTab() {
             <div className="space-y-4">
               <div className="text-center pb-2 border-b">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                  SGPC Sri Amritsar Sahib
+                  EduLedger Sri Amritsar Sahib
                 </div>
                 <h3 className="font-black text-sm uppercase tracking-tight text-slate-900">
                   Fixed Asset Identification Tag

@@ -104,7 +104,7 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
 
     (doc as any).autoTable({
       startY: 85,
-      head: [['Particulars', 'Tally Source Reference', 'Tally Verified', 'SGPC Pending', 'Total Reconciled']],
+      head: [['Particulars', 'Tally Source Reference', 'Tally Verified', 'EduLedger Pending', 'Total Reconciled']],
       body: rows,
       theme: 'grid',
       headStyles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold' },
@@ -203,7 +203,7 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
           <Card className="rounded-3xl p-5 border-amber-200 bg-amber-50/40 shadow-sm relative overflow-hidden">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider">
-                2. SGPC Pending / In-Flight
+                2. EduLedger Pending / In-Flight
               </span>
               <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[9px] font-bold uppercase">
                 Unposted to Tally
@@ -263,7 +263,7 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
                     <th className="p-3.5 pl-5">Particulars</th>
                     <th className="p-3.5">Authoritative Data Source</th>
                     <th className="p-3.5 text-right font-mono">Tally Verified (₹)</th>
-                    <th className="p-3.5 text-right font-mono">SGPC Pending (₹)</th>
+                    <th className="p-3.5 text-right font-mono">EduLedger Pending (₹)</th>
                     <th className="p-3.5 text-right pr-5 font-mono">Total Reconciled (₹)</th>
                   </tr>
                 </thead>

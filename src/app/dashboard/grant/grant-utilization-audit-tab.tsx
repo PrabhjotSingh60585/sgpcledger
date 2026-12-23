@@ -115,10 +115,10 @@ export function GrantUtilizationAuditTab({
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Certificate Ref: SGPC/UC/2026/${Date.now().toString().slice(-5)}`, 40, 150);
+    doc.text(`Certificate Ref: EduLedger/UC/2026/${Date.now().toString().slice(-5)}`, 40, 150);
     doc.text(`Date of Issue: ${new Date().toLocaleDateString('en-GB')}`, 430, 150);
 
-    const bodyText = `Certified that out of Rs. ${b.sanctionedAmount.toLocaleString('en-IN')} of Grants sanctioned in favour of "${grantName}" under SGPC Sanction Order, a sum of Rs. ${b.receivedAmount.toLocaleString('en-IN')} has been received up to date and Rs. ${b.periodActualExpenditure.toLocaleString('en-IN')} has been actually utilized during ${periodLabel} for the sanctioned institutional purposes.`;
+    const bodyText = `Certified that out of Rs. ${b.sanctionedAmount.toLocaleString('en-IN')} of Grants sanctioned in favour of "${grantName}" under EduLedger Sanction Order, a sum of Rs. ${b.receivedAmount.toLocaleString('en-IN')} has been received up to date and Rs. ${b.periodActualExpenditure.toLocaleString('en-IN')} has been actually utilized during ${periodLabel} for the sanctioned institutional purposes.`;
 
     const splitText = doc.splitTextToSize(bodyText, 515);
     doc.text(splitText, 40, 180);

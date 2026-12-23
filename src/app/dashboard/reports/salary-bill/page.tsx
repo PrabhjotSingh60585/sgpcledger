@@ -1367,11 +1367,11 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             doc.text('Checked By: (Office Suptd. / Bursar)', pageWidth / 2 - 60, sigY);
             doc.text('Forwarded By: (Branch Head / Principal)', pageWidth - 100, sigY, { align: 'right' });
             doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
-            doc.text('* Preliminary draft prepared by branch. Subject to Central SGPC review and formal disbursal sanction.', 60, sigY + 12);
+            doc.text('* Preliminary draft prepared by branch. Subject to Central EduLedger review and formal disbursal sanction.', 60, sigY + 12);
         } else if (docState === 'Submitted') {
             doc.text('Submitted By: (Branch Accountant)', 60, sigY);
             doc.text('Verified By: (Branch Head / Principal)', pageWidth / 2 - 60, sigY);
-            doc.text('Awaiting Sanction: (SGPC Directorate)', pageWidth - 100, sigY, { align: 'right' });
+            doc.text('Awaiting Sanction: (Central Directorate)', pageWidth - 100, sigY, { align: 'right' });
             doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
             doc.text('* Formally submitted by branch. Currently in audit queue awaiting Central Directorate administrative sanction.', 60, sigY + 12);
         } else {
@@ -1379,7 +1379,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             doc.text('Principal', pageWidth / 2 - 40, sigY);
             doc.text('Secretary Education', pageWidth - 100, sigY, { align: 'right' });
             doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
-            doc.text('* Officially audited and sanctioned for bank disbursal under SGPC Service Rules.', 60, sigY + 12);
+            doc.text('* Officially audited and sanctioned for bank disbursal under EduLedger Service Rules.', 60, sigY + 12);
         }
 
         // Append Transport Fleet Schedule on next page if records exist
@@ -1399,10 +1399,10 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved'
-                    ? 'Secretary Education / SGPC Directorate'
+                    ? 'Secretary Education / Central Directorate'
                     : (docState === 'Submitted' ? 'Branch In-Charge / Principal (Awaiting Central Sanction)' : 'Branch Preparation Desk (Draft Only)'),
                 approvalRemarks: docState === 'Approved'
-                    ? 'Certified authentic and registered in SGPC institutional ledger. Sanctioned for disbursal.'
+                    ? 'Certified authentic and registered in EduLedger institutional ledger. Sanctioned for disbursal.'
                     : (docState === 'Submitted'
                         ? 'Submitted by branch. Registered in central audit queue awaiting final sanction.'
                         : 'Preliminary draft bill for branch audit preview only. Not authorized for disbursal.')
@@ -1619,7 +1619,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 institutionName: schoolDetails.name.toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
-                signatoryAuthority: docState === 'Approved' ? 'Principal / SGPC Directorate' : 'Transport Incharge (Draft Schedule)',
+                signatoryAuthority: docState === 'Approved' ? 'Principal / Central Directorate' : 'Transport Incharge (Draft Schedule)',
                 approvalRemarks: `Fleet Vehicle & TDS Disbursement Schedule registered in EduLedger [${docState}].`
             }
         );

@@ -832,7 +832,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const handleExportPdf = () => {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
     doc.setFontSize(16);
-    doc.text('SGPC ACADEMIC & INSTITUTIONAL TIMETABLE REPORT', 40, 40);
+    doc.text('EduLedger ACADEMIC & INSTITUTIONAL TIMETABLE REPORT', 40, 40);
     doc.setFontSize(10);
     doc.text(`Scope: ${selectedBranchId === 'ALL' ? 'Consolidated All Institutions' : getBranchName(selectedBranchId)} | Date: ${new Date().toLocaleDateString()}`, 40, 60);
 
@@ -1063,7 +1063,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
                   <SelectItem value="ALL" className="font-bold text-xs">
-                    Consolidated View (All SGPC Institutions)
+                    Consolidated View (All Network Institutions)
                   </SelectItem>
                   {(branches || []).map(b => (
                     <SelectItem key={b.id} value={b.id} className="font-bold text-xs">

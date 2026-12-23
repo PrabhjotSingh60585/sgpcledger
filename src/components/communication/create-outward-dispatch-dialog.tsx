@@ -117,7 +117,7 @@ export function CreateOutwardDispatchDialog({
   // Helper to generate a unique dispatch number
   const generateNewDispatchNo = React.useCallback(() => {
     const randomSeq = Math.floor(10000 + Math.random() * 90000);
-    return `SGPC/${branchPrefix}/DISP/${currentYear}/${randomSeq}`;
+    return `EduLedger/${branchPrefix}/DISP/${currentYear}/${randomSeq}`;
   }, [branchPrefix, currentYear]);
 
   // Form State
@@ -197,13 +197,13 @@ export function CreateOutwardDispatchDialog({
         setCategory('Administrative Directive');
         setPriority('Normal');
         const defaultSender = isHeadOffice
-          ? 'SGPC Head Office, Amritsar'
-          : myBranch?.name || currentUserProfile?.branchName || 'SGPC Institutional Branch';
+          ? 'Central Office, Amritsar'
+          : myBranch?.name || currentUserProfile?.branchName || 'EduLedger Institutional Branch';
         setSenderOffice(defaultSender);
         setSenderDesignation(currentUserProfile?.displayName || 'Authorized Signatory');
         setRecipient('');
         setRecipientDesignation('');
-        setRecipientOffice('Head Office / Secretary Education, SGPC Amritsar');
+        setRecipientOffice('Head Office / Secretary Education, EduLedger Amritsar');
         setRecipientAddress('Teja Singh Samundri Hall, Sri Amritsar - 143001');
         setDispatchMethod('Speed Post');
         setTrackingNumber('');
@@ -411,7 +411,7 @@ export function CreateOutwardDispatchDialog({
                 connectionId: activeConn.id,
                 payload: {
                   to: recipientEmail,
-                  subject: `[SGPC Dispatch: ${dispatchNo}] ${subject}`,
+                  subject: `[EduLedger Dispatch: ${dispatchNo}] ${subject}`,
                   body: `${description || subject}\n\nOfficial Dispatch Number: ${dispatchNo}\nDate: ${dispatchDate}\nIssuing Office: ${senderOffice}\n\nSGPC Central Ledger & Institutional Registry`,
                 },
               }),
@@ -491,7 +491,7 @@ export function CreateOutwardDispatchDialog({
                   <Input
                     value={dispatchNo}
                     onChange={(e) => setDispatchNo(e.target.value)}
-                    placeholder="e.g. SGPC/DISP/2026/00142"
+                    placeholder="e.g. EduLedger/DISP/2026/00142"
                     className="font-mono text-xs font-bold uppercase rounded-xl pr-10"
                   />
                   <Button
@@ -539,7 +539,7 @@ export function CreateOutwardDispatchDialog({
                 <Input
                   value={letterRefNo}
                   onChange={(e) => setLetterRefNo(e.target.value)}
-                  placeholder="e.g. REF/SGPC/EST/2026/89"
+                  placeholder="e.g. REF/EduLedger/EST/2026/89"
                   className="mt-1 text-xs rounded-xl"
                 />
               </div>
@@ -659,14 +659,14 @@ export function CreateOutwardDispatchDialog({
                   onValueChange={(val) => {
                     setTargetBranchId(val);
                     if (val === 'ALL_BRANCHES') {
-                      setRecipient('All Affiliated SGPC Institutions & Schools');
+                      setRecipient('All Affiliated Network Institutions & Schools');
                       setRecipientDesignation('Principals / Branch Heads');
-                      setRecipientOffice('All SGPC Institutional Branches');
-                      setRecipientAddress('Pan-Punjab & Regional SGPC Institutions');
+                      setRecipientOffice('All EduLedger Institutional Branches');
+                      setRecipientAddress('Pan-Punjab & Regional Network Institutions');
                     } else if (val === 'HEAD_OFFICE') {
-                      setRecipient('Secretary Education / Head Office, SGPC');
+                      setRecipient('Secretary Education / Head Office, EduLedger');
                       setRecipientDesignation('Secretary Education');
-                      setRecipientOffice('Education Directorate, SGPC Amritsar');
+                      setRecipientOffice('Education Directorate, EduLedger Amritsar');
                       setRecipientAddress('Teja Singh Samundri Hall, Sri Amritsar - 143001');
                     } else if (val === 'EXTERNAL') {
                       setRecipient('');
@@ -711,7 +711,7 @@ export function CreateOutwardDispatchDialog({
                 <Input
                   value={recipient}
                   onChange={(e) => setRecipient(e.target.value)}
-                  placeholder="e.g. Secretary Education, SGPC"
+                  placeholder="e.g. Secretary Education, EduLedger"
                   className="mt-1 text-xs font-bold rounded-xl"
                 />
               </div>
@@ -720,7 +720,7 @@ export function CreateOutwardDispatchDialog({
                 <Input
                   value={recipientOffice}
                   onChange={(e) => setRecipientOffice(e.target.value)}
-                  placeholder="e.g. SGPC Head Office, Sri Amritsar"
+                  placeholder="e.g. Central Office, Sri Amritsar"
                   className="mt-1 text-xs rounded-xl"
                 />
               </div>

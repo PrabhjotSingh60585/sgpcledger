@@ -1078,7 +1078,7 @@ export function StaffDocumentsClient() {
                           className="flex-1 rounded-xl font-bold text-xs gap-1.5 shadow-sm h-9 bg-primary text-white"
                         >
                           <FileText className="h-3.5 w-3.5" />
-                          <span>SGPC Dossier</span>
+                          <span>EduLedger Dossier</span>
                         </Button>
                       }
                     />

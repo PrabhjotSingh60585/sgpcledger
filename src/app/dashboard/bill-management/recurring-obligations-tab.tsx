@@ -484,7 +484,7 @@ export function RecurringObligationsTab() {
                     <SelectContent>
                       <SelectItem value="principal">Branch Principal Approval</SelectItem>
                       <SelectItem value="bursar">Chief Accountant / Bursar Approval</SelectItem>
-                      <SelectItem value="directorate">SGPC Directorate Executive Sanction</SelectItem>
+                      <SelectItem value="directorate">Central Directorate Executive Sanction</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

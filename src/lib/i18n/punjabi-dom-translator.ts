@@ -1,6 +1,6 @@
 'use client';
 
-import { translateTextToPunjabi } from './punjabi-dictionary';
+import { translateText, type AppLanguage } from './languages';
 
 const SKIP_TAGS = new Set([
   'SCRIPT',
@@ -37,6 +37,7 @@ export class PunjabiDomTranslator {
   private rafId: number | null = null;
   private isApplying = false;
   private active = false;
+  private targetLanguage: AppLanguage = 'pa';
 
   private shouldSkipElement(el: Element | null): boolean {
     let cur: Element | null = el;
@@ -62,7 +63,7 @@ export class PunjabiDomTranslator {
     if (placeholder !== null) {
       const base = saved.placeholder ?? placeholder;
       if (saved.placeholder === undefined) saved.placeholder = placeholder;
-      const next = translateTextToPunjabi(base);
+      const next = translateText(base, this.targetLanguage);
       if (next !== placeholder) {
         el.setAttribute('placeholder', next);
         changed = true;
@@ -73,7 +74,7 @@ export class PunjabiDomTranslator {
     if (title !== null) {
       const base = saved.title ?? title;
       if (saved.title === undefined) saved.title = title;
-      const next = translateTextToPunjabi(base);
+      const next = translateText(base, this.targetLanguage);
       if (next !== title) {
         el.setAttribute('title', next);
         changed = true;
@@ -84,7 +85,7 @@ export class PunjabiDomTranslator {
     if (ariaLabel !== null) {
       const base = saved.ariaLabel ?? ariaLabel;
       if (saved.ariaLabel === undefined) saved.ariaLabel = ariaLabel;
-      const next = translateTextToPunjabi(base);
+      const next = translateText(base, this.targetLanguage);
       if (next !== ariaLabel) {
         el.setAttribute('aria-label', next);
         changed = true;
@@ -123,7 +124,7 @@ export class PunjabiDomTranslator {
               this.originalText.set(node, current);
               this.trackedTextNodes.add(node);
             }
-            const translated = translateTextToPunjabi(base);
+            const translated = translateText(base, this.targetLanguage);
             if (translated !== current) {
               node.nodeValue = translated;
             }
@@ -136,8 +137,17 @@ export class PunjabiDomTranslator {
     }
   }
 
-  public enable() {
+  public enable(lang: AppLanguage = 'pa') {
     if (typeof document === 'undefined' || !document.body) return;
+    if (lang === 'en') {
+      this.disable();
+      return;
+    }
+    if (this.active && this.targetLanguage !== lang) {
+      // Restore original English strings first before applying the new target script.
+      this.disable();
+    }
+    this.targetLanguage = lang;
     this.active = true;
     this.translateSubtree(document.body);
 

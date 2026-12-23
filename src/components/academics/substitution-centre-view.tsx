@@ -547,7 +547,7 @@ export function SubstitutionCentreView({
               >
                 <option value="Teacher on Casual Leave (CL)">Teacher on Casual Leave (CL)</option>
                 <option value="Teacher on Medical Leave (ML)">Teacher on Medical Leave (ML)</option>
-                <option value="Official SGPC Deputation / Duty">Official SGPC Deputation / Duty</option>
+                <option value="Official EduLedger Deputation / Duty">Official EduLedger Deputation / Duty</option>
                 <option value="Examination / Evaluation Invigilation">Examination / Evaluation Invigilation</option>
                 <option value="Emergency Leave / Personal">Emergency Leave / Personal</option>
               </select>

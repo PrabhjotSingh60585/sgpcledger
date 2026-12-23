@@ -901,7 +901,7 @@ export function LiveZoomClassroomHub() {
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-sky-500 shrink-0" />
           <span>
-            Zoom sessions are secured with institutional end-to-end encryption. Meeting passcodes and waiting rooms are enforced by default under SGPC Directorate guidelines.
+            Zoom sessions are secured with institutional end-to-end encryption. Meeting passcodes and waiting rooms are enforced by default under Central Directorate guidelines.
           </span>
         </div>
         <Badge variant="outline" className="text-[10px] border-sky-400/30 text-sky-600 shrink-0">

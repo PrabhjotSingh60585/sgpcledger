@@ -63,7 +63,7 @@ export function GrantUcCentre({ grants, breakdowns, expenses, purchaseOrders }: 
 
   const branchName = React.useMemo(() => {
     const match = (branches || []).find(b => b.id === currentBranchId);
-    return match?.name || currentBranchId || 'SGPC Educational Institution';
+    return match?.name || currentBranchId || 'EduLedger Educational Institution';
   }, [branches, currentBranchId]);
 
   const ucData = React.useMemo(() => {
@@ -129,7 +129,7 @@ export function GrantUcCentre({ grants, breakdowns, expenses, purchaseOrders }: 
       a.download = `${ucData.certificateNo}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
-      toast({ title: 'Official SGPC UC PDF Generated', description: `${ucData.certificateNo}.pdf downloaded.` });
+      toast({ title: 'Official EduLedger UC PDF Generated', description: `${ucData.certificateNo}.pdf downloaded.` });
     } catch (err: unknown) {
       toast({ variant: 'destructive', title: 'PDF Export Error', description: (err instanceof Error ? err.message : String(err)) || 'Could not generate UC PDF.' });
     } finally {
@@ -153,7 +153,7 @@ export function GrantUcCentre({ grants, breakdowns, expenses, purchaseOrders }: 
           <div>
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <Award className="h-4 w-4 text-blue-600" />
-              Official SGPC Utilisation Certificate (UC) &amp; Grant Closure Centre
+              Official EduLedger Utilisation Certificate (UC) &amp; Grant Closure Centre
             </CardTitle>
             <CardDescription className="text-xs">
               Uses shared Budget 3.0 PDF typography &amp; QR verification • Certificate Ref: <span className="font-mono font-bold">{ucData.certificateNo}</span>

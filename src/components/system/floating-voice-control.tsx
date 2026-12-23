@@ -516,9 +516,9 @@ export function FloatingVoiceControl({
             type="button"
             onClick={() => setExpanded(true)}
             className="max-w-[150px] text-left"
-            aria-label="Open SGPC Voice Assistant"
+            aria-label="Open EduLedger Voice Assistant"
           >
-            <span className="block text-[9px] font-black uppercase tracking-widest text-amber-300">SGPC Voice</span>
+            <span className="block text-[9px] font-black uppercase tracking-widest text-amber-300">EduLedger Voice</span>
             <span className="block truncate text-[11px] text-slate-200">{lastReply || 'Tap to speak'}</span>
           </button>
           <Button
@@ -543,10 +543,10 @@ export function FloatingVoiceControl({
           type="button"
           onClick={() => updatePrefs({ minimized: false })}
           className={`h-12 gap-2 rounded-full px-4 shadow-xl ${listening ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-700 hover:bg-indigo-800'}`}
-          title="Open SGPC Voice Assistant"
+          title="Open EduLedger Voice Assistant"
         >
           <Mic className={`h-4 w-4 ${listening ? 'animate-pulse' : ''}`} />
-          <span className="text-xs font-bold">SGPC Voice</span>
+          <span className="text-xs font-bold">EduLedger Voice</span>
           <ChevronUp className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -565,7 +565,7 @@ export function FloatingVoiceControl({
       >
         <CardTitle className="flex items-center gap-2 text-xs font-black uppercase tracking-wide">
           <Mic className={`h-4 w-4 ${listening ? 'animate-pulse text-rose-400' : 'text-amber-400'}`} />
-          <span>SGPC Voice Assistant</span>
+          <span>EduLedger Voice Assistant</span>
         </CardTitle>
         <div className="flex items-center gap-1">
           <Button

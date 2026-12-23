@@ -438,7 +438,7 @@ const ReportTablePreview = React.memo(({
                                     {pdfSettings.showExpenseDetails && <th style={headerCellStyle}>Log Details</th>}
                                     
                                     <th style={{...headerCellStyle, borderLeft: '2px solid rgba(255,255,255,0.1)'}}>Principal</th>
-                                    <th style={headerCellStyle}>SGPC</th>
+                                    <th style={headerCellStyle}>EduLedger</th>
                                 </tr>
                             </thead>
                             <tbody className='text-slate-900'>
@@ -1267,7 +1267,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 { content: 'PRE-APPROVED', styles: { fillColor: [255, 247, 237] } }, 
                 { content: 'ADV > EXP', styles: { fillColor: [255, 247, 237] } },
                 'DATE', 'AMOUNT', ...(pdfSettings.showExpenseDetails ? ['DETAILS'] : []),
-                'UNDER PRINCIPAL RIGHTS', 'SGPC PERMISSION'
+                'UNDER PRINCIPAL RIGHTS', 'EduLedger PERMISSION'
             ]
         ];
 
@@ -1359,7 +1359,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             {
                 creatorName: targetUser?.displayName || loggedInUserProfile?.displayName || 'Branch Bursar',
                 creatorEmail: targetUser?.email || loggedInUserProfile?.email || '',
-                branchName: targetUser?.branchName || targetUser?.displayName || 'SGPC Central Accounts',
+                branchName: targetUser?.branchName || targetUser?.displayName || 'EduLedger Central Accounts',
                 institutionName: (targetUser?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
                 approvalStatus: 'Approved'
             }
@@ -1403,7 +1403,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             'Annual Approved', 'Annual Utilized', 'Annual Balance',
             'Period Expense', 'Period Pre-Approved', 'Adv > Exp',
             'Bank Pay Date', 'Bank Pay Amount', 'Bank Pay Details',
-            'Under Principal Rights', 'SGPC Permission', 'Audit Remarks'
+            'Under Principal Rights', 'EduLedger Permission', 'Audit Remarks'
         ];
 
         const tableRows = processedReportData.rows.flatMap((row: any) => {
@@ -1816,7 +1816,7 @@ function OverrideAllDetailsDialog({
                                 { key: 'prevApproved' as const, label: 'Pre-Approved Advances B/F', helper: 'Approved advance corpus brought forward' },
                                 { key: 'expenseDuringMonth' as const, label: 'Total Expense During Month', helper: 'Aggregated period spends and adjustments' },
                                 { key: 'bankBalance' as const, label: 'Settled Bank Balance (End)', helper: 'Closing balance of account' },
-                                { key: 'nextMonthApproval' as const, label: 'Next Month Approvals / Liabilities', helper: 'Upcoming principal & SGPC permissions' }
+                                { key: 'nextMonthApproval' as const, label: 'Next Month Approvals / Liabilities', helper: 'Upcoming principal & EduLedger permissions' }
                             ].map((tile) => (
                                 <Card key={tile.key} className={cn("rounded-2xl border-2 p-6 shadow-sm transition-all", draftOverrides[tile.key]?.enabled ? "border-amber-500 bg-amber-50/40 ring-2 ring-amber-100" : "border-slate-100 bg-white")}>
                                     <div className="flex items-center justify-between mb-3">
@@ -1871,7 +1871,7 @@ function OverrideAllDetailsDialog({
                                             <TableHead className="text-white min-w-[110px]">Pre-Appr</TableHead>
                                             <TableHead className="text-white min-w-[110px]">Adv &gt; Exp</TableHead>
                                             <TableHead className="text-white min-w-[110px]">Principal</TableHead>
-                                            <TableHead className="text-white min-w-[110px]">SGPC</TableHead>
+                                            <TableHead className="text-white min-w-[110px]">EduLedger</TableHead>
                                             <TableHead className="text-white min-w-[120px]">Bank Date</TableHead>
                                             <TableHead className="text-white min-w-[110px]">Bank Amt</TableHead>
                                             <TableHead className="text-white min-w-[160px]">Remarks / Log</TableHead>
@@ -2034,7 +2034,7 @@ function UploadPreviousAdvancesDialog({
     const [showPreview, setShowPreview] = React.useState(false);
 
     const handleDownloadSample = () => {
-        const headers = ['Date (YYYY-MM-DD)*', 'Budget Head*', 'Amount*', 'Description', 'Payment Mode (Bank/Cash)', 'Under Principal Approval (Yes/No)', 'Under SGPC Permission (Yes/No)'];
+        const headers = ['Date (YYYY-MM-DD)*', 'Budget Head*', 'Amount*', 'Description', 'Payment Mode (Bank/Cash)', 'Under Principal Approval (Yes/No)', 'Under EduLedger Permission (Yes/No)'];
         const sampleData = [headers, ['2026-08-15', 'LIBRARY GRANT', '25000', 'Books purchased for library', 'Bank', 'Yes', 'No']];
         const ws = XLSX.utils.aoa_to_sheet(sampleData);
         const wb = XLSX.utils.book_new();
@@ -2422,7 +2422,7 @@ function GoogleSheetOverrideDialog({
         { value: 'preApprovedForPeriod', label: 'Pre-Approved' },
         { value: 'advMinusExpForPeriod', label: 'Advance > Expense' },
         { value: 'principalApprovalAmount', label: 'Principal Amount' },
-        { value: 'sgpcPermissionAmount', label: 'SGPC Amount' },
+        { value: 'sgpcPermissionAmount', label: 'EduLedger Amount' },
         { value: 'bankPaymentDate', label: 'Bank Payment Date' },
         { value: 'bankPaymentAmount', label: 'Bank Payment Amount' },
         { value: 'description', label: 'Remarks / Description' },

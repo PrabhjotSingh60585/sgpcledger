@@ -339,7 +339,7 @@ export function WorkflowsClient() {
 
       doc.setFontSize(18);
       doc.setTextColor(30, 41, 59);
-      doc.text('SGPC MULTI-TIER SANCTION ORDER', 105, 25, { align: 'center' });
+      doc.text('EduLedger MULTI-TIER SANCTION ORDER', 105, 25, { align: 'center' });
 
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
@@ -398,11 +398,11 @@ export function WorkflowsClient() {
           creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Workflow Officer',
           creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
           creatorRole: currentUserProfile?.role || 'Admin',
-          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Central Office',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'EduLedger Central Office',
           approvalStatus: 'Admin Sanctioned',
           isApproved: true,
           approverName: currentUserProfile?.displayName || 'Chief Sanctioning Authority',
-          signatoryAuthority: 'SGPC Executive Committee / Finance Controller',
+          signatoryAuthority: 'EduLedger Executive Committee / Finance Controller',
         }
       );
 

@@ -403,7 +403,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       const res = await exportLetterToGoogleDocsAction({
         accessToken: currentUserProfile.gmailAccessToken || '',
         branchId: currentUserProfile?.branchId || 'central',
-        title: `SGPC Official Letter ${dispatchNo} - ${subject || 'Correspondence'}`,
+        title: `Institutional Letter ${dispatchNo} - ${subject || 'Correspondence'}`,
         contentText: `\n${headerOrgName}\n\nRef No: ${dispatchNo}\nDate: ${date}\nTo: ${recipient}\nSubject: ${subject}\n\n${plainContent}\n\n${signeeLeft ? `\n\n${signeeLeft}` : ''}${signeeRight ? `\t\t\t${signeeRight}` : ''}`,
       });
       if (res.success && res.documentUrl) {
@@ -1072,7 +1072,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                             </Select>
                         ) : (
                             <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium bg-amber-500/10 p-2 rounded-xl">
-                                Standard SGPC Institutional Letterhead active. You can upload custom branch letterheads under Administration.
+                                Standard EduLedger Institutional Letterhead active. You can upload custom branch letterheads under Administration.
                             </div>
                         )}
                     </div>

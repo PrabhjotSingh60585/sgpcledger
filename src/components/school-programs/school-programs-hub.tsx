@@ -119,7 +119,7 @@ const fields: Record<Module, { key: string; label: string; placeholder?: string;
   sports: [
     { key: 'sport', label: 'Sport / Discipline', placeholder: 'e.g. Hockey, Gatka, Football, Athletics' },
     { key: 'team', label: 'Squad / Team Division', placeholder: 'e.g. Under-17 Boys Senior Team' },
-    { key: 'competition', label: 'Tournament / Event Name', placeholder: 'e.g. SGPC Zonal Khalsa Games' },
+    { key: 'competition', label: 'Tournament / Event Name', placeholder: 'e.g. EduLedger Zonal Khalsa Games' },
     { key: 'venue', label: 'Venue / Stadium', placeholder: 'e.g. Anandpur Sahib Sports Ground' },
     { key: 'result', label: 'Outcome / Match Standing', placeholder: 'e.g. Gold Medalist / Semi-Finalist' }
   ],
@@ -160,7 +160,7 @@ const fields: Record<Module, { key: string; label: string; placeholder?: string;
   ],
   scholarships: [
     { key: 'studentId', label: 'Student ID', placeholder: 'e.g. STU-2026-104' },
-    { key: 'scheme', label: 'Scholarship Scheme', placeholder: 'e.g. SGPC Sikligar Sikh Merit Assistance' },
+    { key: 'scheme', label: 'Scholarship Scheme', placeholder: 'e.g. EduLedger Sikligar Sikh Merit Assistance' },
     { key: 'eligibility', label: 'Eligibility Criterion', placeholder: 'e.g. 92% Aggregate + Need-Based' },
     { key: 'awardAmount', label: 'Sanctioned Amount (₹)', placeholder: 'e.g. 25000' },
     { key: 'decision', label: 'Trust Decision / Board Minute', placeholder: 'e.g. Approved in Trust Resolution #14' }
@@ -763,7 +763,7 @@ export function SchoolProgramsHub({
             <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4">
               <h3 className="text-base font-black text-slate-900">Program Guidelines</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Records created in this module are cryptographically scoped to branch <strong>{branchId || 'Central'}</strong>. All actions are tracked in the SGPC institutional audit ledger.
+                Records created in this module are cryptographically scoped to branch <strong>{branchId || 'Central'}</strong>. All actions are tracked in the EduLedger institutional audit ledger.
               </p>
               <div className="rounded-2xl bg-indigo-50/80 p-4 space-y-2 border border-indigo-100 text-xs">
                 <p className="font-bold text-indigo-950 flex items-center gap-1.5">
@@ -1220,7 +1220,7 @@ export function SchoolProgramsHub({
             <div className="rounded-2xl border border-slate-200 p-5 space-y-3">
               <h4 className="text-sm font-black text-slate-900">Official Directorate Seal & Attestation</h4>
               <p className="text-xs text-slate-500 leading-relaxed">
-                This document certifies that the extracurricular, laboratory, sports and campus services logs for {selectedDef[1]} conform to SGPC institutional governance standards and CBSE/PSEB educational directives.
+                This document certifies that the extracurricular, laboratory, sports and campus services logs for {selectedDef[1]} conform to EduLedger institutional governance standards and CBSE/PSEB educational directives.
               </p>
               <div className="pt-6 grid grid-cols-2 gap-8 text-center text-xs text-slate-600 border-t border-dashed mt-4">
                 <div>
@@ -1230,7 +1230,7 @@ export function SchoolProgramsHub({
                 </div>
                 <div>
                   <div className="h-10"></div>
-                  <p className="font-bold text-slate-900">Directorate of Education, SGPC</p>
+                  <p className="font-bold text-slate-900">Directorate of Education, EduLedger</p>
                   <p className="text-[10px] text-slate-400">Internal Audit Verification</p>
                 </div>
               </div>

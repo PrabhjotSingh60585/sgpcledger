@@ -116,7 +116,7 @@ export function UniversalLetterPopupDialog() {
     const textLines = [
       'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖ਼ਾਲਸਾ ॥ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ ॥',
       ', SRI AMRITSAR',
-      `Ref. No.: ${data.refNo || 'SGPC/ERP/2026/DOC'}`,
+      `Ref. No.: ${data.refNo || 'EduLedger/ERP/2026/DOC'}`,
       `Date: ${data.date || new Date().toLocaleDateString('en-IN')}`,
       `Subject: ${data.subtitle || data.title || 'Official Sanction Order'}`,
       '',
@@ -126,7 +126,7 @@ export function UniversalLetterPopupDialog() {
       data.amount ? `Total Amount: ${formatCurrency(data.amount)} (${data.amountInWords || ''})` : '',
       data.budgetHead ? `Budget Head: ${data.budgetHead}` : '',
       '',
-      `Authorized Signatory: ${data.signatoryName || 'Directorate of Finance, SGPC'}`,
+      `Authorized Signatory: ${data.signatoryName || 'Directorate of Finance, EduLedger'}`,
     ].filter(Boolean);
 
     navigator.clipboard?.writeText(textLines.join('\n'));
@@ -141,7 +141,7 @@ export function UniversalLetterPopupDialog() {
           <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-b border-slate-800 p-5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-indigo-400 text-xs font-black uppercase tracking-wider">
-                <FileText className="h-4 w-4" /> SGPC Institutional Print & Official Letter Desk
+                <FileText className="h-4 w-4" /> EduLedger Institutional Print & Official Letter Desk
               </div>
               <DialogTitle className="text-xl font-black text-white">
                 {data?.title || 'Official Letter / Document Preview'}
@@ -216,7 +216,7 @@ export function UniversalLetterPopupDialog() {
               <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-3 mb-6">
                 <div>
                   <span className="text-slate-500">Ref. No.:</span>{' '}
-                  <span className="font-mono text-slate-900 font-black">{data?.refNo || 'SGPC/ERP/2026/DOC-9921'}</span>
+                  <span className="font-mono text-slate-900 font-black">{data?.refNo || 'EduLedger/ERP/2026/DOC-9921'}</span>
                 </div>
                 <div>
                   <span className="text-slate-500">Date:</span>{' '}
@@ -289,7 +289,7 @@ export function UniversalLetterPopupDialog() {
                       Please find attached the official documentation verified and extracted directly from the EduLedger ERP Suite. All entries have been reconciled against the institutional audit ledger with full digital checksum verification.
                     </p>
                     <p>
-                      This computer-generated document is issued under the authority of the SGPC Central Directorate. Any further verification can be validated via the central finance verification portal.
+                      This computer-generated document is issued under the authority of the EduLedger Central Directorate. Any further verification can be validated via the central finance verification portal.
                     </p>
                   </div>
                 )}
@@ -389,7 +389,7 @@ export function UniversalLetterPopupDialog() {
                     {data?.signatoryRole || 'Secretary / Directorate of Education & Finance'}
                   </div>
                   <div className="text-[10px] text-slate-500 font-mono">
-                    SGPC Amritsar (PB) · Official Sanction Seal
+                    EduLedger Amritsar (PB) · Official Sanction Seal
                   </div>
                 </div>
               </div>
@@ -436,7 +436,7 @@ export function UniversalLetterPopupDialog() {
       <HardwarePrinterScannerService
         open={isHardwareServiceOpen}
         onOpenChange={setIsHardwareServiceOpen}
-        documentTitle={data?.title || 'SGPC Letter Printing Service'}
+        documentTitle={data?.title || 'EduLedger Letter Printing Service'}
         initialMode={hardwareServiceMode}
         onScanComplete={(scannedImg) => {
           setData((prev) => ({

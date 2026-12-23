@@ -44,6 +44,7 @@ import {
   type DesktopThemePreset,
 } from '@/lib/desktop-preferences';
 import { useUser } from '@/firebase';
+import { LanguageSwitcherTabs } from '@/components/layout/language-switcher';
 import { useLanguage } from '@/context/language-context';
 import { getActiveOfflineSession } from '@/lib/offline-auth';
 import { cn } from '@/lib/utils';
@@ -345,19 +346,11 @@ export function DesktopPortalLauncher() {
               </span>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={toggleLanguage}
-              className={cn(
-                'h-8 px-2.5 text-xs gap-1.5',
-                isLightTheme ? 'border-slate-300' : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
-              )}
-            >
-              <Languages className="h-3.5 w-3.5 text-[#D4A843]" />
-              <span>{lang === 'pa' ? 'English' : 'ਪੰਜਾਬੀ'}</span>
-            </Button>
+            <LanguageSwitcherTabs
+              variant="compact"
+              theme={isLightTheme ? 'auto' : 'dark'}
+              className={cn(isLightTheme ? 'h-8 border-slate-300' : 'h-8')}
+            />
 
             <Button
               type="button"
@@ -462,7 +455,7 @@ export function DesktopPortalLauncher() {
             </h1>
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
-                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ SGPC ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
+                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ EduLedger ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
                 : 'Select an authorized EduLedger portal to continue securely.'}
             </p>
           </div>
@@ -682,7 +675,7 @@ export function DesktopPortalLauncher() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             {lang === 'pa'
-              ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
+              ? <>EduLedger ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
               : <>EduLedger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
           <div className="flex items-center gap-3">

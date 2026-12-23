@@ -340,7 +340,7 @@ export function BudgetActualsTracker({ budget }: BudgetActualsTrackerProps) {
               <span>
                 {overrunCount > 0 && `${overrunCount} head(s) in OVERRUN (>100% spent). `}
                 {warningCount > 0 && `${warningCount} head(s) approaching limit (>80% spent). `}
-                All future payment vouchers require approval under SGPC Audit rules.
+                All future payment vouchers require approval under Institutional Audit rules.
               </span>
             </div>
           </div>

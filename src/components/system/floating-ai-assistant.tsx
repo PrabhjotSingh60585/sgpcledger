@@ -289,7 +289,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
         body: JSON.stringify({
           action: 'complete',
           module: 'copilot',
-          systemPrompt: `You are SGPC Assistant, the unified AI & Voice Assistant for EduLedger ERP. Context: portal=${portal}, route=${pathname}. Live ERP Snapshot (already permission-filtered, read-only): ${buildGatewayAppDataContext(appDataSummary)}. Answer concisely in plain text about app data, navigation, and reports. Never claim to modify data or bypass approvals.`,
+          systemPrompt: `You are EduLedger Assistant, the unified AI & Voice Assistant for EduLedger ERP. Context: portal=${portal}, route=${pathname}. Live ERP Snapshot (already permission-filtered, read-only): ${buildGatewayAppDataContext(appDataSummary)}. Answer concisely in plain text about app data, navigation, and reports. Never claim to modify data or bypass approvals.`,
           prompt,
         }),
       });
@@ -329,7 +329,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
 
   return (
     <aside
-      aria-label="SGPC Floating AI Assistant"
+      aria-label="EduLedger Floating AI Assistant"
       style={{ bottom: `${bottomPx}px`, right: `${rightPx}px` }}
       className="no-print fixed z-50 flex h-[500px] max-h-[80vh] w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-2xl"
     >
@@ -341,7 +341,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h2 className="truncate text-sm font-bold tracking-tight">SGPC Assistant</h2>
+                <h2 className="truncate text-sm font-bold tracking-tight">EduLedger Assistant</h2>
                 <Badge variant="outline" className="border-emerald-300/40 bg-emerald-500/20 text-[10px] text-emerald-100">AI + Voice</Badge>
               </div>
               <p className="truncate text-[10px] text-emerald-100/75">

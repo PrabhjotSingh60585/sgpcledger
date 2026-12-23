@@ -426,7 +426,7 @@ export function AddHistoricalLeaveDialog({ initialEmployeeId, triggerButton }: A
             </Label>
             <Input
               type="text"
-              placeholder="e.g. Ledger Book Vol 3, Page 42 or SGPC/OD/102"
+              placeholder="e.g. Ledger Book Vol 3, Page 42 or EduLedger/OD/102"
               value={referenceDocNo}
               onChange={(e) => setReferenceDocNo(e.target.value)}
               className="h-11 rounded-2xl bg-muted/40 border-slate-200 font-bold text-xs"

@@ -251,7 +251,7 @@ export function GmailConnectionCentre() {
                       {acc.email}
                     </CardTitle>
                     <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                      {acc.institutionName || 'SGPC Institutional Branch'}
+                      {acc.institutionName || 'EduLedger Institutional Branch'}
                     </p>
                   </div>
                   <Badge

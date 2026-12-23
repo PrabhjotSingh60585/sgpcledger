@@ -248,7 +248,7 @@ export default function HolidayManagerDialog({
         }
       }
       toast({
-        title: 'SGPC Gurpurabs Loaded',
+        title: 'EduLedger Gurpurabs Loaded',
         description: `Imported ${sgpc.length} sacred Gurpurabs & historic Sikh observances for ${selectedYear}.`
       });
       return merged.sort((a, b) => a.date.localeCompare(b.date));
@@ -269,7 +269,7 @@ export default function HolidayManagerDialog({
         }
       }
       toast({
-        title: 'Punjab Govt & SGPC Synced',
+        title: 'Punjab Govt & EduLedger Synced',
         description: `Combined official list loaded for ${selectedYear} (${added} dates added).`
       });
       return merged.sort((a, b) => a.date.localeCompare(b.date));
@@ -381,7 +381,7 @@ export default function HolidayManagerDialog({
   const getCategoryBadge = (cat: HolidayCategory) => {
     switch (cat) {
       case 'sgpc':
-        return <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 border-amber-300 gap-1 text-[10px] font-bold"><Sparkles className="h-3 w-3 text-amber-600" /> SGPC Gurpurab</Badge>;
+        return <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 border-amber-300 gap-1 text-[10px] font-bold"><Sparkles className="h-3 w-3 text-amber-600" /> EduLedger Gurpurab</Badge>;
       case 'punjab_govt':
         return <Badge className="bg-blue-100 text-blue-900 hover:bg-blue-100 border-blue-300 gap-1 text-[10px] font-bold"><Landmark className="h-3 w-3 text-blue-600" /> Punjab Govt</Badge>;
       case 'national':
@@ -403,7 +403,7 @@ export default function HolidayManagerDialog({
                   Institutional & Biometric Holiday Manager
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
-                  Manage official Punjab Govt gazetted holidays, SGPC Gurpurabs, and institutional off-days for biometric attendance calculations.
+                  Manage official Punjab Govt gazetted holidays, EduLedger Gurpurabs, and institutional off-days for biometric attendance calculations.
                 </DialogDescription>
               </div>
               <div className="flex items-center gap-2">
@@ -445,7 +445,7 @@ export default function HolidayManagerDialog({
                 className="h-8 text-xs font-bold border-amber-200 text-amber-800 hover:bg-amber-50"
               >
                 <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                SGPC Gurpurabs ({selectedYear})
+                EduLedger Gurpurabs ({selectedYear})
               </Button>
               <Button
                 type="button"
@@ -455,7 +455,7 @@ export default function HolidayManagerDialog({
                 className="h-8 text-xs font-bold border-purple-200 text-purple-800 hover:bg-purple-50"
               >
                 <Download className="h-3.5 w-3.5 mr-1.5 text-purple-600" />
-                Both (PB Govt + SGPC)
+                Both (PB Govt + EduLedger)
               </Button>
               <Button
                 type="button"
@@ -498,7 +498,7 @@ export default function HolidayManagerDialog({
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 <SelectItem value="punjab_govt">Punjab Govt</SelectItem>
-                <SelectItem value="sgpc">SGPC Gurpurabs</SelectItem>
+                <SelectItem value="sgpc">EduLedger Gurpurabs</SelectItem>
                 <SelectItem value="institutional">Institutional</SelectItem>
                 <SelectItem value="national">National</SelectItem>
               </SelectContent>
@@ -514,7 +514,7 @@ export default function HolidayManagerDialog({
               <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">
                 <CalendarIcon className="h-10 w-10 text-muted-foreground/40 mb-2" />
                 <p className="font-semibold text-sm">No holidays found for {selectedYear}</p>
-                <p className="text-xs mt-1">Click &quot;Punjab Govt&quot; or &quot;SGPC Gurpurabs&quot; above to instantly populate official holidays.</p>
+                <p className="text-xs mt-1">Click &quot;Punjab Govt&quot; or &quot;EduLedger Gurpurabs&quot; above to instantly populate official holidays.</p>
               </div>
             ) : (
               <table className="w-full text-xs text-left">
@@ -641,7 +641,7 @@ export default function HolidayManagerDialog({
                   <SelectValue placeholder="Select Category" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="sgpc">SGPC Gurpurab / Religious Observance</SelectItem>
+                  <SelectItem value="sgpc">EduLedger Gurpurab / Religious Observance</SelectItem>
                   <SelectItem value="punjab_govt">Punjab Government Gazetted Holiday</SelectItem>
                   <SelectItem value="institutional">Institutional Holiday</SelectItem>
                   <SelectItem value="national">National Holiday</SelectItem>

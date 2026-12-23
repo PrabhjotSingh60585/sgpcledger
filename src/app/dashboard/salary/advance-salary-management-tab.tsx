@@ -131,7 +131,7 @@ export default function AdvanceSalaryManagementTab() {
                 Staff Salary Advance Authorization Desk
               </CardTitle>
               <CardDescription className="text-slate-300 text-xs md:text-sm max-w-3xl leading-relaxed">
-                Under SGPC Institutional Financial Rules, all staff and employee salary advances are subject to strict administrative audit. 
+                Under EduLedger Institutional Financial Rules, all staff and employee salary advances are subject to strict administrative audit. 
                 <span className="font-bold text-amber-300 ml-1">
                   Salary advances can strictly only be sanctioned and approved by Central Admin ({IADESGPC_ADMIN_EMAIL}).
                 </span>

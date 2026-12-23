@@ -436,7 +436,7 @@ export default function ReportsPage() {
           <div className="flex items-center gap-2 mb-1">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-[10px] font-black tracking-widest uppercase text-primary">
-              SGPC Directorate Centralized Reporting System
+              Central Directorate Centralized Reporting System
             </span>
           </div>
           <h1 className="text-3xl font-black tracking-tight text-foreground">
@@ -538,7 +538,7 @@ export default function ReportsPage() {
                 Interactive Layout Studio & Saved Templates
               </div>
               <h2 className="text-2xl font-black text-foreground">
-                SGPC Custom Report Designer
+                EduLedger Custom Report Designer
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Customize column layouts, page dimensions, logo placements, and authorized signature blocks across institutional reports.

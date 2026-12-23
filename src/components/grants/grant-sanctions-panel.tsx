@@ -104,7 +104,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
 
   const handleParseOcrText = () => {
     if (!ocrLetterText.trim()) return;
-    const extracted = extractGrantMetadataFromDispatchText('SGPC Sanction Letter', ocrLetterText);
+    const extracted = extractGrantMetadataFromDispatchText('EduLedger Sanction Letter', ocrLetterText);
     if (extracted.sanctionRef) setSanctionRef(extracted.sanctionRef);
     if (extracted.fiscalYear) setFiscalYear(extracted.fiscalYear);
     if (extracted.sanctionedAmount) {
@@ -149,7 +149,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
       toast({
         variant: 'destructive',
         title: 'Invalid Funding Split',
-        description: splitValidation.message || 'Sanctioned SGPC amount must be positive.',
+        description: splitValidation.message || 'Sanctioned EduLedger amount must be positive.',
       });
       return;
     }
@@ -172,7 +172,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
           allocatedAmount: sanctionedAmt,
           committedAmount: 0,
           utilizedAmount: 0,
-          fundingSource: 'SGPC Dharam Prachar / Education Directorate',
+          fundingSource: 'EduLedger Dharam Prachar / Education Directorate',
           sanctionRef: sanctionRef.trim(),
           sanctionDate,
           fiscalYear,
@@ -251,7 +251,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
             <div>
               <CardTitle className="text-base font-bold flex items-center gap-2">
                 <FilePlus2 className="h-4 w-4 text-blue-600" />
-                Register Sanctioned SGPC Grant &amp; Multi-Source Funding Split
+                Register Sanctioned EduLedger Grant &amp; Multi-Source Funding Split
               </CardTitle>
               <CardDescription className="text-xs">
                 Import directly from Dispatch Archive or paste scanned sanction letter text for automatic extraction.
@@ -275,7 +275,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
                 </Label>
                 <Select value={dispatchId} onValueChange={handleImportDispatch}>
                   <SelectTrigger className="h-9 rounded-lg text-xs bg-white">
-                    <SelectValue placeholder="Choose official SGPC dispatch sanction letter..." />
+                    <SelectValue placeholder="Choose official EduLedger dispatch sanction letter..." />
                   </SelectTrigger>
                   <SelectContent>
                     {(dispatchLetters || []).slice(0, 30).map(l => (
@@ -296,7 +296,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
                     rows={1}
                     value={ocrLetterText}
                     onChange={e => setOcrLetterText(e.target.value)}
-                    placeholder="Paste scanned letter excerpt (e.g. Sanction Ref SGPC/ED/2026-88 Rs. 15,00,000 FY 2026-27)..."
+                    placeholder="Paste scanned letter excerpt (e.g. Sanction Ref EduLedger/ED/2026-88 Rs. 15,00,000 FY 2026-27)..."
                     className="min-h-[36px] rounded-lg text-xs bg-white resize-none"
                   />
                   <Button type="button" variant="outline" size="sm" onClick={handleParseOcrText} className="h-9 shrink-0 text-xs">
@@ -312,7 +312,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
                 <Input
                   value={grantName}
                   onChange={e => setGrantName(e.target.value)}
-                  placeholder="e.g. SGPC Science Lab Modernization Grant 2026-27"
+                  placeholder="e.g. EduLedger Science Lab Modernization Grant 2026-27"
                   className="h-9 rounded-lg text-xs"
                   required
                 />
@@ -355,7 +355,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-blue-700">SGPC Grant Assistance (₹) *</Label>
+                <Label className="text-[11px] font-bold text-blue-700">EduLedger Grant Assistance (₹) *</Label>
                 <Input
                   type="number"
                   min={1}
@@ -409,7 +409,7 @@ export function GrantSanctionsPanel({ grants, breakdowns }: GrantSanctionsPanelP
 
             {/* Eligible Punjabi Budget Heads */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold">Eligible Permitted SGPC Budget Heads</Label>
+              <Label className="text-xs font-bold">Eligible Permitted Institutional Budget Heads</Label>
               <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto rounded-xl border p-2.5 bg-slate-50/50">
                 {SGPC_BUDGET_HEADS.slice(0, 24).map(h => {
                   const active = selectedHeads.includes(h.code);

@@ -471,7 +471,7 @@ export function StaffSelfServiceDashboard() {
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
               {matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'} •{' '}
-              {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID:{' '}
+              {currentUserProfile?.branchName || 'EduLedger Regional Unit'} • Staff ID:{' '}
               <span className="font-mono font-bold text-amber-400">
                 {matchedEmployee?.employeeId || (matchedEmployee?.srNo ? `#${matchedEmployee.srNo}` : matchedEmployee?.biometricId) || currentUserProfile?.employeeId || matchedEmployee?.id || '—'}
               </span>

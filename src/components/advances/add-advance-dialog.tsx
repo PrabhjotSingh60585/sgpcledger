@@ -553,7 +553,7 @@ export function AddAdvanceDialog({ trigger, preselectedBudgetHeadId }: AddAdvanc
                                             <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                                         </FormControl>
                                         <FormLabel className="font-normal leading-none">
-                                            Under SGPC Permission
+                                            Under EduLedger Permission
                                         </FormLabel>
                                     </FormItem>
                                 )}

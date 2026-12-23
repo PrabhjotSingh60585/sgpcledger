@@ -678,7 +678,7 @@ export function LeaveHubClient() {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text("SGPC INSTITUTIONAL LEAVE REGISTER", 40, 40);
+        doc.text("EduLedger INSTITUTIONAL LEAVE REGISTER", 40, 40);
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
         doc.text(`Generated on: ${format(new Date(), 'dd MMM yyyy HH:mm')} | Total Records: ${filteredRequests.length}`, 40, 58);

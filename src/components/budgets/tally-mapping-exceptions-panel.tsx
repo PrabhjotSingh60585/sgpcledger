@@ -258,7 +258,7 @@ export function TallyMappingExceptionsPanel({
         <div>
           <h2 className="text-lg font-black uppercase tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <GitBranch className="h-5 w-5 text-indigo-600" />
-            SGPC Chart of Accounts & Tally Ledger Mapping
+            EduLedger Chart of Accounts & Tally Ledger Mapping
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Original Tally names are submitted to the central Auditor review queue. Only approved links change official Budget actuals; no source voucher is rewritten.
@@ -353,7 +353,7 @@ export function TallyMappingExceptionsPanel({
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search by SGPC Chart of Accounts name, head code, or Tally ledger name..."
+              placeholder="Search by EduLedger Chart of Accounts name, head code, or Tally ledger name..."
               className="pl-9 h-10 rounded-xl text-xs"
             />
           </div>
@@ -364,7 +364,7 @@ export function TallyMappingExceptionsPanel({
               <TableHeader className="bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                 <TableRow>
                   <TableHead>Head Code</TableHead>
-                  <TableHead>Approved SGPC Budget Head (Chart of Accounts)</TableHead>
+                  <TableHead>Approved Institutional Budget Head (Chart of Accounts)</TableHead>
                   <TableHead>Original Tally Ledger Name(s)</TableHead>
                   <TableHead className="text-center">Match Rule</TableHead>
                   <TableHead className="text-right">Action</TableHead>

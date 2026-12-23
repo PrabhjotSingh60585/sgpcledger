@@ -186,7 +186,7 @@ export function LetterheadManager() {
           <Building2 className="h-10 w-10 mx-auto text-muted-foreground opacity-40 mb-3" />
           <h3 className="text-base font-black text-slate-800 dark:text-slate-200">No Custom Letterhead Configured Yet</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-6">
-            This branch is currently using the SGPC standardized institutional default letterhead. Upload your branch-specific official template or configure your authorized signatory.
+            This branch is currently using the EduLedger standardized institutional default letterhead. Upload your branch-specific official template or configure your authorized signatory.
           </p>
           <Button
             onClick={() => {
@@ -289,7 +289,7 @@ export function LetterheadManager() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
-                    <SelectItem value="digital_config">Digital High-Precision SGPC Layout</SelectItem>
+                    <SelectItem value="digital_config">Digital High-Precision EduLedger Layout</SelectItem>
                     <SelectItem value="image">Uploaded Graphic Letterhead (PNG/JPG)</SelectItem>
                     <SelectItem value="pdf">Pre-printed PDF Background Template</SelectItem>
                   </SelectContent>

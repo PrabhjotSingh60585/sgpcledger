@@ -82,7 +82,7 @@ export function InteractiveSalaryGlanceSheet() {
               Interactive Attendance &amp; Salary Glance Sheet — {MONTHS[month - 1]} {year}
             </CardTitle>
             <p className="text-[10px] text-slate-500 font-medium">
-              {currentUserProfile?.branchName || 'SGPC Institution'} · {appliedRows.length} Applied Staff (Ordered by Sr. No.) · Month Days: {totalMonthDays}
+              {currentUserProfile?.branchName || 'Institution'} · {appliedRows.length} Applied Staff (Ordered by Sr. No.) · Month Days: {totalMonthDays}
             </p>
           </div>
         </div>

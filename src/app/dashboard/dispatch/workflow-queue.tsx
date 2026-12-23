@@ -114,7 +114,7 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
           requestId: selectedRequest.id,
           decision: decisionAction,
           responseRefNumber,
-          issuingAuthority: responseIssuingAuthority || currentUserProfile?.branchName || 'SGPC Executive Authority',
+          issuingAuthority: responseIssuingAuthority || currentUserProfile?.branchName || 'EduLedger Executive Authority',
           documentUrl: responseDocumentUrl || 'https://placehold.co/800x1000/png?text=Verified+Official+Decision+Letter',
           remarks: decisionRemarks,
           verifiedBy: currentUserProfile?.name || currentUser?.displayName || 'Authorized Executive Officer',
@@ -490,7 +490,7 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
                     required
                     value={responseRefNumber}
                     onChange={(e) => setResponseRefNumber(e.target.value)}
-                    placeholder="e.g. SGPC/SEC/2026/8492"
+                    placeholder="e.g. EduLedger/SEC/2026/8492"
                     className="rounded-xl h-9 text-xs font-mono font-bold"
                   />
                 </div>
@@ -601,7 +601,7 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
               Verify Work Completion &amp; Final Close
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Authorized Authority Verification: Confirm that the approved task has been executed in accordance with SGPC institutional guidelines.
+              Authorized Authority Verification: Confirm that the approved task has been executed in accordance with EduLedger institutional guidelines.
             </DialogDescription>
           </DialogHeader>
 

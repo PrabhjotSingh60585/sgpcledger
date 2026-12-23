@@ -394,8 +394,8 @@ export function CompleteProfileClient({
           <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">{pageTitle}</h1>
           <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
             {targetEmployeeId
-              ? `Official SGPC personnel dossier for ${myEmployee?.name || 'the selected staff member'} — kept in sync with the Staff Data Hub.`
-              : 'Your official SGPC personnel dossier, service particulars, and salary structure — kept in sync with the Staff Data Hub.'}
+              ? `Official EduLedger personnel dossier for ${myEmployee?.name || 'the selected staff member'} — kept in sync with the Staff Data Hub.`
+              : 'Your official EduLedger personnel dossier, service particulars, and salary structure — kept in sync with the Staff Data Hub.'}
           </p>
         </div>
 
@@ -494,7 +494,7 @@ export function CompleteProfileClient({
                 </h2>
                 <p className="text-slate-300 text-xs sm:text-sm font-medium">
                   {myEmployee.designation || 'Institutional Employee'} •{' '}
-                  {currentUserProfile?.branchName || 'SGPC Regional Unit'}
+                  {currentUserProfile?.branchName || 'EduLedger Regional Unit'}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase">

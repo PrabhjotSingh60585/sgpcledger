@@ -297,7 +297,7 @@ export function AssignCommitteeDialog({
                   <FormControl>
                     <Input
                       {...field}
-                      placeholder="e.g. PRI/SANC/2026/84 or Office Order No. 129/SGPC"
+                      placeholder="e.g. PRI/SANC/2026/84 or Office Order No. 129/EduLedger"
                       className="h-10 rounded-xl bg-white border-amber-200 font-mono font-bold text-xs"
                     />
                   </FormControl>

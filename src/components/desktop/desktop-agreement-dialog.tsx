@@ -85,7 +85,7 @@ export function DesktopAgreementDialog({ open, onOpenChange }: DesktopAgreementD
             </h3>
             <p>
               {isPa
-                ? 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਐਪਲੀਕੇਸ਼ਨ  ਦੀਆਂ ਸੰਸਥਾਵਾਂ, ਸਕੂਲਾਂ, ਕਾਲਜਾਂ, ਪ੍ਰਬੰਧਕੀ ਦਫ਼ਤਰਾਂ ਅਤੇ ਆਡਿਟ ਸਮੀਖਿਆ ਲਈ ਤਿਆਰ ਕੀਤੀ ਗਈ ਹੈ। ਅਣਅਧਿਕਾਰਤ ਵੰਡ ਜਾਂ ਬਾਹਰੀ ਵਪਾਰਕ ਵਰਤੋਂ ਵਰਜਿਤ ਹੈ।'
+                ? 'EduLedger ਲੈਜਰ ਡੈਸਕਟਾਪ ਐਪਲੀਕੇਸ਼ਨ  ਦੀਆਂ ਸੰਸਥਾਵਾਂ, ਸਕੂਲਾਂ, ਕਾਲਜਾਂ, ਪ੍ਰਬੰਧਕੀ ਦਫ਼ਤਰਾਂ ਅਤੇ ਆਡਿਟ ਸਮੀਖਿਆ ਲਈ ਤਿਆਰ ਕੀਤੀ ਗਈ ਹੈ। ਅਣਅਧਿਕਾਰਤ ਵੰਡ ਜਾਂ ਬਾਹਰੀ ਵਪਾਰਕ ਵਰਤੋਂ ਵਰਜਿਤ ਹੈ।'
                 : 'EduLedger Desktop is licensed exclusively for authorized  institutions, schools, colleges, directorates, and official audit workflows. Unauthorized redistribution or reverse engineering is prohibited.'}
             </p>
           </section>
@@ -107,8 +107,8 @@ export function DesktopAgreementDialog({ open, onOpenChange }: DesktopAgreementD
             </h3>
             <p>
               {isPa
-                ? 'ਆਫਲਾਈਨ ਡਰਾਫਟ, ਬਾਇਓਮੈਟ੍ਰਿਕ ਡਿਵਾਈਸ ਸਿੰਕ, ਟੈਲੀ (127.0.0.1:9000) ਅਤੇ ਸਥਾਨਕ ਪ੍ਰਿੰਟਿੰਗ ਸੰਸਥਾ ਦੇ ਨਿਯੰਤਰਣ ਹੇਠ ਚੱਲਦੇ ਹਨ। ਕਲਾਊਡ ਸਿੰਕ ਅਤੇ ਆਟੋਮੈਟਿਕ ਅੱਪਡੇਟ ਕੇਵਲ ਅਧਿਕਾਰਤ SGPC ਸਰਵਰਾਂ ਨਾਲ ਹੀ ਜੁੜਦੇ ਹਨ।'
-                : 'Offline encrypted vaults, biometric ADMS/SQL bridges, Tally Live Sync (127.0.0.1:9000), and local WIA/printer access operate strictly within institutional device permissions and approved SGPC endpoints.'}
+                ? 'ਆਫਲਾਈਨ ਡਰਾਫਟ, ਬਾਇਓਮੈਟ੍ਰਿਕ ਡਿਵਾਈਸ ਸਿੰਕ, ਟੈਲੀ (127.0.0.1:9000) ਅਤੇ ਸਥਾਨਕ ਪ੍ਰਿੰਟਿੰਗ ਸੰਸਥਾ ਦੇ ਨਿਯੰਤਰਣ ਹੇਠ ਚੱਲਦੇ ਹਨ। ਕਲਾਊਡ ਸਿੰਕ ਅਤੇ ਆਟੋਮੈਟਿਕ ਅੱਪਡੇਟ ਕੇਵਲ ਅਧਿਕਾਰਤ EduLedger ਸਰਵਰਾਂ ਨਾਲ ਹੀ ਜੁੜਦੇ ਹਨ।'
+                : 'Offline encrypted vaults, biometric ADMS/SQL bridges, Tally Live Sync (127.0.0.1:9000), and local WIA/printer access operate strictly within institutional device permissions and approved EduLedger endpoints.'}
             </p>
           </section>
 

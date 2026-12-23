@@ -367,7 +367,7 @@ export default function MyBankDetailsPage() {
                     {/* 2. EduLedger Calculated Balance */}
                     <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] font-black uppercase text-slate-600 tracking-wider">
-                        SGPC Calculated Ledger
+                        EduLedger Calculated Ledger
                       </div>
                       <div className="text-xl font-black text-slate-900 mt-1 font-mono">
                         ₹{currencyFormatter.format(internal.calculatedLedgerBalance)}
@@ -496,7 +496,7 @@ export default function MyBankDetailsPage() {
                 <span className="font-bold text-slate-800 block">Common causes for ledger variance:</span>
                 <ul className="list-disc list-inside space-y-1 font-medium text-slate-600">
                   <li><strong>Cheques issued but not yet presented:</strong> Payments recorded in EduLedger that the payee hasn&apos;t cashed.</li>
-                  <li><strong>Direct bank credits / interest:</strong> Credits posted directly by the bank not yet entered in SGPC receipts.</li>
+                  <li><strong>Direct bank credits / interest:</strong> Credits posted directly by the bank not yet entered in EduLedger receipts.</li>
                   <li><strong>Bank charges / TDS:</strong> Small automated bank service deductions.</li>
                   <li><strong>Uncredited deposits:</strong> Cheques deposited near statement cut-off pending clearing.</li>
                 </ul>

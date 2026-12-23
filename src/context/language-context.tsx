@@ -2,20 +2,34 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { PunjabiDomTranslator } from '@/lib/i18n/punjabi-dom-translator';
-import { translateTextToPunjabi } from '@/lib/i18n/punjabi-dictionary';
+import {
+  SUPPORTED_LANGUAGES,
+  PRIMARY_LANGUAGE_CODES,
+  getLanguageMeta,
+  isSupportedLanguage,
+  toLocalizedDigitsForLanguage,
+  translateText,
+  type AppLanguage,
+  type LanguageMeta,
+} from '@/lib/i18n/languages';
 
-export type AppLanguage = 'en' | 'pa';
+export type { AppLanguage, LanguageMeta };
 
 export interface LanguageContextType {
   language: AppLanguage;
+  languageMeta: LanguageMeta;
+  availableLanguages: readonly LanguageMeta[];
   setLanguage: (lang: AppLanguage) => void;
   toggleLanguage: () => void;
   isPunjabi: boolean;
+  isHindi: boolean;
+  isRtl: boolean;
   t: (key: string, fallback?: string) => string;
   toGurmukhiDigits: (input: string | number) => string;
+  toLocalizedDigits: (input: string | number) => string;
 }
 
-const DICTIONARY: Record<string, { en: string; pa: string }> = {
+const DICTIONARY: Record<string, { en: string; pa: string; hi?: string }> = {
   // Brand & Invocations
   'app.title': { en: '', pa: '' },
   'app.invocation': { en: 'Ik Onkar Satgur Prasad', pa: 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥' },
@@ -133,12 +147,27 @@ const GURMUKHI_DIGITS = ['੦', '੧', '੨', '੩', '੪', '੫', '੬', '੭',
 
 const LanguageContext = createContext<LanguageContextType>({
   language: 'en',
+  languageMeta: SUPPORTED_LANGUAGES[0],
+  availableLanguages: SUPPORTED_LANGUAGES,
   setLanguage: () => {},
   toggleLanguage: () => {},
   isPunjabi: false,
+  isHindi: false,
+  isRtl: false,
   t: (key: string, fallback?: string) => fallback || key,
   toGurmukhiDigits: (input: string | number) => String(input),
+  toLocalizedDigits: (input: string | number) => String(input),
 });
+
+function applyDocumentLanguageAttrs(lang: AppLanguage) {
+  if (typeof document === 'undefined') return;
+  const meta = getLanguageMeta(lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = meta.dir;
+  for (const item of SUPPORTED_LANGUAGES) {
+    document.documentElement.classList.toggle(`lang-${item.code}`, item.code === lang);
+  }
+}
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>('en');
@@ -147,24 +176,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // Load preferred language on mount from localStorage
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('sgpc_language') as AppLanguage | null;
-      if (saved === 'en' || saved === 'pa') {
+      const saved =
+        localStorage.getItem('eduledger_language') || localStorage.getItem('sgpc_language');
+      if (isSupportedLanguage(saved)) {
         setLanguageState(saved);
-        document.documentElement.lang = saved;
-        document.documentElement.classList.toggle('lang-pa', saved === 'pa');
+        applyDocumentLanguageAttrs(saved);
       }
     } catch (_) {}
   }, []);
 
-  // Activate or restore global DOM Punjabi translation whenever language changes
+  // Activate or restore global DOM translation whenever language changes
   useEffect(() => {
     if (!translatorRef.current) {
       translatorRef.current = new PunjabiDomTranslator();
     }
-    document.documentElement.lang = language;
-    document.documentElement.classList.toggle('lang-pa', language === 'pa');
-    if (language === 'pa') {
-      translatorRef.current.enable();
+    applyDocumentLanguageAttrs(language);
+    if (language !== 'en') {
+      translatorRef.current.enable(language);
     } else {
       translatorRef.current.disable();
     }
@@ -174,21 +202,24 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {
-    setLanguageState(lang);
+    const next: AppLanguage = isSupportedLanguage(lang) ? lang : 'en';
+    setLanguageState(next);
     try {
-      localStorage.setItem('sgpc_language', lang);
-      document.documentElement.lang = lang;
-      document.documentElement.classList.toggle('lang-pa', lang === 'pa');
+      localStorage.setItem('eduledger_language', next);
+      localStorage.setItem('sgpc_language', next);
+      applyDocumentLanguageAttrs(next);
     } catch (_) {}
   }, []);
 
   const toggleLanguage = useCallback(() => {
     setLanguageState((prev) => {
-      const next: AppLanguage = prev === 'en' ? 'pa' : 'en';
+      const idx = PRIMARY_LANGUAGE_CODES.indexOf(prev);
+      const next: AppLanguage =
+        idx === -1 ? 'en' : PRIMARY_LANGUAGE_CODES[(idx + 1) % PRIMARY_LANGUAGE_CODES.length];
       try {
+        localStorage.setItem('eduledger_language', next);
         localStorage.setItem('sgpc_language', next);
-        document.documentElement.lang = next;
-        document.documentElement.classList.toggle('lang-pa', next === 'pa');
+        applyDocumentLanguageAttrs(next);
       } catch (_) {}
       return next;
     });
@@ -197,9 +228,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback(
     (key: string, fallback?: string): string => {
       const item = DICTIONARY[key];
-      if (item) return item[language] || fallback || item.en || key;
+      if (item) {
+        if (language === 'en') return item.en || fallback || key;
+        if (language === 'pa') return item.pa || fallback || item.en || key;
+        if (language === 'hi' && item.hi) return item.hi;
+        return translateText(fallback || item.en || key, language);
+      }
       const base = fallback || key;
-      return language === 'pa' ? translateTextToPunjabi(base) : base;
+      return language === 'en' ? base : translateText(base, language);
     },
     [language]
   );
@@ -209,16 +245,28 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     return str.replace(/[0-9]/g, (digit) => GURMUKHI_DIGITS[Number(digit)] || digit);
   }, []);
 
+  const toLocalizedDigits = useCallback(
+    (input: string | number): string => toLocalizedDigitsForLanguage(input, language),
+    [language]
+  );
+
+  const languageMeta = useMemo(() => getLanguageMeta(language), [language]);
+
   const value = useMemo(
     () => ({
       language,
+      languageMeta,
+      availableLanguages: SUPPORTED_LANGUAGES,
       setLanguage,
       toggleLanguage,
       isPunjabi: language === 'pa',
+      isHindi: language === 'hi',
+      isRtl: languageMeta.dir === 'rtl',
       t,
       toGurmukhiDigits,
+      toLocalizedDigits,
     }),
-    [language, setLanguage, toggleLanguage, t, toGurmukhiDigits]
+    [language, languageMeta, setLanguage, toggleLanguage, t, toGurmukhiDigits, toLocalizedDigits]
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

@@ -852,7 +852,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       label: 'Go To',
       pa: 'ਇੱਥੇ ਜਾਓ',
       items: [
-        { id: 'gateway', label: 'Open SGPC Gateway 3.0', pa: 'SGPC ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
+        { id: 'gateway', label: 'Open EduLedger Gateway 3.0', pa: 'EduLedger ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
         { id: 'key-guide', label: 'KeyGuide', pa: 'ਕੀਬੋਰਡ ਗਾਈਡ', shortcut: 'Tap Alt', run: () => { setKeyGuideLevel(1); setKeyGuideCategory(null); setKeyGuideOpen(true); } },
         ...SGPC_GATEWAY_COMMANDS
           .filter((command) => getModulesForCategory(command.category, portalId).some((item) => item.code === command.code))
@@ -916,7 +916,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       pa: 'ਵਰਕਸਪੇਸ ਟੂਲ',
       items: [
         { id: 'diagnostics', label: 'Cloud Sync & Diagnostics', pa: 'ਕਲਾਉਡ ਸਿੰਕ ਅਤੇ ਜਾਂਚ', shortcut: 'Ctrl+Shift+D', run: () => setDiagnosticsOpen(true) },
-        { id: 'explorer', label: 'SGPC Explorer — All Functions', pa: 'SGPC ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
+        { id: 'explorer', label: 'EduLedger Explorer — All Functions', pa: 'EduLedger ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
         { id: 'tab-opening-sound', label: `Tab Opening Sound (${prefs.tabOpeningSoundEnabled ? 'On' : 'Off'})`, pa: `ਟੈਬ ਖੋਲ੍ਹਣ ਦੀ ਆਵਾਜ਼ (${prefs.tabOpeningSoundEnabled ? 'ਚਾਲੂ' : 'ਬੰਦ'})`, checked: Boolean(prefs.tabOpeningSoundEnabled), run: toggleTabOpeningSound },
         { id: 'updates', label: 'Check for Updates', pa: 'ਅੱਪਡੇਟ ਜਾਂਚੋ', shortcut: 'Ctrl+Shift+U', run: () => (window as any).electronAPI?.checkOtaInteractive?.() },
         { id: 'refresh', label: 'Refresh Cache & Data', pa: 'ਕੈਸ਼ ਅਤੇ ਡੇਟਾ ਤਾਜ਼ਾ ਕਰੋ', shortcut: 'F5', run: handleRefreshWorkspace },
@@ -931,7 +931,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
         { id: 'whats-new', label: "What's New in Desktop 6.0", pa: 'ਡੈਸਕਟਾਪ 6.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
         { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
-        { id: 'about', label: 'About EduLedger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
+        { id: 'about', label: 'About EduLedger Desktop', pa: 'EduLedger ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
       ],
     },
   ];
@@ -1442,7 +1442,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setKeyGuideManagerOpen(true)}
-              title="SGPC KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
+              title="EduLedger KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
               className="inline-flex items-center gap-1 rounded border border-[#D4A843]/60 bg-[#FAF6EE] px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
             >
               <Keyboard className="h-3.5 w-3.5 text-[#B4851E]" /> KeyGuide
@@ -1483,7 +1483,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=copilot', 'OS')}
-              title="SGPC Copilot — Institutional Assistant (Ctrl+Shift+A)"
+              title="EduLedger Copilot — Institutional Assistant (Ctrl+Shift+A)"
               className="inline-flex items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2 py-0.5 font-semibold text-white hover:bg-[#173B66]"
             >
               <Bot className="h-3.5 w-3.5 text-[#F8D26A]" /> Copilot
@@ -1535,10 +1535,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               data-desktop-language-toggle
               onClick={toggleLanguage}
-              title={isPunjabi ? 'Switch to English' : 'ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ'}
+              title="Cycle Language: EN → हिं (Hindi) → ਪੰ (Punjabi)"
               className="hover:underline flex items-center gap-1 rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-bold"
             >
-              <span data-no-translate="true">{isPunjabi ? 'ਪੰਜਾਬੀ | EN' : 'EN | ਪੰਜਾਬੀ'}</span>
+              <span data-no-translate="true">EN | हिं | ਪੰ</span>
             </button>
             <span className="flex items-center gap-1" data-fy-selector>
               <FinancialYearSelector compact />
@@ -1554,7 +1554,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
-              title="EduLedger Desktop 6.0 — SGPC 6.0 visual atlas presentation"
+              title="EduLedger Desktop 6.0 — EduLedger 6.0 visual atlas presentation"
               className="hover:underline flex items-center gap-1 font-mono"
             >
               <RefreshCw className="h-3 w-3" /> Desktop 6.0

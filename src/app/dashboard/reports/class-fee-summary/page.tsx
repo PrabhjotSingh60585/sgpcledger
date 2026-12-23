@@ -374,7 +374,7 @@ function ClassFeeSummaryContent() {
 
       toast({
         title: 'Excel Export Completed',
-        description: `Exported SGPC official fee detail sheet for ${activeDataset.session}`
+        description: `Exported EduLedger official fee detail sheet for ${activeDataset.session}`
       });
     } catch (e: unknown) {
       toast({
@@ -546,7 +546,7 @@ function ClassFeeSummaryContent() {
       doc.save(`SGPC_Fee_Summary_${activeDataset.session}.pdf`);
       toast({
         title: 'PDF Export Ready',
-        description: 'Landscape SGPC audit proforma PDF downloaded successfully.'
+        description: 'Landscape EduLedger audit proforma PDF downloaded successfully.'
       });
     } catch (e: unknown) {
       toast({
@@ -673,8 +673,8 @@ function ClassFeeSummaryContent() {
               </CardTitle>
               <CardDescription className="text-xs">
                 {isComparative
-                  ? 'Official 20-Column SGPC Institutional Proforma comparing target enrolment, fee variance, cutoff collections (31-12-2025), and net prior arrears.'
-                  : 'Official 16-Column SGPC Annual Audit Proforma recording collectibles, realized fees, dropouts/bad debts, prior session realizations, and carryovers.'}
+                  ? 'Official 20-Column EduLedger Institutional Proforma comparing target enrolment, fee variance, cutoff collections (31-12-2025), and net prior arrears.'
+                  : 'Official 16-Column EduLedger Annual Audit Proforma recording collectibles, realized fees, dropouts/bad debts, prior session realizations, and carryovers.'}
               </CardDescription>
             </div>
             {activeDataset.cutoffDate && (
@@ -976,10 +976,10 @@ function ClassFeeSummaryContent() {
 
         <div className="space-y-6 p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
           <div className="border-b border-slate-300 dark:border-slate-700 pb-2 font-bold text-slate-900 dark:text-slate-100">
-            SGPC Internal Audit Wing (Education Directorate)
+            EduLedger Internal Audit Wing (Education Directorate)
           </div>
           <p className="text-[11px] font-semibold">
-            {displayLanguage === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ ()' : 'Certified By SGPC Internal Audit Directorate'}
+            {displayLanguage === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ ()' : 'Certified By EduLedger Internal Audit Directorate'}
           </p>
         </div>
       </div>
@@ -1024,7 +1024,7 @@ function ClassFeeSummaryReportInner() {
             )}
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
-            Official SGPC 20-Col Comparative Proforma
+            Official EduLedger 20-Col Comparative Proforma
           </Button>
         </div>
       </div>
@@ -1046,7 +1046,7 @@ export default function ClassFeeSummaryReportPage() {
           <div className="flex flex-col items-center gap-4 text-slate-900">
             <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
             <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-              Loading SGPC Fee Reports...
+              Loading EduLedger Fee Reports...
             </p>
           </div>
         </div>

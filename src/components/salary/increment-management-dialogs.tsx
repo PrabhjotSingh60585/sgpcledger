@@ -642,7 +642,7 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
                     <Input
                       value={orderNumber}
                       onChange={e => setOrderNumber(e.target.value)}
-                      placeholder="e.g. SGPC/EST/2026/891"
+                      placeholder="e.g. EduLedger/EST/2026/891"
                       className="h-10 rounded-xl bg-white border-slate-200 font-bold text-xs"
                     />
                   </div>
@@ -1542,7 +1542,7 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
               /* VIEW MODE 3: Service Book Official Register Format */
               <div className="space-y-6 bg-white p-6 rounded-3xl border border-slate-300 shadow-sm print:border-none print:shadow-none">
                 <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
-                  <h2 className="text-base font-black uppercase tracking-wider text-slate-900">SGPC Institutional Service Register</h2>
+                  <h2 className="text-base font-black uppercase tracking-wider text-slate-900">EduLedger Institutional Service Register</h2>
                   <h3 className="text-xs font-black uppercase text-amber-700 tracking-widest">Part III: Record of Increments, Promotions & Pay Revisions</h3>
                   <p className="text-[11px] font-bold text-slate-600">
                     Employee: <b>{employee.name.toUpperCase()}</b> | Designation: <b>{employee.designation.toUpperCase()}</b> | Sr. No: <b>{employee.srNo || '1'}</b>

@@ -26,7 +26,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 85,
     hardStop: false,
     quarterlyPercent: [25, 25, 25, 25],
-    notes: 'SGPC Standard Langar Seva Allocation (Uninterrupted Supply Maryada)',
+    notes: 'Standard Langar Seva Allocation (Uninterrupted Supply Maryada)',
     headType: 'expense',
     tier: 'Gurdwara & Shrine'
   },
@@ -39,7 +39,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 80,
     hardStop: true,
     quarterlyPercent: [20, 40, 30, 10],
-    notes: 'Approved under SGPC Engineering Wing MB Measurement Verification',
+    notes: 'Approved under EduLedger Engineering Wing MB Measurement Verification',
     headType: 'expense',
     tier: 'Gurdwara & Shrine'
   },
@@ -52,7 +52,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 90,
     hardStop: false,
     quarterlyPercent: [25, 25, 25, 25],
-    notes: 'Permanent & Contractual Staff Remuneration as per SGPC Pay Scale',
+    notes: 'Permanent & Contractual Staff Remuneration as per EduLedger Pay Scale',
     headType: 'expense',
     tier: 'Gurdwara & Shrine'
   },
@@ -78,7 +78,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 80,
     hardStop: true,
     quarterlyPercent: [35, 25, 20, 20],
-    notes: 'Directorate of Education SGPC Institutional Student Support',
+    notes: 'Directorate of Education EduLedger Institutional Student Support',
     headType: 'expense',
     tier: 'Gurdwara & Shrine'
   },
@@ -195,7 +195,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 80,
     hardStop: false,
     quarterlyPercent: [25, 25, 25, 25],
-    notes: 'Emergency Relief Reserve under SGPC Executive Committee Sanction',
+    notes: 'Emergency Relief Reserve under EduLedger Executive Committee Sanction',
     headType: 'expense',
     tier: 'Gurdwara & Shrine'
   },
@@ -403,13 +403,13 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   {
     code: 'SGPC-SCH-16',
     punjabiName: 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)',
-    englishName: 'SGPC Central Directorate of Education Cess / Institutional Quota',
-    category: 'SGPC Central Directorate',
+    englishName: 'EduLedger Central Directorate of Education Cess / Institutional Quota',
+    category: 'EduLedger Central Directorate',
     standardAllocation: 100000,
     warningThresholdPercent: 80,
     hardStop: true,
     quarterlyPercent: [25, 25, 25, 25],
-    notes: 'Statutory Central Education Fund remittance to SGPC Head Office Amritsar',
+    notes: 'Statutory Central Education Fund remittance to Central Office Amritsar',
     headType: 'expense',
     tier: 'Educational Institution'
   },
@@ -422,14 +422,14 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
     warningThresholdPercent: 80,
     hardStop: true,
     quarterlyPercent: [25, 25, 25, 25],
-    notes: 'Mandatory Gratuity Trust Sinking Reserve as per SGPC Service Regulations',
+    notes: 'Mandatory Gratuity Trust Sinking Reserve as per EduLedger Service Regulations',
     headType: 'expense',
     tier: 'Educational Institution'
   },
   {
     code: 'SGPC-SCH-18',
     punjabiName: 'ਰਿਜ਼ਰਵ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੁਰੱਖਿਆ ਫ਼ੰਡ)',
-    englishName: 'SGPC Institutional Reserve Capital Fund / Emergency Corpus',
+    englishName: 'EduLedger Institutional Reserve Capital Fund / Emergency Corpus',
     category: 'Capital Reserves',
     standardAllocation: 1250000,
     warningThresholdPercent: 80,
@@ -468,7 +468,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   {
     code: 'SGPC-SCH-21',
     punjabiName: 'ਇੰਟਰਨਲ ਆਡਿਟ ਤੇ ਅਕਾਊਂਟਿੰਗ ਫੀਸ',
-    englishName: 'SGPC Internal Audit Directorate Statutory Inspection',
+    englishName: 'EduLedger Internal Audit Directorate Statutory Inspection',
     category: 'Audit & Governance',
     standardAllocation: 25000,
     warningThresholdPercent: 80,
@@ -655,7 +655,7 @@ export const STANDARD_CATEGORIES = [
   'Security & Safety',
   'School Administration',
   'Regulatory & Affiliation',
-  'SGPC Central Directorate',
+  'EduLedger Central Directorate',
   'Employee Statutory Benefits',
   'Capital Reserves',
   'Library & Academics',

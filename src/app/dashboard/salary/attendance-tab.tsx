@@ -1095,8 +1095,8 @@ function BiometricUploadCard({
       }
       await updateHolidays({ holidays: newDates, holidayItems: newItems });
       toast({
-        title: 'SGPC Gurpurabs Synced',
-        description: `Imported ${sgpc.length} official SGPC sacred Gurpurabs for ${year}.`
+        title: 'EduLedger Gurpurabs Synced',
+        description: `Imported ${sgpc.length} official EduLedger sacred Gurpurabs for ${year}.`
       });
     } catch (e: unknown) {
       toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
@@ -1719,7 +1719,7 @@ function BiometricUploadCard({
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Official holidays for Punjab Govt and SGPC Gurpurabs automatically count as paid non-working days.
+                    Official holidays for Punjab Govt and EduLedger Gurpurabs automatically count as paid non-working days.
                   </p>
                 </div>
               </div>
@@ -1744,7 +1744,7 @@ function BiometricUploadCard({
                   className="h-8 text-xs font-bold border-amber-200 text-amber-900 hover:bg-amber-50 bg-white"
                 >
                   <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  SGPC Gurpurabs ({calendarMonth.getFullYear()})
+                  EduLedger Gurpurabs ({calendarMonth.getFullYear()})
                 </Button>
                 <Button
                   type="button"
@@ -1877,7 +1877,7 @@ function BiometricUploadCard({
                     <SelectContent>
                       <SelectItem value="all">All categories</SelectItem>
                       <SelectItem value="punjab_govt">Punjab Government</SelectItem>
-                      <SelectItem value="sgpc">SGPC / Gurpurab</SelectItem>
+                      <SelectItem value="sgpc">EduLedger / Gurpurab</SelectItem>
                       <SelectItem value="national">National</SelectItem>
                       <SelectItem value="institutional">Institutional</SelectItem>
                     </SelectContent>
@@ -1890,7 +1890,7 @@ function BiometricUploadCard({
                       <CalendarIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
                       <p className="text-xs font-bold">No holidays registered in {format(calendarMonth, 'MMMM yyyy')}</p>
                       <p className="text-[11px] mt-1 text-slate-500">
-                        Click the buttons above to load official Punjab Govt or SGPC holidays, or click a date on the calendar.
+                        Click the buttons above to load official Punjab Govt or EduLedger holidays, or click a date on the calendar.
                       </p>
                     </div>
                   ) : (
@@ -1910,7 +1910,7 @@ function BiometricUploadCard({
                           </div>
                           <div className="flex items-center gap-2">
                             {h.category === 'sgpc' ? (
-                              <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">SGPC</Badge>
+                              <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">EduLedger</Badge>
                             ) : h.category === 'punjab_govt' ? (
                               <Badge className="bg-blue-100 text-blue-900 border-blue-300 text-[9px] font-bold">Punjab Govt</Badge>
                             ) : h.category === 'national' ? (

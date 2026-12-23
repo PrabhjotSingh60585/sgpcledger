@@ -341,7 +341,7 @@ export function AddExpenseDialog() {
         list.push({
           id: `sgpc_head_${head.code.replace('.', '_')}`,
           name: `${head.code} - ${head.name}`,
-          type: 'SGPC Budget Head',
+          type: 'Institutional Budget Head',
           code: head.code,
         });
       }
@@ -973,7 +973,7 @@ export function AddExpenseDialog() {
                           </FormControl>
                           <SelectContent className="rounded-2xl shadow-2xl max-h-64">
                             <SelectGroup>
-                              <SelectLabel className="text-[9px] font-black uppercase text-amber-700 opacity-70">Grants & SGPC Budget Heads</SelectLabel>
+                              <SelectLabel className="text-[9px] font-black uppercase text-amber-700 opacity-70">Grants & Institutional Budget Heads</SelectLabel>
                               {budgetHeads.map((b) => (
                                 <SelectItem key={b.id} value={b.id} className="font-bold text-xs">
                                   {b.name}

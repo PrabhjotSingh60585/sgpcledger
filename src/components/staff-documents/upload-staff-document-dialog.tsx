@@ -57,7 +57,7 @@ import Image from 'next/image';
 const DOCUMENT_CATEGORIES: { label: string; value: StaffDocumentType; description: string; icon: any }[] = [
   { label: 'DMC / Academic Transcript', value: 'DMC / Academic Transcript', description: '10th, 12th, Graduation, or Post-Graduation Detailed Marks Cards', icon: GraduationCap },
   { label: 'Joining Report / Joining Letter', value: 'Joining Report / Joining Letter', description: 'Official duty assumption joining report or accepted joining letter', icon: FileCheck },
-  { label: 'Appointment / Offer Letter', value: 'Appointment / Offer Letter', description: 'SGPC / Institutional appointment or sanctioned order', icon: FileText },
+  { label: 'Appointment / Offer Letter', value: 'Appointment / Offer Letter', description: 'EduLedger / Institutional appointment or sanctioned order', icon: FileText },
   { label: 'Degree / Diploma Certificate', value: 'Degree / Diploma Certificate', description: 'Official university passing certificate or diploma scroll', icon: GraduationCap },
   { label: 'Identity Proof (Aadhaar / Voter ID)', value: 'Identity Proof (Aadhaar / Voter ID)', description: 'Government issued photo identity verification document', icon: User },
   { label: 'PAN Card', value: 'PAN Card', description: 'Income Tax Department PAN identification document', icon: FileText },
@@ -390,7 +390,7 @@ export function UploadStaffDocumentDialog({
                   </div>
                   <div>
                     <h4 className="text-xs font-black uppercase text-foreground">{form.getValues('staffName') || currentUserProfile?.displayName || 'Staff Member'}</h4>
-                    <p className="text-[11px] text-muted-foreground font-medium">{currentUserProfile?.designation || 'SGPC Registered Personnel'}</p>
+                    <p className="text-[11px] text-muted-foreground font-medium">{currentUserProfile?.designation || 'EduLedger Registered Personnel'}</p>
                   </div>
                 </div>
                 <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1">

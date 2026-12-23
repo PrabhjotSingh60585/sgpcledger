@@ -122,7 +122,7 @@ export function FeeReconciliationReportsPanel({
   }, [forcedBranchId, isSuperAdmin, isExecutive, currentUserRole, selectedUserIdForAdmin, currentBranchId, currentUserProfile]);
 
   const branchName = React.useMemo(() => {
-    if (resolvedBranchId === 'ALL') return 'All SGPC Institutions (Consolidated)';
+    if (resolvedBranchId === 'ALL') return 'All Network Institutions (Consolidated)';
     const matched = branches.find(
       (b: any) => b.id === resolvedBranchId || b.branchId === resolvedBranchId || b.branchCode === resolvedBranchId
     );
@@ -375,7 +375,7 @@ export function FeeReconciliationReportsPanel({
   const handleExportPdf = async () => {
     try {
       await exportEnhancedFeeReportToPdf(report, resolvedBranchId);
-      toast({ title: 'PDF Generated', description: `${report.title} prepared using SGPC institutional template.` });
+      toast({ title: 'PDF Generated', description: `${report.title} prepared using EduLedger institutional template.` });
     } catch (err: unknown) {
       toast({ variant: 'destructive', title: 'PDF Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }

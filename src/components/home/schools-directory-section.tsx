@@ -113,7 +113,7 @@ export function SchoolsDirectorySection() {
         {/* Section Header (Light Institutional Theme) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
           <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
-            SGPC Institutional Network • {schoolsList.length} Schools • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
+            EduLedger Institutional Network • {schoolsList.length} Schools • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
             Our Schools <span className="text-amber-700">Directory</span>
@@ -300,7 +300,7 @@ export function SchoolsDirectorySection() {
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300' 
                           : 'bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/60 text-amber-800 dark:text-amber-300'
                       }`}>
-                        {hasActivePortal ? 'Live Fee Portal' : (school.badge || 'SGPC Institution')}
+                        {hasActivePortal ? 'Live Fee Portal' : (school.badge || 'Institution')}
                       </Badge>
                       
                       <div className="flex items-center gap-1 shrink-0">

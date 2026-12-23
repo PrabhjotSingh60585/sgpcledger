@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 
 export const metadata = {
   title: 'Academic Management | EduLedger',
-  description: 'Manage teaching assignments, workload, class timetables, and relief substitutions across SGPC colleges and schools.',
+  description: 'Manage teaching assignments, workload, class timetables, and relief substitutions across EduLedger colleges and schools.',
 };
 
 export default function AcademicManagementPage() {

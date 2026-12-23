@@ -201,7 +201,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
                     <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Structure Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Teaching Staff (Grant-in-Aid)" /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fully SGPC Paid">Fully SGPC Paid</SelectItem><SelectItem value="Grant-in-Aid">Grant-in-Aid</SelectItem><SelectItem value="Bill Mukta">Bill Mukta</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fully SGPC Paid">Fully Management Paid</SelectItem><SelectItem value="Grant-in-Aid">Grant-in-Aid</SelectItem><SelectItem value="Bill Mukta">Bill Mukta</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
                 </div>
                 {paymentMode === 'Grant-in-Aid' && (
                     <Card>
@@ -209,10 +209,10 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                         <CardContent className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 <FormField control={form.control} name="predefinedGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Predefined Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined EduLedger Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="liabilityPercentage" render={({ field }) => (<FormItem><FormLabel>Liability (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="adjustableGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Adjustable Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable EduLedger Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
                             <FormField
                                 control={form.control}
@@ -678,7 +678,7 @@ export default function SalaryStructuresTab() {
                                                 <div className='flex items-center gap-1 text-xs text-muted-foreground'>
                                                     <span>Govt: {structure.predefinedGovernmentShare}%</span>
                                                     <ArrowRight className='h-3 w-3' />
-                                                    <span>SGPC: {structure.predefinedSgpcShare}%</span>
+                                                    <span>EduLedger: {structure.predefinedSgpcShare}%</span>
                                                 </div>
                                             )}
                                             {structure.enableContractTypeIncrements !== false && structure.eligibleContractTypesForIncrement && structure.eligibleContractTypesForIncrement.length > 0 ? (

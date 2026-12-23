@@ -165,7 +165,7 @@ export function ApprovedBudgetRegisterView({
                         <TableCell className="font-mono font-bold">{b.financialYear}</TableCell>
                         <TableCell className="font-mono">V{b.version}</TableCell>
                         <TableCell className="font-mono text-[11px]">{reg?.instructionId || b.instructionId || '—'}</TableCell>
-                        <TableCell>{b.approvedBy || 'Secretary Education, SGPC'}</TableCell>
+                        <TableCell>{b.approvedBy || 'Secretary Education, EduLedger'}</TableCell>
                         <TableCell className="text-right font-mono font-black text-slate-900">{inr(b.approvedTotal || b.proposedTotal)}</TableCell>
                         <TableCell>
                           <Badge className={b.status === 'VOIDED' ? 'bg-slate-600 text-white text-[10px]' : b.status === 'CLOSED' ? 'bg-slate-800 text-white text-[10px]' : 'bg-emerald-600 text-white text-[10px]'}>
@@ -220,7 +220,7 @@ export function ApprovedBudgetRegisterView({
                     </div>
 
                     <div className="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap pt-0.5">
-                      <span>Sanctioned By: <strong className="text-slate-700">{budget.approvedBy || 'Secretary, Directorate of Education, SGPC'}</strong></span>
+                      <span>Sanctioned By: <strong className="text-slate-700">{budget.approvedBy || 'Secretary, Directorate of Education, EduLedger'}</strong></span>
                       {budget.approvedAt && <span>• Approved: {new Date(budget.approvedAt).toLocaleDateString('en-IN')}</span>}
                     </div>
                   </div>
@@ -337,7 +337,7 @@ export function ApprovedBudgetRegisterView({
               <QrCode className="h-4 w-4 text-indigo-600" /> Sanction QR Verification
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Immutable SGPC sanction certificate metadata
+              Immutable EduLedger sanction certificate metadata
             </DialogDescription>
           </DialogHeader>
           {qrBudget && (
@@ -349,7 +349,7 @@ export function ApprovedBudgetRegisterView({
                 <div><strong>Budget ID:</strong> <span className="font-mono">{qrBudget.budgetId}</span></div>
                 <div><strong>FY / Version:</strong> <span className="font-mono">{qrBudget.financialYear} (v{qrBudget.version})</span></div>
                 <div><strong>Sanctioned Total:</strong> <span className="font-mono font-black">{inr(qrBudget.approvedTotal || qrBudget.proposedTotal)}</span></div>
-                <div><strong>Authority:</strong> {qrBudget.approvedBy || 'Directorate of Education, SGPC'}</div>
+                <div><strong>Authority:</strong> {qrBudget.approvedBy || 'Directorate of Education, EduLedger'}</div>
               </div>
             </div>
           )}

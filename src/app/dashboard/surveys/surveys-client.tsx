@@ -649,7 +649,7 @@ export function SurveysClient() {
       targetBranchIds: isAdmin ? (builderTargetAll ? ['all'] : builderTargetBranches) : [currentBranchId],
       questions: builderQuestions,
       createdBy: currentUser?.uid || 'admin',
-      createdByName: currentUserProfile?.displayName || 'SGPC Central Office',
+      createdByName: currentUserProfile?.displayName || 'EduLedger Central Office',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -748,7 +748,7 @@ export function SurveysClient() {
   const handleVerifyGoogleResponse = async (responseDocumentId: string) => {
     const branchId = googleResponseBranchSelections[responseDocumentId];
     if (!branchId) {
-      toast({ title: 'Select a branch', description: 'Choose the verified SGPC branch before approving this response.', variant: 'destructive' });
+      toast({ title: 'Select a branch', description: 'Choose the verified EduLedger branch before approving this response.', variant: 'destructive' });
       return;
     }
     setVerifyingGoogleResponseId(responseDocumentId);
@@ -763,7 +763,7 @@ export function SurveysClient() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.error || 'Response verification failed.');
       await refreshData();
-      toast({ title: 'Branch identity verified', description: 'This Google Forms response is now assigned to the selected SGPC branch.' });
+      toast({ title: 'Branch identity verified', description: 'This Google Forms response is now assigned to the selected EduLedger branch.' });
     } catch (error: unknown) {
       toast({ title: 'Verification failed', description: (error instanceof Error ? error.message : String(error)) || 'Could not verify response identity.', variant: 'destructive' });
     } finally {
@@ -858,7 +858,7 @@ export function SurveysClient() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {isPunjabi ? '' : 'SGPC Central Administration'}
+              {isPunjabi ? '' : 'EduLedger Central Administration'}
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight">
               {isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ ਅਤੇ ਸੰਸਥਾਗਤ ਪ੍ਰਸ਼ਨਾਵਲੀ' : 'Google Forms & Institutional Surveys'}
@@ -866,7 +866,7 @@ export function SurveysClient() {
             <p className="text-sm md:text-base text-slate-300 max-w-2xl">
               {isPunjabi
                 ? 'ਗੂਗਲ ਫਾਰਮ ਰਾਹੀਂ ਸਮੂਹ ਸ਼ਾਖਾਵਾਂ, ਸਕੂਲਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਸਾਹਿਬਾਨ ਤੋਂ ਅੰਕੜੇ, ਰਿਪੋਰਟਾਂ ਅਤੇ ਲੋੜੀਂਦੀ ਜਾਣਕਾਰੀ ਇਕੱਤਰ ਕਰਨ ਲਈ ਕੇਂਦਰੀ ਪ੍ਰਣਾਲੀ।'
-                : 'Decentralized institutional data collection, compliance audits, infrastructure census, and automated Google Forms synchronization across all SGPC branches.'}
+                : 'Decentralized institutional data collection, compliance audits, infrastructure census, and automated Google Forms synchronization across all EduLedger branches.'}
             </p>
           </div>
 
@@ -1479,7 +1479,7 @@ export function SurveysClient() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">Google Forms submissions</CardTitle>
                 <CardDescription className="text-xs">
-                  {googleFormResponses.length} synchronized submissions. Unverified respondent-entered branch names are never treated as official SGPC identity.
+                  {googleFormResponses.length} synchronized submissions. Unverified respondent-entered branch names are never treated as official EduLedger identity.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1506,7 +1506,7 @@ export function SurveysClient() {
                     {isAdmin && item.branchVerificationStatus !== 'verified' && (
                       <div className="flex flex-col sm:flex-row gap-2 pt-1">
                         <Select value={googleResponseBranchSelections[item.documentId] || ''} onValueChange={(value) => setGoogleResponseBranchSelections(previous => ({ ...previous, [item.documentId]: value }))}>
-                          <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Assign verified SGPC branch" /></SelectTrigger>
+                          <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Assign verified EduLedger branch" /></SelectTrigger>
                           <SelectContent>
                             {availableBranches.map((branch) => <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>)}
                           </SelectContent>
@@ -2284,7 +2284,7 @@ export function SurveysClient() {
                 {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੰਸਥਾਗਤ ਟੈਂਪਲੇਟਸ' : 'Institutional Pre-Built Templates'}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                One-click templates configured with standard SGPC questions, compliance indicators, and document checklists.
+                One-click templates configured with standard EduLedger questions, compliance indicators, and document checklists.
               </p>
             </div>
 

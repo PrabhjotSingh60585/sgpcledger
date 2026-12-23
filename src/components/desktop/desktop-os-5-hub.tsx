@@ -161,7 +161,7 @@ export function DesktopOs5Hub() {
   >([
     {
       role: 'assistant',
-      text: 'Hello! I am SGPC Copilot. Ask about salary vouchers, bank reconciliation, examination paper moderation, backups, or report exports. All guidance respects your portal permissions.',
+      text: 'Hello! I am EduLedger Copilot. Ask about salary vouchers, bank reconciliation, examination paper moderation, backups, or report exports. All guidance respects your portal permissions.',
     },
   ]);
 
@@ -290,7 +290,7 @@ export function DesktopOs5Hub() {
               Institutional OS &amp; Command Environment
             </h1>
             <p className="text-xs text-slate-200 max-w-3xl">
-              Professional Workspaces · SGPC Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
+              Professional Workspaces · EduLedger Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -351,7 +351,7 @@ export function DesktopOs5Hub() {
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
-          <TabsTrigger value="copilot" className="text-xs font-semibold">SGPC Copilot</TabsTrigger>
+          <TabsTrigger value="copilot" className="text-xs font-semibold">EduLedger Copilot</TabsTrigger>
           <TabsTrigger value="workspaces" className="text-xs font-semibold">Workspace Manager</TabsTrigger>
           <TabsTrigger value="tasks" className="text-xs font-semibold">Task Inbox ({tasks.length})</TabsTrigger>
           <TabsTrigger value="audit" className="text-xs font-semibold">Continuous Audit</TabsTrigger>
@@ -366,7 +366,7 @@ export function DesktopOs5Hub() {
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Bot className="h-5 w-5 text-[#102D50]" /> SGPC Copilot — Permission-Aware Assistant
+                <Bot className="h-5 w-5 text-[#102D50]" /> EduLedger Copilot — Permission-Aware Assistant
               </CardTitle>
               <CardDescription>
                 Advisory only: explains discrepancies and cites records, never approves salaries or posts unverified journals.
@@ -408,7 +408,7 @@ export function DesktopOs5Hub() {
               </div>
               <div className="flex gap-2">
                 <Input
-                  placeholder="Ask SGPC Copilot about accounts, reconciliation, approvals, exams, or backups…"
+                  placeholder="Ask EduLedger Copilot about accounts, reconciliation, approvals, exams, or backups…"
                   value={copilotInput}
                   onChange={(e) => setCopilotInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void askCopilot()}

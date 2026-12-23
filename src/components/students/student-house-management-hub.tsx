@@ -228,7 +228,7 @@ export function StudentHouseManagementHub() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Badge className="bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold">
-              SGPC Inter-House Discipline &amp; Sports
+              EduLedger Inter-House Discipline &amp; Sports
             </Badge>
             <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold flex items-center gap-1">
               <Trophy className="h-3 w-3" /> Annual Trophy Shield

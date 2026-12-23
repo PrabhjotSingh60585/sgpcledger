@@ -177,7 +177,7 @@ export function TallyMasterImportWorkspace({
                 Master Merge
               </CardTitle>
               <CardDescription>
-                Review Tally ledger identities alongside SGPC chart heads. Importing masters never creates transactions or auto-mappings.
+                Review Tally ledger identities alongside EduLedger chart heads. Importing masters never creates transactions or auto-mappings.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">

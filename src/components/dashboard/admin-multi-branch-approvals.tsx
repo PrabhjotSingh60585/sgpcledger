@@ -323,7 +323,7 @@ export function AdminMultiBranchApprovalsHub({ central = false }: { central?: bo
       open: true,
       request,
       action,
-      comments: action === 'Approved' ? 'Verified and sanctioned per SGPC governance guidelines.' : '',
+      comments: action === 'Approved' ? 'Verified and sanctioned per EduLedger governance guidelines.' : '',
     });
   };
 
@@ -733,7 +733,7 @@ export function AdminMultiBranchApprovalsHub({ central = false }: { central?: bo
                 <CardTitle className="text-lg font-black">Consolidated Cross-Branch Operational Matrix</CardTitle>
               </div>
               <CardDescription className="text-xs">
-                Real-time breakdown of operational activity and pending approvals across all registered SGPC branches.
+                Real-time breakdown of operational activity and pending approvals across all registered EduLedger branches.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">

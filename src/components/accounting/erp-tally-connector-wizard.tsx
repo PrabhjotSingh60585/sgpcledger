@@ -46,7 +46,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
 
   // Form State
   const [connectorType, setConnectorType] = useState<'tally_prime' | 'tally_bridge' | 'custom_erp_api' | 'approved_file_bridge'>('tally_prime');
-  const [connectorName, setConnectorName] = useState('SGPC Central TallyPrime Bridge');
+  const [connectorName, setConnectorName] = useState('EduLedger Central TallyPrime Bridge');
   const [endpointUrl, setEndpointUrl] = useState('http://localhost:9000');
   const [companyName, setCompanyName] = useState('Baba Ajapal Singh Khalsa Public School');
   const [companyGuid, setCompanyGuid] = useState('SGPC-TALLY-2026-CO-01');
@@ -184,7 +184,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                 },
                 {
                   id: 'tally_bridge',
-                  title: 'SGPC Secure Local Bridge Agent',
+                  title: 'EduLedger Secure Local Bridge Agent',
                   badge: 'Recommended',
                   desc: 'Cryptographically authenticated local daemon forwarding vouchers without public ports.',
                   icon: ShieldCheck,

@@ -289,7 +289,7 @@ function ScopedAccountingIntegrationV3Shell() {
     URL.revokeObjectURL(url);
     toast({
       title: 'Tally Export Ready',
-      description: `Exported ${scope} in ${mode === 'original' ? 'Original-name JSON snapshot' : 'SGPC JSON snapshot Format'}.`,
+      description: `Exported ${scope} in ${mode === 'original' ? 'Original-name JSON snapshot' : 'EduLedger JSON snapshot Format'}.`,
     });
   };
 
@@ -319,7 +319,7 @@ function ScopedAccountingIntegrationV3Shell() {
             className="h-7 text-xs"
             onClick={() => handleExport('sgpc_standardised', 'complete')}
           >
-            <Download className="h-3.5 w-3.5 mr-1" /> SGPC JSON snapshot
+            <Download className="h-3.5 w-3.5 mr-1" /> EduLedger JSON snapshot
           </Button>
         </div>
       </div>
@@ -478,10 +478,10 @@ function ScopedAccountingIntegrationV3Shell() {
                 <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (Original)
               </Button>
               <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'masters')}>
-                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (SGPC JSON)
+                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (EduLedger JSON)
               </Button>
               <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'transactions')}>
-                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (SGPC JSON)
+                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (EduLedger JSON)
               </Button>
             </CardContent>
           </Card>

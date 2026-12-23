@@ -22,10 +22,10 @@ import { cn } from '@/lib/utils';
 
 const COMMAND_PANELS = [
   { id: 'file', label: 'File', pa: 'ਫ਼ਾਈਲ', icon: FolderOpen, shortcut: 'Ctrl+N', action: 'New Record', actionPa: 'ਨਵਾਂ ਰਿਕਾਰਡ' },
-  { id: 'navigate', label: 'Navigate', pa: 'ਨੇਵੀਗੇਸ਼ਨ', icon: Compass, shortcut: 'Ctrl+K', action: 'SGPC Gateway', actionPa: 'SGPC ਗੇਟਵੇ' },
+  { id: 'navigate', label: 'Navigate', pa: 'ਨੇਵੀਗੇਸ਼ਨ', icon: Compass, shortcut: 'Ctrl+K', action: 'EduLedger Gateway', actionPa: 'EduLedger ਗੇਟਵੇ' },
   { id: 'reports', label: 'Reports', pa: 'ਰਿਪੋਰਟਾਂ', icon: BarChart3, shortcut: 'F10', action: 'Reports Hub', actionPa: 'ਰਿਪੋਰਟ ਕੇਂਦਰ' },
   { id: 'view', label: 'View', pa: 'ਦ੍ਰਿਸ਼', icon: LayoutTemplate, shortcut: 'Ctrl+F1', action: 'Focus Mode', actionPa: 'ਫੋਕਸ ਮੋਡ' },
-  { id: 'tools', label: 'Tools', pa: 'ਟੂਲ', icon: Wrench, shortcut: 'Ctrl+Shift+E', action: 'SGPC Explorer', actionPa: 'SGPC ਐਕਸਪਲੋਰਰ' },
+  { id: 'tools', label: 'Tools', pa: 'ਟੂਲ', icon: Wrench, shortcut: 'Ctrl+Shift+E', action: 'EduLedger Explorer', actionPa: 'EduLedger ਐਕਸਪਲੋਰਰ' },
   { id: 'help', label: 'Help', pa: 'ਮਦਦ', icon: CircleHelp, shortcut: 'F1', action: 'Operations Manual', actionPa: 'ਕੰਮਕਾਜ ਦੀ ਹਦਾਇਤ ਪੁਸਤਕ' },
 ] as const;
 

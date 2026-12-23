@@ -147,7 +147,7 @@ export default function PendingSalariesPage() {
         setInstitutionName(b.branchName || b.displayName || defaultInstName);
       }
     } else {
-      setInstitutionName('All Branches - SGPC Directorate of Education');
+      setInstitutionName('All Branches - Central Directorate of Education');
     }
   }, [selectedBranchId, allUsers, defaultInstName]);
 
@@ -231,7 +231,7 @@ export default function PendingSalariesPage() {
       );
       toast({
         title: 'Excel Exported',
-        description: `Exported ${computedEntries.length} pending salary records in official SGPC Proforma format.`,
+        description: `Exported ${computedEntries.length} pending salary records in official EduLedger Proforma format.`,
       });
     } catch (e: unknown) {
       toast({
@@ -260,7 +260,7 @@ export default function PendingSalariesPage() {
       );
       toast({
         title: 'PDF Exported',
-        description: 'Official SGPC Pending Salary Proforma downloaded successfully.',
+        description: 'Official EduLedger Pending Salary Proforma downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({
@@ -278,7 +278,7 @@ export default function PendingSalariesPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
             <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
-            SGPC Directorate Proforma Slide
+            Central Directorate Proforma Slide
           </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900">
             Pending Salaries &amp; Arrears Schedule

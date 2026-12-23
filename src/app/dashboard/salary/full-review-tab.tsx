@@ -657,7 +657,7 @@ function HoldSalaryDialog({ salary, onConfirm }: { salary: Salary, onConfirm: (r
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl text-slate-900">
                 <DialogHeader><DialogTitle className="text-xl font-black">Move to Hold Queue</DialogTitle><DialogDescription className="font-medium text-sm">Placing this salary on hold will notify the branch.</DialogDescription></DialogHeader>
                 <div className="grid gap-4 py-6">
-                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Internal Audit Note</Label><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g., Awaiting SGPC clearance." className="rounded-2xl bg-muted/50 border-none p-4 resize-none font-medium" rows={4} /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Internal Audit Note</Label><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g., Awaiting EduLedger clearance." className="rounded-2xl bg-muted/50 border-none p-4 resize-none font-medium" rows={4} /></div>
                 </div>
                 <DialogFooter><Button variant="ghost" className="rounded-xl font-bold h-12 px-8" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={handleConfirm} disabled={!reason} className="rounded-xl font-black px-8 shadow-lg bg-primary text-white">Confirm Action</Button></DialogFooter>
             </DialogContent>
@@ -1390,7 +1390,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 {
                     creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
                     creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                    branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+                    branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'EduLedger Institutional Branch',
                     institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
                     approvalStatus: 'Approved',
                     isApproved: true,
@@ -1988,7 +1988,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                         </div>
                                         <div className="text-left">
                                             <h3 className='text-xl font-black tracking-tight text-slate-900'>On Hold Queue</h3>
-                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Salaries held for verification or SGPC clearance</p>
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Salaries held for verification or EduLedger clearance</p>
                                         </div>
                                         <Badge variant="destructive" className="ml-4 font-black h-6">{pendingSalaries.length}</Badge>
                                     </div>
@@ -2121,7 +2121,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                 {pdfPreviewTitle}
                             </DialogTitle>
                             <DialogDescription className="text-xs font-semibold text-slate-500">
-                                Official document live review with encrypted verification QR code for SGPC audit compliance.
+                                Official document live review with encrypted verification QR code for EduLedger audit compliance.
                             </DialogDescription>
                         </div>
                         <div className="flex items-center gap-2">

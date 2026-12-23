@@ -252,7 +252,7 @@ export function SmtpSuperControl() {
           `• Message ID: ${data.messageId || 'Generated'}\n` +
           `• Transport: ${data.transport || 'Direct Nodemailer TLS'}\n` +
           `• Server Response: 250 2.0.0 OK\n\n` +
-          `Check the inbox of ${target} for the official SGPC verification test.`
+          `Check the inbox of ${target} for the official EduLedger verification test.`
         );
 
         toast({

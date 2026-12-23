@@ -73,7 +73,7 @@ export function SyncDashboardDialog({
                 <DialogTitle className="text-xl font-bold">Offline & Sync Dashboard</DialogTitle>
                 <DialogDescription>
                   {isOnline
-                    ? 'Branch is online and securely connected to SGPC Cloud.'
+                    ? 'Branch is online and securely connected to EduLedger Cloud.'
                     : 'Working in offline mode. Changes are saved locally on this device.'}
                 </DialogDescription>
               </div>
@@ -177,7 +177,7 @@ export function SyncDashboardDialog({
           {pendingOps.length === 0 ? (
             <div className="border border-dashed rounded-lg p-6 text-center text-muted-foreground text-xs flex flex-col items-center justify-center gap-2">
               <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-              All local operations are synchronized with SGPC central systems.
+              All local operations are synchronized with EduLedger central systems.
             </div>
           ) : (
             <div className="space-y-2">

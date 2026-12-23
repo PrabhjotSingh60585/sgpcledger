@@ -456,7 +456,7 @@ export default function StudentParentPortalPage() {
               <div>
                 <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-[10px] font-black uppercase tracking-wider text-blue-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>SGPC Parent & Student Portal</span>
+                  <span>EduLedger Parent & Student Portal</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white mt-1">
                   Family Educational Hub

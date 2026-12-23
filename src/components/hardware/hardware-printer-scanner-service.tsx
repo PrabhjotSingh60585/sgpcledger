@@ -53,7 +53,7 @@ interface HardwarePrinterScannerProps {
 export function HardwarePrinterScannerService({
   open,
   onOpenChange,
-  documentTitle = 'SGPC Official Document',
+  documentTitle = 'Institutional Document',
   initialMode = 'camera_scanner',
   onScanComplete,
 }: HardwarePrinterScannerProps) {
@@ -155,7 +155,7 @@ export function HardwarePrinterScannerService({
       } else {
         toast({
           title: 'Physical Scanner (WIA 2.0) 📄',
-          description: 'Physical scanner bridge is fully active in the SGPC Desktop App.',
+          description: 'Physical scanner bridge is fully active in the EduLedger Desktop App.',
         });
       }
     } catch (err: unknown) {
@@ -188,7 +188,7 @@ export function HardwarePrinterScannerService({
       } else {
         toast({
           title: 'Cash Drawer Trigger ℹ️',
-          description: 'ESC/POS RJ11 pulse is supported in the SGPC Desktop App.',
+          description: 'ESC/POS RJ11 pulse is supported in the EduLedger Desktop App.',
         });
       }
     } catch (e: unknown) {
@@ -218,7 +218,7 @@ export function HardwarePrinterScannerService({
       // Standard fallback list
       const fallbackList: HardwarePrinterInfo[] = [
         { name: 'System Default Printer', isDefault: true, description: 'OS Default (Laser / Inkjet / Network)' },
-        { name: 'SGPC Institutional Laser Printer', isDefault: false, description: 'High-Speed Official Ledger Printer' },
+        { name: 'EduLedger Institutional Laser Printer', isDefault: false, description: 'High-Speed Official Ledger Printer' },
         { name: 'Thermal Receipt Printer (80mm)', isDefault: false, description: 'Direct Counter Fee & Voucher Slip Printer' },
         { name: 'Microsoft Print to PDF', isDefault: false, description: 'Digital PDF Archival Printer' },
       ];
@@ -525,7 +525,7 @@ export function HardwarePrinterScannerService({
                     </SelectTrigger>
                     <SelectContent className="bg-slate-900 border-slate-800 text-white">
                       <SelectItem value="150" className="text-xs">150 DPI (Fast / Email)</SelectItem>
-                      <SelectItem value="200" className="text-xs">200 DPI (Standard SGPC Official Record)</SelectItem>
+                      <SelectItem value="200" className="text-xs">200 DPI (Standard Institutional Record)</SelectItem>
                       <SelectItem value="300" className="text-xs">300 DPI (High Resolution Archival)</SelectItem>
                       <SelectItem value="600" className="text-xs">600 DPI (Ultra Fine Detail / Stamps)</SelectItem>
                     </SelectContent>
@@ -812,7 +812,7 @@ export function HardwarePrinterScannerService({
                       <SelectItem value="Receipt 80mm" className="text-xs">Thermal Receipt Slip (80mm Roll)</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-slate-400">Auto-formatted for SGPC institutional headers & borders.</p>
+                  <p className="text-[11px] text-slate-400">Auto-formatted for EduLedger institutional headers & borders.</p>
                 </div>
               </div>
 

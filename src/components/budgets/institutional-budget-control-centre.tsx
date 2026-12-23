@@ -238,7 +238,7 @@ export function InstitutionalBudgetControlCentre({
   const handleExportMatrixExcel = () => {
     const exportData = matrixData.items.map(item => ({
       'Head Code': item.headCode,
-      'Account Particulars (SGPC)': item.coaName,
+      'Account Particulars (EduLedger)': item.coaName,
       'Mapped Tally Ledgers': item.tallyNames.join(', '),
       'Category': item.category,
       'Approved Budget (Rs.)': item.approvedBudget,
@@ -762,7 +762,7 @@ export function InstitutionalBudgetControlCentre({
                 <Table>
                   <TableHeader className="bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                     <TableRow>
-                      <TableHead>SGPC Bank Account</TableHead>
+                      <TableHead>Institutional Bank Account</TableHead>
                       <TableHead>Tally Ledger Name</TableHead>
                       <TableHead>Purpose</TableHead>
                       <TableHead className="text-right">Opening Balance</TableHead>

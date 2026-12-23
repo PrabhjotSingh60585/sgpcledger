@@ -128,7 +128,7 @@ export default function HelpDeskPage() {
       urgency,
       userName: currentUserProfile?.displayName || currentUser?.displayName || 'Institutional User',
       userEmail: currentUserProfile?.email || currentUser?.email || 'user@sgpcledger.org',
-      branchId: currentBranchId || currentUserProfile?.branchId || 'SGPC Central',
+      branchId: currentBranchId || currentUserProfile?.branchId || 'EduLedger Central',
       createdAt: new Date().toISOString(),
       status: 'Open',
     };
@@ -528,7 +528,7 @@ export default function HelpDeskPage() {
                       Custom Accounting Rules
                     </p>
                     <p className="text-muted-foreground mt-0.5 leading-relaxed font-medium">
-                      Request custom SGPC budget proforma heads, salary allowances, or BRS reconciliation rules.
+                      Request custom EduLedger budget proforma heads, salary allowances, or BRS reconciliation rules.
                     </p>
                   </div>
                 </div>
@@ -536,7 +536,7 @@ export default function HelpDeskPage() {
 
               <div className="space-y-3 pt-2">
                 <a
-                  href="mailto:prabhjotsinghmusic@gmail.com?subject=SGPC%20Ledger%20Technical%20Inquiry"
+                  href="mailto:prabhjotsinghmusic@gmail.com?subject=EduLedger%20Ledger%20Technical%20Inquiry"
                   className="flex items-center gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 hover:border-amber-500/50 transition-all font-bold text-xs"
                 >
                   <Mail className="h-4 w-4 text-amber-600" />
