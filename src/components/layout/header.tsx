@@ -261,7 +261,7 @@ export function Header() {
             <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 md:gap-3">
                     <h2 className="font-black text-sm md:text-base tracking-tight truncate max-w-[120px] xs:max-w-[180px] md:max-w-md uppercase text-slate-900 dark:text-slate-100">
-                        {currentUserProfile?.displayName || (isStudentPortal ? 'Student / Parent Portal' : 'SGPC Staff')}
+                        {currentUserProfile?.displayName || (isStudentPortal ? 'Student / Parent Portal' : 'EduLedger Staff')}
                     </h2>
                     <Badge variant="secondary" className="text-[8px] md:text-[10px] uppercase font-black tracking-widest px-1.5 md:px-2 h-4 md:h-5 bg-primary text-white border-none shadow-md">
                         {currentUserProfile?.role || (isStudentPortal ? 'Student' : 'Staff')}

@@ -84,7 +84,7 @@ export default function LoginLandingPage() {
             <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 shadow-sm">
               <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
               <span className="text-[11px] font-black uppercase tracking-[0.2em]">
-                Official Institutional Clearance Portal · SGPC Sri Amritsar Sahib
+                Official Institutional Clearance Portal · Multi-Society Education ERP
               </span>
             </div>
 
@@ -93,7 +93,7 @@ export default function LoginLandingPage() {
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-800 dark:text-slate-300 font-bold leading-relaxed max-w-4xl">
-              Audit-segregated clearance gateways ensuring distinct, role-authorized access for auditors, branch operators, principals, educators, students, and executive secretariats across all SGPC institutions.
+              Audit-segregated clearance gateways ensuring distinct, role-authorized access for auditors, branch operators, principals, educators, students, and executive secretariats across all society institutions.
             </p>
 
             {/* Verification & Security Highlights */}

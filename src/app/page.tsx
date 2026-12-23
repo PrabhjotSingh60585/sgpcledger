@@ -217,7 +217,7 @@ export default function HomePage() {
             </a>
             
             <a href="#budget-norms" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors flex items-center gap-1 whitespace-nowrap px-1.5 py-1">
-              <span>SGPC Norms</span>
+              <span>Budget Norms</span>
             </a>
             
             <a href="#modules" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">ERP Suite</a>
@@ -315,7 +315,7 @@ export default function HomePage() {
                 <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Core</Badge>
               </a>
               <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication (ਡਾਕ ਹੱਬ)</a>
-              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 ਬਜਟ ਮਦਾਂ)</a>
+              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Standard Budget Norms (46 ਬਜਟ ਮਦਾਂ)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
               <Link href="/pay" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-400 flex items-center gap-1.5">
@@ -423,7 +423,7 @@ export default function HomePage() {
 
         {/* Development and Authorship Notice */}
         <div className="mt-6 max-w-3xl rounded-2xl border border-sky-300 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-950/40 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-950 dark:text-sky-200 shadow-sm text-left sm:text-center">
-          <strong className="text-sky-950 dark:text-sky-200 font-black">Development & Authorship:</strong> EduLedger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across the multi-branch institutional network. Prepared for institutional presentation and evaluation.
+          <strong className="text-sky-950 dark:text-sky-200 font-black">Development & Authorship:</strong> EduLedger is an independently developed software platform by Prabhjot Singh, an independent developer. It operates as the central financial brain controlling every amount across any society, trust, or multi-branch institutional network. Prepared for institutional presentation and evaluation.
         </div>
 
         {/* Hero Action CTAs */}
@@ -930,7 +930,7 @@ export default function HomePage() {
                   Official Communication &amp; <span className="text-amber-700 dark:text-amber-400 font-black">DAK Registry Hub</span>
                 </h2>
                 <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base leading-relaxed font-bold">
-                  Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of SGPC. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
+                  Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of your society. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
                 </p>
 
                 <div className="space-y-3 pt-1">
@@ -960,7 +960,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <span className="font-black text-slate-950 dark:text-white text-sm">Official Letterhead &amp; Raavi Font Editor:</span>{' '}
-                      <span className="text-xs text-slate-800 dark:text-slate-300 font-bold font-bold">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
+                      <span className="text-xs text-slate-800 dark:text-slate-300 font-bold font-bold">Draft certified bilingual institutional letters with golden institutional emblem and tamper-proof verification QR codes.</span>
                     </div>
                   </div>
                 </div>
@@ -1034,7 +1034,7 @@ export default function HomePage() {
                   </div>
                   <p className="text-xs text-orange-400/90 font-bold">ਰਾਵੀ ਗੁਰਮੁਖੀ ਤੇ ਅੰਗਰੇਜ਼ੀ ਲੈਟਰਹੈੱਡ</p>
                   <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
-                    Institutional template editor with golden SGPC emblem, header hierarchy, and certified bilingual formatting for resolutions, memos, and notifications.
+                    Institutional template editor with golden institutional emblem, header hierarchy, and certified bilingual formatting for resolutions, memos, and notifications.
                   </p>
                 </div>
               </div>
@@ -1102,7 +1102,7 @@ export default function HomePage() {
                     {/* Live Dossier Item 1 */}
                     <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1.5 hover:border-amber-400/40 transition-colors">
                       <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">DISPATCH: SGPC/GEN/2026/0482</span>
+                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">DISPATCH: INST/GEN/2026/0482</span>
                         <span className="text-amber-400 font-bold">SPEED POST: SP9482710IN</span>
                       </div>
                       <div className="font-sans font-bold text-white text-sm leading-snug">
@@ -1134,7 +1134,7 @@ export default function HomePage() {
                     {/* Live Dossier Item 3: School Circular */}
                     <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1.5 hover:border-emerald-400/40 transition-colors">
                       <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">CIRCULAR: SGPC/EDN/2026/0894</span>
+                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">CIRCULAR: INST/EDN/2026/0894</span>
                         <span className="text-emerald-400 font-bold">ALL 53 INSTITUTIONS</span>
                       </div>
                       <div className="font-sans font-bold text-white text-sm leading-snug">
@@ -1181,14 +1181,14 @@ export default function HomePage() {
               Financial Governance & Statutory Control
             </Badge>
             <Badge className="bg-blue-100 border-blue-300 text-blue-900 dark:bg-blue-500/15 dark:border-blue-500/30 dark:text-blue-300 font-bold uppercase tracking-widest text-[10px] py-1 px-3">
-              46 Predefined SGPC Heads
+              46 Predefined Standard Heads
             </Badge>
           </div>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
-            SGPC Standard <span className="text-amber-700 dark:text-amber-400 font-black">Budget Heads & Branch Auto-Sync</span>
+            Standard <span className="text-amber-700 dark:text-amber-400 font-black">Budget Heads & Branch Auto-Sync</span>
           </h2>
           <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
-            Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 46 statutory SGPC chart of accounts from official Budget Summary PDF & Report, quarterly phasing distribution (Q1–Q4), automated hard-stop locks, custom head creation, and 1-click branch synchronization.
+            Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 46 statutory chart of accounts heads from official Budget Summary PDF & Report, quarterly phasing distribution (Q1–Q4), automated hard-stop locks, custom head creation, and 1-click branch synchronization.
           </p>
         </div>
 
@@ -1303,7 +1303,7 @@ export default function HomePage() {
         <div className="mt-10 text-center flex items-center justify-center gap-4 flex-wrap">
           <Link href="/dashboard/budgets">
             <Button className="h-12 px-8 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider gap-2 shadow-lg">
-              <PieChart className="w-4 h-4" /> Open Full SGPC Budget Directory & Variance Builder
+              <PieChart className="w-4 h-4" /> Open Full Institutional Budget Directory & Variance Builder
             </Button>
           </Link>
         </div>
@@ -1701,7 +1701,7 @@ export default function HomePage() {
                 <li>
                   <a href="#budget-norms" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</span>
+                    <span>46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</span>
                   </a>
                 </li>
                 <li>

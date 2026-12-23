@@ -914,7 +914,7 @@ export default function StaffLoginPage() {
                       </p>
                     ) : (
                       <p className="text-[11px] text-slate-300/80 font-medium">
-                        Signup is strictly single-use and tied to your official SGPC employee dossier.
+                        Signup is strictly single-use and tied to your official employee dossier.
                       </p>
                     )}
                   </div>
@@ -1022,7 +1022,7 @@ export default function StaffLoginPage() {
                     name="username"
                     type={isSignUp ? 'email' : 'text'}
                     autoComplete="username"
-                    placeholder={isSignUp ? 'staff@sgpc.org' : 'staff@sgpc.org or Staff ID (e.g. BAS01, EMP101)'}
+                    placeholder={isSignUp ? 'staff@institution.org' : 'staff@institution.org or Staff ID (e.g. BAS01, EMP101)'}
                     value={email}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     required

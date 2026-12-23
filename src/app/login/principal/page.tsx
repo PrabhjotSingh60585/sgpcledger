@@ -340,7 +340,7 @@ export default function PrincipalLoginPage() {
                   name="username"
                   type="email"
                   autoComplete="username"
-                  placeholder="principal@sgpc.org"
+                  placeholder="principal@institution.org"
                   value={email}
                   onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
                   required

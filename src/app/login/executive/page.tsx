@@ -314,7 +314,7 @@ export default function ExecutiveLoginPage() {
                 <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-400/60 shadow-2xl bg-emerald-950/40">
                   <Image
                     src="/secretary-education.jpg"
-                    alt="Secretary Education, SGPC"
+                    alt="Secretary Education"
                     width={96}
                     height={96}
                     className="w-full h-full object-cover object-top"
@@ -365,7 +365,7 @@ export default function ExecutiveLoginPage() {
                   name="username"
                   type="email"
                   autoComplete="username"
-                  placeholder="secretary@sgpc.org"
+                  placeholder="secretary@institution.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required

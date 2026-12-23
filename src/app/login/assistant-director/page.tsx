@@ -360,7 +360,7 @@ export default function AssistantDirectorLoginPage() {
                   name="username"
                   type="email"
                   autoComplete="username"
-                  placeholder="secretary@sgpc.org"
+                  placeholder="secretary@institution.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
