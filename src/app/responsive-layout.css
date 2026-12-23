@@ -1,5 +1,5 @@
 /*
- * SGPC Ledger — responsive layout layer
+ * EduLedger — responsive layout layer
  * Shared viewport, content, form, table and dialog safeguards for web and PWA.
  * Keep module-specific layouts intact; this layer only removes common overflow constraints.
  */

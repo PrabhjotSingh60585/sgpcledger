@@ -1,6 +1,6 @@
 {
   "register_version": "1.0",
-  "project": "SGPC Ledger — Enterprise Stable 1.0",
+  "project": "EduLedger — Enterprise Stable 1.0",
   "created_date": "2026-12-17",
   "baseline_commit_sha": "dcdc87df189b2100efff03264dc73445b09449e9",
   "qualification": "Only G01 inventory has been executed in Phase 0. All other gates remain NOT-RUN or BLOCKED until staged/independent verification.",

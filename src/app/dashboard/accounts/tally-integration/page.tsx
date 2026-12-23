@@ -1284,14 +1284,14 @@ function LegacyTallyIntegrationPage() {
 
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  SGPC Ledger — TallyPrime Interchange Export
+  EduLedger — TallyPrime Interchange Export
   Institution : ${escapeXml(institution)}
   Scope       : ${scopeLabel}
   Period      : ${exportStartDate || 'Beginning'} to ${exportEndDate || 'Latest'}
   Records     : ${recordSummary}
   Generated   : ${generatedAt}
   Names       : ${exportLedgerNameMode === 'budget_head' ? 'Approved Budget head names (mapped only)' : 'Original Tally/source ledger names'}
-  Prepared by : SGPC Ledger Accounting Engine v3.0
+  Prepared by : EduLedger Accounting Engine v3.0
 -->
 <ENVELOPE>
     <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
@@ -1728,7 +1728,7 @@ ${bodyData}
                               {analysisResult.binaryMetadata.explanation}
                             </p>
                             <p className="font-semibold text-amber-900">
-                              SGPC Ledger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 2 validated pathways below:
+                              EduLedger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 2 validated pathways below:
                             </p>
                           </div>
 
@@ -2526,7 +2526,7 @@ ${bodyData}
                             </Badge>
                           </div>
                           <p className="text-xs text-slate-600 mt-1">
-                            SGPC Ledger verified debit and credit equality across each individual financial year. Verify year balances before committing.
+                            EduLedger verified debit and credit equality across each individual financial year. Verify year balances before committing.
                           </p>
                         </div>
 
@@ -2879,7 +2879,7 @@ ${bodyData}
                   </Badge>
                 </div>
                 <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                  Complete Step-by-Step Guide: Migrate All Tally Data to SGPC Ledger
+                  Complete Step-by-Step Guide: Migrate All Tally Data to EduLedger
                 </h2>
                 <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
                   Follow this 5-step operational playbook to export your school masters, day book, and cash transactions from Tally, clean pre-existing template accounts, map ledgers with zero manual effort, and establish an audit-compliant ledger.
@@ -2906,7 +2906,7 @@ ${bodyData}
                   Clean Slate Option: Replace Default Template Accounts with Tally Masters
                 </h4>
                 <p className="text-xs text-purple-900/80 leading-relaxed max-w-3xl">
-                  By default, SGPC Ledger comes with 25 general template account heads (e.g., Golak, Sundry Creditors). If you want your genuine Tally Chart of Accounts to be the sole master accounts without old template heads, you can reset the pre-existing accounts before importing. A complete backup is automatically saved to your browser.
+                  By default, EduLedger comes with 25 general template account heads (e.g., Golak, Sundry Creditors). If you want your genuine Tally Chart of Accounts to be the sole master accounts without old template heads, you can reset the pre-existing accounts before importing. A complete backup is automatically saved to your browser.
                 </p>
               </div>
               <Button

@@ -34,7 +34,7 @@ export function readDiskPosConfig(): DiskPosConfigFull {
     candidates.push(path.join(process.cwd(), 'pos.config.json'));
   }
   if (process.env.APPDATA) {
-    candidates.push(path.join(process.env.APPDATA, 'SGPC Ledger', 'pos.config.json'));
+    candidates.push(path.join(process.env.APPDATA, 'EduLedger', 'pos.config.json'));
   }
 
   for (const candidate of candidates) {

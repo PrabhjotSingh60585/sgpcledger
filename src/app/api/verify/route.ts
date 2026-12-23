@@ -193,7 +193,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: 'Document record not found. This QR code may be counterfeit or the document has not yet been registered in the SGPC Ledger.',
+        error: 'Document record not found. This QR code may be counterfeit or the document has not yet been registered in the EduLedger.',
       },
       { status: 404 }
     );

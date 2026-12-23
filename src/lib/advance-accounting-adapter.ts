@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger - Staff Advance Accounting Adapter
+ * EduLedger - Staff Advance Accounting Adapter
  * 
  * Controls advance lifecycle transactions:
  * 1. Advance Disbursement:

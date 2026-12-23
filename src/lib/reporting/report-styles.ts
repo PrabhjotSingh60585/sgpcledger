@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Institutional Report Styles and Theme Tokens
+ * EduLedger Institutional Report Styles and Theme Tokens
  * Derived from the Approved Salary Sheet visual benchmark
  */
 

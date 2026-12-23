@@ -1,4 +1,4 @@
-# SGPC Ledger — Approval Workflow 5.0 Rulebook & Audit
+# EduLedger — Approval Workflow 5.0 Rulebook & Audit
 
 **Branch:** `fix/approval-workflow-5-stable`  
 **Date:** 17 December 2026

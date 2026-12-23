@@ -1,4 +1,4 @@
-# SGPC Ledger — NextGen 15-feature discovery register
+# EduLedger — NextGen 15-feature discovery register
 
 Date: 13 December 2026
 Code base: local `main` at `e67941d5` plus uncommitted work in this session.

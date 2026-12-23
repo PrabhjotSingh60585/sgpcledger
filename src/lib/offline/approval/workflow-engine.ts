@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 2.0 - Central Approval Workflow State Machine
+ * EduLedger 2.0 - Central Approval Workflow State Machine
  * Preserves Branch -> Principal -> Auditor -> Secretary Education.
  * Enforces server-side ₹5,000 threshold rules and immutable audit history.
  */

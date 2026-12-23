@@ -142,7 +142,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Configure deterministic 2-way integration between SGPC Ledger and TallyPrime / institutional ERPs.
+              Configure deterministic 2-way integration between EduLedger and TallyPrime / institutional ERPs.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -281,7 +281,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                   Two-Factor Authenticated Vault
                 </p>
                 <p className="text-emerald-800/80 dark:text-emerald-300/80">
-                  All requests between SGPC Ledger and Tally are signed with cryptographic timestamps. Passwords and tokens are never printed in logs or sent to browser localStorage.
+                  All requests between EduLedger and Tally are signed with cryptographic timestamps. Passwords and tokens are never printed in logs or sent to browser localStorage.
                 </p>
               </div>
             </div>
@@ -328,7 +328,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                 Step 5: Map Branches &amp; Institutional Locations
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Map external Tally books to the authoritative SGPC Ledger branch hierarchy.
+                Map external Tally books to the authoritative EduLedger branch hierarchy.
               </p>
             </div>
             <div className="space-y-2 pt-2">

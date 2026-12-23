@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Transport 3.0: Digital Vehicle Logbook & Monthly Closing Engine
+ * EduLedger – Transport 3.0: Digital Vehicle Logbook & Monthly Closing Engine
  *
  * Enforces odometer continuity, prevents negative distances and overlapping
  * vehicle/driver journeys, flags unexplained gaps, and locks closed months.

@@ -110,7 +110,7 @@ export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
     host: (process.env.SMTP_HOST || defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
     port: Number(process.env.SMTP_PORT || defaultSmtpConfig?.port) || 587,
     fromEmail: (process.env.SGPC_NOREPLY_EMAIL || defaultSmtpConfig?.fromEmail || '').trim(),
-    fromName: (process.env.SGPC_FROM_NAME || defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
+    fromName: (process.env.SGPC_FROM_NAME || defaultSmtpConfig?.fromName || 'EDULEDGER').trim(),
   };
 
   try {
@@ -249,7 +249,7 @@ export function getActiveSmtpCredentials(): {
     if (!host) host = process.env.SMTP_HOST || process.env.GMAIL_HOST || '';
     if (!port) port = Number(process.env.SMTP_PORT || process.env.GMAIL_PORT) || 0;
     if (!fromEmail) fromEmail = process.env.SGPC_NOREPLY_EMAIL || process.env.GMAIL_USER || process.env.SMTP_USER || '';
-    if (!fromName) fromName = process.env.SGPC_FROM_NAME || 'SGPC LEDGER';
+    if (!fromName) fromName = process.env.SGPC_FROM_NAME || 'EDULEDGER';
   }
 
   // 3. Check .env.local on disk with all common aliases
@@ -258,7 +258,7 @@ export function getActiveSmtpCredentials(): {
   if (!host) host = envFile.SMTP_HOST || '';
   if (!port) port = Number(envFile.SMTP_PORT) || 0;
   if (!fromEmail) fromEmail = envFile.SGPC_NOREPLY_EMAIL || envFile.GMAIL_USER || envFile.SMTP_USER || '';
-  if (!fromName) fromName = envFile.SGPC_FROM_NAME || 'SGPC LEDGER';
+  if (!fromName) fromName = envFile.SGPC_FROM_NAME || 'EDULEDGER';
 
   // 4. Check permanent smtp-config.json and bundled fallback
   if (!user && permanentConfig?.user) user = permanentConfig.user;
@@ -266,7 +266,7 @@ export function getActiveSmtpCredentials(): {
   if ((!host || host === 'smtp.gmail.com') && permanentConfig?.host) host = permanentConfig.host;
   if (!port && permanentConfig?.port) port = Number(permanentConfig.port);
   if (!fromEmail && permanentConfig?.fromEmail) fromEmail = permanentConfig.fromEmail;
-  if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
+  if ((!fromName || fromName === 'EDULEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 
   if (!host) host = 'smtp.gmail.com';
   // Respect the explicitly chosen port (465 vs 587). Only fall back when
@@ -292,7 +292,7 @@ export function getActiveSmtpCredentials(): {
     host: host || 'smtp.gmail.com',
     port: effectivePort,
     fromEmail: fromEmail || effectiveUser,
-    fromName: fromName || 'SGPC LEDGER',
+    fromName: fromName || 'EDULEDGER',
     isConfigured: isUsableSmtpCredential(effectiveUser, effectivePass),
     hasOAuthToken,
     oauthEmail: oauth?.email || (typeof process !== 'undefined' && process.env?.APP_GMAIL_USER) || envFile.APP_GMAIL_USER || '',
@@ -368,7 +368,7 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
                   host: json.fields.host?.stringValue || 'smtp.gmail.com',
                   port: Number(json.fields.port?.integerValue || json.fields.port?.stringValue || 587),
                   fromEmail: json.fields.fromEmail?.stringValue || '',
-                  fromName: json.fields.fromName?.stringValue || 'SGPC LEDGER',
+                  fromName: json.fields.fromName?.stringValue || 'EDULEDGER',
                 };
                 break;
               }
@@ -390,7 +390,7 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
     const host = String(data.host || 'smtp.gmail.com').trim();
     const port = Number(data.port) || 587;
     const fromEmail = String(data.fromEmail || user).trim();
-    const fromName = String(data.fromName || 'SGPC LEDGER').trim();
+    const fromName = String(data.fromName || 'EDULEDGER').trim();
 
     // Validate BEFORE applying: an outdated or masked record previously
     // overwrote process.env, .env.local and the committed smtp-config.json.
@@ -651,7 +651,7 @@ export async function sendSmtpMail(
       };
     }
 
-    const fromName = mail.fromName || config.fromName || 'SGPC LEDGER';
+    const fromName = mail.fromName || config.fromName || 'EDULEDGER';
     // Never fall back to another mailbox: Gmail rejects (or rewrites) a From
     // header that doesn't match the authenticated account, which silently
     // breaks delivery reporting. The authenticated user is always valid.
@@ -838,7 +838,7 @@ export async function dispatchRealLiveEmail(params: {
     subject,
     html,
     text,
-    fromName = 'SGPC LEDGER',
+    fromName = 'EDULEDGER',
     fromEmail: inputFromEmail,
     replyTo: inputReplyTo,
     accessToken,
@@ -865,7 +865,7 @@ export async function dispatchRealLiveEmail(params: {
   const cleanExplicitUser = (explicitUser || '').trim();
   const cleanExplicitPass = (explicitPass || '').replace(/[\s"'-]+/g, '');
   const fromEmail = (inputFromEmail || cleanExplicitUser || '').trim();
-  const replyTo = inputReplyTo || (fromEmail ? `"SGPC LEDGER Support" <${fromEmail}>` : undefined);
+  const replyTo = inputReplyTo || (fromEmail ? `"EDULEDGER Support" <${fromEmail}>` : undefined);
 
   // 0. Check global super admin SMTP toggle
   const superAdminConfig = await getSuperAdminConfigAsync();
@@ -955,7 +955,7 @@ export async function dispatchRealLiveEmail(params: {
           text,
           fromName: fromName || creds.fromName,
           fromEmail: creds.fromEmail || fromEmail,
-          replyTo: replyTo || `"SGPC LEDGER Support" <${creds.fromEmail || fromEmail}>`,
+          replyTo: replyTo || `"EDULEDGER Support" <${creds.fromEmail || fromEmail}>`,
           attachments,
         }
       );
@@ -1118,7 +1118,7 @@ export async function dispatchRealLiveEmail(params: {
   }
 
   // 5. No credentials configured
-  console.log(`[SGPC LEDGER Dispatch Notice]: No live SMTP/Gmail credentials found for ${normalizedTo}.`);
+  console.log(`[EDULEDGER Dispatch Notice]: No live SMTP/Gmail credentials found for ${normalizedTo}.`);
   const logs = [
     `[${new Date().toISOString().substring(11, 19)}] Recipient: ${normalizedTo}`,
     `[${new Date().toISOString().substring(11, 19)}] Status: No active Gmail App Password or Google OAuth token configured on server.`,
@@ -1233,7 +1233,7 @@ export function buildSalaryRejectionEmailHtml(params: {
       </table>
 
       <p class="msg" style="font-size: 13px; color: #64748b;">
-        <strong>Next Steps:</strong> Please sign in to the SGPC Ledger portal, open the <strong>Salary Desk &gt; My Drafts</strong> tab, apply the requested adjustments, and re-submit for audit approval.
+        <strong>Next Steps:</strong> Please sign in to the EduLedger portal, open the <strong>Salary Desk &gt; My Drafts</strong> tab, apply the requested adjustments, and re-submit for audit approval.
       </p>
 
       <div class="cta-container">

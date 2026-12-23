@@ -115,9 +115,9 @@ export async function POST(req: Request) {
       // 4. Send Email via Universal SMTP
       const creds = await getActiveSmtpCredentialsAsync();
       const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
-      const effectiveFromName = creds.fromName || 'SGPC LEDGER';
+      const effectiveFromName = creds.fromName || 'EDULEDGER';
       const label = action === 'send_2fa_otp' ? '2-STEP VERIFICATION' : 'PASSWORD RESET';
-      const subject = `SGPC LEDGER: ${label} Authorization Code: ${generatedOtp}`;
+      const subject = `EDULEDGER: ${label} Authorization Code: ${generatedOtp}`;
       
       const htmlBody = `
 <!DOCTYPE html>
@@ -135,7 +135,7 @@ export async function POST(req: Request) {
 <body>
   <div class="card">
     <div class="header">
-      <h2>${label} - SGPC LEDGER</h2>
+      <h2>${label} - EDULEDGER</h2>
     </div>
     <div class="body">
       <p>A request was initiated for your registered account (<strong>${cleanEmail}</strong>).</p>

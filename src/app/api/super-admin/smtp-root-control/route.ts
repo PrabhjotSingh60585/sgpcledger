@@ -57,7 +57,7 @@ function getBiometricConfigPath(): string {
   const cwdPath = path.join(process.cwd(), 'biometric.config.json');
   if (fs.existsSync(cwdPath)) return cwdPath;
   if (process.env.APPDATA) {
-    const appDataPath = path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json');
+    const appDataPath = path.join(process.env.APPDATA, 'EduLedger', 'biometric.config.json');
     if (fs.existsSync(appDataPath)) return appDataPath;
   }
   return cwdPath;
@@ -151,7 +151,7 @@ export async function GET(req: Request) {
         host: creds.host || 'smtp.gmail.com',
         port: creds.port || 587,
         fromEmail: creds.fromEmail || creds.user || '',
-        fromName: creds.fromName || 'SGPC LEDGER',
+        fromName: creds.fromName || 'EDULEDGER',
         isConfigured: creds.isConfigured,
       },
       status: {
@@ -205,7 +205,7 @@ export async function POST(req: Request) {
     const appPassword = body.appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '';
     const smtpHost = body.smtpHost || body.host || body.SMTP_HOST || 'smtp.gmail.com';
     const smtpPort = body.smtpPort || body.port || body.SMTP_PORT || 587;
-    const fromName = body.fromName || body.SGPC_FROM_NAME || 'SGPC LEDGER';
+    const fromName = body.fromName || body.SGPC_FROM_NAME || 'EDULEDGER';
     const fromEmail = body.fromEmail || body.SGPC_NOREPLY_EMAIL || gmailUser;
     const testRecipient = body.testRecipient || body.recipient || body.to || '';
     const vercelToken = body.vercelToken || body.VERCEL_TOKEN || '';
@@ -220,7 +220,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Valid recipient email required' }, { status: 400 });
       }
 
-      const testSubject = `ੴ SGPC LEDGER: Live Root SMTP Delivery Test [${new Date().toLocaleTimeString()}]`;
+      const testSubject = `ੴ EDULEDGER: Live Root SMTP Delivery Test [${new Date().toLocaleTimeString()}]`;
       const testHtml = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 26px 32px; color: #ffffff; border-bottom: 3px solid #d97706;">
@@ -287,7 +287,7 @@ export async function POST(req: Request) {
     const cleanPass = (appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '').trim().replace(/[\s"'-]+/g, '');
     const cleanHost = (smtpHost || 'smtp.gmail.com').trim();
     const portNum = Number(smtpPort) || 587;
-    const cleanFromName = (fromName || 'SGPC LEDGER').trim();
+    const cleanFromName = (fromName || 'EDULEDGER').trim();
     const cleanFromEmail = (fromEmail || cleanUser).trim();
 
     if (!cleanUser || !cleanUser.includes('@')) {
@@ -669,7 +669,7 @@ export async function POST(req: Request) {
     let testDispatchResult: any = null;
     if (testRecipient && testRecipient.includes('@')) {
       try {
-        const testSubject = `ੴ SGPC LEDGER: Live Root SMTP Verified - ${new Date().toLocaleTimeString()}`;
+        const testSubject = `ੴ EDULEDGER: Live Root SMTP Verified - ${new Date().toLocaleTimeString()}`;
         const testHtml = `<p>Live delivery confirmation from the root SMTP Super Control.</p>`;
         testDispatchResult = await dispatchRealLiveEmail({
           toEmail: testRecipient.trim().toLowerCase(),

@@ -1,4 +1,4 @@
-# SGPC Ledger — Enterprise Stable 1.0 Capability & Surface Inventory (Phase 0)
+# EduLedger — Enterprise Stable 1.0 Capability & Surface Inventory (Phase 0)
 
 - **Baseline Commit SHA:** `dcdc87df189b2100efff03264dc73445b09449e9`
 - **Branch:** `chore/enterprise-stable-1-baseline`

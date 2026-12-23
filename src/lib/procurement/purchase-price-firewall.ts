@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 5.1 – Purchase Price Firewall, 3-Way Matching & Procurement Audit Scanner
+ * EduLedger 5.1 – Purchase Price Firewall, 3-Way Matching & Procurement Audit Scanner
  *
  * Operates deterministically on server and client. Never relies solely on UI button hiding.
  */

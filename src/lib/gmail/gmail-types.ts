@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger - Gmail API Integration
+ * EduLedger - Gmail API Integration
  * Unified Types and Data Models
  */
 

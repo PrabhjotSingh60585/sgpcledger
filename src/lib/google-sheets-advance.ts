@@ -1,5 +1,5 @@
 /**
- * SGPC LedgerLink ERP - Google Sheets Advance Integration Engine
+ * EduLedgerLink ERP - Google Sheets Advance Integration Engine
  *
  * Implements high-speed synchronization between Google Sheets and Advance Hub.
  * Features:

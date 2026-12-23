@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     if (!manifest) {
       manifest = {
         version: '3.2.0',
-        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
+        releaseName: 'EduLedger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         features: [
           'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
         updateAvailable,
         clientVersion,
         latestVersion,
-        releaseName: manifest.releaseName || 'SGPC Ledger ERP Release',
+        releaseName: manifest.releaseName || 'EduLedger ERP Release',
         releaseDate: manifest.releaseDate || new Date().toISOString(),
         features: manifest.features || [],
         updaterUrl: manifest.updaterUrl || manifest.patchUrl || '/api/ota/download?file=SGPC%20Ledger%20Update.exe',

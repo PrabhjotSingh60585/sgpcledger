@@ -919,7 +919,7 @@ export function AccountManagementDashboard({
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
                 }`}
-              title="Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
+              title="Show only EduLedger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
             >
               <span>ERP Data</span>
             </button>

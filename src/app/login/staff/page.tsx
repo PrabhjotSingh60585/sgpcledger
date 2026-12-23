@@ -567,7 +567,7 @@ export default function StaffLoginPage() {
 
             toast({
               title: 'Staff Registration Successful ✅',
-              description: apiMessage || `Welcome to SGPC Ledger, ${officialDisplayName}.`,
+              description: apiMessage || `Welcome to EduLedger, ${officialDisplayName}.`,
             });
             router.push('/dashboard');
         } catch (err: unknown) {
@@ -810,9 +810,9 @@ export default function StaffLoginPage() {
       </div>
 
       <div className="relative z-10 w-full max-w-[620px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 motion-reduce:animate-none">
-        {/* Top Header: SGPC Ledger logo + return to login portal selector */}
+        {/* Top Header: EduLedger logo + return to login portal selector */}
         <div className="flex items-center justify-between gap-3 mb-6">
-          <Link href="/login" aria-label="SGPC Ledger home of all login portals" className="transition-transform hover:scale-[1.02]">
+          <Link href="/login" aria-label="EduLedger home of all login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
           </Link>
           <Link
@@ -1134,7 +1134,7 @@ export default function StaffLoginPage() {
         </div>
 
         <p className="text-center text-[10px] text-slate-400 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger · Staff Portal
+          EduLedger · Staff Portal
         </p>
       </div>
 

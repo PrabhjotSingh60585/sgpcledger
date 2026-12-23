@@ -419,7 +419,7 @@ export function Header() {
                     variant="outline"
                     onClick={handleLogout}
                     className="hidden md:inline-flex h-10 rounded-2xl border-red-500/25 bg-red-500/5 px-3 text-red-600 hover:bg-red-500/10 hover:border-red-500/40 gap-2"
-                    title="Log out of SGPC Ledger"
+                    title="Log out of EduLedger"
                     aria-label="Log out"
                 >
                     <LogOut className="h-4 w-4" />
@@ -653,7 +653,7 @@ export function Header() {
                         {/* Institutional Engine Badge */}
                         <div className="p-2.5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-slate-800 text-white my-1 shadow-inner">
                             <div className="flex items-center justify-between">
-                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">SGPC Ledger ERP</span>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">EduLedger ERP</span>
                                 <span className="text-[8px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">Offline Local Engine</span>
                             </div>
                             <p className="text-[10px] font-bold text-slate-300 mt-1">Supreme Architect: Prabhjot Singh</p>

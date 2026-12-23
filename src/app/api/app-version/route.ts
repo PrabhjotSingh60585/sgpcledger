@@ -6,7 +6,7 @@ export async function GET() {
   return NextResponse.json({
     status: 'ok',
     version: '3.2.0',
-    appName: 'SGPC Ledger — Institutional Resource Planning',
+    appName: 'EduLedger — Institutional Resource Planning',
     edition: 'Professional Desktop Edition',
     developer: {
       name: 'Prabhjot Singh',

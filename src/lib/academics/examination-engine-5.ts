@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Examination Centre 5.0 Engine
+ * EduLedger — Examination Centre 5.0 Engine
  *
  * Extends Examination Centre 4.0 with:
  *  - Textbook Library & Chapter Indexing types

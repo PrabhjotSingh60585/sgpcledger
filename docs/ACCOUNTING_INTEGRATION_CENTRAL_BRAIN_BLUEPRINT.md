@@ -1,4 +1,4 @@
-# SGPC Ledger — Accounting Integration as the Central Accounting Brain
+# EduLedger — Accounting Integration as the Central Accounting Brain
 
 **Scope:** all 15 Financial Management workspaces, institutional branch, Principal, Auditor, Secretary Education, Head Office and reporting portals.  
 **Identity authority:** the currently approved Budget document for the branch and financial year.  

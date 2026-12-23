@@ -1,4 +1,4 @@
-# SGPC Ledger — Developer Control Centre System Audit
+# EduLedger — Developer Control Centre System Audit
 
 ## Purpose
 Provide trustworthy system-wide visibility and controls without granting Developer operational approval powers or bypassing branch boundaries.

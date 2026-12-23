@@ -1,4 +1,4 @@
-# SGPC Ledger — Complete System Regression Audit
+# EduLedger — Complete System Regression Audit
 
 **Audit scope:** Source-code verification against the Complete System Upgrade Plan
 **Status:** Read-only Phase 1 audit

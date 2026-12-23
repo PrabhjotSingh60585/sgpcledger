@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 6.0 — First-Party Tab-Opening Signature Audio Service
+ * EduLedger Desktop 6.0 — First-Party Tab-Opening Signature Audio Service
  *
  * Nonblocking desktop-only audio cue for user-initiated, authorized,
  * committed tab/slide navigation. Defaults to OFF and never blocks navigation.

@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     if (action === 'send_rejection') label = 'REQUEST REJECTED';
     if (action === 'send_reply') label = 'NEW REPLY RECEIVED';
 
-    const emailSubject = `SGPC LEDGER: ${label} - ${subject}`;
+    const emailSubject = `EDULEDGER: ${label} - ${subject}`;
       
     const htmlBody = `
 <!DOCTYPE html>
@@ -64,11 +64,11 @@ export async function POST(req: Request) {
         ${content.replace(/\n/g, '<br/>')}
       </div>
 
-      <p style="margin-top: 30px;">Please log into the <strong>SGPC Ledger - Communication Hub</strong> to review and process this letter.</p>
+      <p style="margin-top: 30px;">Please log into the <strong>EduLedger - Communication Hub</strong> to review and process this letter.</p>
     </div>
     <div class="footer">
       This is an automated institutional dispatch. Please do not reply directly to this email.<br/>
-      SGPC Ledger Universal Workflow Engine
+      EduLedger Universal Workflow Engine
     </div>
   </div>
 </body>
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
       subject: emailSubject,
       html: htmlBody,
       text: `From: ${senderName}\nSubject: ${subject}\n\n${content}`,
-      fromName: 'SGPC Ledger Hub',
+      fromName: 'EduLedger Hub',
       fromEmail: officialSender,
       accessToken: senderGmailAccessToken,
       user: activeCreds.user,

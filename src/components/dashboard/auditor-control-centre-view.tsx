@@ -588,7 +588,7 @@ export function AuditorControlCentrePage() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">
-                SGPC Ledger · Central Directorate
+                EduLedger · Central Directorate
               </span>
               <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold">
                 Rule-Based Audit Sentinel Active

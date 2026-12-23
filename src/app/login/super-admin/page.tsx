@@ -175,9 +175,9 @@ export default function SuperAdminLoginPage() {
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[400px] h-[200px] rounded-full bg-red-900/20 blur-[80px] pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md">
-        {/* Top bar: SGPC Ledger logo and portal navigation */}
+        {/* Top bar: EduLedger logo and portal navigation */}
         <div className="flex items-center justify-between gap-3 mb-8">
-          <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">
+          <Link href="/login" aria-label="EduLedger login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
           </Link>
           <Link href="/login" className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/5 px-3.5 py-2 text-xs font-bold text-red-200 transition-all hover:bg-red-500/10 hover:text-white" aria-label="Back to login and all portals">
@@ -195,7 +195,7 @@ export default function SuperAdminLoginPage() {
           <h1 className="text-3xl font-black tracking-tighter text-white">
             DEVELOPER <span className="text-red-500">PORTAL</span>
           </h1>
-          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC Ledger · Developer Portal</p>
+          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">EduLedger · Developer Portal</p>
           {/* Live blinking cursor */}
           <div className="flex items-center justify-center gap-2">
             <div className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
@@ -298,7 +298,7 @@ export default function SuperAdminLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/8 font-black uppercase tracking-[0.4em] mt-6">
-          SGPC Ledger · Developer Portal
+          EduLedger · Developer Portal
         </p>
       </div>
 

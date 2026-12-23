@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Inventory, Procurement & Asset Lifecycle Engine.
+ * EduLedger — Inventory, Procurement & Asset Lifecycle Engine.
  * Enforces the critical Phase 1 & Phase 2 integrity guarantees:
  * 1. Deterministic idempotency keys (prevents duplicate stock movements on retries/double-clicks)
  * 2. Branch isolation & negative-stock guards

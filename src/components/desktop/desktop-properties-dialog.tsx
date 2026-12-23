@@ -526,7 +526,7 @@ export function DesktopPropertiesDialog({
                 )}
 
                 <div className="flex items-center justify-between rounded border border-slate-200 px-3 py-2">
-                  <span>Start SGPC Ledger automatically with Windows</span>
+                  <span>Start EduLedger automatically with Windows</span>
                   <Button
                     type="button"
                     size="sm"

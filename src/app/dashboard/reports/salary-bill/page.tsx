@@ -1620,7 +1620,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved' ? 'Principal / SGPC Directorate' : 'Transport Incharge (Draft Schedule)',
-                approvalRemarks: `Fleet Vehicle & TDS Disbursement Schedule registered in SGPC Ledger [${docState}].`
+                approvalRemarks: `Fleet Vehicle & TDS Disbursement Schedule registered in EduLedger [${docState}].`
             }
         );
         const dataUri = doc.output('datauristring');

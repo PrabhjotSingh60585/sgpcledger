@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Admin Budget Management 4.0:
+ * EduLedger — Admin Budget Management 4.0:
  * Central Budget Master, 16-Group Consolidation, Branch Head Allocation Register & Next-Year Demand Control
  *
  * Pure, framework-free P0/P1 engine:

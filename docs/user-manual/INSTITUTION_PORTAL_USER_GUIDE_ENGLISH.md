@@ -1,4 +1,4 @@
-# SGPC Ledger — Institution Portal User Guide (English)
+# EduLedger — Institution Portal User Guide (English)
 **Edition:** Institution ID / Branch Portal only  |  **Generated:** 10/11/2026
 
 > Scope: institution/branch users. Central administration, staff self-service, student/parent and executive portal instructions are not included in this edition.
@@ -51,7 +51,7 @@ Screenshots are genuine captures from the running application using an isolated 
 **Screen:** /login/branch
 
 ### Steps
-1. Open the SGPC Ledger sign-in page and choose Institution Portal.
+1. Open the EduLedger sign-in page and choose Institution Portal.
 2. Enter the Institution ID or the registered email address for the institution account. The portal resolves an Institution ID to its registered sign-in identity.
 3. Enter the account password and select Sign In. Use Remember Email & Password only on a device you control.
 4. If the account requires two-step verification, complete the displayed verification step before continuing.

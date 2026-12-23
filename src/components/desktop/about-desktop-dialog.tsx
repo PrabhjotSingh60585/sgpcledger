@@ -76,7 +76,7 @@ export function AboutDesktopDialog({
         <div className="px-6 py-5 bg-gradient-to-r from-[#071426] via-[#102D50] to-[#0A1D37] border-b border-[#D4A843]/30 flex items-center gap-4">
           <img
             src="/sgpc-desktop-logo.svg"
-            alt="SGPC Ledger Concept C Logo"
+            alt="EduLedger Concept C Logo"
             className="h-16 w-16 rounded-2xl border border-[#D4A843]/50 shadow-lg shrink-0"
           />
           <div className="min-w-0 flex-1">

@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { LibraryHub } from '@/components/library/library-hub';
 
 export const metadata: Metadata = {
-  title: 'Central Library & Circulation | SGPC Ledger',
+  title: 'Central Library & Circulation | EduLedger',
   description: 'Manage library catalogue, accession registers, book issue and returns, and late return penalties.',
 };
 

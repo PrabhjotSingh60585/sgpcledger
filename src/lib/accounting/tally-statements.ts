@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Tally-style statements
+ * EduLedger — Tally-style statements
  * ─────────────────────────────────────────────────────────────────────────────
  * Single source of truth for the Trial Balance and Balance Sheet so they match
  * what Tally shows for the same imported data.

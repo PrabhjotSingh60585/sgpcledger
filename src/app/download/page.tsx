@@ -55,9 +55,9 @@ export default function DownloadDesktopPage() {
       <header className="border-b bg-[#0A1D37] text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/sgpc-desktop-logo.svg" alt="SGPC Ledger" className="h-9 w-9 rounded-lg" />
+            <img src="/sgpc-desktop-logo.svg" alt="EduLedger" className="h-9 w-9 rounded-lg" />
             <div>
-              <span className="block text-sm font-black tracking-wide">SGPC LEDGER</span>
+              <span className="block text-sm font-black tracking-wide">EDULEDGER</span>
               <span className="block text-[11px] text-slate-300">Institutional Resource Planning</span>
             </div>
           </Link>
@@ -81,7 +81,7 @@ export default function DownloadDesktopPage() {
                 Stable 1.0 (v{version}) · Windows 64-bit
               </div>
               <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-                SGPC Ledger Desktop
+                EduLedger Desktop
               </h1>
               <p className="max-w-xl text-sm text-slate-200">
                 Professional institutional ERP for Windows 10 &amp; Windows 11 with offline-first ledger &amp; examination workspaces, SGPC KeyGuide 4.1, Tally Live Sync, and Biometric hardware bridge.
@@ -185,7 +185,7 @@ export default function DownloadDesktopPage() {
                   {release?.sha256Checksum || 'Checksum will appear once published by Developer.'}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  PowerShell verify: <code>Get-FileHash &quot;SGPC Ledger Setup.exe&quot; -Algorithm SHA256</code>
+                  PowerShell verify: <code>Get-FileHash &quot;EduLedger Setup.exe&quot; -Algorithm SHA256</code>
                 </p>
               </div>
             </CardContent>
@@ -211,7 +211,7 @@ export default function DownloadDesktopPage() {
                 <span><b>Memory &amp; Storage:</b> 4 GB RAM (8 GB recommended) · 600 MB free disk space</span>
               </div>
               <div className="rounded-xl border bg-emerald-50/60 p-3 text-emerald-900">
-                <b>Safe In-Place Upgrade:</b> Close SGPC Ledger Desktop before running the new installer. Your local offline queue, encrypted backups, and branch configuration remain untouched.
+                <b>Safe In-Place Upgrade:</b> Close EduLedger Desktop before running the new installer. Your local offline queue, encrypted backups, and branch configuration remain untouched.
               </div>
             </CardContent>
           </Card>

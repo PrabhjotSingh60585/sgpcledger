@@ -169,7 +169,7 @@ export function ArchivedEmailsHub({ onComposeClick }: ArchivedEmailsHubProps) {
           messageId: `custom-arch-${Date.now()}`,
           subject: formSubject.trim(),
           from: formFrom.trim() || 'Internal / Official Correspondence',
-          to: formTo.trim() || 'SGPC Ledger Archive',
+          to: formTo.trim() || 'EduLedger Archive',
           snippet: formSnippet.trim() || formSubject.trim(),
           category: finalCategory,
           customTag: finalCategory,

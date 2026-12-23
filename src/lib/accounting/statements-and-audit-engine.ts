@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Accounting Management 2.0 (Phases P4 & P5)
+ * EduLedger — Accounting Management 2.0 (Phases P4 & P5)
  * Unified Financial Statements, Continuous Financial Audit, Closing Gate & Cash Flow Forecast
  *
  * Strictly consumes `TrialBalanceReport` (derived from posted double-entry journals)

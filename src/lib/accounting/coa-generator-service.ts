@@ -1,8 +1,8 @@
 /**
- * SGPC Ledger — Institutional Chart of Accounts (COA) Generator & Tally XML Exporter
+ * EduLedger — Institutional Chart of Accounts (COA) Generator & Tally XML Exporter
  * 
  * Rules:
- * 1. Generates accounting masters directly from SGPC Ledger:
+ * 1. Generates accounting masters directly from EduLedger:
  *    - Approved Punjabi Budget: Original Punjabi income and expenditure heads
  *    - Vendor Master: Individual supplier & creditor ledgers (Sundry Creditors)
  *    - Staff Directory: Staff payable (Current Liabilities) and advances (Loans & Advances - Assets)
@@ -457,7 +457,7 @@ export function buildTallyCoaXml(options: {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  SGPC Ledger — TallyPrime Chart of Accounts Master Export
+  EduLedger — TallyPrime Chart of Accounts Master Export
   Company: ${escapeTallyXml(companyName)}
   Generated: ${new Date().toISOString()}
   Ledgers: ${exportLedgers.length}

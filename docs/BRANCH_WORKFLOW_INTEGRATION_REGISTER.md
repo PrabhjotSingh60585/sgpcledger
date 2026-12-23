@@ -1,4 +1,4 @@
-# SGPC Ledger — Branch Workflow & Integration Register
+# EduLedger — Branch Workflow & Integration Register
 
 **Scope:** operational and financial modules, branch-scoped permissions, approval stages, and cross-module accounting outputs.  
 **Target branch:** `main` (active production repository branch)  

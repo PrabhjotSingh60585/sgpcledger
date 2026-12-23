@@ -536,7 +536,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         key: orderData.keyId || razorpayKeyId,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
-        name: instituteName || 'SGPC Ledger',
+        name: instituteName || 'EduLedger',
         description: `Fee Payment - ${student.name} (${student.admissionNo})`,
         order_id: orderData.orderId,
         prefill: {
@@ -1523,7 +1523,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       <div className="space-y-1.5"><p className="text-xs text-slate-600">Upload your payment screenshot in the panel beside the SGPC QR code above (must be under 15 minutes old). You can also type or correct the UTR manually anytime.</p></div>
                     </div>
                     <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-900">
-                      <strong>Automatic payment status is always enabled.</strong> SGPC Ledger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A payment screenshot is required to extract the UTR.
+                      <strong>Automatic payment status is always enabled.</strong> EduLedger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A payment screenshot is required to extract the UTR.
                     </div>
 
                     <Button

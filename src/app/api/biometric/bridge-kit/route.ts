@@ -200,7 +200,7 @@ export async function POST(req: Request) {
       if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('unsupported protocol');
       serverUrl = parsed.origin;
     } catch {
-      return NextResponse.json({ success: false, error: 'Invalid SGPC Ledger server URL.' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Invalid EduLedger server URL.' }, { status: 400 });
     }
 
     const kit = buildBridgeKit({

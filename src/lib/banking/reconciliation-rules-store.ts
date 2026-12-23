@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Bank Reconciliation Rules Store
+ * EduLedger — Bank Reconciliation Rules Store
  * Manages persistent reconciliation rules, custom vendor/fee mappings, and matching thresholds.
  */
 

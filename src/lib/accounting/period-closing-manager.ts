@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Guided Period Closing & Year-End Wizard Engine
+ * EduLedger — Guided Period Closing & Year-End Wizard Engine
  * 
  * Implements rigorous 7-step statutory pre-closing checklist audit,
  * period date locking, and auditor authorization sign-off.

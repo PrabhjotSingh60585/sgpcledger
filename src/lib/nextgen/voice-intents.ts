@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — multilingual voice commands (AI Connect Centre 3.0, phase 2–4)
+ * EduLedger — multilingual voice commands (AI Connect Centre 3.0, phase 2–4)
  *
  * One spoken command maps to one existing, allowlisted screen or to one
  * read-only action on the screen that is already open. Nothing else is allowed:

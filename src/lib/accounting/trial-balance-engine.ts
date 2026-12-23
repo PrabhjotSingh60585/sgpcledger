@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Accounting Management 2.0
+ * EduLedger — Accounting Management 2.0
  * Authoritative Trial Balance, Financial Control Centre & Drill-Down Engine
  *
  * Strictly consumes posted double-entry journals (`status === 'posted'`) using

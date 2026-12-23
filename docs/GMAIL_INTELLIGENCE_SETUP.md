@@ -1,4 +1,4 @@
-# SGPC Ledger Gmail Intelligence Setup
+# EduLedger Gmail Intelligence Setup
 
 This feature adds server-managed Gmail banking, payment matching, and inward/outward Dak ingestion. All records are institution/branch scoped and accessed through authenticated server routes.
 
@@ -38,7 +38,7 @@ The dedicated Gmail secrets are recommended. If they are omitted, the server der
 - Set the Storage bucket environment variable.
 - Deploy the updated Firestore and Storage rules. Gmail OAuth tokens, bank email records, Dak records, audit logs and original Dak attachments are server-only; the browser cannot read or write them directly.
 
-## First-time setup in SGPC Ledger
+## First-time setup in EduLedger
 
 1. Open Gmail Connection Centre and connect the institution's bank-registered mailbox through Google OAuth.
 2. Confirm the connection shows Connected and has a refresh token.

@@ -1,10 +1,10 @@
-export const REALTIME_API_BRIDGE_INSTALLER = `# SGPC Ledger RealTime API bridge setup. Requires Node.js 20+.
+export const REALTIME_API_BRIDGE_INSTALLER = `# EduLedger RealTime API bridge setup. Requires Node.js 20+.
 $ErrorActionPreference = "Stop"
 $folder = Join-Path $env:TEMP "sgpc-realtime-install"
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 @'
 /**
- * SGPC Ledger RealTime API bridge (Node 20+).
+ * EduLedger RealTime API bridge (Node 20+).
  * Runs on the same Windows PC as RealTime Attendance API Server.
  * No inbound ports, SQL access, XAMPP or Python required.
  *

@@ -1,7 +1,7 @@
 
 {
-  "name": "SGPC Ledger — Institutional ERP & Education",
-  "short_name": "SGPC Ledger",
+  "name": "EduLedger — Institutional ERP & Education",
+  "short_name": "EduLedger",
   "description": "Integrated institutional ERP for finance, school administration, academic planning, digital learning, payroll, fees, budgets and multi-branch governance.",
   "start_url": "/",
   "display": "standalone",

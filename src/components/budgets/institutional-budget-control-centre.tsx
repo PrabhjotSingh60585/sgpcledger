@@ -261,7 +261,7 @@ export function InstitutionalBudgetControlCentre({
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'A4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text('SGPC LEDGER — PERIOD FINANCIAL MOVEMENT', 40, 45);
+    doc.text('EDULEDGER — PERIOD FINANCIAL MOVEMENT', 40, 45);
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.text(`Financial Year: ${periodData.financialYear} | Period: ${periodData.periodLabel} | Generated: ${format(new Date(), 'dd-MMM-yyyy HH:mm')}`, 40, 62);

@@ -1,4 +1,4 @@
-# SGPC Ledger functional source audit — 2026-11-30
+# EduLedger functional source audit — 2026-11-30
 
 This is an initial read-only source audit. It inventories operational surfaces and flags review candidates; it does not claim that a text match proves a runtime defect.
 

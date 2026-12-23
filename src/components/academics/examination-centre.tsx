@@ -331,7 +331,7 @@ export function ExaminationCentre() {
                 card.id,
                 await QRCode.toDataURL(
                   JSON.stringify({
-                    issuer: 'SGPC Ledger',
+                    issuer: 'EduLedger',
                     token: card.token,
                     examId: card.examId,
                     studentId: card.studentId,
@@ -863,7 +863,7 @@ export function ExaminationCentre() {
         if (admitCards.some((card) => card.examId === activeExam.id && card.studentId === studentId)) continue;
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
         const qr = await QRCode.toDataURL(
-          JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }),
+          JSON.stringify({ issuer: 'EduLedger', token, examId: activeExam.id, studentId, branchId }),
           { width: 220, margin: 1 }
         );
         const clearance = getStudentAcademicFeeClearance(

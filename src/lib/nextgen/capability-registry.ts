@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — NextGen capability registry
+ * EduLedger — NextGen capability registry
  *
  * One place that names every proposed NextGen capability, its phase and the
  * permission it needs. In Stable 1.0, production-ready capabilities default to

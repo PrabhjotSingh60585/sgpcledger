@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { UserManualClient } from './user-manual-client';
 
 export const metadata: Metadata = {
-  title: 'Enterprise User Operations Manual | SGPC Ledger',
+  title: 'Enterprise User Operations Manual | EduLedger',
   description: 'Official Standard Operating Procedures (SOP), role-based workflows, financial controls, fee bureau, budget matrix, and real application screenshot guides.',
 };
 

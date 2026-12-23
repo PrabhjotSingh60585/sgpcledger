@@ -1,4 +1,4 @@
-# SGPC Ledger 6.0 modernization audit
+# EduLedger 6.0 modernization audit
 
 ## Baseline
 

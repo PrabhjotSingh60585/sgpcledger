@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 2.0 - Salary & Advances Encrypted Offline Manager
+ * EduLedger 2.0 - Salary & Advances Encrypted Offline Manager
  * Implements at-rest AES-GCM-256 encryption, strict role-based decryption,
  * and E2EE approval packages for payroll & employee advances.
  */

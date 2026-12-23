@@ -165,13 +165,13 @@ export function WhatsNewModal({
           <div className="flex min-w-0 items-center gap-3.5">
             <img
               src="/sgpc-desktop-logo.svg"
-              alt="SGPC Ledger"
+              alt="EduLedger"
               className="h-11 w-11 rounded-xl border border-[#D4A843]/50 shadow-md shrink-0"
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="font-black tracking-tight text-white text-base sm:text-lg leading-snug break-words">
-                  SGPC Ledger — What’s New 4.0
+                  EduLedger — What’s New 4.0
                 </DialogTitle>
                 <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase">
                   v{CURRENT_APP_VERSION}

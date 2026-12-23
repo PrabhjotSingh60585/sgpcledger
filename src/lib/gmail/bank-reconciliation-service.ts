@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Bank Reconciliation Service
+ * EduLedger — Bank Reconciliation Service
  * ─────────────────────────────────────────────────────────────────────────────
  * Powers the Bank Transaction Inbox & Reconciliation Desk:
  * - Compares incoming parsed email alerts with Day Book, JVs, and Fee Receipts.

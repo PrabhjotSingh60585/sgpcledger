@@ -1,4 +1,4 @@
-# SGPC Ledger — Accounting Integration Preservation Matrix
+# EduLedger — Accounting Integration Preservation Matrix
 
 **Document Version:** 2.0  
 **Date:** 22 November 2026  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-This preservation matrix inventories all fifteen (15) existing financial workspaces and associated tools inside the SGPC Ledger Accounting Integration subsystem (`/dashboard/accounting-integration` and `FinancialManagementCentre`).
+This preservation matrix inventories all fifteen (15) existing financial workspaces and associated tools inside the EduLedger Accounting Integration subsystem (`/dashboard/accounting-integration` and `FinancialManagementCentre`).
 
 Per non-negotiable instruction:
 - **Zero deletion or replacement** of existing financial workspaces, routes, modals, or permissions.

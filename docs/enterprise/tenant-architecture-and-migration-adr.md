@@ -1,4 +1,4 @@
-# SGPC Ledger — Tenant Architecture ADR & Data Migration Runbook (`G03`, `G07`, `G27`)
+# EduLedger — Tenant Architecture ADR & Data Migration Runbook (`G03`, `G07`, `G27`)
 
 ## 1. Architecture Decision: Canonical Tenant Boundary
 - **Decision:** Every institutional record carries an immutable `branchId` (and `institutionId` where applicable). Server handlers derive tenant scope exclusively from verified `getRequestPrincipal(req)` claims and Firestore user profiles — never from URL params, request bodies, or localStorage without server verification.

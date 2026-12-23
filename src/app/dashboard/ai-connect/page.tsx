@@ -230,7 +230,7 @@ export default function AiConnectCentrePage() {
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Bot className="h-4 w-4 text-primary" /> SGPC Ledger Intelligence Engine
+            <Bot className="h-4 w-4 text-primary" /> EduLedger Intelligence Engine
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-card-foreground sm:text-2xl">
             AI Connect Centre

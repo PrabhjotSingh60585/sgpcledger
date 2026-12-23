@@ -931,7 +931,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
         { id: 'whats-new', label: "What's New in Desktop 6.0", pa: 'ਡੈਸਕਟਾਪ 6.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
         { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
-        { id: 'about', label: 'About SGPC Ledger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
+        { id: 'about', label: 'About EduLedger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
       ],
     },
   ];
@@ -997,12 +997,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         aria-label="Desktop categories"
         className={cn('sgpc-v6-ribbon no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
       >
-        <div className="sgpc-v6-brand shrink-0" aria-label="SGPC Ledger Desktop 6.0">
+        <div className="sgpc-v6-brand shrink-0" aria-label="EduLedger Desktop 6.0">
           <div className="sgpc-v6-brand-mark" aria-hidden="true">
             <ShieldCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[12px] font-black leading-none tracking-tight">SGPC Ledger</div>
+            <div className="truncate text-[12px] font-black leading-none tracking-tight">EduLedger</div>
             <div className="mt-1 truncate text-[8px] font-bold uppercase leading-none tracking-[0.18em] opacity-70">Desktop 6.0</div>
           </div>
         </div>
@@ -1422,7 +1422,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 handleRefreshWorkspace();
                 (window as any).electronAPI?.showNotification?.({
-                  title: 'SGPC Ledger Desktop 6.0',
+                  title: 'EduLedger Desktop 6.0',
                   body: 'Workspace cache refreshed and cloud sync triggered.',
                 });
               }}
@@ -1554,7 +1554,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
-              title="SGPC Ledger Desktop 6.0 — SGPC 6.0 visual atlas presentation"
+              title="EduLedger Desktop 6.0 — SGPC 6.0 visual atlas presentation"
               className="hover:underline flex items-center gap-1 font-mono"
             >
               <RefreshCw className="h-3 w-3" /> Desktop 6.0
@@ -1605,9 +1605,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {appLocked && (
         <div className="fixed inset-0 z-50 bg-[#071426]/95 backdrop-blur-md flex items-center justify-center p-6 text-white">
           <div className="max-w-md w-full rounded-2xl border-2 border-[#D4A843]/50 bg-[#0B203B] p-6 text-center space-y-4 shadow-2xl">
-            <img src="/sgpc-desktop-logo.svg" alt="SGPC Ledger" className="h-14 w-14 mx-auto rounded-xl border border-[#D4A843]/50" />
+            <img src="/sgpc-desktop-logo.svg" alt="EduLedger" className="h-14 w-14 mx-auto rounded-xl border border-[#D4A843]/50" />
             <div>
-              <h2 className="text-lg font-black">SGPC Ledger Desktop Locked</h2>
+              <h2 className="text-lg font-black">EduLedger Desktop Locked</h2>
               <p className="text-xs text-slate-300 mt-1">
                 Active workspace tabs and drafts are safely preserved for {currentUserProfile?.displayName || currentUser?.email || 'Authorized User'}.
               </p>

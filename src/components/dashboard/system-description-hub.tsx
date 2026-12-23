@@ -439,7 +439,7 @@ export function SystemDescriptionHub() {
           </div>
 
           <h2 className="text-2xl md:text-4xl font-black tracking-tight text-white leading-tight uppercase">
-            SGPC Ledger System &amp; Module Directory
+            EduLedger System &amp; Module Directory
           </h2>
           <p className="text-slate-300 text-xs md:text-sm font-medium leading-relaxed max-w-3xl">
             Interactive, compact reference directory for all 13 core enterprise modules. Cards stay compact and expand smoothly on hover or click to reveal full operational workflows and capabilities.

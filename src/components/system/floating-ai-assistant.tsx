@@ -289,7 +289,7 @@ export function FloatingAiAssistant({ isOpen, onClose, position }: FloatingAiAss
         body: JSON.stringify({
           action: 'complete',
           module: 'copilot',
-          systemPrompt: `You are SGPC Assistant, the unified AI & Voice Assistant for SGPC Ledger ERP. Context: portal=${portal}, route=${pathname}. Live ERP Snapshot (already permission-filtered, read-only): ${buildGatewayAppDataContext(appDataSummary)}. Answer concisely in plain text about app data, navigation, and reports. Never claim to modify data or bypass approvals.`,
+          systemPrompt: `You are SGPC Assistant, the unified AI & Voice Assistant for EduLedger ERP. Context: portal=${portal}, route=${pathname}. Live ERP Snapshot (already permission-filtered, read-only): ${buildGatewayAppDataContext(appDataSummary)}. Answer concisely in plain text about app data, navigation, and reports. Never claim to modify data or bypass approvals.`,
           prompt,
         }),
       });

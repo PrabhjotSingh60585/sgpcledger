@@ -1,4 +1,4 @@
-# SGPC Ledger — Stable 1.0 Data Migration & Recovery Runbook
+# EduLedger — Stable 1.0 Data Migration & Recovery Runbook
 
 **Policy:** Never execute against live production Firestore without an approved backup manifest, dry-run reconciliation report, and separate operator authorization.
 

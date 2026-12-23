@@ -1,4 +1,4 @@
-# SGPC Ledger — Operations, Disaster Recovery & Second-Developer Runbook (`G17`, `G26`, `G28`)
+# EduLedger — Operations, Disaster Recovery & Second-Developer Runbook (`G17`, `G26`, `G28`)
 
 ## 1. Second-Developer Build & Verification Procedure (`G28`)
 1. Checkout `chore/enterprise-stable-1-baseline` with Node `24.x` (`v24.20.0`) and npm `11.x`.

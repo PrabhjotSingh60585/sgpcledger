@@ -182,7 +182,7 @@ export default function LoginLandingPage() {
               Technical Support
             </a>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-              SGPC Ledger Desktop {CURRENT_APP_VERSION}
+              EduLedger Desktop {CURRENT_APP_VERSION}
             </div>
           </div>
         </div>

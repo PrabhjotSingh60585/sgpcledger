@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 2.0 - Durable Sync Outbox Queue
+ * EduLedger 2.0 - Durable Sync Outbox Queue
  * Guarantees crash-resilient persistence, deterministic idempotency,
  * concurrent worker lease safety, quarantine on retry exhaustion, and branch isolation.
  */

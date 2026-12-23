@@ -2,7 +2,7 @@
 
 ## Scope
 
-Audit and stabilization planning for SGPC Ledger - Complete System Integrity & Stabilization Audit.
+Audit and stabilization planning for EduLedger - Complete System Integrity & Stabilization Audit.
 
 ## Completed
 

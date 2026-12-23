@@ -71,7 +71,7 @@ export function OtaUpdateDialog() {
           <div className="flex items-center gap-3">
             <img
               src="/sgpc-desktop-logo.svg"
-              alt="SGPC Ledger Desktop"
+              alt="EduLedger Desktop"
               className="h-10 w-10 rounded-xl border border-[#D4A843]/40 shadow-sm shrink-0"
             />
             <div className="space-y-1">
@@ -87,13 +87,13 @@ export function OtaUpdateDialog() {
                 )}
               </div>
               <DialogTitle className="text-xl font-black tracking-tight">
-                SGPC Ledger Desktop {info?.cloudVersion || 'Latest'}
+                EduLedger Desktop {info?.cloudVersion || 'Latest'}
               </DialogTitle>
             </div>
           </div>
           <DialogDescription className="text-xs text-slate-600 dark:text-slate-300">
             {info?.releaseNotes ||
-              'A new version of SGPC Ledger Desktop is available with improved navigation, advanced shortcuts, and redesigned workspaces. Your local settings, databases, and unsynchronized records are preserved during upgrade.'}
+              'A new version of EduLedger Desktop is available with improved navigation, advanced shortcuts, and redesigned workspaces. Your local settings, databases, and unsynchronized records are preserved during upgrade.'}
           </DialogDescription>
         </DialogHeader>
 

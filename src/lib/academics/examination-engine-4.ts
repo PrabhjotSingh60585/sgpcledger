@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Examination Centre 4.0 Engine
+ * EduLedger — Examination Centre 4.0 Engine
  *
  * Pure deterministic engines for:
  *  - 9-Workspace Navigation & Legacy Tab Compatibility

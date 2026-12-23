@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Transport 3.0: Financial Engine, Contractor Settlement & Route Viability
+ * EduLedger – Transport 3.0: Financial Engine, Contractor Settlement & Route Viability
  *
  * Uses authoritative Fee Hub, Purchase, Salary, and Vendor records without
  * creating duplicate accounting entries.

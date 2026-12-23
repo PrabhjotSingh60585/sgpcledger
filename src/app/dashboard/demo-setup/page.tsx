@@ -116,7 +116,7 @@ export default function DemoSetupGuidePage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Compass className="h-4 w-4" />
             </span>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">SGPC Ledger · Demo workspace</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">EduLedger · Demo workspace</p>
           </div>
           {hasAtLeastOneRecord ? (
             <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold border-none">

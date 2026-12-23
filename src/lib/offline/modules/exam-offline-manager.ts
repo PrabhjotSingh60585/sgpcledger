@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Examination Centre 5.0 Offline & Cloud Sync Manager
+ * EduLedger — Examination Centre 5.0 Offline & Cloud Sync Manager
  *
  * Provides branch-scoped local persistence for Textbooks, Question Bank,
  * Paper Drafts, Blueprints, and Marks Registers so teachers can work

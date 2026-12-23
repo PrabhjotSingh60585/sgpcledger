@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Payroll Policy (single source of truth)
+ * EduLedger — Payroll Policy (single source of truth)
  *
  * Pure, framework-free rules shared by the Salary Desk, attendance sheets,
  * the background payroll worker and desktop (Electron reuses the web bundle).

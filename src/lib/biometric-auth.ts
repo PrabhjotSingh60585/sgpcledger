@@ -40,7 +40,7 @@ export function readDiskBiometricConfig(): DiskBiometricConfig {
     candidates.push(path.join(process.cwd(), 'biometric.config.json'));
   }
   if (process.env.APPDATA) {
-    candidates.push(path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json'));
+    candidates.push(path.join(process.env.APPDATA, 'EduLedger', 'biometric.config.json'));
   }
 
   for (const candidate of candidates) {

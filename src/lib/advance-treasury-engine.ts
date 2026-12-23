@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Admin Advances Management: Treasury, Recovery & Audit Engine
+ * EduLedger — Admin Advances Management: Treasury, Recovery & Audit Engine
  *
  * Pure, framework-free P0/P1 engine implementing:
  * - Integer paise arithmetic (no floating-point drift, no clamping negative balances)

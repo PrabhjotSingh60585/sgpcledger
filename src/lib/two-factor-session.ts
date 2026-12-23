@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * SGPC Ledger Session-Scoped 2FA Verification Engine
+ * EduLedger Session-Scoped 2FA Verification Engine
  * 
  * Central Security Rule:
  * 1. Even when "Trusted Device" is turned on or remembered, users MUST ALWAYS enter 

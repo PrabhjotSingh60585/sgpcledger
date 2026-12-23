@@ -203,7 +203,7 @@ export function TallyLiveSyncPanel({
   const handlePullMasters = async () => {
     const api = (window as any).electronAPI;
     if (!api?.tallyFetchMasters) {
-      toast({ variant: 'destructive', title: 'Desktop Required', description: 'Direct local HTTP/XML Tally pull runs in SGPC Ledger Desktop.' });
+      toast({ variant: 'destructive', title: 'Desktop Required', description: 'Direct local HTTP/XML Tally pull runs in EduLedger Desktop.' });
       return;
     }
     const boundCompanyName = await ensureCompanyBinding();

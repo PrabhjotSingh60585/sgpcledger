@@ -9,21 +9,21 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 const inter = { variable: '--font-inter' };
 
 export const metadata: Metadata = {
-  title: 'SGPC Ledger | Institutional ERP Platform by Prabhjot Singh',
-  description: 'SGPC Ledger is an independently developed institutional ERP platform by Prabhjot Singh, covering finance, accounting, fees, payroll, academic management, communications, procurement, reporting and multi-branch workflows. Prepared for institutional presentation and evaluation; formal SGPC adoption is subject to written confirmation.',
+  title: 'EduLedger | Institutional ERP Platform by Prabhjot Singh',
+  description: 'EduLedger is an independently developed institutional ERP platform by Prabhjot Singh, covering finance, accounting, fees, payroll, academic management, communications, procurement, reporting and multi-branch workflows. Prepared for institutional presentation and evaluation; formal SGPC adoption is subject to written confirmation.',
   metadataBase: new URL('https://www.sgpcledger.org'),
   alternates: { canonical: '/' },
   robots: { index: true, follow: true },
   openGraph: {
-    title: 'SGPC Ledger | Institutional ERP Platform',
+    title: 'EduLedger | Institutional ERP Platform',
     description: 'An independently developed institutional ERP platform by Prabhjot Singh, prepared for institutional presentation and evaluation.',
     url: 'https://www.sgpcledger.org',
-    siteName: 'SGPC Ledger',
+    siteName: 'EduLedger',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SGPC Ledger | Institutional ERP Platform',
+    title: 'EduLedger | Institutional ERP Platform',
     description: 'Independently developed by Prabhjot Singh. Prepared for institutional presentation and evaluation.',
   },
   manifest: '/manifest.json',
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'SGPC Ledger',
+    title: 'EduLedger',
   },
   formatDetection: {
     telephone: false,

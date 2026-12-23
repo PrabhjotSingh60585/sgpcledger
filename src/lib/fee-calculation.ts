@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Unified Fee & Concession Accounting Engine
+ * EduLedger — Unified Fee & Concession Accounting Engine
  *
  * Implements strict accounting fee calculations across:
  * - Student / Parent Portal

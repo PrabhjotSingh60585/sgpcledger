@@ -47,7 +47,7 @@ export function SmtpSuperControl() {
   const [appPassword, setAppPassword] = useState('');
   const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
   const [smtpPort, setSmtpPort] = useState('587');
-  const [fromName, setFromName] = useState('SGPC LEDGER');
+  const [fromName, setFromName] = useState('EDULEDGER');
   const [fromEmail, setFromEmail] = useState('');
   const [testRecipient, setTestRecipient] = useState('');
   const [vercelToken, setVercelToken] = useState('');
@@ -90,7 +90,7 @@ export function SmtpSuperControl() {
           setGmailUser(data.credentials.user || '');
           setSmtpHost(data.credentials.host || 'smtp.gmail.com');
           setSmtpPort(String(data.credentials.port || 587));
-          setFromName(data.credentials.fromName || 'SGPC LEDGER');
+          setFromName(data.credentials.fromName || 'EDULEDGER');
           setFromEmail(data.credentials.fromEmail || data.credentials.user || '');
           if (!testRecipient && data.credentials.user) {
             setTestRecipient(data.credentials.user);

@@ -63,7 +63,7 @@ must never write attendance records.
 Vercel accepts request/response HTTP(S) functions. It does not host the
 existing ASP.NET WebForms FK server or a persistent TCP listener. If the device
 requires those, use a separately hosted compatible receiver that forwards
-authenticated batches to the existing SGPC Ledger sync API.
+authenticated batches to the existing EduLedger sync API.
 
 ## Security blocker
 

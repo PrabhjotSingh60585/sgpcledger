@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { FileText, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export const metadata = {
-  title: 'Terms of Service - SGPC Ledger ERP',
-  description: 'Official terms of service for SGPC Ledger institutional ERP.',
+  title: 'Terms of Service - EduLedger ERP',
+  description: 'Official terms of service for EduLedger institutional ERP.',
 };
 
 export default function TermsOfServicePage() {
@@ -23,7 +23,7 @@ export default function TermsOfServicePage() {
                 Terms of Service
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                SGPC Ledger Enterprise Resource Planning (ERP) System
+                EduLedger Enterprise Resource Planning (ERP) System
               </p>
             </div>
           </div>
@@ -43,7 +43,7 @@ export default function TermsOfServicePage() {
               1. Acceptance of Terms
             </h2>
             <p>
-              By accessing or using the SGPC Ledger ERP application, you agree to comply with and be bound by these Terms of Service. This application is designated exclusively for institutional administration, finance, correspondence, and staff duties within SGPC institutions.
+              By accessing or using the EduLedger ERP application, you agree to comply with and be bound by these Terms of Service. This application is designated exclusively for institutional administration, finance, correspondence, and staff duties within SGPC institutions.
             </p>
           </section>
 

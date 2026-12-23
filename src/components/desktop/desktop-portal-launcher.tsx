@@ -315,12 +315,12 @@ export function DesktopPortalLauncher() {
           <div className="flex items-center gap-3.5">
             <img
               src="/sgpc-desktop-logo.svg"
-              alt="SGPC Ledger Desktop"
+              alt="EduLedger Desktop"
               className="sgpc-launcher-crest-glow h-11 w-11 rounded-xl border border-[#D4A843]/60 shrink-0"
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-lg font-black tracking-wide">SGPC LEDGER</span>
+                <span className="text-lg font-black tracking-wide">EDULEDGER</span>
               </div>
               <p className={cn('text-[11px] font-semibold', isLightTheme ? 'text-slate-600' : 'text-[#F8D26A]')}>
                 {lang === 'pa' ? 'ਪੇਸ਼ੇਵਰ ਡੈਸਕਟਾਪ ERP' : 'Professional Desktop ERP'}
@@ -473,7 +473,7 @@ export function DesktopPortalLauncher() {
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
                 ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ SGPC ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
-                : 'Select an authorized SGPC Ledger portal to continue securely.'}
+                : 'Select an authorized EduLedger portal to continue securely.'}
             </p>
           </div>
 
@@ -693,7 +693,7 @@ export function DesktopPortalLauncher() {
           <span>
             {lang === 'pa'
               ? <>SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
-              : <>SGPC Ledger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
+              : <>EduLedger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
           <div className="flex items-center gap-3">
             <button

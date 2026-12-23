@@ -1,7 +1,7 @@
-# SGPC Ledger 2.0 — Phase 1 Storage & Synchronization Audit
+# EduLedger 2.0 — Phase 1 Storage & Synchronization Audit
 
 ## Executive Summary
-This audit inspects the storage, Firestore communication, synchronization lifecycle, and security rules across all SGPC Ledger modules. Its goal is to transition the application to a local-first, offline-durable, and end-to-end encrypted architecture while maintaining strict financial integrity, branch isolation, and the canonical approval workflow.
+This audit inspects the storage, Firestore communication, synchronization lifecycle, and security rules across all EduLedger modules. Its goal is to transition the application to a local-first, offline-durable, and end-to-end encrypted architecture while maintaining strict financial integrity, branch isolation, and the canonical approval workflow.
 
 ---
 

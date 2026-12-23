@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Gmail Bank Transaction Service
+ * EduLedger — Gmail Bank Transaction Service
  * ─────────────────────────────────────────────────────────────────────────────
  * Connects to authorised banking Gmail accounts, queries transaction alert emails,
  * extracts debit/credit parameters via BankEmailParser, checks deduplication,

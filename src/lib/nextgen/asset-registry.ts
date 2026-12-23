@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — asset QR token and custody history
+ * EduLedger — asset QR token and custody history
  *
  * The printed QR code holds an opaque token, not the asset name, location or
  * custodian. A scan finds the asset in the existing fixed asset register and

@@ -569,7 +569,7 @@ export function HardwarePrinterScannerService({
                     <Scan className="h-4 w-4" /> Native Windows Image Acquisition (WIA 2.0)
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Direct low-latency bridge communicates with Windows COM device manager to capture high-fidelity scans directly into the SGPC Ledger workflow without third-party utility windows.
+                    Direct low-latency bridge communicates with Windows COM device manager to capture high-fidelity scans directly into the EduLedger workflow without third-party utility windows.
                   </p>
                 </div>
                 <Button
@@ -876,7 +876,7 @@ export function HardwarePrinterScannerService({
                   <Sparkles className="h-4 w-4" /> Hardware Direct Print Protocol
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  SGPC Ledger sends native vector graphics directly to the selected hardware spooler. Margins, barcodes, Gurmukhi Unicode fonts, and QR verification blocks are rasterized for smudge-free printing on all official stationary.
+                  EduLedger sends native vector graphics directly to the selected hardware spooler. Margins, barcodes, Gurmukhi Unicode fonts, and QR verification blocks are rasterized for smudge-free printing on all official stationary.
                 </p>
               </div>
 

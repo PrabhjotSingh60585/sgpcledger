@@ -1,6 +1,6 @@
 # Delivery Plan: UDISE+ Preparation Centre and School Customization Centre
 
-**Repository:** SGPC Ledger  
+**Repository:** EduLedger  
 **Target branch:** `main` (proposed through this review branch)  
 **Scope:** Feature 1 — UDISE+ Data Preparation; Feature 20 — School Customization  
 **Status:** MVP implementation committed on `plan/udise-school-customization`; pending repository CI/typecheck/build, Firestore rules tests, official UDISE+ template confirmation, and document-renderer integration. This is not a production-readiness certification.
@@ -49,7 +49,7 @@ Add a school/academic navigation entry using the existing layout and permission 
 1. Select the authorised branch and reporting academic year.
 2. Select the UDISE+ reporting section/profile supported by the confirmed official template.
 3. Load existing students and school data using existing records; display source and completeness indicators.
-4. Display a mapping preview: existing SGPC Ledger field → official destination field.
+4. Display a mapping preview: existing EduLedger field → official destination field.
 5. Display errors and warnings grouped by record, field and severity, with a direct link to the existing profile edit flow where possible.
 6. Capture supplemental fields only if required by the official template and not represented in the canonical schema.
 7. Re-run validation after corrections.

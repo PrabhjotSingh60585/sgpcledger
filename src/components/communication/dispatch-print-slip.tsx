@@ -203,7 +203,7 @@ export function DispatchPrintSlip({ open, onOpenChange, dispatch }: DispatchPrin
 
           {/* Footer Timestamp */}
           <div className="text-center text-[9px] text-slate-400 pt-4 border-t">
-            Generated via SGPC Ledger Digital Dispatch Registry on {format(new Date(), 'dd/MM/yyyy HH:mm:ss')} | Document Ref: {dispatch.id}
+            Generated via EduLedger Digital Dispatch Registry on {format(new Date(), 'dd/MM/yyyy HH:mm:ss')} | Document Ref: {dispatch.id}
           </div>
         </div>
       </DialogContent>

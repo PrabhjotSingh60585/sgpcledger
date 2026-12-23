@@ -29,7 +29,7 @@ export async function GET() {
     return NextResponse.json(
       {
         version: '3.2.0',
-        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
+        releaseName: 'EduLedger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         credit: 'Developed by Prabhjot Singh',

@@ -1,4 +1,4 @@
-# SGPC Ledger — Complete System Upgrade Implementation Status
+# EduLedger — Complete System Upgrade Implementation Status
 
 **Objective:** Internal major transformation while preserving public version number until pilot validation.
 **Principles:** Reuse existing modules and engines; source-verified events; human authorization for consequential actions; branch isolation; append-only execution history; historical record protection.

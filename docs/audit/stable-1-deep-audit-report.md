@@ -1,4 +1,4 @@
-# SGPC Ledger — Stable 1.0 Deep Audit, Cleanup & Optimisation Report
+# EduLedger — Stable 1.0 Deep Audit, Cleanup & Optimisation Report
 
 - **Branch:** `fix/stable-1-deep-cleanup`
 - **Baseline SHA:** `689e9429f0edcd94f933ff7879ebb020243184fa`

@@ -1258,7 +1258,7 @@ export async function saveGoogleNoteAction(params: {
         const metadata = {
             name: `Note_${title.replace(/[^a-zA-Z0-9_-]/g, '_')}.txt`,
             mimeType: 'text/plain',
-            description: 'SGPC Ledger Official Keep Note',
+            description: 'EduLedger Official Keep Note',
         };
 
         const boundary = 'note_boundary_' + Date.now();
@@ -1419,7 +1419,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
       </div>
 
       <div class="button-container">
-        <a href="${portalUrl}" class="cta-button" target="_blank">Access SGPC Ledger Portal</a>
+        <a href="${portalUrl}" class="cta-button" target="_blank">Access EduLedger Portal</a>
       </div>
 
       <p style="font-size: 12px; color: #64748b; text-align: center; margin-top: 20px;">
@@ -1473,7 +1473,7 @@ Issued by: ${inviterName}
             subject: subject,
             html: htmlBody,
             text: plainTextBody,
-            fromName: 'SGPC LEDGER',
+            fromName: 'EDULEDGER',
             fromEmail: effectiveSender,
             accessToken: senderGmailAccessToken,
           });
@@ -1658,8 +1658,8 @@ function cleanExpiredOtps() {
 }
 
 /**
- * SGPC LEDGER ERP NO-REPLY PASSWORD RESET & WORK AUTHORIZATION OTP DISPATCHER
- * Sender: SGPC LEDGER <no-reply@sgpcledger.org>
+ * EDULEDGER ERP NO-REPLY PASSWORD RESET & WORK AUTHORIZATION OTP DISPATCHER
+ * Sender: EDULEDGER <no-reply@sgpcledger.org>
  * Guaranteed Inbox Delivery (Anti-Spam RFC 5322 & CAN-SPAM Compliant)
  */
 export type WorkCategoryType =
@@ -1682,44 +1682,44 @@ export interface WorkSubjectMapping {
 const WORK_SUBJECT_PRESETS: Record<WorkCategoryType, { badge: string; title: string; defaultSubject: string; purposeText: string }> = {
   faculty_password_reset: {
     badge: 'FACULTY PANEL',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Faculty Password Reset Verification Code',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Faculty Password Reset Verification Code',
     purposeText: 'Use this verification code to reset your Faculty Panel password for',
   },
   financial_salary_approval: {
     badge: 'FINANCE & SALARY AUDIT',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Monthly Salary Disbursal Security Authorization Code',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Monthly Salary Disbursal Security Authorization Code',
     purposeText: 'Use this security authorization code to approve monthly staff payroll and salary disbursal for',
   },
   cashbook_voucher_audit: {
     badge: 'CASH BOOK & VOUCHERS',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Cash Book Transaction & Expense Voucher Verification',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Cash Book Transaction & Expense Voucher Verification',
     purposeText: 'Use this verification code to audit and approve cash book transactions and expense vouchers for',
   },
   purchase_store_permission: {
     badge: 'PURCHASE & INVENTORY',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Purchase Permission & Store Requisition Authorization',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Purchase Permission & Store Requisition Authorization',
     purposeText: 'Use this authorization code to approve institutional store items and purchase orders for',
   },
   bank_cheque_reconciliation: {
     badge: 'BANKING & RECONCILIATION',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Cheque Clearance & Bank Statement Reconciliation',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Cheque Clearance & Bank Statement Reconciliation',
     purposeText: 'Use this authorization code to verify bank reconciliations and cheque clearances for',
   },
   two_factor_auth: {
     badge: '2-STEP VERIFICATION',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: 2-Step Sign-In Authorization Code',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: 2-Step Sign-In Authorization Code',
     purposeText: 'Use this 2-step verification code to access your institutional administrative portal for',
   },
   custom: {
     badge: 'INSTITUTIONAL ERP',
-    title: 'SGPC LEDGER',
-    defaultSubject: 'SGPC LEDGER: Institutional Duty & Task Authorization Code',
+    title: 'EDULEDGER',
+    defaultSubject: 'EDULEDGER: Institutional Duty & Task Authorization Code',
     purposeText: 'Use this verification code for official authorization and duty clearance for',
   },
 };
@@ -1801,7 +1801,7 @@ export async function sendPasswordResetOtpAction(params: {
     otpStore.set(normalizedEmail, newOtpEntry);
     saveOtpToCloud(normalizedEmail, newOtpEntry).catch(() => {});
 
-    // Pure SGPC Ledger Google SMTP dispatch - no Firebase email link dispatch
+    // Pure EduLedger Google SMTP dispatch - no Firebase email link dispatch
 
     const preset = WORK_SUBJECT_PRESETS[workCategory] || WORK_SUBJECT_PRESETS.faculty_password_reset;
     const subject = (customSubject || '').trim() || preset.defaultSubject;
@@ -1992,7 +1992,7 @@ ${otp}
 This code expires in 10 minutes. Do not share it with anyone. If you did not request this authorization, you can safely ignore this email.
 
 Need help? Contact your institution administrator.
-From: SGPC LEDGER <${officialSender}>
+From: EDULEDGER <${officialSender}>
 Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
@@ -2003,7 +2003,7 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       subject,
       html: htmlBody,
       text: plainTextBody,
-      fromName: 'SGPC LEDGER',
+      fromName: 'EDULEDGER',
       fromEmail: officialSender,
       accessToken: senderGmailAccessToken,
     });
@@ -2072,19 +2072,19 @@ export async function testEmailDispatchAction(params: {
       };
     }
 
-    const testSubject = `SGPC LEDGER: Live Email Delivery Test - ${new Date().toLocaleTimeString()}`;
+    const testSubject = `EDULEDGER: Live Email Delivery Test - ${new Date().toLocaleTimeString()}`;
     const testHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
         <div style="background: linear-gradient(180deg, #0b2545 0%, #081d37 100%); padding: 24px 30px; color: #ffffff;">
           <div style="font-size: 11px; font-weight: 800; color: #d97706; letter-spacing: 1.5px; text-transform: uppercase;">SMTP CONNECTION VERIFIED</div>
-          <h1 style="margin: 4px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">SGPC LEDGER ERP</h1>
+          <h1 style="margin: 4px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">EDULEDGER ERP</h1>
         </div>
         <div style="padding: 28px 30px; color: #1e293b; font-size: 14px; line-height: 1.6;">
           <p style="margin: 0 0 16px; font-weight: 700; color: #0f172a;">Live SMTP Delivery Test Successful 🟢</p>
-          <p style="margin: 0 0 16px; color: #334155;">This email confirms that the SGPC LEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
+          <p style="margin: 0 0 16px; color: #334155;">This email confirms that the EDULEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
           <div style="background: #edf3fc; border: 1px solid #d6e4f6; border-radius: 10px; padding: 14px 18px; margin: 18px 0; font-family: monospace; font-size: 12px;">
             <div><strong>Recipient:</strong> ${cleanTo}</div>
-            <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
+            <div><strong>Sender:</strong> EDULEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
             <div><strong>Timestamp:</strong> ${new Date().toUTCString()}</div>
           </div>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
@@ -2177,7 +2177,7 @@ export async function saveServerSmtpConfigAction(params: {
       host: smtpHost,
       port: Number(smtpPort) || 587,
       fromEmail: cleanUser,
-      fromName: 'SGPC LEDGER',
+      fromName: 'EDULEDGER',
     });
 
     // 2. Also populate process.env in runtime memory
@@ -2187,7 +2187,7 @@ export async function saveServerSmtpConfigAction(params: {
       process.env.SMTP_HOST = smtpHost;
       process.env.SMTP_PORT = String(smtpPort);
       process.env.SGPC_NOREPLY_EMAIL = cleanUser;
-      process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
+      process.env.SGPC_FROM_NAME = 'EDULEDGER';
     }
 
     // 3. Persist to permanent GitHub configuration file & .env.local
@@ -2197,7 +2197,7 @@ export async function saveServerSmtpConfigAction(params: {
       host: smtpHost,
       port: Number(smtpPort) || 587,
       fromEmail: cleanUser,
-      fromName: 'SGPC LEDGER',
+      fromName: 'EDULEDGER',
     });
 
     updateEnvLocalFile({
@@ -2206,7 +2206,7 @@ export async function saveServerSmtpConfigAction(params: {
       SMTP_HOST: smtpHost,
       SMTP_PORT: String(smtpPort),
       SGPC_NOREPLY_EMAIL: cleanUser,
-      SGPC_FROM_NAME: 'SGPC LEDGER',
+      SGPC_FROM_NAME: 'EDULEDGER',
     });
 
     // 4. Persist to Firestore otps/email_gateway under open rules for multi-PC & cloud access
@@ -2224,7 +2224,7 @@ export async function saveServerSmtpConfigAction(params: {
               host: { stringValue: smtpHost },
               port: { integerValue: String(smtpPort) },
               fromEmail: { stringValue: 'babaajapalsingh@gmail.com' },
-              fromName: { stringValue: 'SGPC LEDGER' },
+              fromName: { stringValue: 'EDULEDGER' },
               updatedAt: { integerValue: String(Date.now()) },
             },
           }),
@@ -2526,7 +2526,7 @@ export async function resetPasswordWithOtpAction(params: {
       firebaseUpdated: directFirebaseUpdated,
       directResetApplied: true,
       requiresEmailConfirmation: false,
-      message: 'Your SGPC LEDGER password has been successfully updated! You can now log in.',
+      message: 'Your EDULEDGER password has been successfully updated! You can now log in.',
       error: null,
     };
   } catch (error: unknown) {
@@ -2553,7 +2553,7 @@ export async function generateTotpSecretAction(params: {
   try {
     const { email } = params;
     const secret = generateTotpSecret();
-    const setup = await buildTotpSetupData(email, secret, 'SGPC Ledger');
+    const setup = await buildTotpSetupData(email, secret, 'EduLedger');
 
     return {
       success: true,
@@ -2776,8 +2776,8 @@ export async function sendTwoFactorGmailOtpAction(params: {
 
     const creds = await getActiveSmtpCredentialsAsync();
     const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
-    const effectiveFromName = creds.fromName || 'SGPC LEDGER';
-    const subject = `SGPC LEDGER: 2-Step Verification Authorization Code: ${otp}`;
+    const effectiveFromName = creds.fromName || 'EDULEDGER';
+    const subject = `EDULEDGER: 2-Step Verification Authorization Code: ${otp}`;
     const messageId = `<SGPC-2FA-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
 
     const htmlBody = `
@@ -2808,7 +2808,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
   <div class="card">
     <div class="header">
       <div class="badge">2-STEP VERIFICATION</div>
-      <h1 class="title">SGPC LEDGER</h1>
+      <h1 class="title">EDULEDGER</h1>
     </div>
     <div class="body">
       <div class="salutation">Dear Institutional Staff Member,</div>
@@ -2837,7 +2837,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
     `.trim();
 
     const plainTextBody = `
-SGPC LEDGER - 2-Step Sign-In Authorization Code
+EDULEDGER - 2-Step Sign-In Authorization Code
 
 Dear Institutional Staff Member,
 
@@ -2851,7 +2851,7 @@ ${otp}
 
 If you did not request this login, contact your administrator immediately.
 
-From: SGPC LEDGER <${officialSender}>
+From: EDULEDGER <${officialSender}>
 Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
@@ -2866,7 +2866,7 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       accessToken: senderGmailAccessToken,
     });
 
-    console.log(`[SGPC LEDGER 2FA Dispatch] Code [${otp}] sent to ${normalizedEmail}:`, liveDispatchResult);
+    console.log(`[EDULEDGER 2FA Dispatch] Code [${otp}] sent to ${normalizedEmail}:`, liveDispatchResult);
 
     if (!liveDispatchResult.isLiveEmailSent) {
       console.error(`[2FA SMTP Error]: Email delivery failed (${liveDispatchResult.error}).`);
@@ -3022,7 +3022,7 @@ Audit Reason: ${reason}
 Reviewed By: ${reviewerName}
 Branch: ${branchName}
 
-Please log in to the SGPC Ledger portal to correct and re-submit the salary draft.
+Please log in to the EduLedger portal to correct and re-submit the salary draft.
     `.trim();
 
     const dispatchResult = await dispatchRealLiveEmail({
@@ -3122,7 +3122,7 @@ A payroll batch for ${branchName} (${totalRecords} records) has been updated to:
 
 Action Required: ${actionRequired}
 
-Please log in to the SGPC Ledger portal to review.
+Please log in to the EduLedger portal to review.
     `.trim();
 
     const dispatchResult = await dispatchRealLiveEmail({
@@ -3292,7 +3292,7 @@ export async function sendPOStoreReceiptNotificationAction(params: {
       };
     }
 
-    const subject = `SGPC Ledger: Items Received for PO ${poNumber}`;
+    const subject = `EduLedger: Items Received for PO ${poNumber}`;
     const htmlBody = buildPOStoreReceiptEmailHtml({
       initiatorName,
       poNumber,
@@ -3308,7 +3308,7 @@ export async function sendPOStoreReceiptNotificationAction(params: {
       subject,
       html: htmlBody,
       text: `Items received for PO ${poNumber} from ${vendorName} (GRN: ${grnNumber}).`,
-      fromName: 'SGPC LEDGER (Store)',
+      fromName: 'EDULEDGER (Store)',
       fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
@@ -3368,7 +3368,7 @@ export async function sendPaymentConfirmationNotificationAction(params: {
       };
     }
 
-    const subject = `SGPC Ledger: Payment Processed for PO ${poNumber}`;
+    const subject = `EduLedger: Payment Processed for PO ${poNumber}`;
     const htmlBody = buildPaymentConfirmationEmailHtml({
       recipientName,
       poNumber,
@@ -3385,7 +3385,7 @@ export async function sendPaymentConfirmationNotificationAction(params: {
       subject,
       html: htmlBody,
       text: `Payment of ${amount} processed for PO ${poNumber} via ${paymentMode} (Ref: ${transactionRef}).`,
-      fromName: 'SGPC LEDGER (Accounts)',
+      fromName: 'EDULEDGER (Accounts)',
       fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
@@ -3711,7 +3711,7 @@ SGPC HR & Payroll Alert - Staff ${requestType} Submitted
 Applicant: ${staffName} ${staffId ? `(${staffId})` : ''}
 Branch: ${branchName}
 Summary: ${summaryText}
-Action Required: Please review and verify this request in the SGPC Ledger portal.
+Action Required: Please review and verify this request in the EduLedger portal.
     `.trim();
 
     let anyLiveSent = false;
@@ -3831,7 +3831,7 @@ HR Verified By: ${verifier}
 HR Verification Remarks: ${hrRemarks}
 Branch: ${branchName}
 Summary: ${summaryText}
-Action Required: Please review and grant final approval in the SGPC Ledger portal.
+Action Required: Please review and grant final approval in the EduLedger portal.
     `.trim();
 
     let anyLiveSent = false;
@@ -4039,7 +4039,7 @@ export async function sendBranchOverrideAlertAction(params: {
   <div class="card">
     <div class="header">
       <div class="badge">EXECUTIVE OVERRIDE NOTIFICATION</div>
-      <h1 class="title">SGPC LEDGER</h1>
+      <h1 class="title">EDULEDGER</h1>
     </div>
     <div class="body">
       <div class="alert-banner">
@@ -4065,7 +4065,7 @@ export async function sendBranchOverrideAlertAction(params: {
     `.trim();
 
     const plainText = `
-SGPC LEDGER - EXECUTIVE OVERRIDE NOTIFICATION
+EDULEDGER - EXECUTIVE OVERRIDE NOTIFICATION
 ============================================================
 To: HR Officer / Duty Holder
 Branch: ${branchName}
@@ -5188,7 +5188,7 @@ export async function testUniversalSmtpAction(params?: {
   log(`Completed Template Verification: ${passedCount}/${functionTests.length} Passed`);
 
   // Build the master Universal SMTP Demo Email
-  const demoEmailSubject = `SGPC LEDGER: Universal SMTP Gateway Verification Demo (${passedCount}/${functionTests.length} Functions OK)`;
+  const demoEmailSubject = `EDULEDGER: Universal SMTP Gateway Verification Demo (${passedCount}/${functionTests.length} Functions OK)`;
   const demoEmailHtml = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 680px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
       <div style="background: linear-gradient(135deg, #0b2545 0%, #081d37 100%); padding: 28px 32px; color: #ffffff;">
@@ -5196,7 +5196,7 @@ export async function testUniversalSmtpAction(params?: {
           UNIVERSAL INSTITUTIONAL DISPATCH GATEWAY
         </div>
         <h1 style="margin: 6px 0 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff;">
-          SGPC LEDGER ERP
+          EDULEDGER ERP
         </h1>
         <p style="margin: 4px 0 0; font-size: 13px; color: #94a3b8; font-weight: 500;">
           Universal SMTP Multi-Module Live Transmission Test
@@ -5284,8 +5284,8 @@ export async function testUniversalSmtpAction(params?: {
     toEmail: targetEmail,
     subject: demoEmailSubject,
     html: demoEmailHtml,
-    text: `SGPC LEDGER: Universal SMTP Verification Demo delivered to ${targetEmail}. Verified ${passedCount}/${functionTests.length} institutional functions.`,
-    fromName: 'SGPC LEDGER Universal Gateway',
+    text: `EDULEDGER: Universal SMTP Verification Demo delivered to ${targetEmail}. Verified ${passedCount}/${functionTests.length} institutional functions.`,
+    fromName: 'EDULEDGER Universal Gateway',
     fromEmail: activeUser,
   });
 
@@ -5598,21 +5598,21 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#172033">
       <div style="background:#12345a;color:#fff;padding:22px 26px;border-radius:12px 12px 0 0">
-        <div style="font-size:11px;letter-spacing:1.5px;font-weight:bold">SGPC LEDGER · PROCUREMENT</div>
+        <div style="font-size:11px;letter-spacing:1.5px;font-weight:bold">EDULEDGER · PROCUREMENT</div>
         <h2 style="margin:8px 0 0;font-size:22px">${escapeHtml(recordType)} Update</h2>
       </div>
       <div style="padding:24px;border:1px solid #dbe3ef;border-top:0;border-radius:0 0 12px 12px">
-        <p>A ${escapeHtml(recordType.toLowerCase())} has been updated in SGPC Ledger.</p>
+        <p>A ${escapeHtml(recordType.toLowerCase())} has been updated in EduLedger.</p>
         <table style="width:100%;border-collapse:collapse">
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Request</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:bold">${escapeHtml(params.poNumber)}</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Purpose</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">${escapeHtml(params.purpose)}</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Estimated total</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Branch</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">${escapeHtml(params.branchName || 'Branch not specified')}</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Status</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:bold">${escapeHtml(params.status)}</td></tr>
-          <tr><td style="padding:8px;color:#64748b">Updated by</td><td style="padding:8px">${escapeHtml(params.actorName || 'SGPC Ledger user')}</td></tr>
+          <tr><td style="padding:8px;color:#64748b">Updated by</td><td style="padding:8px">${escapeHtml(params.actorName || 'EduLedger user')}</td></tr>
         </table>
         ${params.remarks ? `<p style="background:#f8fafc;border-left:3px solid #64748b;padding:12px"><strong>Remarks:</strong> ${escapeHtml(params.remarks)}</p>` : ''}
-        <p style="font-size:12px;color:#64748b;margin-top:22px">This is an automated SGPC Ledger workflow notification. Please open the portal to review the request.</p>
+        <p style="font-size:12px;color:#64748b;margin-top:22px">This is an automated EduLedger workflow notification. Please open the portal to review the request.</p>
       </div>
     </div>`;
   for (const email of recipients) {
@@ -5621,8 +5621,8 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
         toEmail: email,
         subject,
         html,
-        text: `${recordType} ${params.poNumber}: ${params.purpose}; total ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}; branch ${params.branchName || 'Not specified'}; status ${params.status}; updated by ${params.actorName || 'SGPC Ledger user'}.${params.remarks ? ` Remarks: ${params.remarks}` : ''}`,
-        fromName: 'SGPC Ledger Procurement',
+        text: `${recordType} ${params.poNumber}: ${params.purpose}; total ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}; branch ${params.branchName || 'Not specified'}; status ${params.status}; updated by ${params.actorName || 'EduLedger user'}.${params.remarks ? ` Remarks: ${params.remarks}` : ''}`,
+        fromName: 'EduLedger Procurement',
         fromEmail: 'babaajapalsingh@gmail.com',
       });
       if (result.isLiveEmailSent) sentCount++;

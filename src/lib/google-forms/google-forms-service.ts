@@ -86,7 +86,7 @@ function toGoogleItem(question: SurveyQuestion, index: number) {
         ...((question.description || question.type === 'file') ? {
           description: [
             question.description,
-            question.type === 'file' ? 'Google Forms API cannot create file-upload questions. Upload the document through the SGPC Ledger attachment workflow and enter its reference here.' : '',
+            question.type === 'file' ? 'Google Forms API cannot create file-upload questions. Upload the document through the EduLedger attachment workflow and enter its reference here.' : '',
           ].filter(Boolean).join('\\n'),
         } : {}),
         questionItem: { question: baseQuestion },

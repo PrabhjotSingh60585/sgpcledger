@@ -59,7 +59,7 @@ export function ServiceWorkerRegister() {
             if (installingWorker) {
               installingWorker.onstatechange = () => {
                 if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  console.log('New SGPC Ledger version downloaded in background.');
+                  console.log('New EduLedger version downloaded in background.');
                 }
               };
             }

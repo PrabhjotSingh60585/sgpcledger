@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — No-code form and register schema
+ * EduLedger — No-code form and register schema
  *
  * A published form or register is a small, declarative schema: a title, an
  * audience, and an ordered list of fields. Records are stored separately and

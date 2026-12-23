@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Directorate Inquiries & Official Notices Engine
+ * EduLedger — Directorate Inquiries & Official Notices Engine
  * ─────────────────────────────────────────────────────────────────────────────
  * Powers Secretary Education, Assistant Director, and Head Office Secretariat:
  *  1. Inspect and Question financial & academic discrepancies

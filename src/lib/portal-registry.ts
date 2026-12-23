@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Portal Registry
+ * EduLedger — Portal Registry
  * ─────────────────────────────────────────────────────────────────────────────
  * Single source of truth for:
  *  1. Canonical role resolution (collapses all legacy aliases)

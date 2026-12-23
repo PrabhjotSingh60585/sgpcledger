@@ -1,4 +1,4 @@
-# SGPC Ledger — Professional ERP Expansion Register
+# EduLedger — Professional ERP Expansion Register
 
 **Baseline:** `main` at `ed08e31f1caa4ee815ff198ddee423dee3987603`  
 **Purpose:** Deliver the remaining capabilities of a professional multi-branch school and institutional ERP without duplicating existing modules or introducing disconnected/demo-only screens.

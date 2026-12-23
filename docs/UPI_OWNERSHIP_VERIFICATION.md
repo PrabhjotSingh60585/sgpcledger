@@ -1,4 +1,4 @@
-# SGPC Ledger — UPI Ownership Verification
+# EduLedger — UPI Ownership Verification
 
 ## Behaviour
 
@@ -9,7 +9,7 @@
   - VPA is active.
   - Provider-returned registered beneficiary name exactly matches the centrally confirmed bank account-holder name.
 - Changing the bank account number, IFSC, or confirmed account-holder name invalidates the UPI verification.
-- RazorpayX VPA validation confirms VPA activity and the bank-registered beneficiary name; it does not expose the VPA's underlying bank account number/IFSC. SGPC Ledger therefore records `name_matched`, not exact account-number linkage.
+- RazorpayX VPA validation confirms VPA activity and the bank-registered beneficiary name; it does not expose the VPA's underlying bank account number/IFSC. EduLedger therefore records `name_matched`, not exact account-number linkage.
 - Dynamic fee QR and public payment-account endpoints only resolve active, beneficiary-name-matched verified Management Accounts.
 - Direct UPI writes through legacy bank-account editing and legacy UPI registration endpoints are rejected.
 

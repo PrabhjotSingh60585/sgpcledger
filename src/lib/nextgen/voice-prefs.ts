@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — shared voice preferences & actor-scoped context.
+ * EduLedger — shared voice preferences & actor-scoped context.
  *
  * The floating assistant, Voice Centre and wake-word listener share these
  * preferences and expiring context. Logging out or switching branch/role clears

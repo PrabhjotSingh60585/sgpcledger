@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { ExecutiveDashboardClient } from '../executive/executive-dashboard-client';
 
 export const metadata: Metadata = {
-  title: 'Assistant Director Portal | SGPC Ledger',
+  title: 'Assistant Director Portal | EduLedger',
   description: 'Assistant Director dashboard with Directorate financial & academic intelligence, audit inquiries, and official notice serving.',
 };
 

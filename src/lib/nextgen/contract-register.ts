@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — contract register
+ * EduLedger — contract register
  *
  * Vendor and service contracts with a content version hash, milestones and
  * renewal dates. The register never posts money and never replaces the

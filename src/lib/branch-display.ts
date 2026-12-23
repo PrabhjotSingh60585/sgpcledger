@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Institutional Branch Display Resolver
+ * EduLedger — Institutional Branch Display Resolver
  * 
  * Central helper to convert raw Firebase UIDs, internal IDs, or email addresses
  * into official, polished institutional branch names (e.g. "Baba Ajapal Singh Khalsa Public School, Nabha").

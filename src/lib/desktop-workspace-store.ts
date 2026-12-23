@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 5.1 — Canonical Workspace Key & LRU State Store
+ * EduLedger Desktop 5.1 — Canonical Workspace Key & LRU State Store
  *
  * Implements Foundation 07 (p. 10) & Delivery 02 (p. 60):
  *  - Canonical key incorporates portal + branch + fy + route + record context.

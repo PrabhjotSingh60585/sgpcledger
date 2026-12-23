@@ -1,4 +1,4 @@
-# SGPC Ledger — Phase 10–12 Release Readiness
+# EduLedger — Phase 10–12 Release Readiness
 
 Public versioning remains `6.0.1`; Stable 1.0.0 is not declared until live gates pass.
 
@@ -20,7 +20,7 @@ Public versioning remains `6.0.1`; Stable 1.0.0 is not declared until live gates
 - Artifact size: 193,134,592 bytes.
 - Artifact SHA-256: `da1f76815932acee73ca370e57974ae6de43695fbd6f68de5f0ff2ef8c385c1b`.
 - MSI rebuilt successfully from the current source with `--skip-signing`; Next.js production build generated 185 static pages.
-- Installer build also produced `SGPC Ledger Setup.msi` and `SGPC Ledger Setup.exe` in `assets/`.
+- Installer build also produced `EduLedger Setup.msi` and `EduLedger Setup.exe` in `assets/`.
 
 ### Remaining Phase 10 evidence
 

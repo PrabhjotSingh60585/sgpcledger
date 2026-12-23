@@ -194,7 +194,7 @@ export function OtpPasswordResetDialog({
         throw new Error(result?.error || 'Failed to dispatch verification code via Google SMTP.');
       }
 
-      // Pure SGPC Ledger Google SMTP dispatch - no Firebase client email dispatch
+      // Pure EduLedger Google SMTP dispatch - no Firebase client email dispatch
       setIsLiveDelivery(true);
       setTimeLeft(600);
       setResendCooldown(30);
@@ -396,13 +396,13 @@ export function OtpPasswordResetDialog({
         await cacheOfflineUserCredentials(cleanEmail, newPassword, effectiveProfile);
       }
 
-      setSuccessMessage('Your SGPC LEDGER password has been updated successfully. You can now log in.');
+      setSuccessMessage('Your EDULEDGER password has been updated successfully. You can now log in.');
       setRequiresConfirmation(false);
       setStep('success');
 
       toast({
         title: 'Password Successfully Reset 🟢',
-        description: 'Your SGPC LEDGER password has been updated. You can now sign in with your new password.',
+        description: 'Your EDULEDGER password has been updated. You can now sign in with your new password.',
       });
 
       if (onResetComplete) {
@@ -425,7 +425,7 @@ export function OtpPasswordResetDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden border-none rounded-[2rem] shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 max-h-[92vh] flex flex-col">
-        {/* Clean SGPC LEDGER Header Banner */}
+        {/* Clean EDULEDGER Header Banner */}
         <div className="bg-[#0b2545] p-6 text-white relative overflow-hidden shrink-0 border-b border-white/10">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-black uppercase tracking-[1.5px] text-[#d97706] bg-[#d97706]/15 px-2.5 py-0.5 rounded-full border border-[#d97706]/30">
@@ -436,7 +436,7 @@ export function OtpPasswordResetDialog({
             </span>
           </div>
           <DialogTitle className="text-2xl font-black uppercase tracking-tight text-white mt-1.5">
-            SGPC LEDGER
+            EDULEDGER
           </DialogTitle>
           <DialogDescription className="text-xs font-semibold text-slate-300 mt-0.5">
             {step === 'request' && 'Google SMTP No-Reply Password Recovery'}
@@ -674,7 +674,7 @@ export function OtpPasswordResetDialog({
                   Password Updated 🟢
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                  Your password has been successfully updated. You can now sign in to SGPC Ledger with your new password.
+                  Your password has been successfully updated. You can now sign in to EduLedger with your new password.
                 </p>
               </div>
 

@@ -236,7 +236,7 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
     <header className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
       <div className="flex items-center gap-3">
         <Network aria-hidden="true" className="h-6 w-6 shrink-0 text-emerald-700 dark:text-emerald-400" />
-        <div><p className="text-xs font-medium text-muted-foreground">SGPC Ledger Intelligence Engine</p>
+        <div><p className="text-xs font-medium text-muted-foreground">EduLedger Intelligence Engine</p>
           <h2 id="connect-centre-title" className="text-xl font-semibold tracking-tight">AI Connect Centre</h2></div>
       </div>
       {snapshot?.buildInfo && <p className="text-xs text-muted-foreground">
@@ -263,7 +263,7 @@ function ConnectCentre({ user, refreshRevision }: { user: User; refreshRevision:
             <h3 className={legendStyle}>Vercel AI Gateway</h3>
             <div className="rounded-md border bg-muted/30 p-3 space-y-2">
               <p className="font-medium">{snapshot.configured.vercel_gateway ? 'Server credential configured' : 'Server credential missing'}</p>
-              <p className="text-xs text-muted-foreground">One server-only AI_GATEWAY_API_KEY. Set it in Vercel Project Settings → Environment Variables. Manage other provider credentials using Vercel BYOK; no keys are entered or stored in SGPC Ledger.</p>
+              <p className="text-xs text-muted-foreground">One server-only AI_GATEWAY_API_KEY. Set it in Vercel Project Settings → Environment Variables. Manage other provider credentials using Vercel BYOK; no keys are entered or stored in EduLedger.</p>
               <a href="https://vercel.com/docs/ai-gateway/authentication-and-byok/byok" target="_blank" rel="noopener noreferrer" className="text-sm underline">Manage provider credentials in Vercel</a>
             </div>
             <div className={rowStyle}>

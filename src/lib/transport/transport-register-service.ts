@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Transport 3.0: Complete 13-Register Transport Register Centre
+ * EduLedger – Transport 3.0: Complete 13-Register Transport Register Centre
  *
  * All 13 registers share authoritative journey, allocation, fuel, maintenance,
  * document, and Fee Hub records so staff never enter the same data twice.

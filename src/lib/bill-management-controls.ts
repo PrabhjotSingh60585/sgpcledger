@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Admin Bill Management 2.0 financial safety & policy controls.
+ * EduLedger — Admin Bill Management 2.0 financial safety & policy controls.
  *
  * Framework-free for direct node:test verification.
  */

@@ -158,13 +158,13 @@ export default function UdisePreparationPage() {
       <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-blue-900 p-6 text-white md:p-8">
         <div className="flex items-center gap-3"><FileSpreadsheet className="h-7 w-7 text-sky-300" /><Badge variant="secondary">Academic Data</Badge></div>
         <h1 className="mt-3 text-2xl font-black md:text-4xl">UDISE+ Data Preparation Centre</h1>
-        <p className="mt-2 max-w-3xl text-sm text-slate-200">Prepare and check existing student records before exporting. This tool reuses SGPC Ledger data; it does not submit information to the government portal.</p>
+        <p className="mt-2 max-w-3xl text-sm text-slate-200">Prepare and check existing student records before exporting. This tool reuses EduLedger data; it does not submit information to the government portal.</p>
       </div>
 
       <Alert>
         <AlertTriangle className="h-4 w-4" />
         <AlertTitle>Export template verification required</AlertTitle>
-        <AlertDescription>This first implementation exports a validated preparation CSV using the fields currently available in SGPC Ledger. Confirm the applicable official UDISE+ module, academic-year template, column names and codes before treating the file as portal-ready.</AlertDescription>
+        <AlertDescription>This first implementation exports a validated preparation CSV using the fields currently available in EduLedger. Confirm the applicable official UDISE+ module, academic-year template, column names and codes before treating the file as portal-ready.</AlertDescription>
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

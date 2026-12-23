@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Gmail sync diagnostics (evaluation core)
+ * EduLedger — Gmail sync diagnostics (evaluation core)
  * ─────────────────────────────────────────────────────────────────────────────
  * Pure functions that explain, message by message, what the bank-alert sync and
  * the inward/outward Dak sync would do with a piece of mail. They hold no Gmail

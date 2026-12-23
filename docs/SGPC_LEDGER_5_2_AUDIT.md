@@ -1,4 +1,4 @@
-# SGPC Ledger 5.2 Integration & Stability Audit
+# EduLedger 5.2 Integration & Stability Audit
 
 **Status:** In progress  
 **Checkout:** `codex/desktop-4.0.4-transformation`  

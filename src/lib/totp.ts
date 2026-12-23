@@ -112,7 +112,7 @@ export function verifyTotpToken(secret: string, token: string, windowSteps: numb
 /**
  * Build Google Authenticator otpauth:// URI and standard QR code data URL
  */
-export async function buildTotpSetupData(email: string, secret: string, issuer: string = 'SGPC Ledger') {
+export async function buildTotpSetupData(email: string, secret: string, issuer: string = 'EduLedger') {
   const cleanEmail = (email || 'admin@sgpcledger.org').trim();
   const cleanSecret = secret.trim().replace(/[\s-]/g, '').toUpperCase();
   const encodedIssuer = encodeURIComponent(issuer);

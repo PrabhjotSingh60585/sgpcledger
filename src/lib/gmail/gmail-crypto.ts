@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger - Gmail API Integration
+ * EduLedger - Gmail API Integration
  * Token Encryption & Cryptographic Utilities
  *
  * Implements AES-256-GCM authenticated encryption for Google OAuth refresh tokens.

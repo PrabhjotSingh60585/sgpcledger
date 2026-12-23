@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 3.2 — Centralized Desktop Command & Draft Protection Engine
+ * EduLedger Desktop 3.2 — Centralized Desktop Command & Draft Protection Engine
  *
  * Bridges Menu Bar, Keyboard Shortcuts, Function-Key Strip, Gateway 3.0,
  * and SGPC KeyGuide onto a single validated execution bus.

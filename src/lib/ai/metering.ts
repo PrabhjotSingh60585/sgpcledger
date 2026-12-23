@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — AI usage metering ledger (plan AI-10).
+ * EduLedger — AI usage metering ledger (plan AI-10).
  *
  * One logical task contains one or more billable attempts. Every attempt gets an
  * append-only invocation event, and every metered dimension in that attempt gets

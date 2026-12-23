@@ -6,16 +6,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const fileName = req.nextUrl.searchParams.get('file') || 'SGPC Ledger Update.exe';
+    const fileName = req.nextUrl.searchParams.get('file') || 'EduLedger Update.exe';
 
     // Whitelist allowed download assets
     const allowedFiles: Record<string, string> = {
-      'SGPC Ledger Update.exe': 'SGPC Ledger Update.exe',
+      'EduLedger Update.exe': 'EduLedger Update.exe',
       'sgpc-ledger-ota-update.zip': 'sgpc-ledger-ota-update.zip',
-      'SGPC Ledger Setup.exe': 'SGPC Ledger Setup.exe',
+      'EduLedger Setup.exe': 'EduLedger Setup.exe',
     };
 
-    const targetFileName = allowedFiles[fileName] || 'SGPC Ledger Update.exe';
+    const targetFileName = allowedFiles[fileName] || 'EduLedger Update.exe';
 
     const candidates = [
       path.join(process.cwd(), 'assets', targetFileName),
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     if (!foundPath) {
       // On serverless deployments where large assets aren't bundled in the function trace,
       // redirect directly to the official GitHub Release v1.0.0 / raw updater mirror.
-      if (targetFileName === 'SGPC Ledger Update.exe') {
+      if (targetFileName === 'EduLedger Update.exe') {
         const redirectUrl =
           'https://github.com/PrabhjotSingh60585/sgpcledger/raw/v1.0.0/public/assets/SGPC%20Ledger%20Update.exe';
         return NextResponse.redirect(redirectUrl, {

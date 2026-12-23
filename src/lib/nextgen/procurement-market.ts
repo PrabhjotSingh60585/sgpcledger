@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — procurement market
+ * EduLedger — procurement market
  *
  * Demand is collected as RFQs, vendors send quotations, and the desk compares
  * complete quotes only. A missing price is unavailable, never zero. The market

@@ -291,7 +291,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
   const handlePrinterScan = async (): Promise<void> => {
     const scanDocument = (window as any).sgpcApi?.scanDocument;
     if (typeof scanDocument !== 'function') {
-      toast({ variant: 'destructive', title: 'Desktop Scanner Required', description: 'Use the Windows SGPC Ledger desktop app to scan from a connected printer/scanner.' });
+      toast({ variant: 'destructive', title: 'Desktop Scanner Required', description: 'Use the Windows EduLedger desktop app to scan from a connected printer/scanner.' });
       return;
     }
     setExtract(prev => ({ ...prev, status: 'uploading', error: null }));

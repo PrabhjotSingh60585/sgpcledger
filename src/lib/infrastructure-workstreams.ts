@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Infrastructure Management 5.0 / 6.0
+ * EduLedger — Infrastructure Management 5.0 / 6.0
  * Complete 49-Workstream Registry & Pure Acceptance/Engineering Engines
  */
 
@@ -71,7 +71,7 @@ export const INFRASTRUCTURE_49_WORKSTREAMS: InfrastructureWorkstreamDef[] = [
   { id: 'WS-46', number: 46, title: 'Hardware and IoT integration', group: 'Analytics, Governance & Assurance', category: 'Utilities & Energy', summary: 'Reuse 5.2 integration centre for supported meters, sensors and QR scanners.', keyFields: ['deviceId', 'protocol', 'reading', 'health'], acceptanceRule: 'Simulate disconnect/replay; read-only telemetry by default.' },
   { id: 'WS-47', number: 47, title: 'Reports and exports', group: 'Analytics, Governance & Assurance', category: 'Documents', summary: 'Report Centre integration, PDF/Excel exports, drill-through and QR verification.', keyFields: ['reportId', 'filters', 'period', 'templateVersion'], acceptanceRule: 'Totals reconcile to sources; exports enforce screen permissions.' },
   { id: 'WS-48', number: 48, title: 'Testing and release engineering', group: 'Analytics, Governance & Assurance', category: 'Inspections', summary: 'Unit, emulator, API, Electron, device and MSI tests with staged rollout/rollback.', keyFields: ['testId', 'requirement', 'result', 'build'], acceptanceRule: 'No open critical defects; restore and migration tested.' },
-  { id: 'WS-49', number: 49, title: 'Implementation and acceptance', group: 'Analytics, Governance & Assurance', category: 'Development Plan', summary: 'Milestone delivery, feature flags for unverified adapters and signed acceptance.', keyFields: ['workstream', 'owner', 'dependency', 'releaseGate'], acceptanceRule: 'All enabled workflows pass; existing SGPC Ledger regression suite passes.' },
+  { id: 'WS-49', number: 49, title: 'Implementation and acceptance', group: 'Analytics, Governance & Assurance', category: 'Development Plan', summary: 'Milestone delivery, feature flags for unverified adapters and signed acceptance.', keyFields: ['workstream', 'owner', 'dependency', 'releaseGate'], acceptanceRule: 'All enabled workflows pass; existing EduLedger regression suite passes.' },
 ];
 
 export type LandAreaUnit = 'sqft' | 'sqm' | 'marla' | 'kanal' | 'acre' | 'hectare';

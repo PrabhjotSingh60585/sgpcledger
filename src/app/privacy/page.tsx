@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { ShieldCheck, Lock, Mail, Building2, ArrowLeft } from 'lucide-react';
 
 export const metadata = {
-  title: 'Privacy Policy - SGPC Ledger ERP',
-  description: 'Official privacy policy for SGPC Ledger institutional ERP and Google OAuth integration.',
+  title: 'Privacy Policy - EduLedger ERP',
+  description: 'Official privacy policy for EduLedger institutional ERP and Google OAuth integration.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
               1. Institutional Overview &amp; Purpose
             </h2>
             <p>
-              The SGPC Ledger Enterprise Resource Planning (ERP) application is an institutional accounting, correspondence, and management platform developed specifically for internal administrative, academic, and financial operations across Shiromani Gurdwara Parbandhak Committee institutions, schools, colleges, and regional offices.
+              The EduLedger Enterprise Resource Planning (ERP) application is an institutional accounting, correspondence, and management platform developed specifically for internal administrative, academic, and financial operations across Shiromani Gurdwara Parbandhak Committee institutions, schools, colleges, and regional offices.
             </p>
           </section>
 
@@ -57,14 +57,14 @@ export default function PrivacyPolicyPage() {
               2. Google API &amp; OAuth 2.0 Data Usage
             </h2>
             <p>
-              When an authorized institutional administrator or department head connects their institutional Google account, SGPC Ledger requests limited access strictly to perform institutional administrative functions:
+              When an authorized institutional administrator or department head connects their institutional Google account, EduLedger requests limited access strictly to perform institutional administrative functions:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs">
               <li>
                 <strong>Gmail API (Send &amp; Readonly):</strong> To dispatch official institutional letters, circulars, fee reminders, and administrative memos, and to read incoming correspondence (DAK) directly inside the ERP without routing through third-party servers.
               </li>
               <li>
-                <strong>Google Drive API (drive.file):</strong> To store export documents, ledger receipts, financial audits, and official correspondence attachments directly in the institution’s own Google Drive folder (<code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">SGPC Ledger</code>).
+                <strong>Google Drive API (drive.file):</strong> To store export documents, ledger receipts, financial audits, and official correspondence attachments directly in the institution’s own Google Drive folder (<code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">EduLedger</code>).
               </li>
               <li>
                 <strong>Google Calendar API:</strong> To synchronize institutional religious observances, regional holidays, and academic calendars into employee rosters.
@@ -77,7 +77,7 @@ export default function PrivacyPolicyPage() {
               3. Strict Non-Sharing &amp; Limited Use Disclosure
             </h2>
             <p>
-              SGPC Ledger adheres to the <strong>Google API Services User Data Policy</strong>, including the Limited Use requirements:
+              EduLedger adheres to the <strong>Google API Services User Data Policy</strong>, including the Limited Use requirements:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs">
               <li>We do <strong>not</strong> sell, rent, or trade your Google user data to any external parties or advertisers.</li>

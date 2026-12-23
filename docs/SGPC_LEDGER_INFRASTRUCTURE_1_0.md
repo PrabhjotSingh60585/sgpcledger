@@ -1,4 +1,4 @@
-# SGPC Ledger Infrastructure Management 1.0
+# EduLedger Infrastructure Management 1.0
 
 ## Implemented foundation
 

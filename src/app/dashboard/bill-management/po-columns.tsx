@@ -88,7 +88,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                 totalAmount,
                 status,
                 branchName,
-                actorName: currentUserProfile?.name || currentUser?.email || 'SGPC Ledger user',
+                actorName: currentUserProfile?.name || currentUser?.email || 'EduLedger user',
                 remarks,
             });
             if (!result.success) console.warn('[PO Status Notification]:', result.errors);

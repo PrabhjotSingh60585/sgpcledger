@@ -1,7 +1,7 @@
 /**
- * SGPC Ledger — Native Tally Live Sync 4.0 Engine
+ * EduLedger — Native Tally Live Sync 4.0 Engine
  *
- * Bridges SGPC Ledger's authoritative centralized accounting engine with
+ * Bridges EduLedger's authoritative centralized accounting engine with
  * TallyPrime's built-in local HTTP/XML interface (default 127.0.0.1:9000).
  * Operates directly via Electron IPC in desktop mode or /api/tally fallback in web mode.
  */

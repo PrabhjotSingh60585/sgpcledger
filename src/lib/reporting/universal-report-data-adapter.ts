@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Enterprise Reports — Universal Report Data Adapter
+ * EduLedger Enterprise Reports — Universal Report Data Adapter
  *
  * Bridges all 110 newly registered Enterprise Report definitions and existing reports
  * to authentic live ERP data sourced directly from useData() context.

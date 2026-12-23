@@ -284,7 +284,7 @@ export function DesktopOs5Hub() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase tracking-widest">
-              SGPC Ledger Desktop 6.0 — Professional Desktop Edition
+              EduLedger Desktop 6.0 — Professional Desktop Edition
             </Badge>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
               Institutional OS &amp; Command Environment
@@ -695,7 +695,7 @@ export function DesktopOs5Hub() {
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="rounded-xl border p-3">
-                  <b>Application Integrity:</b> SGPC Ledger Desktop 6.0 · Context Isolation Enabled
+                  <b>Application Integrity:</b> EduLedger Desktop 6.0 · Context Isolation Enabled
                 </div>
                 {diagnostics && (
                   <pre className="max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] text-slate-100">

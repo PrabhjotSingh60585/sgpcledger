@@ -2,7 +2,7 @@
 
 ## What this integration does
 
-SGPC Ledger's Surveys & Forms builder can create and update Google Forms using the institution's existing Google OAuth connection. The existing `surveys` and `survey_responses` collections remain intact. Google-linked form metadata is stored on the corresponding `surveys/{surveyId}` document, and synchronized Google submissions are stored separately in `form_responses`.
+EduLedger's Surveys & Forms builder can create and update Google Forms using the institution's existing Google OAuth connection. The existing `surveys` and `survey_responses` collections remain intact. Google-linked form metadata is stored on the corresponding `surveys/{surveyId}` document, and synchronized Google submissions are stored separately in `form_responses`.
 
 ## One-time Google Cloud setup
 

@@ -1,4 +1,4 @@
-# SGPC Ledger — Stable 1.0 Data-Flow Inventory
+# EduLedger — Stable 1.0 Data-Flow Inventory
 
 **Branch:** `fix/stable-1-data-integrity`  
 **Date:** 17 December 2026

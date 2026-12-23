@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Financial Master Service
+ * EduLedger – Financial Master Service
  * Central Authority for Account Master, Transaction Engine & Module Integration.
  * 
  * Rules enforced:

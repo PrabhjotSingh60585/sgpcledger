@@ -359,7 +359,7 @@ export default function DashboardPage() {
                     Institutional Command Center
                 </div>
                 <Badge className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 font-black text-[10px] gap-1 py-0.5 px-2">
-                    <Sparkles className="h-3 w-3 animate-pulse text-amber-500" /> SGPC LEDGER 2.0
+                    <Sparkles className="h-3 w-3 animate-pulse text-amber-500" /> EDULEDGER 2.0
                 </Badge>
                 <Button
                     size="sm"

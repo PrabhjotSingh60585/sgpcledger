@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { CommunicationHub } from '@/components/communication/communication-hub';
 
 export const metadata: Metadata = {
-  title: 'Communication Hub | SGPC Ledger',
+  title: 'Communication Hub | EduLedger',
   description: 'Institutional feedback, surveys, permission orders, staff duties and DAK dispatch tracking.',
 };
 

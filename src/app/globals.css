@@ -432,7 +432,7 @@ html[data-sgpc-immersive='1'] .app-content-shell {
 @media (prefers-reduced-motion: reduce) { .reports-hub *, .reports-hub *::before, .reports-hub *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 
 
-/* SGPC Ledger homepage: continuous, lightweight accountability tagline marquee. */
+/* EduLedger homepage: continuous, lightweight accountability tagline marquee. */
 .sgpc-tagline-marquee {
   min-height: 42px;
   display: flex;

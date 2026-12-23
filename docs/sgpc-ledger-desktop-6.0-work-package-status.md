@@ -1,4 +1,4 @@
-# SGPC Ledger Desktop 6.0 implementation status
+# EduLedger Desktop 6.0 implementation status
 
 This status follows the user's direction to use the described Signature 10.0 baseline as the Desktop 6.0 starting point. The supplied message included a starting prompt and package summary, but not the advertised `START_CODEX.txt`, full master plan, 25-page visual atlas, surface register, or release-gates file. This work therefore uses the repository and the design requirements present in the pasted summary; unavailable package content is not assumed.
 
@@ -54,7 +54,7 @@ This status follows the user's direction to use the described Signature 10.0 bas
 
 ## Wave A–H Exhaustive UI Package Execution (7 December 2026)
 
-- **Version:** `6.0.0` (`SGPC Ledger Desktop 6.0`, Sovereign Navy 2050 visual system).
+- **Version:** `6.0.0` (`EduLedger Desktop 6.0`, Sovereign Navy 2050 visual system).
 - **Wave A:** Executed `SGPC_Ledger_2050_Discover_UI_Surfaces.cjs` (`1,183` files, `86,065` AST candidates) and reconciled `141 / 141` routes, `2,042 / 2,048` baseline surfaces (`6` moved/consolidated paths mapped), `77 / 77` inspected tab triggers, and `3,439` micro-control candidates in `docs/sgpc-ledger-6.0-2050-reconciliation.md`.
 - **Wave B–C:** Added `src/styles/desktop-tokens.css` and `src/styles/desktop-navigation.css` scoped strictly to `@media screen` and `html[data-sgpc-desktop='1']`, and wired `data-sgpc-desktop` / `data-sgpc-theme` lifecycle in `src/components/desktop/desktop-app-shell.tsx`.
 - **Wave D–F:** Replaced hardcoded light-only classes with semantic theme tokens in `src/components/dashboard/desktop-live-analytics.tsx` and `src/components/dashboard/auditor-control-centre-view.tsx`, and added dark-theme fallback rules in `desktop-tokens.css`.

@@ -1,5 +1,5 @@
 /*
- * SGPC Ledger Desktop 6.0 — Scoped Desktop Presentation Tokens (SGPC 6.0 visual atlas)
+ * EduLedger Desktop 6.0 — Scoped Desktop Presentation Tokens (SGPC 6.0 visual atlas)
  * Strictly scoped under `html[data-sgpc-desktop="1"]` so browser/mobile layouts
  * never inherit desktop compaction or radius overrides.
  */
@@ -97,7 +97,7 @@ html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
   transition-duration: var(--desktop-motion-normal);
 }
 
-/* Bespoke SGPC Ledger Launcher animations (hardware-accelerated, reduced-motion safe) */
+/* Bespoke EduLedger Launcher animations (hardware-accelerated, reduced-motion safe) */
 @keyframes sgpcLauncherFadeUp {
   from {
     opacity: 0;

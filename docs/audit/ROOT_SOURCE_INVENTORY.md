@@ -1,6 +1,6 @@
 # Root Source Inventory
 
-Audit cycle: SGPC Ledger - Complete System Integrity & Stabilization Audit
+Audit cycle: EduLedger - Complete System Integrity & Stabilization Audit
 Source commit: `0107e91f8acb10c7d79eba2aa8a55c20a0fe65c2`
 Branch: `audit/complete-system-integrity-2026-12-11`
 

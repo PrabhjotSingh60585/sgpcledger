@@ -1,4 +1,4 @@
-# SGPC Ledger — Enterprise Stable 1.0 Phase 0 Baseline & Risk Register
+# EduLedger — Enterprise Stable 1.0 Phase 0 Baseline & Risk Register
 
 - **Baseline Commit SHA:** `dcdc87df189b2100efff03264dc73445b09449e9`
 - **Branch:** `chore/enterprise-stable-1-baseline`

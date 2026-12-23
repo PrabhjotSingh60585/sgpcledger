@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Smart Navigation 2.0
+ * EduLedger — Smart Navigation 2.0
  *
  * Task-based navigation, personalized favourites, Next Action Navigator,
  * Related Record Navigator, and Guided Workflow sequences over existing

@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 3.2 – Complete Role-Aware Command, KeyGuide & Function-Key Registry
+ * EduLedger Desktop 3.2 – Complete Role-Aware Command, KeyGuide & Function-Key Registry
  *
  * Every command carries:
  *  - Unique `code` (used in Gateway 3.0 and quick code entry)

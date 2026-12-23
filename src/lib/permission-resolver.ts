@@ -25,7 +25,7 @@ export interface PermissionResolutionResult {
 }
 
 /**
- * Unified Permission Resolver for SGPC Ledger
+ * Unified Permission Resolver for EduLedger
  * 
  * Enforces:
  * 1. Developer / Super-Admin absolute authority.

@@ -1,4 +1,4 @@
-# SGPC Ledger 6.0 — 2050 UI Reconciliation Report (Wave A)
+# EduLedger 6.0 — 2050 UI Reconciliation Report (Wave A)
 
 Generated: 2026-12-07T05:46:36.808Z
 

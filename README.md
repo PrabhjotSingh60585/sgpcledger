@@ -1,11 +1,11 @@
-# SGPC Ledger — Institutional Accounting & School ERP Platform
+# EduLedger — Institutional Accounting & School ERP Platform
 
 [![CI Security & Release Gate](https://github.com/PrabhjotSingh60585/sgpcledger/actions/workflows/security-checks.yml/badge.svg)](https://github.com/PrabhjotSingh60585/sgpcledger/actions/workflows/security-checks.yml)
 [![Node.js 24](https://img.shields.io/badge/node-24.x-brightgreen.svg)](https://nodejs.org)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15.5.29-black.svg)](https://nextjs.org)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org)
 
-**SGPC Ledger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the **Shiromani Gurdwara Parbandhak Committee (S.G.P.C.)**.
+**EduLedger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the **Shiromani Gurdwara Parbandhak Committee (S.G.P.C.)**.
 
 The current application target is the responsive web app and PWA. Android and desktop packaging have been removed while those clients are redesigned.
 

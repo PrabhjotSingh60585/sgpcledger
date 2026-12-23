@@ -1,4 +1,4 @@
-# SGPC Ledger — Role & Tenant Permission Matrix (Enterprise Stable 1.0)
+# EduLedger — Role & Tenant Permission Matrix (Enterprise Stable 1.0)
 
 **Baseline Branch:** `chore/enterprise-stable-1-baseline`  
 **Source of Truth:** `src/lib/portal-registry.ts`, `src/lib/permission-presets.ts`, `src/lib/approval-policy.ts`, `src/lib/canonical-workflow-engine.ts`

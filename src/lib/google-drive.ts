@@ -24,7 +24,7 @@ export interface DriveQuota {
 }
 
 export const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
-export const APP_DRIVE_FOLDER = 'SGPC Ledger';
+export const APP_DRIVE_FOLDER = 'EduLedger';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';

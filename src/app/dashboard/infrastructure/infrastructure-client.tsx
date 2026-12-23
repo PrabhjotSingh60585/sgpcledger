@@ -161,7 +161,7 @@ export function InfrastructureClient() {
     <main className="mx-auto w-full max-w-[1800px] space-y-5 p-4 pb-12 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/dashboard" className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700 hover:underline">SGPC Ledger · Back to dashboard</Link>
+          <Link href="/dashboard" className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700 hover:underline">EduLedger · Back to dashboard</Link>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Infrastructure Management</h1>
           <p className="mt-1 text-sm text-muted-foreground">Institutional property, facilities, safety, compliance and maintenance.</p>
         </div>

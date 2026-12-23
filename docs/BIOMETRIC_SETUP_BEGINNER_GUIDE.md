@@ -10,8 +10,8 @@ This guide walks through every attendance source available in **Biometric Setup 
 4. Ask the attendance/device administrator for the terminal model, serial number, employee IDs, and approved network/database details needed for your chosen method.
 5. The screen opens with two modes. **Offline mode** covers a pen drive, Excel/PDF export or a terminal on the same local network. **Online mode** covers the three automatic sources: **ADMS cloud push**, **Server API** or **SQL database**. Pick the mode first, then one source inside it.
 6. Decide how the punches will arrive:
-   - Device pushes directly to SGPC Ledger: **ADMS Cloud Push**.
-   - SGPC Ledger can reach the device on the same local network: **Direct LAN Socket**.
+   - Device pushes directly to EduLedger: **ADMS Cloud Push**.
+   - EduLedger can reach the device on the same local network: **Direct LAN Socket**.
    - Attendance is stored in a reachable MySQL database: **MySQL Database Connector**.
    - You have an exported attendance file: **USB / File Import**.
    - Another trusted system will send attendance over HTTP: **Biometric Server API**.
@@ -22,13 +22,13 @@ Use one source first, test with a small approved sample, and verify the resultin
 
 ## Method 1: ADMS Cloud Push (ZKTeco / eSSL / compatible Realtime terminals)
 
-This is usually the easiest option for a cloud-hosted SGPC Ledger deployment because the terminal sends punches outbound.
+This is usually the easiest option for a cloud-hosted EduLedger deployment because the terminal sends punches outbound.
 
 1. Open **1. ADMS**.
 2. In the on-screen terminal instructions, note the displayed **Server Host / IP**, **Server Port**, **Server URL / Path**, and **Push Protocol**. Use those displayed values; do not copy values from an old screenshot or another branch.
 3. On the terminal, open its communication settings (commonly **Comm → Cloud Server / ADMS**; menu names vary by model).
 4. Enter the displayed server and path details, set the protocol/mode as instructed, and enable the device's outbound network connection. Ask the device vendor/network administrator if the menu differs.
-5. In SGPC Ledger, enter the terminal serial number and a recognizable device name, then select **Authorize Terminal**.
+5. In EduLedger, enter the terminal serial number and a recognizable device name, then select **Authorize Terminal**.
 6. Ask a staff member to make an approved test punch. Select **Refresh Terminals** and check for the device's status/heartbeat.
 7. Select **Pull ADMS Punches** and verify that the expected punch appears in the attendance sheet. Reconcile employee IDs and date/time before normal use.
 
@@ -59,7 +59,7 @@ Nothing has to be installed on a new branch computer. XAMPP, which the attendanc
 2. Select **Auto-detect Local MySQL** (or one 1-Click Preset). The screen fills the host, port, database, attendance table and all six column names by itself.
 3. Select **Download Plug & Play Installer**. The file is already filled in with this branch, its biometric API key, the database, the table and the column mapping; a branch key is created automatically the first time.
 4. Copy that single `.cmd` file to the attendance computer (the one running XAMPP/Realtime) and double-click it once. If Windows shows a protection prompt for a downloaded file, choose **More info → Run anyway**.
-5. The installer finds the XAMPP `php.exe`, reads the attendance table read-only, and uploads punches. Keep its window open: it checks the newest 1,000 source rows every 15 seconds, retries failed uploads, and stores its retry checkpoint in `%APPDATA%\SGPC Ledger\Biometric Bridge`.
+5. The installer finds the XAMPP `php.exe`, reads the attendance table read-only, and uploads punches. Keep its window open: it checks the newest 1,000 source rows every 15 seconds, retries failed uploads, and stores its retry checkpoint in `%APPDATA%\EduLedger\Biometric Bridge`.
 6. Confirm a known punch in the attendance matrix before relying on it for payroll.
 
 No Python, no Command Prompt typing and no administrator rights are needed. If XAMPP is not installed the installer says so instead of failing silently. Do not expose MySQL or the biometric terminal to the public internet.
@@ -74,15 +74,15 @@ No Python, no Command Prompt typing and no administrator rights are needed. If X
 6. Select **Save SQL Settings**, then **Pull SQL Punches**.
 7. Confirm a known punch and its employee/date/time in the attendance sheet.
 
-If the database is on the same private office computer as XAMPP but SGPC Ledger is cloud-hosted, the cloud server cannot connect to `127.0.0.1` on that computer. Use the plug and play installer above. The older **Python fallback** download stays available for computers that already have Python and could not run the installer:
+If the database is on the same private office computer as XAMPP but EduLedger is cloud-hosted, the cloud server cannot connect to `127.0.0.1` on that computer. Use the plug and play installer above. The older **Python fallback** download stays available for computers that already have Python and could not run the installer:
 
 1. Generate an active branch biometric API key in the **Biometric Server API** section. Keep the key private; the downloaded bridge uses it to authenticate this branch.
 2. Download the Python bridge from the SQL connector section and copy it to the Windows PC that runs XAMPP/Realtime Log Client.
 3. Install Python 3.10 or later on that PC if it is not already installed. Run the downloaded `.py` file from Command Prompt or PowerShell. The bridge installs its small MySQL connector dependency on first run.
 4. Follow the first-run wizard. It checks the local MySQL service, lists available databases and tables, and suggests matching employee/date/time columns. Confirm the table and mappings against a known punch; do not select a payroll summary or staff master table.
-5. The bridge stores the selected database/table, column mapping, branch key, and a local retry checkpoint under `%APPDATA%\\SGPC Ledger\\Biometric Bridge`. The MySQL password is not stored; it is requested when the bridge starts. It reads the selected MySQL table only; it does not write to or modify the Realtime database.
+5. The bridge stores the selected database/table, column mapping, branch key, and a local retry checkpoint under `%APPDATA%\\EduLedger\\Biometric Bridge`. The MySQL password is not stored; it is requested when the bridge starts. It reads the selected MySQL table only; it does not write to or modify the Realtime database.
 6. Leave the bridge running on the trusted PC. It polls the newest 1,000 source rows every 15 seconds and sends unseen punches to `/api/biometric/sync` over HTTPS. It marks a batch as sent only after the cloud API accepts it, so temporary network failures are retried. The cloud endpoint also deduplicates repeated punches.
-7. Verify a known test punch in the SGPC Ledger attendance matrix before relying on the bridge for payroll.
+7. Verify a known test punch in the EduLedger attendance matrix before relying on the bridge for payroll.
 
 The bridge is a foreground process in this release; keep its console open. It does not yet install itself as a Windows service or automatically start after reboot. Do not expose MySQL or the biometric terminal to the public internet, and prefer a dedicated read-only MySQL account instead of the XAMPP root account.
 
@@ -101,7 +101,7 @@ Treat exported files as confidential staff data. Use an approved device and dele
 
 ## Method 5: Biometric Server API
 
-Use this when an authorized external system, terminal gateway, or sync service sends punches to SGPC Ledger.
+Use this when an authorized external system, terminal gateway, or sync service sends punches to EduLedger.
 
 You can prove the connection works without any external system: choose a staff member, date, time and direction in **Send a punch from this browser** and press **Send test punch**. The app calls the same server API with this branch's key and reports the result, so a green message confirms the API path is working. The test creates one real attendance record for the chosen staff member, and the optional IP allowlist is not evaluated for this in-app test.
 
@@ -117,16 +117,16 @@ The endpoint accepts attendance data; protect the API key as a password and give
 
 ## Method 6: Realtime FK Server (legacy ASP.NET / IIS)
 
-This is a separate legacy application, not part of the SGPC Ledger Vercel deployment. In the repository it is under `Api_Realtime.com/FK_server`. It must be deployed and maintained separately on Windows IIS.
+This is a separate legacy application, not part of the EduLedger Vercel deployment. In the repository it is under `Api_Realtime.com/FK_server`. It must be deployed and maintained separately on Windows IIS.
 
 1. Ask your Windows/IIS administrator and Realtime vendor for a managed Windows Server, a reachable HTTPS address, the correct SQL Server configuration, and the required ASP.NET/.NET Framework components.
 2. Ask Realtime for its written attendance API contract: exact URL path and HTTP method, authentication, request parameters, sample success/error responses, field/date-time formats, pagination, time zone, and employee-code mapping.
 3. Have the administrator review the app before deployment. Its `web.config` targets .NET Framework 4.5 and includes machine-specific SQL/local-directory settings plus development-oriented debug/error settings. Configure compatible dependencies, production-safe errors/debugging, least-privilege IIS identity/file access, and HTTPS. Do not deploy the checked-in settings publicly as-is.
 4. Have the administrator publish only `Api_Realtime.com/FK_server` as an IIS application, configure its approved SQL/network/storage access, and test that the base website responds.
-5. In SGPC Ledger, open **6. Realtime FK Server**, enter the actual IIS base URL, then enter the attendance endpoint only if the vendor has documented that exact URL. Do not use a guessed `/api/attendance` path. If it is not confirmed, leave the endpoint blank.
+5. In EduLedger, open **6. Realtime FK Server**, enter the actual IIS base URL, then enter the attendance endpoint only if the vendor has documented that exact URL. Do not use a guessed `/api/attendance` path. If it is not confirmed, leave the endpoint blank.
 6. Select **Save URLs (not connected)**. The page should say **URLs saved · not connected**.
 
-The base page responding proves only basic website reachability. SGPC Ledger does not currently fetch attendance from this FK Server, test its API, or enable this source. Saving a URL is not a connection. Integration must wait until the vendor contract is confirmed and the corresponding code is implemented and tested. If you do not manage Windows Server, hand these steps to your organization's IIS administrator.
+The base page responding proves only basic website reachability. EduLedger does not currently fetch attendance from this FK Server, test its API, or enable this source. Saving a URL is not a connection. Integration must wait until the vendor contract is confirmed and the corresponding code is implemented and tested. If you do not manage Windows Server, hand these steps to your organization's IIS administrator.
 
 ## Method 7: QR Kiosk (manual backup)
 

@@ -89,7 +89,7 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'A4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
-    doc.text('SGPC LEDGER — ADVANCE MANAGEMENT PERIOD MOVEMENT', 40, 45);
+    doc.text('EDULEDGER — ADVANCE MANAGEMENT PERIOD MOVEMENT', 40, 45);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.text(`Financial Year: ${summary.financialYear} | Period: ${summary.periodLabel} | Generated: ${format(new Date(), 'dd-MMM-yyyy HH:mm')}`, 40, 65);
@@ -199,7 +199,7 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
             </p>
           </Card>
 
-          {/* Card 2: SGPC Ledger Pending */}
+          {/* Card 2: EduLedger Pending */}
           <Card className="rounded-3xl p-5 border-amber-200 bg-amber-50/40 shadow-sm relative overflow-hidden">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider">

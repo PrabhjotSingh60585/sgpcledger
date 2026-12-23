@@ -835,7 +835,7 @@ export default function VerifyClient() {
             </Button>
             <Link href="/" className="w-full sm:w-auto">
               <Button className="w-full sm:w-auto h-11 px-6 rounded-xl font-black text-xs uppercase tracking-wider bg-[#081b33] hover:bg-[#0c284d] text-white shadow-md">
-                <span>Return to SGPC Ledger</span>
+                <span>Return to EduLedger</span>
                 <ExternalLink className="h-3.5 w-3.5 ml-2" />
               </Button>
             </Link>
@@ -911,7 +911,7 @@ export default function VerifyClient() {
             </Button>
             <Link href="/" className="w-full sm:w-auto">
               <Button variant="outline" className="w-full sm:w-auto h-11 px-5 rounded-xl font-black text-xs uppercase tracking-wider">
-                Return to SGPC Ledger
+                Return to EduLedger
               </Button>
             </Link>
           </CardFooter>

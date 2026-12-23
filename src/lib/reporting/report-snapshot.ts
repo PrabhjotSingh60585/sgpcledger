@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 6.0 — Immutable Report Snapshot & Missing-Key Validator
+ * EduLedger 6.0 — Immutable Report Snapshot & Missing-Key Validator
  * Ensures preview, PDF, print, and Excel operate on one deterministic snapshot
  * and flags absent declared source keys instead of silently blanking them.
  */

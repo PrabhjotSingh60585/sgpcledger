@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import { BudgetsClient } from './budgets-client';
 
 export const metadata: Metadata = {
-  title: 'Budget Management 3.0 | SGPC Ledger',
+  title: 'Budget Management 3.0 | EduLedger',
   description: 'Institutional Budget Planning, Sanctioning, Commitment Control, and Official SGPC Proforma Centre.',
 };
 

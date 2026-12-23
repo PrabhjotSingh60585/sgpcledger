@@ -105,7 +105,7 @@ export function TallyDisbursementAuditView({ branchId }: TallyDisbursementAuditV
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'A4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
-    doc.text('SGPC LEDGER — DISBURSEMENT AUDIT & VOUCHER VERIFICATION REGISTER', 40, 45);
+    doc.text('EDULEDGER — DISBURSEMENT AUDIT & VOUCHER VERIFICATION REGISTER', 40, 45);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.text(`Total Records: ${auditRecords.length} | Matched: ${matchedCount} | Total Volume: Rs. ${totalVolume.toLocaleString('en-IN')}`, 40, 65);

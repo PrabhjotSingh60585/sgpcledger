@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 2.0 - Fees & Student Receipts Offline Manager
+ * EduLedger 2.0 - Fees & Student Receipts Offline Manager
  * Guarantees idempotent payment posting, duplicate prevention, and reconciliation.
  */
 

@@ -1966,7 +1966,7 @@ function InstitutionalEmailSmtpCard() {
             host: smtpHost,
             port: Number(smtpPort) || 587,
             fromEmail: cleanUser,
-            fromName: 'SGPC LEDGER',
+            fromName: 'EDULEDGER',
             updatedAt: new Date().toISOString(),
             updatedBy: currentUser?.email || 'Admin',
           }, { merge: true });
@@ -1978,7 +1978,7 @@ function InstitutionalEmailSmtpCard() {
             host: smtpHost,
             port: Number(smtpPort) || 587,
             fromEmail: cleanUser,
-            fromName: 'SGPC LEDGER',
+            fromName: 'EDULEDGER',
             updatedAt: new Date().toISOString(),
           }, { merge: true });
 

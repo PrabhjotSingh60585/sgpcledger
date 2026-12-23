@@ -1,4 +1,4 @@
-# SGPC Ledger — Stable 1.0 Data Integrity Audit
+# EduLedger — Stable 1.0 Data Integrity Audit
 
 **Branch:** `fix/stable-1-data-integrity`  
 **Date:** 17 December 2026

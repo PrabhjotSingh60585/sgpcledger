@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger 2.0 - Budget Builder Offline Pilot Manager
+ * EduLedger 2.0 - Budget Builder Offline Pilot Manager
  * Demonstrates local-first drafts, version conflict detection, durable sync outbox, and crash resilience.
  */
 

@@ -468,7 +468,7 @@ export function UserManualClient() {
               </Badge>
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">
-              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੰਸਥਾਗਤ ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਅਤੇ ਸੰਚਾਲਨ ਗਾਈਡ' : 'SGPC Ledger Enterprise Operations Manual'}
+              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੰਸਥਾਗਤ ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਅਤੇ ਸੰਚਾਲਨ ਗਾਈਡ' : 'EduLedger Enterprise Operations Manual'}
             </h1>
             <p className="text-sm text-slate-300 max-w-3xl leading-relaxed">
               {isPunjabi

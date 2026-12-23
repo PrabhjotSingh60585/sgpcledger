@@ -19,7 +19,7 @@ async function getAuthenticatedUser(req: Request) {
     let userRef = db.collection('users').doc(decoded.uid);
     let snapshot = await userRef.get();
 
-    // Some existing SGPC Ledger accounts were provisioned with a non-UID document
+    // Some existing EduLedger accounts were provisioned with a non-UID document
     // ID. Resolve only by the email verified in the Firebase ID token; never trust
     // an email supplied in the request body.
     if (!snapshot.exists && email) {
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 
     if (action === 'generate') {
       const secret = generateTotpSecret();
-      const setup = await buildTotpSetupData(actor.email, secret, 'SGPC Ledger');
+      const setup = await buildTotpSetupData(actor.email, secret, 'EduLedger');
       await actor.userRef.set({
         twoFactorPendingSecret: secret,
         twoFactorPendingSecretCreatedAt: new Date().toISOString(),

@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Tally ⇄ ERP entry reconciliation
+ * EduLedger — Tally ⇄ ERP entry reconciliation
  * ─────────────────────────────────────────────────────────────────────────────
  * Builds the single reconciliation ledger used by the dedicated accounting tab:
  * every imported (Tally) entry and every ERP-generated entry, paired into one

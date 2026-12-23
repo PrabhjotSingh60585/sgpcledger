@@ -273,7 +273,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
         key: orderData.keyId || razorpayKeyId,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
-        name: instituteName || 'SGPC Ledger',
+        name: instituteName || 'EduLedger',
         description: `Fee Payment - ${student.name} (${student.admissionNo})`,
         order_id: orderData.orderId,
         prefill: {

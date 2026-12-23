@@ -207,7 +207,7 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
         `<p>Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh.</p>
         <p>This is an official administrative circular from SGPC Directorate for all faculty and branch staff members.</p>
         <p><strong>Subject:</strong> Institutional Calendar Compliance & Period Schedule</p>
-        <p>Kindly ensure all department records and attendance logs are updated in SGPC Ledger.</p>
+        <p>Kindly ensure all department records and attendance logs are updated in EduLedger.</p>
         <br/><p>With Gurmat Regards,<br/><strong>SGPC Institutional Directorate</strong></p>`
       );
     } else if (type === 'fee') {

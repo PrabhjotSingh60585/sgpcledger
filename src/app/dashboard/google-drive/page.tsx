@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { GoogleDriveHub } from '@/components/integrations/google-drive-hub';
 
 export const metadata: Metadata = {
-  title: 'Google Drive Storage | SGPC Ledger',
+  title: 'Google Drive Storage | EduLedger',
   description: 'Store institutional PDFs, data exports and communication attachments in the connected Google Drive account.',
 };
 

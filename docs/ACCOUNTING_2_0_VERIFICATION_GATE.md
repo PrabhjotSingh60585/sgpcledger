@@ -1,4 +1,4 @@
-# SGPC Ledger — Accounting Management 2.0 Verification Gate (P0–P6)
+# EduLedger — Accounting Management 2.0 Verification Gate (P0–P6)
 
 ## Implemented Architecture (Extending the Single Authoritative Engine)
 

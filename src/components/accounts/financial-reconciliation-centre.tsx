@@ -229,7 +229,7 @@ export function FinancialReconciliationCentre() {
   // Action: Map to Another Journal
   const handleMapToJournal = () => {
     if (!selectedResult || !selectedLedgerIdForMap) {
-      toast({ variant: 'destructive', title: 'Journal Required', description: 'Select a target SGPC Ledger Journal.' });
+      toast({ variant: 'destructive', title: 'Journal Required', description: 'Select a target EduLedger Journal.' });
       return;
     }
     const currentMappings = getStoredTallyErpMappings();
@@ -532,7 +532,7 @@ export function FinancialReconciliationCentre() {
             Financial Reconciliation Centre &amp; Audit Engine
           </h2>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-            Compare external Tally ERP and bank imports side-by-side with official SGPC Ledger journal vouchers. Resolve discrepancies with immutable audit verification.
+            Compare external Tally ERP and bank imports side-by-side with official EduLedger journal vouchers. Resolve discrepancies with immutable audit verification.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -652,7 +652,7 @@ export function FinancialReconciliationCentre() {
               Reconciliation Comparison Ledger ({filteredResults.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              Side-by-side reconciliation of external imports versus SGPC Ledger authoritative accounts
+              Side-by-side reconciliation of external imports versus EduLedger authoritative accounts
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -717,7 +717,7 @@ export function FinancialReconciliationCentre() {
               <TableRow className="text-[11px] font-black uppercase text-slate-600">
                 <TableHead className="w-12 pl-6">Status</TableHead>
                 <TableHead className="w-1/3">Imported Data (Tally / Bank)</TableHead>
-                <TableHead className="w-1/3">SGPC Ledger Data (Recorded)</TableHead>
+                <TableHead className="w-1/3">EduLedger Data (Recorded)</TableHead>
                 <TableHead className="w-40">Variance / Notes</TableHead>
                 <TableHead className="text-right pr-6 w-36">Action</TableHead>
               </TableRow>
@@ -768,7 +768,7 @@ export function FinancialReconciliationCentre() {
                         )}
                       </TableCell>
 
-                      {/* SGPC Ledger Data Column */}
+                      {/* EduLedger Data Column */}
                       <TableCell className="align-top pt-4 space-y-1">
                         {led ? (
                           <>
@@ -891,7 +891,7 @@ export function FinancialReconciliationCentre() {
           <DialogHeader>
             <DialogTitle className="text-base font-black">Confirm Reconciliation Match</DialogTitle>
             <DialogDescription className="text-xs">
-              Link external imported transaction with SGPC Ledger Journal entry.
+              Link external imported transaction with EduLedger Journal entry.
             </DialogDescription>
           </DialogHeader>
           {selectedResult && (
@@ -994,7 +994,7 @@ export function FinancialReconciliationCentre() {
           <DialogHeader>
             <DialogTitle className="text-base font-black">Create Missing Journal Entry</DialogTitle>
             <DialogDescription className="text-xs">
-              Generate a balanced journal entry for an external transaction not yet in SGPC Ledger.
+              Generate a balanced journal entry for an external transaction not yet in EduLedger.
             </DialogDescription>
           </DialogHeader>
           {selectedResult && (

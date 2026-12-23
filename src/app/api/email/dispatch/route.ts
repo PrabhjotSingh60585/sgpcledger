@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     let html = '';
     let text = '';
     let toEmail = params.recipientEmail || params.employeeEmail || params.toEmail || activeCreds.user;
-    const fromName = 'SGPC Ledger System';
+    const fromName = 'EduLedger System';
     const fromEmail = activeCreds.fromEmail || activeCreds.user;
 
     switch (action) {
@@ -423,14 +423,14 @@ export async function POST(req: Request) {
       }
 
       case 'sendEmailInvitation': {
-        subject = `Invitation to join SGPC Ledger: ${(params.role || 'Staff').toUpperCase()}`;
-        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to SGPC Ledger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch || 'Central Branch'}</p><p><a href="${params.portalUrl || 'https://www.sgpcledger.org/login'}">Click here to accept the invitation and set up your account.</a></p></div>`;
+        subject = `Invitation to join EduLedger: ${(params.role || 'Staff').toUpperCase()}`;
+        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to EduLedger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch || 'Central Branch'}</p><p><a href="${params.portalUrl || 'https://www.sgpcledger.org/login'}">Click here to accept the invitation and set up your account.</a></p></div>`;
         text = subject;
         break;
       }
 
       case 'testEmailDispatch': {
-        subject = 'SGPC Ledger: Email Configuration Test';
+        subject = 'EduLedger: Email Configuration Test';
         html = `<div style="font-family:sans-serif;color:#333;"><h2>Test Successful</h2><p>Your SMTP configuration is working correctly.</p></div>`;
         text = subject;
         break;

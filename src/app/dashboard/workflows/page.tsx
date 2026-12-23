@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { WorkflowsClient } from './workflows-client';
 
 export const metadata: Metadata = {
-  title: 'Approval Workflows | SGPC Ledger',
+  title: 'Approval Workflows | EduLedger',
   description: 'Sequential multi-tier approval workflow engine for institutional financial governance.',
 };
 

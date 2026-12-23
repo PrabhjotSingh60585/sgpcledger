@@ -259,7 +259,7 @@ function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
     pdf.roundedRect(cardX, y, cardWidth, cardHeight, 4, 4, 'FD');
     pdf.setFillColor(24, 63, 110); pdf.roundedRect(cardX, y, cardWidth, 19, 4, 4, 'F'); pdf.rect(cardX, y + 13, cardWidth, 6, 'F');
     pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13);
-    pdf.text('SGPC LEDGER - PARENT PORTAL', cardX + 7, y + 8);
+    pdf.text('EDULEDGER - PARENT PORTAL', cardX + 7, y + 8);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.text(record.branchName || 'School / Branch', cardX + 7, y + 14);
     pdf.setTextColor(25, 35, 50); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.text('Student details for verification', cardX + 7, y + 29);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);

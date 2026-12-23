@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — compliance comparison
+ * EduLedger — compliance comparison
  *
  * Reads the existing `institutional_compliance_items` records (requirement,
  * framework, owner, due date, evidence, status) and adds overdue, due-soon and

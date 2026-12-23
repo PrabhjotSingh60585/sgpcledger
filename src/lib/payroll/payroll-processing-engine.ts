@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Salary Desk 3.0 Payroll Automation Engine
+ * EduLedger — Salary Desk 3.0 Payroll Automation Engine
  * 
  * Inspired by Zoho Payroll India enterprise standards:
  * - Guided Payroll Run Wizard (Attendance -> Validation -> Calculation -> Audit -> Payment)

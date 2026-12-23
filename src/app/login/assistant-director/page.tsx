@@ -275,7 +275,7 @@ export default function AssistantDirectorLoginPage() {
       <div className="relative z-10 w-full max-w-[450px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between gap-3 mb-6">
-          <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">
+          <Link href="/login" aria-label="EduLedger login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
           </Link>
           <Link
@@ -451,7 +451,7 @@ export default function AssistantDirectorLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/20 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger · Assistant Director Portal
+          EduLedger · Assistant Director Portal
         </p>
         <div className="mt-3 flex justify-center">
           <span role="status" aria-label="Portal signup closed" className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">

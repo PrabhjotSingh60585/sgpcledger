@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Transport 3.0: Route Capacity & Effective-Date Allocation Engine
+ * EduLedger – Transport 3.0: Route Capacity & Effective-Date Allocation Engine
  *
  * Prevents orphan student allocations, enforces active-route & concurrent
  * seating capacity, and preserves historical transport dues on discontinuation.

@@ -454,7 +454,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex flex-col items-center gap-1.5 text-center">
           <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-700 dark:text-amber-400">
-            Initializing SGPC Ledger
+            Initializing EduLedger
           </p>
           <p className="text-[11px] font-medium text-muted-foreground animate-pulse">
             Authenticating credentials & synchronizing institutional ledger...

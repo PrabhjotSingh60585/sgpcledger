@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { HeadOfficeDashboardClient } from './head-office-dashboard-client';
 
 export const metadata: Metadata = {
-  title: 'Head Office Secretariat Portal | SGPC Ledger',
+  title: 'Head Office Secretariat Portal | EduLedger',
   description: 'Independent Head Office Secretariat portal with departmental processing, digital file management, and institutional oversight.',
 };
 

@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Accounting Management 2.0 (Phase P2)
+ * EduLedger — Accounting Management 2.0 (Phase P2)
  * Unified Module Source-Event Adapters
  *
  * Produces deterministic, idempotent `AccountingSourceEvent` payloads for:

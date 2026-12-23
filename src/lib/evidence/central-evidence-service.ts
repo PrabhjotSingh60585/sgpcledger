@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Central Evidence & Verification Infrastructure
+ * EduLedger – Central Evidence & Verification Infrastructure
  * 
  * Provides unified financial evidence registration, SHA-256 document fingerprinting,
  * multi-module reusability, and deterministic data matching across:

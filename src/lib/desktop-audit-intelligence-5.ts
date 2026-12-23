@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 5.0 — Continuous Audit Intelligence & Institutional Task Inbox
+ * EduLedger Desktop 5.0 — Continuous Audit Intelligence & Institutional Task Inbox
  *
  * Scans real institutional datasets (`useData()`) for control findings and
  * aggregates pending work across modules. Findings remain reviewable flags,

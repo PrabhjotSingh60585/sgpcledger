@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 3.2 – Per-User Desktop Layout, Density & Theme Preferences
+ * EduLedger Desktop 3.2 – Per-User Desktop Layout, Density & Theme Preferences
  */
 
 export type DesktopLayoutMode = 'upper' | 'lower' | 'focus';

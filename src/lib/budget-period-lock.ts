@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger – Admin Budget Year/Month Lock & Security Key Unlock
+ * EduLedger – Admin Budget Year/Month Lock & Security Key Unlock
  *
  * Allows Admin to lock any Financial Year or specific Month per branch so
  * branch users cannot edit or manipulate budget figures. Unlocking requires

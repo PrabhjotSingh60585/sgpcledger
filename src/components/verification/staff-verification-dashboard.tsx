@@ -369,7 +369,7 @@ export function StaffVerificationDashboard() {
       const inviteMessage = [
         `Dear ${emp.name},`,
         '',
-        'You are invited to activate your SGPC Ledger staff portal account.',
+        'You are invited to activate your EduLedger staff portal account.',
         `Staff signup code: ${emp.signupCode || 'Use the code shown in your staff invitation'}`,
         `Staff login portal: ${portalUrl}`,
         '',

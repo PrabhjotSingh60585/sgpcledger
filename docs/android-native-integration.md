@@ -1,4 +1,4 @@
-# SGPC Ledger native Android integration contract
+# EduLedger native Android integration contract
 
 ## Deployed API foundation
 
@@ -16,7 +16,7 @@ Staff: `attendance`, `leaveRequests`, `salarySlips`, `staffWorkloads`, `staffTim
 
 Student: `studentTimetables`, `homework`, `learningResources`, `examinations`, `examResults`, `studentAttendance`, `studentFeeStatements`, `notices`.
 
-These names are *integration targets*, not assertions that existing SGPC Ledger uses those exact collections. **A successful empty response is not evidence of successful ERP integration.**
+These names are *integration targets*, not assertions that existing EduLedger uses those exact collections. **A successful empty response is not evidence of successful ERP integration.**
 
 ## Required production work
 

@@ -186,7 +186,7 @@ export async function POST(req: Request) {
           subject: interpolatedSubject,
           html: interpolatedHtml,
           text: interpolatedSubject,
-          fromName: 'SGPC Ledger Test Dispatch',
+          fromName: 'EduLedger Test Dispatch',
           fromEmail: activeCreds.fromEmail || activeCreds.user,
           user: activeCreds.user,
           pass: activeCreds.pass,

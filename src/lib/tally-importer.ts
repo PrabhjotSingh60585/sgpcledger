@@ -456,14 +456,14 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
           }
         }
 
-        const explanation = `This ZIP appears to contain TallyPrime's proprietary company database (${companyNumber}). SGPC Ledger cannot authenticate to Tally Security Control or decrypt TallyVault-protected company data from a raw backup. Importing these binary files as if they were XML or Excel would be unsafe and could omit or corrupt accounting records. Do not enter Tally passwords into SGPC Ledger.`;
+        const explanation = `This ZIP appears to contain TallyPrime's proprietary company database (${companyNumber}). EduLedger cannot authenticate to Tally Security Control or decrypt TallyVault-protected company data from a raw backup. Importing these binary files as if they were XML or Excel would be unsafe and could omit or corrupt accounting records. Do not enter Tally passwords into EduLedger.`;
 
         const suggestedSteps = [
           'Open TallyPrime on a computer authorised to access this company and sign in using your Tally credentials. If TallyVault is enabled, unlock the company inside TallyPrime.',
           'Export ledger masters: open List of Accounts / Chart of Accounts, choose Alt+E (Export), configure File Format as XML (Data Interchange), Type of Master as All Masters, and save as Masters.xml.',
           'Export vouchers: open Day Book, set the required From and To dates, choose Alt+E (Export), configure File Format as XML (Data Interchange) and Type of Vouchers as All Vouchers, then save as DayBook.xml.',
-          'Upload Masters.xml and DayBook.xml separately to SGPC Ledger. Verify the detected voucher and ledger counts before validation and posting. Keep the original backup unchanged.',
-          'If the company cannot be opened because credentials are lost, contact the company administrator or Tally support. SGPC Ledger cannot recover or bypass Tally credentials.'
+          'Upload Masters.xml and DayBook.xml separately to EduLedger. Verify the detected voucher and ledger counts before validation and posting. Keep the original backup unchanged.',
+          'If the company cannot be opened because credentials are lost, contact the company administrator or Tally support. EduLedger cannot recover or bypass Tally credentials.'
         ];
 
         return {
