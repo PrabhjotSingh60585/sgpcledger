@@ -926,7 +926,7 @@ export function FeedbackGrievanceClient() {
               </div>
               <h3 className="text-lg font-black uppercase tracking-tight">Staff Redressal Charter</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                The Shiromani Gurdwara Parbandhak Committee guarantees that every employee, counter clerk, sevadar, teacher, and administrator has an uninhibited, non-retaliatory channel to report legitimate grievances or process difficulties.
+                The  guarantees that every employee, counter clerk, sevadar, teacher, and administrator has an uninhibited, non-retaliatory channel to report legitimate grievances or process difficulties.
               </p>
               <div className="space-y-2 pt-2 text-xs">
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium">

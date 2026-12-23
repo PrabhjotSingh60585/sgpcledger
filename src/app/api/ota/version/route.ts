@@ -33,7 +33,7 @@ export async function GET() {
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         credit: 'Developed by Prabhjot Singh',
-        institution: 'Shiromani Gurdwara Parbandhak Committee',
+        institution: '',
         features: [
           'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
           '6-Scene Cinematic Startup Animation with real engine, security, and integration checks',

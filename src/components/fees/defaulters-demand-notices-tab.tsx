@@ -253,7 +253,7 @@ export function DefaultersDemandNoticesTab() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
+      doc.text(', SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
 
       doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
@@ -419,7 +419,7 @@ export function DefaultersDemandNoticesTab() {
       // Statutory Audit Footer
       doc.setFontSize(7);
       doc.setTextColor(148, 163, 184);
-      doc.text('This is an official administrative fee demand notice issued under the authority of the Directorate of Education, Shiromani Gurdwara Parbandhak Committee.', 105, 275, { align: 'center' });
+      doc.text('This is an official administrative fee demand notice issued under the authority of the Directorate of Education, .', 105, 275, { align: 'center' });
       doc.text(`Generated securely from SGPC Cloud Portal on ${new Date().toLocaleString('en-IN')}.`, 105, 279, { align: 'center' });
 
       const safeAdm = String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9]/g, '_');
@@ -664,7 +664,7 @@ export function DefaultersDemandNoticesTab() {
               <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1">
                 <span className="text-2xl font-black font-serif text-slate-950">ੴ</span>
                 <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">
-                  Shiromani Gurdwara Parbandhak Committee, Sri Amritsar Sahib
+                  , Sri Amritsar Sahib
                 </h2>
                 <p className="text-xs font-bold text-amber-700 uppercase tracking-widest">
                   Directorate of Education • Institutional Fee Recovery Cell

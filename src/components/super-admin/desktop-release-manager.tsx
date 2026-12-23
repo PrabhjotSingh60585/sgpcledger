@@ -43,7 +43,7 @@ export function DesktopReleaseManager() {
     installerSize: '300 MB',
     sha256Checksum: '',
     minimumSupportedVersion: '4.0.0',
-    publisherName: 'Shiromani Gurdwara Parbandhak Committee / Prabhjot Singh',
+    publisherName: ' / Prabhjot Singh',
     codeSigned: true,
     releaseNotes: '',
   });

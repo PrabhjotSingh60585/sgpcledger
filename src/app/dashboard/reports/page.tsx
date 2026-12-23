@@ -560,7 +560,7 @@ export default function ReportsPage() {
               canEdit={isCentralAdmin}
               initialReportId={designerReportId}
               schoolIdentity={{
-                schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
+                schoolName: currentUserProfile?.branchName || '',
                 schoolCode: currentUserProfile?.branchCode || 'SGPC-DIR',
                 address: 'Directorate of Education, Sri Amritsar, Punjab',
                 phone: '+91 183 2553956',

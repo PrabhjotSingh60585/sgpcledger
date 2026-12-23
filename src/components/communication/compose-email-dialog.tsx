@@ -68,7 +68,7 @@ Issued with approval from the Competent Authority.
 
 Regards,
 Central Administration Office
-Shiromani Gurdwara Parbandhak Committee`,
+`,
   },
   {
     id: 'fee_reminder',
@@ -114,7 +114,7 @@ You will be updated once the competent office completes the review.
 
 Regards,
 Central DAK & Dispatch Section
-Shiromani Gurdwara Parbandhak Committee`,
+`,
   },
 ];
 

@@ -1100,7 +1100,6 @@ export function AppSidebar() {
     ...allOperationalItems,
     ...operationalGroups.flatMap(group => group.items),
     { href: '/dashboard', icon: LayoutDashboard },
-    { href: '/dashboard/schools-directory', icon: Building2 },
   ];
   const activeAdminSlide = isAdmin ? getAdminSlide(pathname, searchParams?.get('tab')) : undefined;
   const organizedNavGroups = !isAdmin ? operationalGroups : Array.from(

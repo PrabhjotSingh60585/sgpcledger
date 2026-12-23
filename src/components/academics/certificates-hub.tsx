@@ -454,7 +454,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
                   {selectedCertForPrint.branchName || 'SGPC INSTITUTIONAL NETWORK'}
                 </h1>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 mt-0.5">
-                  Under the Aegis of Shiromani Gurdwara Parbandhak Committee (SGPC), Sri Amritsar
+                  Under the Aegis of , Sri Amritsar
                 </p>
                 <div className="flex justify-between items-center text-[11px] font-mono text-slate-500 mt-3 pt-2 border-t border-slate-200">
                   <span>Ref No: <strong>{selectedCertForPrint.certificateNumber}</strong></span>

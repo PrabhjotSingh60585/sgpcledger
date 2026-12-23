@@ -35,26 +35,6 @@ export const ADMIN_SLIDES: AdminSlide[] = [
     ],
   },
   {
-    id: 'schools-directory',
-    group: 'Command & Institutions',
-    titleEn: 'Institution Directory & Records',
-    titlePa: 'ਸੰਸਥਾ ਸੂਚੀ ਅਤੇ ਰਿਕਾਰਡ',
-    href: '/dashboard/schools-directory',
-    aliases: ['/dashboard?tab=data-access'],
-    capability: 'schools_directory',
-    scope: 'institution',
-    mode: 'read-only',
-    source: 'SchoolsDirectoryPage',
-    tabs: [
-      { titleEn: 'Institution Directory', href: '/dashboard/schools-directory?tab=directory' },
-      { titleEn: 'Branch Profiles', href: '/dashboard/schools-directory?tab=profiles' },
-      { titleEn: 'Branch Records (read-only)', href: '/dashboard/schools-directory?tab=records' },
-      { titleEn: 'Reporting Status', href: '/dashboard/schools-directory?tab=reporting' },
-      { titleEn: 'Setup Verification', href: '/dashboard/schools-directory?tab=setup' },
-      { titleEn: 'Institutional Comparison', href: '/dashboard/schools-directory?tab=comparison' },
-    ],
-  },
-  {
     id: 'approvals',
     group: 'Command & Institutions',
     titleEn: 'Central Approvals',
@@ -419,7 +399,6 @@ export const ADMIN_SLIDES: AdminSlide[] = [
     source: 'UserManagementClient',
     tabs: [
       { titleEn: 'User Directory', href: '/dashboard/user-management?tab=directory' },
-      { titleEn: 'Authorized Institutions', href: '/dashboard/schools-directory?tab=directory' },
       { titleEn: 'Role & Permission Review', href: '/dashboard/user-management?tab=permissions' },
       { titleEn: 'Approval Policies', href: '/dashboard/workflows' },
       { titleEn: 'Access / Activity History', href: '/dashboard/user-management?tab=history' },
@@ -450,7 +429,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
 
 export function getAdminSlide(pathname: string, tab?: string | null) {
   if (pathname === '/dashboard') {
-    const id = tab === 'approvals' ? 'approvals' : tab === 'data-access' ? 'schools-directory' : 'command';
+    const id = tab === 'approvals' ? 'approvals' : 'command';
     return ADMIN_SLIDES.find(slide => slide.id === id);
   }
   return ADMIN_SLIDES.find(slide =>

@@ -98,7 +98,7 @@ export function GrantUtilizationAuditTab({
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
-    doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE', 297, 50, { align: 'center' });
+    doc.text('', 297, 50, { align: 'center' });
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');

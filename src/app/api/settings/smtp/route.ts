@@ -110,7 +110,7 @@ export async function POST(req: Request) {
             </div>
             <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
             <div style="font-size: 11px; color: #64748b; line-height: 1.5;">
-              Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+               Institutional IT Division<br>
               Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
             </div>
           </div>

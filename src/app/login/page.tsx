@@ -173,7 +173,7 @@ export default function LoginLandingPage() {
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
             <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · Sri Amritsar Sahib</span>
+            <span>ੴ  · Sri Amritsar Sahib</span>
           </div>
 
           <div className="flex items-center gap-3">

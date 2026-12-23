@@ -117,7 +117,7 @@ function LeaveDataContent() {
             reportDef,
             leaveData.map((data) => ({ ...data })),
             {
-                schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
+                schoolName: currentUserProfile?.branchName || '',
                 branchName: currentUserProfile?.branchName || '',
                 reportingPeriod: reportTitle,
                 filename: month === 'all' ? `leave-data-report-${year}` : `leave-data-report-${month}-${year}`,

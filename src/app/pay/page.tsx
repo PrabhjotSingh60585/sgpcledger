@@ -263,7 +263,7 @@ function FeePortalLookupContent() {
       {/* Top Header */}
       <header className="border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#00141c]/95 backdrop-blur-md sticky top-0 z-50 px-4 py-3 sm:px-8 text-slate-900 dark:text-slate-100 shadow-sm">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/#schools-directory" className="inline-flex items-center gap-2 text-sm text-amber-800 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-bold transition-colors">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm text-amber-800 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-bold transition-colors">
             <ArrowLeft className="h-4 w-4" /> Back to Schools Directory
           </Link>
           <div className="flex items-center gap-2">
@@ -346,7 +346,7 @@ function FeePortalLookupContent() {
               <span>Fee Portal Feature Not Yet Active For This Branch</span>
             </div>
             <p className="text-xs text-amber-900 dark:text-amber-200/90 leading-relaxed font-bold">
-              <strong>{selectedSchool.name}</strong> has not yet been assigned an active branch ID in the central SGPC ledger. Digital fee portal features will be activated once the branch onboarding is completed by the Directorate of Education.
+              <strong>{selectedSchool.name}</strong> has not yet been assigned an active branch ID in the central EduLedger. Digital fee portal features will be activated once the branch onboarding is completed by the Directorate of Education.
             </p>
             <div className="pt-1">
               <Link href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}`}>
@@ -698,7 +698,7 @@ function FeePortalLookupContent() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-white/10 py-6 text-center text-xs text-slate-600 dark:text-slate-400 font-bold">
-        Directorate of Education &bull; Shiromani Gurdwara Parbandhak Committee, Sri Amritsar
+        Directorate of Education &bull; , Sri Amritsar
       </footer>
     </div>
   );

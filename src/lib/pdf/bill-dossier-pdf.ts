@@ -16,7 +16,7 @@ export async function generateSingleBillDossierPdf(bill: Bill, branchName: strin
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE', pageWidth / 2, 10, { align: 'center' });
+  doc.text('', pageWidth / 2, 10, { align: 'center' });
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text('CENTRAL PURCHASE & STORE EVIDENCE DOSSIER', pageWidth / 2, 16, { align: 'center' });

@@ -68,7 +68,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, WorkflowSmtpTemplate> = 
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
   <div style="background: linear-gradient(135deg, #1e293b, #0f172a); padding: 24px; text-align: center; color: #ffffff;">
     <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fbbf24; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
-    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ</h1>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;"></h1>
     <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8;">Human Resources & Personnel Directorate</p>
   </div>
   <div style="padding: 32px 24px;">
@@ -353,7 +353,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, WorkflowSmtpTemplate> = 
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
   <div style="background: linear-gradient(135deg, #1e293b, #0f172a); padding: 24px; text-align: center; color: #ffffff;">
     <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fbbf24; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
-    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ</h1>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;"></h1>
     <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8;">Institutional ERP Ledger Platform</p>
   </div>
   <div style="padding: 32px 24px;">

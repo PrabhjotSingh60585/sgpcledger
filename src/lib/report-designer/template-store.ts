@@ -269,7 +269,7 @@ export function exportTemplatesBundle(branchId?: string): string {
   const templates = getLocalTemplatesForBranch(branchId);
   const bundle = {
     schemaVersion: '1.0.0',
-    app: 'SGPC-Ledger-Report-Designer',
+    app: 'EduLedger-Report-Designer',
     exportedAt: new Date().toISOString(),
     branchId: branchId || 'global',
     totalTemplates: Object.keys(templates).length,

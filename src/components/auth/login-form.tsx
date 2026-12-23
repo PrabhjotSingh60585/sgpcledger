@@ -763,7 +763,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           <div className="max-w-4xl xl:max-w-5xl space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-black uppercase tracking-wider text-amber-300 shadow-sm">
               <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              <span>Shiromani Gurdwara Parbandhak Committee, Sri Amritsar Sahib</span>
+              <span>, Sri Amritsar Sahib</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
@@ -1204,7 +1204,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                       SGPC Sri Amritsar Sahib
                     </h4>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      Shiromani Gurdwara Parbandhak Committee
+                      
                     </p>
                   </div>
                 </div>
@@ -1247,7 +1247,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               <Logo />
               <div>
                 <div className="font-black text-white uppercase text-xs">
-                  Shiromani Gurdwara Parbandhak Committee (SGPC)
+                  
                 </div>
                 <div className="text-[10px] text-slate-400">
                   Teja Singh Samundri Hall, Sri Amritsar Sahib, Punjab - 143006

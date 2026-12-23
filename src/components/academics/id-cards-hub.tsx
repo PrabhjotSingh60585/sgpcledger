@@ -359,7 +359,7 @@ export function IdCardsHub() {
               <h2 className="text-xs font-black tracking-widest text-primary uppercase">
                 {selectedForPrint.branchName || 'SGPC INSTITUTIONAL NETWORK'}
               </h2>
-              <p className="text-[10px] text-slate-500 font-medium">Shiromani Gurdwara Parbandhak Committee</p>
+              <p className="text-[10px] text-slate-500 font-medium"></p>
               <div className="inline-block mt-1 px-3 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider">
                 {selectedForPrint.targetType === 'student' ? 'OFFICIAL STUDENT IDENTITY CARD' : 'FACULTY & STAFF IDENTITY BADGE'}
               </div>

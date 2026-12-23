@@ -1,7 +1,7 @@
 import { HolidayItem } from './types';
 
 /**
- * Curated Punjab Government and SGPC (Shiromani Gurdwara Parbandhak Committee) Official Holidays.
+ * Curated Punjab Government and SGPC () Official Holidays.
  * Covers official gazetted holidays, restricted observances, and sacred Gurpurabs.
  */
 

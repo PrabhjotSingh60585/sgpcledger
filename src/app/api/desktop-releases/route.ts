@@ -145,7 +145,7 @@ export async function POST(request: Request) {
       alternateUrl: driveLinks.alternateUrl,
       releaseNotes: String(body.releaseNotes || '').trim(),
       minimumSupportedVersion: String(body.minimumSupportedVersion || '4.0.0').trim(),
-      publisherName: String(body.publisherName || 'Shiromani Gurdwara Parbandhak Committee / Prabhjot Singh').trim(),
+      publisherName: String(body.publisherName || ' / Prabhjot Singh').trim(),
       codeSigned: Boolean(body.codeSigned),
       publishedBy: principal.profile?.email || principal.uid,
       publishedAt: now,

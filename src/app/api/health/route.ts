@@ -35,7 +35,7 @@ export async function GET() {
   return NextResponse.json({
     status: healthy ? 'healthy' : 'degraded',
     ok: healthy,
-    service: 'sgpc-ledger-api',
+    service: 'eduledger-api',
     timestamp: now,
     components: {
       database,

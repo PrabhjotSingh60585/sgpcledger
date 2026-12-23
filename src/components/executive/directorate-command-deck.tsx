@@ -477,7 +477,7 @@ export function DirectorateCommandDeck({
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black uppercase tracking-widest">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'SGPC Directorate of Education • Executive Council'}
+                {isPunjabi ? ' • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'SGPC Directorate of Education • Executive Council'}
               </div>
               <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
                 {isPunjabi ? portalHeadingPunjabi : portalHeading}

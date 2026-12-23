@@ -85,8 +85,8 @@ export function DesktopAgreementDialog({ open, onOpenChange }: DesktopAgreementD
             </h3>
             <p>
               {isPa
-                ? 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਐਪਲੀਕੇਸ਼ਨ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (SGPC) ਦੀਆਂ ਸੰਸਥਾਵਾਂ, ਸਕੂਲਾਂ, ਕਾਲਜਾਂ, ਪ੍ਰਬੰਧਕੀ ਦਫ਼ਤਰਾਂ ਅਤੇ ਆਡਿਟ ਸਮੀਖਿਆ ਲਈ ਤਿਆਰ ਕੀਤੀ ਗਈ ਹੈ। ਅਣਅਧਿਕਾਰਤ ਵੰਡ ਜਾਂ ਬਾਹਰੀ ਵਪਾਰਕ ਵਰਤੋਂ ਵਰਜਿਤ ਹੈ।'
-                : 'EduLedger Desktop is licensed exclusively for authorized Shiromani Gurdwara Parbandhak Committee (SGPC) institutions, schools, colleges, directorates, and official audit workflows. Unauthorized redistribution or reverse engineering is prohibited.'}
+                ? 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਐਪਲੀਕੇਸ਼ਨ  ਦੀਆਂ ਸੰਸਥਾਵਾਂ, ਸਕੂਲਾਂ, ਕਾਲਜਾਂ, ਪ੍ਰਬੰਧਕੀ ਦਫ਼ਤਰਾਂ ਅਤੇ ਆਡਿਟ ਸਮੀਖਿਆ ਲਈ ਤਿਆਰ ਕੀਤੀ ਗਈ ਹੈ। ਅਣਅਧਿਕਾਰਤ ਵੰਡ ਜਾਂ ਬਾਹਰੀ ਵਪਾਰਕ ਵਰਤੋਂ ਵਰਜਿਤ ਹੈ।'
+                : 'EduLedger Desktop is licensed exclusively for authorized  institutions, schools, colleges, directorates, and official audit workflows. Unauthorized redistribution or reverse engineering is prohibited.'}
             </p>
           </section>
 

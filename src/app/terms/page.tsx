@@ -70,7 +70,7 @@ export default function TermsOfServicePage() {
               4. Data Ownership &amp; Audit Logs
             </h2>
             <p>
-              All financial journals, daybook vouchers, correspondence registers, employee records, and audit trails remain the sole institutional property of Shiromani Gurdwara Parbandhak Committee.
+              All financial journals, daybook vouchers, correspondence registers, employee records, and audit trails remain the sole institutional property of .
             </p>
           </section>
 
@@ -79,7 +79,7 @@ export default function TermsOfServicePage() {
               5. Governing Administration
             </h2>
             <p>
-              These terms are administered under the institutional guidelines of the Shiromani Gurdwara Parbandhak Committee, Sri Amritsar.
+              These terms are administered under the institutional guidelines of the , Sri Amritsar.
             </p>
           </section>
 

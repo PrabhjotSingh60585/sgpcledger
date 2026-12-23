@@ -403,7 +403,7 @@ export function HardwarePrinterScannerService({
           </style>
         </head>
         <body>
-          <div class="header-info">Shiromani Gurdwara Parbandhak Committee — Document Service</div>
+          <div class="header-info"> — Document Service</div>
           <img src="${finalImage}" onload="window.print(); setTimeout(() => window.close(), 600);" />
         </body>
       </html>

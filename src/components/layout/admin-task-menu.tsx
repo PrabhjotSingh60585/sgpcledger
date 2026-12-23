@@ -21,7 +21,7 @@ export function AdminTaskMenu() {
   const [open, setOpen] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const slide = getAdminSlide(pathname, params.get('tab'));
-  if (!slide || ['command', 'schools-directory', 'approvals'].includes(slide.id)) return null;
+  if (!slide || ['command', 'approvals'].includes(slide.id)) return null;
 
   const title = isPunjabi ? slide.titlePa : slide.titleEn;
   const search = isPunjabi ? 'ਕੰਮ ਲੱਭੋ' : 'Find a task';

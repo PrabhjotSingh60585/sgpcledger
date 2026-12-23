@@ -235,7 +235,7 @@ export async function generateSecurePdf(
       approvedAt: options.approvedAt || timestamp,
       signatoryAuthority: options.signatoryAuthority || 'SGPC Institutional Authority',
       approvalRemarks: options.approvalRemarks || 'Certified authentic and registered in SGPC institutional ledger stream.',
-      institutionName: options.institutionName || 'Shiromani Gurdwara Parbandhak Committee',
+      institutionName: options.institutionName || '',
       metadata: options.metadata || {},
     };
 

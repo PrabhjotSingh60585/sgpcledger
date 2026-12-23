@@ -271,7 +271,7 @@ export function Header() {
                     <Building2 className="h-2.5 w-2.5 md:h-3 md:w-3 text-primary" />
                     <span className="truncate">{currentSlide
                         ? (isPunjabi ? currentSlide.titlePa : currentSlide.titleEn)
-                        : currentUserProfile?.subheader || 'Shiromani Gurdwara Parbandhak Committee'}</span>
+                        : currentUserProfile?.subheader || ''}</span>
                 </div>
             </div>
 

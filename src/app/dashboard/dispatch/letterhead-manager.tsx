@@ -28,7 +28,7 @@ export function LetterheadManager() {
 
   // Form State
   const [branchName, setBranchName] = React.useState('');
-  const [institutionHeader, setInstitutionHeader] = React.useState('Shiromani Gurdwara Parbandhak Committee');
+  const [institutionHeader, setInstitutionHeader] = React.useState('');
   const [subHeader, setSubHeader] = React.useState('');
   const [addressLine, setAddressLine] = React.useState('');
   const [contactPhone, setContactPhone] = React.useState('');
@@ -303,7 +303,7 @@ export function LetterheadManager() {
                 required
                 value={institutionHeader}
                 onChange={(e) => setInstitutionHeader(e.target.value)}
-                placeholder="Shiromani Gurdwara Parbandhak Committee"
+                placeholder=""
                 className="rounded-xl h-9 text-xs"
               />
             </div>

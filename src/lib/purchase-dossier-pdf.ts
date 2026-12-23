@@ -87,7 +87,7 @@ export async function generatePurchaseDossierPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(15, 23, 42);
-    doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE', 12, 12);
+    doc.text('', 12, 12);
     doc.setFontSize(9);
     doc.setTextColor(71, 85, 105);
     doc.text('DIRECTORATE OF EDUCATION • CENTRAL PROCUREMENT & STORE SYSTEM', 12, 17);

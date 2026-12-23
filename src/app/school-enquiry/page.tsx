@@ -132,7 +132,7 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
         
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
-          <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/#schools-directory"} className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200">
+          <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/"} className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200">
             <ArrowLeft className="h-4 w-4" /> Back to {isCollegeEnquiry ? "Colleges" : "Schools"} Directory
           </Link>
           {hasPortal ? (
@@ -247,7 +247,7 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
               </div>
 
               <div className="pt-2">
-                <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/#schools-directory"} className="text-xs text-amber-300 hover:underline">
+                <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/"} className="text-xs text-amber-300 hover:underline">
                   &larr; Back to {isCollegeEnquiry ? "colleges" : "all 53 schools"} directory
                 </Link>
               </div>

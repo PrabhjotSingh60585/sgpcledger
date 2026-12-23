@@ -646,7 +646,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="border-primary/30 text-primary text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 bg-primary/5">
               <Send className="mr-1.5 h-3 w-3" />
-              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਦਫ਼ਤਰੀ ਡਾਕ ਰਜਿਸਟਰੀ' : 'SGPC CENTRAL EDUCATION & AUDIT DIRECTORATE'}
+              {isPunjabi ? ' · ਦਫ਼ਤਰੀ ਡਾਕ ਰਜਿਸਟਰੀ' : 'SGPC CENTRAL EDUCATION & AUDIT DIRECTORATE'}
             </Badge>
             <Badge variant="secondary" className="text-[10px] font-bold">
               {isPunjabi ? 'ਅਧਿਕਾਰਤ ਸੰਚਾਲਨ' : 'Official Portal'}

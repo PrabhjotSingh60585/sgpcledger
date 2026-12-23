@@ -2535,7 +2535,7 @@ export function createDefaultTemplateForReport(
       // Header
       showHeader: true,
       differentFirstPageHeader: false,
-      schoolName: schoolInfo?.schoolName || 'Shiromani Gurdwara Parbandhak Committee',
+      schoolName: schoolInfo?.schoolName || '',
       branchName: schoolInfo?.branchName || 'Directorate of Education, SGPC',
       logoUrl: schoolInfo?.logoUrl || '',
       showLogo: true,

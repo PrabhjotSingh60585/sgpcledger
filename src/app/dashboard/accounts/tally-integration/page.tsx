@@ -1321,7 +1321,7 @@ ${bodyData}
     const scopeLabel = exportScope === 'JV' ? 'JournalVouchers' : exportScope === 'DAYBOOK' ? 'DayBook' : 'AllVouchers';
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const naming = exportLedgerNameMode === 'budget_head' ? 'ApprovedBudgetHeads' : 'OriginalTallyNames';
-    return `SGPC_Ledger_Tally_Export_${scopeLabel}_${naming}_${exportStartDate || 'Start'}_${exportEndDate || 'End'}_${stamp}.xml`;
+    return `EduLedger_Tally_Export_${scopeLabel}_${naming}_${exportStartDate || 'Start'}_${exportEndDate || 'End'}_${stamp}.xml`;
   }, [exportScope, exportStartDate, exportEndDate, exportLedgerNameMode]);
 
   const handleDownloadExportXml = () => {

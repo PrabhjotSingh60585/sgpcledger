@@ -88,7 +88,7 @@ EDULEDGER is pre-configured with full RFC 5322 deliverability compliance:
 - **Canonical Message-ID**: `<SGPC-timestamp.random@sgpcledger.org>`
 - **Authentic MIME Structure**: Multipart `text/html` and `text/plain` alternative parts
 - **Anti-Spam Headers**: `Auto-Submitted: auto-generated`, `X-Auto-Response-Suppress: All`
-- **Institutional Signature**: Shiromani Gurdwara Parbandhak Committee (SGPC) IT Division footer
+- **Institutional Signature**:  IT Division footer
 
 ---
 

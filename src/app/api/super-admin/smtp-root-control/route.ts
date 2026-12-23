@@ -225,7 +225,7 @@ export async function POST(req: Request) {
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 26px 32px; color: #ffffff; border-bottom: 3px solid #d97706;">
             <div style="font-size: 11px; font-weight: 800; color: #f59e0b; letter-spacing: 2px; text-transform: uppercase;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</div>
-            <h1 style="margin: 6px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">SHIROMANI GURDWARA PARBANDHAK COMMITTEE</h1>
+            <h1 style="margin: 6px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;"></h1>
             <p style="margin: 4px 0 0; font-size: 12px; color: #94a3b8;">Central Financial Ledger & Biometric Governance Engine</p>
           </div>
           <div style="padding: 28px 32px; color: #1e293b; font-size: 14px; line-height: 1.6;">

@@ -45,7 +45,6 @@ export const ASSISTANT_MODULES: AssistantModuleDef[] = [
   { key: 'AUDITOR', label: 'Auditor Control Centre', route: '/dashboard/auditor', keywords: ['audit', 'auditor', 'objection', 'ਆਡਿਟ'], adminOnly: true },
   { key: 'BENCHMARK', label: 'Institution Benchmarking', route: '/dashboard/reports/benchmark', keywords: ['benchmark', 'benchmarking', 'cohort', 'comparison'], adminOnly: true },
   { key: 'APPROVALS', label: 'Central Approvals', route: '/dashboard?tab=approvals', keywords: ['approval', 'approvals', 'pending approval', 'ਮਨਜ਼ੂਰੀ'], adminOnly: true },
-  { key: 'SCHOOLS_DIRECTORY', label: 'Institution Directory', route: '/dashboard/schools-directory', keywords: ['directory', 'schools', 'institutions', 'branches'], adminOnly: true },
   { key: 'USERS', label: 'Users & Permissions', route: '/dashboard/user-management', keywords: ['user management', 'permissions', 'roles', '2fa'], adminOnly: true },
 ];
 

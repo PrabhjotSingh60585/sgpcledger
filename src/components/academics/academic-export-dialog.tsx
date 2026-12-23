@@ -109,7 +109,7 @@ export function AcademicExportDropdown({
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(isFirstPage ? 11 : 9);
-        doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE • DIRECTORATE OF EDUCATION', margin + 6, y + (isFirstPage ? 8 : 6));
+        doc.text(' • DIRECTORATE OF EDUCATION', margin + 6, y + (isFirstPage ? 8 : 6));
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(isFirstPage ? 8 : 7);

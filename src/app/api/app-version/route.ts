@@ -11,7 +11,7 @@ export async function GET() {
     developer: {
       name: 'Prabhjot Singh',
       credit: 'Developed by Prabhjot Singh',
-      institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
+      institution: '',
     },
     cloudUrl: 'https://www.sgpcledger.org',
     timestamp: new Date().toISOString(),

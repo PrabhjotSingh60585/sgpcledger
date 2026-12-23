@@ -728,7 +728,7 @@ export async function sendGmailEmailAction(params: {
     const fallbackHtmlBody = `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <div style="text-align: center; border-bottom: 2px solid #0284c7; padding-bottom: 15px; margin-bottom: 20px;">
-          <h2 style="color: #0369a1; margin: 0;">Shiromani Gurdwara Parbandhak Committee</h2>
+          <h2 style="color: #0369a1; margin: 0;"></h2>
           <p style="color: #64748b; font-size: 13px; margin: 5px 0 0 0;">Official Dispatch & Ledger Notification</p>
         </div>
         <div style="white-space: pre-line; margin-bottom: 25px;">
@@ -1964,7 +1964,7 @@ export async function sendPasswordResetOtpAction(params: {
         <div class="footer-text">
           Need help? Contact your institution administrator.
           <div class="address-footer">
-            Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+             Institutional IT Division<br>
             Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Security Gateway
           </div>
         </div>
@@ -1993,7 +1993,7 @@ This code expires in 10 minutes. Do not share it with anyone. If you did not req
 
 Need help? Contact your institution administrator.
 From: EDULEDGER <${officialSender}>
-Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
+ Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
 
@@ -2089,7 +2089,7 @@ export async function testEmailDispatchAction(params: {
           </div>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
           <div style="font-size: 11px; color: #64748b; line-height: 1.5;">
-            Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+             Institutional IT Division<br>
             Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
           </div>
         </div>
@@ -2826,7 +2826,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
       <div class="footer-text">
         Need help? Contact your institution administrator.
         <div class="address-footer">
-          Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+           Institutional IT Division<br>
           Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Security Gateway
         </div>
       </div>
@@ -2852,7 +2852,7 @@ ${otp}
 If you did not request this login, contact your administrator immediately.
 
 From: EDULEDGER <${officialSender}>
-Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
+ Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
 
@@ -4055,7 +4055,7 @@ export async function sendBranchOverrideAlertAction(params: {
         <tr><td class="label">Timestamp:</td><td class="val">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</td></tr>
       </table>
       <div class="footer">
-        Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+         Institutional IT Division<br>
         Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Duty-Holder Alert
       </div>
     </div>
@@ -5271,7 +5271,7 @@ export async function testUniversalSmtpAction(params?: {
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px;" />
 
         <div style="font-size: 11px; color: #64748b; line-height: 1.6; text-align: center;">
-          Shiromani Gurdwara Parbandhak Committee (SGPC) • Institutional IT Division<br>
+           • Institutional IT Division<br>
           Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
         </div>
       </div>

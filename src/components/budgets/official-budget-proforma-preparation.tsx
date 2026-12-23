@@ -329,7 +329,7 @@ export function OfficialBudgetProformaPreparation({
               </span>
               <span className="text-xs text-slate-400">•</span>
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ)
+                 (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ)
               </span>
             </div>
             <CardTitle className="text-lg font-black text-slate-900 flex items-center gap-2">

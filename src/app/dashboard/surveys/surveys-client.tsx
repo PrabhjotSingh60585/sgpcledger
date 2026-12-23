@@ -858,7 +858,7 @@ export function SurveysClient() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'SGPC Central Administration'}
+              {isPunjabi ? '' : 'SGPC Central Administration'}
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight">
               {isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ ਅਤੇ ਸੰਸਥਾਗਤ ਪ੍ਰਸ਼ਨਾਵਲੀ' : 'Google Forms & Institutional Surveys'}

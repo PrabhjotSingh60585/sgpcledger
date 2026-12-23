@@ -606,7 +606,7 @@ export function StaffManagementHub() {
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
-    doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, AMRITSAR', 105, 12, { align: 'center' });
+    doc.text(', AMRITSAR', 105, 12, { align: 'center' });
     doc.setFontSize(10);
     doc.text('OFFICIAL EMPLOYEE SERVICE BOOK & CHRONOLOGY RECORD', 105, 18, { align: 'center' });
 

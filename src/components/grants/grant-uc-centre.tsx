@@ -234,7 +234,7 @@ export function GrantUcCentre({ grants, breakdowns, expenses, purchaseOrders }: 
           <div className="text-center border-b pb-4 space-y-1">
             <div className="text-sm font-bold">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ ॥</div>
             <div className="text-base font-black text-slate-900 dark:text-slate-100">
-              ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ — UTILISATION CERTIFICATE (UC)
+               — UTILISATION CERTIFICATE (UC)
             </div>
             <div className="text-xs text-muted-foreground">
               {ucData.branchName} • {ucData.grantName} ({ucData.punjabiTitle}) • FY {ucData.fiscalYear} • Sanction Ref: {ucData.sanctionRef}

@@ -566,7 +566,7 @@ function ClassFeeSummaryContent() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-black tracking-widest uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
-              ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (SGPC) ਅਧਿਕਾਰਤ ਫਾਰਮੈਟ
+               ਅਧਿਕਾਰਤ ਫਾਰਮੈਟ
             </span>
             <Badge variant="outline" className="text-white border-white/20 text-[11px]">
               FEE DETAIL 2024-25 TO 2025-26 & 2026-27
@@ -979,7 +979,7 @@ function ClassFeeSummaryContent() {
             SGPC Internal Audit Wing (Education Directorate)
           </div>
           <p className="text-[11px] font-semibold">
-            {displayLanguage === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ)' : 'Certified By SGPC Internal Audit Directorate'}
+            {displayLanguage === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ ()' : 'Certified By SGPC Internal Audit Directorate'}
           </p>
         </div>
       </div>

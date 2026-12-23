@@ -1302,10 +1302,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             </div>
             <div className="text-sm font-bold uppercase tracking-widest text-slate-700">
               {langMode === 'pa'
-                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
+                ? ', ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
                 : langMode === 'bilingual'
-                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)'
-                : 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'}
+                ? ', ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ ()'
+                : ', Sri Amritsar'}
             </div>
             <div className="text-2xl font-black tracking-tight uppercase text-amber-950 pt-1">
               {effectiveInstitutionName}

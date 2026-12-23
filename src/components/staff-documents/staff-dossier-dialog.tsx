@@ -479,7 +479,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
         ? `<img src="${currentEmp.photoUrl}" style="width:100%; height:100%; object-fit:cover; border-radius:3px;" />`
         : 'Affix Staff<br>Passport<br>Photograph'}
           </div>
-          <div class="inst-punjabi">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ</div>
+          <div class="inst-punjabi">, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ</div>
           <div class="inst-eng">${branchName}</div>
           <div class="doc-title">Official Staff Service Book & Personnel Dossier</div>
           <div class="meta-bar">

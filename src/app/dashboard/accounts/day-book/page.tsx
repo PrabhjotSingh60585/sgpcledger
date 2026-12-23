@@ -389,7 +389,7 @@ export default function DayBookPage() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
+      doc.text(', SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
 
       doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
@@ -588,7 +588,7 @@ export default function DayBookPage() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14);
       doc.setTextColor(15, 23, 42);
-      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 148, 11, { align: 'center' });
+      doc.text(', SRI AMRITSAR SAHIB', 148, 11, { align: 'center' });
 
       doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
@@ -1452,7 +1452,7 @@ export default function DayBookPage() {
                 <div className="flex items-center justify-center gap-2">
                   <span className="text-amber-600 font-black text-lg">ੴ</span>
                   <span className="text-xs font-black uppercase tracking-widest text-slate-700">
-                    Shiromani Gurdwara Parbandhak Committee, Sri Amritsar Sahib
+                    , Sri Amritsar Sahib
                   </span>
                 </div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">

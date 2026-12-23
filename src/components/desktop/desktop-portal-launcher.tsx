@@ -464,8 +464,8 @@ export function DesktopPortalLauncher() {
           <div className="space-y-1">
             <p className={cn('text-[11px] font-bold uppercase tracking-[0.16em]', isLightTheme ? 'text-[#102D50]/75' : 'text-[#F8D26A]/90')}>
               {lang === 'pa'
-                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਸੰਸਥਾਗਤ ERP'
-                : 'Shiromani Gurdwara Parbandhak Committee · Institutional ERP'}
+                ? ' · ਸੰਸਥਾਗਤ ERP'
+                : ' · Institutional ERP'}
             </p>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
               {lang === 'pa' ? 'ਤੁਹਾਡੀ ਸੰਸਥਾ। ਇੱਕ ਕਾਰਜ-ਖੇਤਰ।' : 'Your institution. One workspace.'}

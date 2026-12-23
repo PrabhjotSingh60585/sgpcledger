@@ -39,7 +39,7 @@ async function fetchPublicOnlineShopOffers(normalizedName: string): Promise<{
     const res = await fetch(url, {
       cache: 'no-store',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; SGPCLedger/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; EduLedger/1.0)',
         Accept: 'text/html',
       },
       signal: AbortSignal.timeout(6000),

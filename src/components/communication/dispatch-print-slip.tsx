@@ -64,7 +64,7 @@ export function DispatchPrintSlip({ open, onOpenChange, dispatch }: DispatchPrin
           <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
             <p className="text-[11px] font-black tracking-widest uppercase text-slate-600">ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ</p>
             <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">
-              Shiromani Gurdwara Parbandhak Committee
+              
             </h2>
             <p className="text-[11px] font-bold text-slate-700">
               {dispatch.senderOffice || 'Directorate of Education / General Administration'}

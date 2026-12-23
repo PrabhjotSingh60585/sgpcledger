@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const REQUISITION_OCR_PROMPT = `
-You are an expert institutional auditor and OCR assistant for SGPC Educational Institutions (ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ).
+You are an expert institutional auditor and OCR assistant for SGPC Educational Institutions ().
 The document provided is a scanned handwritten or printed official Purchase Requisition Request / Indent Order Form (ਲੋੜਵੰਦੀਆਂ ਵਸਤਾਂ / ਮੰਗ ਪੱਤਰ), often written in Punjabi (Gurmukhi) or English.
 
 Analyze the image carefully and extract all procurement information:

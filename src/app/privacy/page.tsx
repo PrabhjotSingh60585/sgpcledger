@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
                 Privacy Policy
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                Shiromani Gurdwara Parbandhak Committee (SGPC) Ledger ERP System
+                 Ledger ERP System
               </p>
             </div>
           </div>
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
               1. Institutional Overview &amp; Purpose
             </h2>
             <p>
-              The EduLedger Enterprise Resource Planning (ERP) application is an institutional accounting, correspondence, and management platform developed specifically for internal administrative, academic, and financial operations across Shiromani Gurdwara Parbandhak Committee institutions, schools, colleges, and regional offices.
+              The EduLedger Enterprise Resource Planning (ERP) application is an institutional accounting, correspondence, and management platform developed specifically for internal administrative, academic, and financial operations across  institutions, schools, colleges, and regional offices.
             </p>
           </section>
 
@@ -113,7 +113,7 @@ export default function PrivacyPolicyPage() {
               For questions regarding this privacy policy or institutional data governance:
             </p>
             <div className="p-4 bg-slate-100 dark:bg-slate-800/60 rounded-2xl text-xs space-y-1">
-              <div><strong>Institution:</strong> Shiromani Gurdwara Parbandhak Committee (SGPC)</div>
+              <div><strong>Institution:</strong> </div>
               <div><strong>Official Domain:</strong> <a href="https://sgpcledger.org" className="text-primary hover:underline font-semibold">https://sgpcledger.org</a></div>
               <div><strong>Headquarters:</strong> Teja Singh Samundri Hall, Sri Amritsar, Punjab, India</div>
               <div><strong>Technical Contact:</strong> prabhjotsinghmusic@gmail.com</div>

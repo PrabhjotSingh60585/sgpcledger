@@ -751,7 +751,7 @@ export async function generateGrantUcPdfBlob(uc: GrantUcData): Promise<Blob> {
   doc.setFontSize(13);
   doc.text('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ ॥', pageWidth / 2, 14, { align: 'center' });
   doc.setFontSize(12);
-  doc.text('ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ — ਵਿੱਤੀ ਸਹਾਇਤਾ ਵਰਤੋਂ ਸਰਟੀਫਿਕੇਟ', pageWidth / 2, 21, { align: 'center' });
+  doc.text(' — ਵਿੱਤੀ ਸਹਾਇਤਾ ਵਰਤੋਂ ਸਰਟੀਫਿਕੇਟ', pageWidth / 2, 21, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);

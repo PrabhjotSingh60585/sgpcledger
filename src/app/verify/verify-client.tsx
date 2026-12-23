@@ -815,7 +815,7 @@ export default function VerifyClient() {
               <ShieldCheck className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
                 <p className="font-bold text-slate-900 dark:text-white">
-                  Shiromani Gurdwara Parbandhak Committee (SGPC)
+                  
                 </p>
                 <p className="text-muted-foreground leading-relaxed">
                   Official financial and personnel records authenticated under SGPC Institutional ERP Governance. Any alterations made to the physical or electronic document render this signature void.

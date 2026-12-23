@@ -91,7 +91,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
   const [customLetterheadImage, setCustomLetterheadImage] = React.useState<string>('');
   const [showSignatureLines, setShowSignatureLines] = React.useState(true);
   
-  const [headerOrgName, setHeaderOrgName] = React.useState('SHIROMANI GURDWARA PARBANDHAK COMMITTEE');
+  const [headerOrgName, setHeaderOrgName] = React.useState('');
   const [headerBranchDetails, setHeaderBranchDetails] = React.useState('OFFICE OF THE SECRETARY / BRANCH MANAGER');
   const [headerAddress, setHeaderAddress] = React.useState('Golden Temple Complex, Amritsar, Punjab');
   const [headerContact, setHeaderContact] = React.useState('Contact: +91-183-2553957 | Email: info@sgpc.net');
@@ -404,7 +404,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
         accessToken: currentUserProfile.gmailAccessToken || '',
         branchId: currentUserProfile?.branchId || 'central',
         title: `SGPC Official Letter ${dispatchNo} - ${subject || 'Correspondence'}`,
-        contentText: `SHIROMANI GURDWARA PARBANDHAK COMMITTEE\n${headerOrgName}\n\nRef No: ${dispatchNo}\nDate: ${date}\nTo: ${recipient}\nSubject: ${subject}\n\n${plainContent}\n\n${signeeLeft ? `\n\n${signeeLeft}` : ''}${signeeRight ? `\t\t\t${signeeRight}` : ''}`,
+        contentText: `\n${headerOrgName}\n\nRef No: ${dispatchNo}\nDate: ${date}\nTo: ${recipient}\nSubject: ${subject}\n\n${plainContent}\n\n${signeeLeft ? `\n\n${signeeLeft}` : ''}${signeeRight ? `\t\t\t${signeeRight}` : ''}`,
       });
       if (res.success && res.documentUrl) {
         setCreatedDocUrl(res.documentUrl);
@@ -503,7 +503,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       setShowLetterHead(initialLetter.showLetterHead !== false);
       setCustomLetterheadImage(initialLetter.customLetterheadImage || '');
       setShowSignatureLines(initialLetter.showSignatureLines !== false);
-      setHeaderOrgName(initialLetter.headerOrgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE');
+      setHeaderOrgName(initialLetter.headerOrgName || '');
       setHeaderBranchDetails(initialLetter.headerBranchDetails || (currentUserProfile?.branchName ? `OFFICE OF ${currentUserProfile.branchName.toUpperCase()}` : 'OFFICE OF THE SECRETARY / BRANCH MANAGER'));
       setHeaderAddress(initialLetter.headerAddress || 'Golden Temple Complex, Amritsar, Punjab');
       setHeaderContact(initialLetter.headerContact || 'Contact: +91-183-2553957 | Email: info@sgpc.net');

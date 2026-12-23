@@ -26,7 +26,6 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     title: 'Institution & Branches',
     description: 'Institution-wide visibility, branch onboarding, identity and operational readiness.',
     items: [
-      { title: 'Branch Directory', description: 'Review branch profiles, contact details and operating status.', href: '/dashboard/schools-directory', icon: Building2 },
       { title: 'Users & Access', description: 'Inspect user accounts, portal roles and delegated permissions.', href: '/dashboard/user-management', icon: Users },
       { title: 'Branch Setup', description: 'Review institutional and branch configuration.', href: '/dashboard/settings', icon: Landmark },
       { title: 'School Enquiries', description: 'Review prospective admissions and branch enquiry follow-ups.', href: '/dashboard/school-inquiries', icon: MessageSquare },
@@ -98,8 +97,6 @@ export function AdminInstitutionalControlCentre() {
   const deferredSearch = React.useDeferredValue(search);
   const [visibleLimit, setVisibleLimit] = React.useState(50);
   const aliases: Record<string, string> = {
-    'data-access': '/dashboard/schools-directory?tab=records',
-    records: '/dashboard/schools-directory?tab=records',
     auditor: '/dashboard/auditor',
     audit: '/dashboard/auditor',
     reports: '/dashboard/reports',
@@ -270,7 +267,7 @@ export function AdminInstitutionalControlCentre() {
           <span className="text-xs text-muted-foreground tabular-nums">{activeList.length} matching</span>
         </div>
         {active === 'readiness' ? visibleInstitutions.map(b =>
-          <Link key={b.id} href={'/dashboard/schools-directory?tab=setup&institution=' + encodeURIComponent(b.id)} className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
+          <Link key={b.id} href={'/dashboard/user-management?institution=' + encodeURIComponent(b.id)} className="flex flex-wrap justify-between gap-2 p-4 text-sm hover:bg-muted">
             <strong>{b.branchName || b.id}</strong><span>{b.status || 'Status unavailable'} · Principal verification — {b.principalRegistrationStatus || 'Unknown'}</span>
           </Link>) : visibleRows.map(r =>
           <Link key={r.id} href={'/dashboard?tab=approvals&queue=' + (isReturned(r) ? 'returned' : pendingIdSet.has(r.id) ? 'pending' : r.approvalStage === 'secretary_education' ? 'secretary' : r.approvalStage === 'principal' ? 'pending_institutions' : 'history') + '&request=' + encodeURIComponent(r.id)}

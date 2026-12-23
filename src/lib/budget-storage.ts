@@ -1157,10 +1157,10 @@ export async function generateBudgetSummaryPdf(
   doc.setTextColor(71, 85, 105);
   doc.text(
     langMode === 'pa'
-      ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
+      ? ', ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
       : langMode === 'en'
-        ? 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'
-        : 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)',
+        ? ', Sri Amritsar'
+        : ', ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ ()',
     pageWidth / 2,
     39,
     { align: 'center' }
@@ -1607,8 +1607,8 @@ export async function generateBudgetSummaryPdf(
       doc.setFontSize(6.5);
       doc.setTextColor(100, 116, 139);
       const defaultFooterText = reportLabel(
-        'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
-        'Shiromani Gurdwara Parbandhak Committee (Directorate of Education) • Official Budget Report'
+        ' (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
+        ' (Directorate of Education) • Official Budget Report'
       );
       doc.text(
         options?.pdfSettings?.footerNote || defaultFooterText,
@@ -1663,7 +1663,7 @@ export async function generateBudgetSummaryPdf(
               : 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)\nAudited By (Internal Audit Wing)'
         },
         {
-          name: budget.approvedBy || (langMode === 'pa' ? 'ਸਕੱਤਰ ਵਿੱਦਿਆ, ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'Secretary, Directorate of Education, SGPC'),
+          name: budget.approvedBy || (langMode === 'pa' ? 'ਸਕੱਤਰ ਵਿੱਦਿਆ, ' : 'Secretary, Directorate of Education, SGPC'),
           title: langMode === 'pa'
             ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
             : langMode === 'en'

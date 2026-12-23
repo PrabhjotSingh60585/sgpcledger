@@ -5,7 +5,7 @@
   "releaseDate": "2026-12-20T16:45:03.918Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
-  "institution": "Shiromani Gurdwara Parbandhak Committee",
+  "institution": "",
   "features": [
     "Workbook editing, XLSX and CSV export, native Excel and optional Google Sheets connection",
     "Permission-scoped Gateway record search and institutional dashboard date filters",

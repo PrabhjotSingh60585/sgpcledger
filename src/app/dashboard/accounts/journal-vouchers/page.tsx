@@ -103,7 +103,7 @@ export default function JournalVouchersPage() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
+      doc.text(', SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
 
       doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
@@ -1925,7 +1925,7 @@ export default function JournalVouchersPage() {
               <div className="border-b pb-4 text-center space-y-1">
                 <div className="text-2xl font-black tracking-wider text-amber-600">ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ</div>
                 <h2 className="text-lg font-black uppercase text-slate-900">
-                  SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB
+                  , SRI AMRITSAR SAHIB
                 </h2>
                 <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">
                   DIRECTORATE OF EDUCATION

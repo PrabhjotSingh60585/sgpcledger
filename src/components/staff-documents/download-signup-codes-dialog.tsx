@@ -327,7 +327,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
-      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR', 421, 25, { align: 'center' });
+      doc.text(', SRI AMRITSAR', 421, 25, { align: 'center' });
 
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
@@ -484,7 +484,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         return `
         <div class="slip">
           <div class="slip-header">
-            <div class="punjabi-title">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ</div>
+            <div class="punjabi-title">, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ</div>
             <div class="inst-title">${branchName}</div>
             <div class="slip-badge">OFFICIAL STAFF PORTAL SIGNUP SLIP</div>
           </div>

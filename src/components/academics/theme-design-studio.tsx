@@ -141,7 +141,7 @@ export const DEFAULT_TEMPLATES: AcademicTemplate[] = [
     academicYear: '2026-27',
     layout: 'A4_Portrait',
     primaryTitle: 'SGPC INSTITUTIONAL NETWORK',
-    subtitle: 'Under the Aegis of Shiromani Gurdwara Parbandhak Committee',
+    subtitle: 'Under the Aegis of ',
     bodyContent: 'This is to certify that {{name}}, Son/Daughter of {{fatherName}}, is a bonafide student of this institution studying in Class {{class}} under Admission ID {{id}} for the academic session {{academicYear}}. He/She bears an exemplary moral character.',
     primaryColor: '#1e3a8a',
     secondaryColor: '#d97706',
@@ -1072,7 +1072,7 @@ export function ThemeDesignStudio({
                       {formPrimaryTitle || 'INSTITUTIONAL NAME'}
                     </h3>
                     <p className="text-[9px] text-slate-500 font-medium">
-                      {formSubtitle || 'Shiromani Gurdwara Parbandhak Committee'}
+                      {formSubtitle || ''}
                     </p>
                     <div
                       className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest"

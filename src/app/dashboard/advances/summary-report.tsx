@@ -313,7 +313,7 @@ const ReportTablePreview = React.memo(({
                     </div>
                     
                     <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest mt-3">
-                        {targetUser?.displayName || 'Branch Identity'} • {targetUser?.subheader || "Shiromani Gurdwara Parbandhak Committee"}
+                        {targetUser?.displayName || 'Branch Identity'} • {targetUser?.subheader || ""}
                     </p>
                 </div>
                 

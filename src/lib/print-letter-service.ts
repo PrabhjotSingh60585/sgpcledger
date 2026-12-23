@@ -170,7 +170,7 @@ export function printBillSanctionLetter(
         amount: totalAmount,
       },
     ],
-    content: `Payment disbursement has been approved and audited against the sanctioned budget allocations of Shiromani Gurdwara Parbandhak Committee. The expenditure has undergone dual-check authentication and has been reconciled in the financial ledger.`,
+    content: `Payment disbursement has been approved and audited against the sanctioned budget allocations of . The expenditure has undergone dual-check authentication and has been reconciled in the financial ledger.`,
     signatoryName: options?.signatoryName || 'Accountant / Assistant Secretary',
     signatoryRole: options?.signatoryRole || 'Directorate of Finance & Audits, SGPC Sri Amritsar',
     notes: [

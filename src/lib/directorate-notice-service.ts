@@ -195,7 +195,7 @@ export function generateDirectorateNoticePdf(notice: DirectorateNotice): jsPDF {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE', pageWidth / 2, 9, { align: 'center' });
+  doc.text('', pageWidth / 2, 9, { align: 'center' });
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text('DIRECTORATE OF EDUCATION (SGPC) • HEAD OFFICE', pageWidth / 2, 16, { align: 'center' });
@@ -339,7 +339,7 @@ export function generateDirectorateNoticePdf(notice: DirectorateNotice): jsPDF {
   // Footer
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text('This is an official administrative notice issued under the authority of the Directorate of Education, Shiromani Gurdwara Parbandhak Committee.', pageWidth / 2, pageHeight - 8, { align: 'center' });
+  doc.text('This is an official administrative notice issued under the authority of the Directorate of Education, .', pageWidth / 2, pageHeight - 8, { align: 'center' });
 
   return doc;
 }

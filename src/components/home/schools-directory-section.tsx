@@ -119,7 +119,7 @@ export function SchoolsDirectorySection() {
             Our Schools <span className="text-amber-700">Directory</span>
           </h2>
           <p className="text-slate-800 dark:text-slate-300 text-sm sm:text-base font-bold leading-relaxed">
-            Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
+            Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, . Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
 
           {/* Developer and Super Admin management access */}

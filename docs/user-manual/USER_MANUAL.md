@@ -1,5 +1,5 @@
 # EDULEDGER ENTERPRISE ERP — OFFICIAL USER OPERATIONS MANUAL
-**Shiromani Gurdwara Parbandhak Committee (SGPC)**  
+****  
 *Directorate of Education & Central Internal Audit Wing, Sri Amritsar Sahib*  
 *Document Version: v3.2.0-Enterprise | Publication Date: November 2026*
 
@@ -23,7 +23,7 @@
 ---
 
 ## 1. System Overview & Architecture
-The EduLedger Enterprise ERP is the sovereign institutional management suite authorized by the Shiromani Gurdwara Parbandhak Committee (SGPC) for all affiliated colleges, public schools, religious academies, and trust centers.
+The EduLedger Enterprise ERP is the sovereign institutional management suite authorized by the  for all affiliated colleges, public schools, religious academies, and trust centers.
 
 ### Key Architectural Pillars:
 - **Local-First PWA Engine**: Automatic offline caching with IndexedDB and client-side encryption.

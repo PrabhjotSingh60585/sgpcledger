@@ -332,7 +332,7 @@ export function SalaryPdfFormattingDialog({
               }}
             >
               <div className="mb-2 rounded-lg bg-teal-700 px-3 py-1.5 text-center text-[10px] font-bold text-white uppercase tracking-wider">
-                SHIROMANI GURDWARA PARBANDHAK COMMITTEE · SALARY REGISTER
+                 · SALARY REGISTER
               </div>
               <div
                 className="grid grid-cols-5 border bg-teal-50 font-bold"

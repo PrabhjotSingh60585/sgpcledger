@@ -239,7 +239,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         const resolvedBranch = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
         const reportPeriod = format(new Date(year, startMonth - 1), 'MMMM yyyy');
         const headers = [
-            ['SHIROMANI GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION'],
+            [' - DIRECTORATE OF EDUCATION'],
             [resolvedBranch.name.toUpperCase()],
             [`ATTENDANCE BILL FOR THE PERIOD: ${reportPeriod.toUpperCase()}`],
             [`Report Generated: ${new Date().toLocaleDateString('en-IN')} | ${attendanceStatus === 'draft' ? 'Draft Staff Attendance Records' : attendanceStatus === 'all' ? 'Staff Attendance Records · All Stages' : 'Finalized Staff Attendance Records'}`],

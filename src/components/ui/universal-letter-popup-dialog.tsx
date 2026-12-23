@@ -115,7 +115,7 @@ export function UniversalLetterPopupDialog() {
     if (!data) return;
     const textLines = [
       'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖ਼ਾਲਸਾ ॥ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ ॥',
-      'SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR',
+      ', SRI AMRITSAR',
       `Ref. No.: ${data.refNo || 'SGPC/ERP/2026/DOC'}`,
       `Date: ${data.date || new Date().toLocaleDateString('en-IN')}`,
       `Subject: ${data.subtitle || data.title || 'Official Sanction Order'}`,
@@ -197,10 +197,10 @@ export function UniversalLetterPopupDialog() {
                   ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖ਼ਾਲਸਾ ॥ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ ॥
                 </div>
                 <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">
-                  Shiromani Gurdwara Parbandhak Committee
+                  
                 </h1>
                 <p className="text-xs font-bold text-slate-700">
-                  ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ · Directorate of Education & Finance
+                  , ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ · Directorate of Education & Finance
                 </p>
                 <p className="text-[11px] text-slate-500 font-mono">
                   Teja Singh Samundri Hall, Golden Temple Complex, Amritsar, Punjab 143006

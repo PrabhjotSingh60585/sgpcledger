@@ -6,7 +6,8 @@
 
 export const EXACT_PHRASES: Record<string, string> = {
   // Brand & Institutions
-  'shiromani gurdwara parbandhak committee': 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ',
+  '': '',
+  'eduledger': 'ਐਜੂਲੈਜਰ',
   'sgpc ledger': 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ',
   'sgpc institutional ledger erp': 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਸੰਸਥਾਗਤ ਲੇਜ਼ਰ ERP',
   'institutional resource planning': 'ਸੰਸਥਾਗਤ ਸਰੋਤ ਪ੍ਰਬੰਧਨ',

@@ -96,7 +96,7 @@ export function getDefaultDesktopRelease(): DesktopReleaseRecord {
       latest?.summary ||
       'EduLedger Desktop 4.1.0 — Action Toolbar, Split-Screen Workspaces, SGPC KeyGuide 4.1, and Examination Centre 5.0.',
     minimumSupportedVersion: '4.0.0',
-    publisherName: 'Shiromani Gurdwara Parbandhak Committee / Prabhjot Singh',
+    publisherName: ' / Prabhjot Singh',
     codeSigned: false,
     publishedBy: 'system-manifest',
     publishedAt: latest?.releaseDate || '2026-12-01',

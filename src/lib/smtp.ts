@@ -679,7 +679,7 @@ export async function sendSmtpMail(
         'X-Priority': '3 (Normal)',
         'Auto-Submitted': 'auto-generated',
         'X-Auto-Response-Suppress': 'All',
-        'Feedback-ID': 'SGPC-SECURITY:AUTH:SGPCLEDGER',
+        'Feedback-ID': 'EDULEDGER-SECURITY:AUTH:EDULEDGER',
         'List-Unsubscribe': `<mailto:${fromEmail}?subject=unsubscribe>`,
         ...(mail.headers || {}),
       },
@@ -1241,7 +1241,7 @@ export function buildSalaryRejectionEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT & Payroll Directorate<br>
+       Institutional IT & Payroll Directorate<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Institutional Notification
     </div>
   </div>
@@ -1350,7 +1350,7 @@ export function buildSalaryStatusUpdateEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT & Payroll Directorate<br>
+       Institutional IT & Payroll Directorate<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Institutional Notification
     </div>
   </div>
@@ -1470,7 +1470,7 @@ export function buildLeaveStatusEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
     </div>
   </div>
@@ -1580,7 +1580,7 @@ export function build89DayBreakReminderEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Advisory
     </div>
   </div>
@@ -1682,7 +1682,7 @@ export function build89DayJoiningReminderEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Resumption Advisory
     </div>
   </div>
@@ -1781,7 +1781,7 @@ export function buildStaffSubmissionAlertEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Workflow Alert
     </div>
   </div>
@@ -1884,7 +1884,7 @@ export function buildHRVerificationAlertEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Executive Clearance
     </div>
   </div>
@@ -1987,7 +1987,7 @@ export function buildProfileUpdateStatusEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
     </div>
   </div>
@@ -2082,7 +2082,7 @@ export function buildPOStoreReceiptEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
     </div>
   </div>
@@ -2187,7 +2187,7 @@ export function buildPaymentConfirmationEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
     </div>
   </div>
@@ -2274,7 +2274,7 @@ export function buildBudgetAllocationEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Financial Sanction
     </div>
   </div>
@@ -2358,7 +2358,7 @@ export function buildAdvanceSummarySanctionEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Executive Sanction Advisory
     </div>
   </div>
@@ -2447,7 +2447,7 @@ export function buildAdvanceSettlementEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Audit Intimation
     </div>
   </div>
@@ -2533,7 +2533,7 @@ export function buildPayrollBatchDisbursalEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Payroll Sanction
     </div>
   </div>
@@ -2620,7 +2620,7 @@ export function buildPOIndentCreatedEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Indent Tracking
     </div>
   </div>
@@ -2704,7 +2704,7 @@ export function buildPOBranchAuthorizedEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Executive Workflow Desk
     </div>
   </div>
@@ -2770,12 +2770,12 @@ export function buildPOFinalExecutiveSanctionEmailHtml(params: {
     <div class="header">
       <div class="badge">Official Institutional Sanction Order</div>
       <h1>Purchase Order Executive Sanction</h1>
-      <p>Shiromani Gurdwara Parbandhak Committee Secretariat</p>
+      <p> Secretariat</p>
     </div>
     <div class="content">
       <div class="salutation">Respected ${vendorName},</div>
       <p class="msg">
-        The competent executive authority (President / General Secretary) of the <strong>Shiromani Gurdwara Parbandhak Committee</strong> has officially granted final sanction for Purchase Order <strong>${poNumber}</strong>.
+        The competent executive authority (President / General Secretary) of the <strong></strong> has officially granted final sanction for Purchase Order <strong>${poNumber}</strong>.
       </p>
       <div class="amount-display">
         <div class="amount-label">Sanctioned Order Value</div>
@@ -2793,7 +2793,7 @@ export function buildPOFinalExecutiveSanctionEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Executive Sanction
     </div>
   </div>
@@ -2876,7 +2876,7 @@ export function buildStoreStockIssuanceEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Inventory Voucher
     </div>
   </div>
@@ -2960,7 +2960,7 @@ export function buildLowStockCriticalAlertEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Stock Level Monitor
     </div>
   </div>
@@ -3044,7 +3044,7 @@ export function buildGrantSanctionOrderEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Welfare Sanction
     </div>
   </div>
@@ -3131,7 +3131,7 @@ export function buildGrantPurchasePermissionEmailHtml(params: {
       </div>
     </div>
     <div class="footer">
-      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+       Institutional IT Division<br>
       Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Sanction Clearance
     </div>
   </div>

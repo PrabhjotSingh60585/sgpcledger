@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
-import { SchoolsDirectorySection } from '@/components/home/schools-directory-section';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { CURRENT_APP_VERSION } from '@/lib/desktop-release-manifest';
 import { Button } from '@/components/ui/button';
@@ -223,11 +222,6 @@ export default function HomePage() {
             
             <a href="#modules" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">ERP Suite</a>
             <a href="#academic" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Academic</a>
-            
-            <a href="#schools-directory" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
-              <Building2 className="w-3.5 h-3.5 text-amber-600" />
-              <span>Schools</span>
-            </a>
 
             <a href="#portals" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Portals</a>
           </nav>
@@ -259,12 +253,6 @@ export default function HomePage() {
                 <Headphones className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" /> Help Desk
               </Button>
             </Link>
-
-            <a href="#schools-directory" className="hidden lg:inline-flex">
-              <Button size="sm" className="h-9 rounded-xl border border-sky-600/40 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-black gap-1.5 px-3">
-                <Building2 className="w-3.5 h-3.5" /> Schools
-              </Button>
-            </a>
 
             <Link href="/pay" className="hidden sm:inline-flex">
               <Button size="sm" className="h-9 rounded-xl border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-black gap-1.5 px-3">
@@ -330,10 +318,6 @@ export default function HomePage() {
               <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 ਬਜਟ ਮਦਾਂ)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
-              <a href="#schools-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-300 py-1 text-amber-300 flex items-center justify-between">
-                <span>Schools Directory</span>
-                <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">53</Badge>
-              </a>
               <Link href="/pay" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-400 flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4 text-sky-400" /> Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)
               </Link>
@@ -365,13 +349,13 @@ export default function HomePage() {
         <div className="sgpc-tagline-track py-2">
           <div className="sgpc-tagline-group">
             <span className="sgpc-tagline-text font-bold">
-              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ •  • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
             </span>
             <span className="sgpc-tagline-separator text-amber-700 font-bold" aria-hidden="true">✦</span>
           </div>
           <div className="sgpc-tagline-group" aria-hidden="true">
             <span className="sgpc-tagline-text font-bold">
-              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ •  • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
             </span>
             <span className="sgpc-tagline-separator text-amber-400">✦</span>
           </div>
@@ -385,7 +369,7 @@ export default function HomePage() {
         <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 dark:from-amber-950/70 dark:via-amber-900/50 dark:to-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.16em]">
-            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · EDULEDGER · STABLE 1.0
+            ੴ  · EDULEDGER · STABLE 1.0
           </span>
           <Badge className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 ml-1">
             Stable 1.0 Live
@@ -477,9 +461,6 @@ export default function HomePage() {
 
       </section>
 
-
-      {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) - POSITIONED DIRECTLY BELOW LEADERSHIP */}
-      <SchoolsDirectorySection />
 
       {/* ========================================================================= */}
       {/* FEATURE SHOWCASE: CENTRAL ACCOUNTING ENGINE (ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ) */}
@@ -1693,7 +1674,7 @@ export default function HomePage() {
               </p>
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
                 <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · Amritsar, Punjab</span>
+                <span>ੴ  · Amritsar, Punjab</span>
               </div>
             </div>
 
@@ -1740,12 +1721,6 @@ export default function HomePage() {
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Biometric Payroll Engine</span>
                   </Link>
-                </li>
-                <li>
-                  <a href="#schools-directory" className="text-amber-800 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 font-black transition-colors flex items-center gap-1.5">
-                    <ChevronRight className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span>ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ (53 Institutions)</span>
-                  </a>
                 </li>
                 <li>
                   <Link href="/pay" className="text-sky-800 hover:text-sky-900 dark:text-sky-400 dark:hover:text-sky-300 font-black transition-colors flex items-center gap-1.5">

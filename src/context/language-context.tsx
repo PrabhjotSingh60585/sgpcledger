@@ -17,7 +17,7 @@ export interface LanguageContextType {
 
 const DICTIONARY: Record<string, { en: string; pa: string }> = {
   // Brand & Invocations
-  'app.title': { en: 'Shiromani Gurdwara Parbandhak Committee', pa: 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' },
+  'app.title': { en: '', pa: '' },
   'app.invocation': { en: 'Ik Onkar Satgur Prasad', pa: 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥' },
   'app.sub': { en: 'Central Financial Ledger & Governance Engine', pa: 'ਕੇਂਦਰੀ ਵਿੱਤੀ ਲੇਜ਼ਰ ਅਤੇ ਪ੍ਰਬੰਧਕੀ ਪ੍ਰਣਾਲੀ' },
 
@@ -108,7 +108,7 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
   'action.exit_fullscreen': { en: 'Exit Full Screen', pa: 'ਪੂਰੀ ਸਕ੍ਰੀਨ ਤੋਂ ਬਾਹਰ' },
 
   // Budget Reporter Specific Terms
-  'budget.report_title': { en: 'Official SGPC Budget Report', pa: 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ' },
+  'budget.report_title': { en: 'Official SGPC Budget Report', pa: ' ਬਜਟ ਰਿਪੋਰਟ' },
   'budget.report_sub': { en: 'Directorate of Education & Accounts Standard Form', pa: 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਵਿਭਾਗ ਮਿਆਰੀ ਫਾਰਮ' },
   'budget.sno': { en: 'S.No', pa: 'ਲੜੀ ਨੰ:' },
   'budget.head_name': { en: 'Account Head (ਨਾਮ ਖਾਤਾ)', pa: 'ਨਾਮ ਖਾਤਾ (Account Head)' },

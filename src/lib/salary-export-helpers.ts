@@ -523,7 +523,7 @@ export function exportSalariesToExcel(
   const employerCols = dynamicCols.filter(c => c.category === 'employer');
   const deductionCols = dynamicCols.filter(c => c.category === 'deduction');
 
-  const institutionTitle = 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE (S.G.P.C.)';
+  const institutionTitle = '';
   const branchDetails = [
     options.branchName ? `School / Branch: ${options.branchName}` : 'Central Payroll Register',
     options.branchCode ? `Code: ${options.branchCode}` : '',

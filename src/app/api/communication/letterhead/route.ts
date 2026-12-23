@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       id: docId,
       branchId: targetBranch,
       branchName: data?.branchName || authContext.profile.branchName || 'SGPC Institutional Campus',
-      institutionHeader: data?.institutionHeader || data?.orgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE',
+      institutionHeader: data?.institutionHeader || data?.orgName || '',
       subHeader: data?.subHeader || data?.branchDetails || `OFFICE OF ${targetBranch.toUpperCase()}`,
       addressLine: data?.addressLine || data?.address || 'Golden Temple Complex, Sri Amritsar, Punjab',
       contactPhone: data?.contactPhone || 'Contact: +91-183-2553957',

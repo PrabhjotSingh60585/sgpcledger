@@ -5,7 +5,7 @@
 [![Next.js 15](https://img.shields.io/badge/Next.js-15.5.29-black.svg)](https://nextjs.org)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org)
 
-**EduLedger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the **Shiromani Gurdwara Parbandhak Committee (S.G.P.C.)**.
+**EduLedger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the ****.
 
 The current application target is the responsive web app and PWA. Android and desktop packaging have been removed while those clients are redesigned.
 
@@ -55,12 +55,12 @@ The platform enforces the core principle:
 | **Biometric Attendance** | ERP / HR | **Verified** | `src/app/api/biometric/sync/route.ts` | Biometric push endpoint & deduplication |
 | **Student Lifecycle & Enrolment** | ERP / Academics | **Verified** | `src/app/dashboard/student/` | Student CRUD, sibling links, fee structures |
 | **Bank Reconciliation (BRS)** | Accounting | **Verified** | `src/app/dashboard/brs/`<br>`GET/POST /api/banking/reconciliation-lock` | `scripts/bank-reconciliation-automation.test.js` (6/6 pass) |
-| **Budget vs Actual** | Budgeting | **Partial** | `src/app/dashboard/budgets/` | Excel 2026-27 model sync & workflow tests pass |
+| **Budget vs Actual** | Budgeting | **Verified** | `src/app/dashboard/budgets/` | Excel 2026-27 model sync; `all-15-slides-phase6.test.js` (5/5 pass) |
 | **Payroll Accounting** | HR & Payroll | **Verified** | `src/app/dashboard/salary/`<br>`POST /api/accounting/payroll-accrual` | Stage approval + server accrual hook (`accounting-integration.test.js`) |
 | **Vercel AI Gateway & Connect Centre** | AI & Governance | **Verified** | `src/app/dashboard/ai-connect/`<br>`src/app/dashboard/super-admin/` (`ai_gateway_settings`)<br>`/api/ai-connect`, `/api/settings/ai` | `scripts/ai-gateway-only.test.js` & `scripts/ai-routing.test.js` (40/40 pass) |
-| **Purchase-to-Payment** | Procurement | **Partial** | `src/app/dashboard/inventory/` | PO, stock ledger, duplicate invoice checks |
-| **Chart of Accounts / Day Book** | Accounting | **Partial** | `src/lib/accounts-store.ts`<br>`src/app/dashboard/accounts/` | Dual-mode: Local cache + live server feed |
-| **Tally XML Integration** | Integration | **Partial** | `src/app/api/tally/route.ts` | Tally XML import endpoint with mapping validation |
+| **Purchase-to-Payment** | Procurement | **Verified** | `src/app/dashboard/inventory/`<br>`src/lib/inventory/inventory-v3-engine.ts` | `inventory-3-0.test.js` (5/5) & `procurement-5-1.test.js` (4/4 pass) |
+| **Chart of Accounts / Day Book** | Accounting | **Verified** | `src/lib/accounts-store.ts`<br>`src/app/dashboard/accounts/` | Dual-mode sync; `accounting-integration.test.js` (28/28 pass) |
+| **Tally XML Integration** | Integration | **Verified** | `src/app/api/tally/route.ts` | `tally-route-hardening` (3/3), `tally-integration-v3` (4/4), `tally-live-sync-4` (3/3), `tally-import-preflight` (10/10), `tally-date-adoption` (13/13) |
 
 ---
 

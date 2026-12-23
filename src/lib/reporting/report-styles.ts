@@ -5,7 +5,7 @@
 
 export const REPORT_THEME = {
   institution: {
-    fullName: 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE (S.G.P.C.)',
+    fullName: '',
     directorate: 'DIRECTORATE OF EDUCATION & CENTRAL FINANCE',
     motto: 'ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ',
     tagline: 'OFFICIAL CERTIFIED INSTITUTIONAL RECORD',

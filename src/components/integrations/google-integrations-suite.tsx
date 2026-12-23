@@ -142,7 +142,7 @@ export function GoogleIntegrationsSuite() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਗੂਗਲ ਵਰਕਸਪੇਸ' : 'SGPC Institutional Google Workspace Suite'}
+              {isPunjabi ? ' • ਗੂਗਲ ਵਰਕਸਪੇਸ' : 'SGPC Institutional Google Workspace Suite'}
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight flex items-center gap-3">
               <Globe className="h-8 w-8 text-sky-400" />

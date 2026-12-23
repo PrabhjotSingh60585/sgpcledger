@@ -965,7 +965,7 @@ const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
                 creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
                 branchName: currentUserProfile?.branchName || 'SGPC Central Accounts',
-                institutionName: 'Shiromani Gurdwara Parbandhak Committee',
+                institutionName: '',
                 approvalStatus: 'Approved'
             }
         );
@@ -1069,7 +1069,7 @@ function PendingPaymentsTab() {
                 creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
                 branchName: currentUserProfile?.branchName || 'SGPC Central Accounts',
-                institutionName: 'Shiromani Gurdwara Parbandhak Committee',
+                institutionName: '',
                 approvalStatus: 'Draft'
             }
         );
