@@ -33,9 +33,7 @@ export default function LoginLandingPage() {
     'branch',
     'admin',
     'principal',
-    'head-office',
     'executive',
-    'assistant-director',
     'staff',
     'student'
   ];

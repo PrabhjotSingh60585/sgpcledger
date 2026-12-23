@@ -3,7 +3,6 @@
 import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -311,15 +310,8 @@ export default function ExecutiveLoginPage() {
                   className="absolute inset-0 rounded-2xl blur-xl opacity-60"
                   style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.7) 0%, transparent 70%)' }}
                 />
-                <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-400/60 shadow-2xl bg-emerald-950/40">
-                  <Image
-                    src="/secretary-education.jpg"
-                    alt="Secretary Education"
-                    width={96}
-                    height={96}
-                    className="w-full h-full object-cover object-top"
-                    priority
-                  />
+                <div className="relative w-20 h-20 rounded-2xl flex items-center justify-center border-2 border-emerald-400/50 shadow-2xl bg-gradient-to-br from-emerald-600/30 to-teal-900/60 text-emerald-300">
+                  <ShieldCheck className="h-10 w-10" />
                 </div>
                 <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-emerald-600 text-white flex items-center justify-center ring-2 ring-emerald-950 shadow-md" title="Secretary Education Clearance">
                   <ShieldCheck className="h-3.5 w-3.5" />

@@ -245,7 +245,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     id: 'assistant_director',
     label: 'Assistant Director',
     labelPunjabi: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ',
-    homeRoute: '/dashboard/assistant-director',
+    homeRoute: '/dashboard/executive',
     capabilities: {
       ...BASE,
       // Academic oversight only — no financial approvals or accounting posting by default
@@ -296,7 +296,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     id: 'head_office',
     label: 'Head Office',
     labelPunjabi: 'ਮੁੱਖ ਦਫ਼ਤਰ',
-    homeRoute: '/dashboard/head-office',
+    homeRoute: '/dashboard/executive',
     capabilities: {
       ...BASE,
       canViewCrossbranchData: true,

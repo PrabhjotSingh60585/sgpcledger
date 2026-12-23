@@ -192,7 +192,7 @@ export function AppSidebar() {
     Boolean(currentBranchId && currentBranchId !== 'central' && currentBranchId !== 'ALL') ||
     Boolean(currentUserProfile?.branchId && currentUserProfile?.branchId !== 'central' && currentUserProfile?.branchId !== 'ALL');
   const canAccessApprovals = isAdmin || isSuperAdmin || isActualSuperAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(effectiveRole).toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
-  const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
+  const executivePortalPath = '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
   // Evaluate permissions via root permission engine with assignedDuties precedence
@@ -462,31 +462,6 @@ export function AppSidebar() {
   }
   // END SUPER ADMIN SIDEBAR
 
-  if (isHeadOffice) {
-    const headOfficeItems = [
-      { href: '/dashboard/head-office?tab=directorate', tab: 'directorate', label: isPunjabi ? 'ਕਮਾਂਡ ਡੈੱਕ (ਸਮੀਖਿਆ ਤੇ ਨੋਟਿਸ)' : 'Command Deck & Inquiries', icon: Activity, color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-indigo-800' },
-      { href: '/dashboard/head-office?tab=approvals', tab: 'approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
-      { href: '/dashboard/head-office?tab=records', tab: 'records', label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records', icon: ClipboardList, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
-      { href: '/dashboard/head-office?tab=notes', tab: 'notes', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਨੋਟ' : 'Office Notes', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800' },
-      { href: '/dashboard/head-office?tab=communication', tab: 'communication', label: isPunjabi ? 'ਸਾਰਾ ਸੰਚਾਰ' : 'All Communication', icon: Mail, color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800' },
-    ];
-    return (
-      <Sidebar className="hidden md:flex border-r-0">
-        <SidebarHeader className="p-6 md:p-8">
-          <Link href="/dashboard/head-office" className="block group-data-[collapsible=icon]:hidden"><Logo theme="dark" className="w-full" /></Link>
-          <div className="px-2 pt-3 text-xs font-black uppercase tracking-widest text-violet-500 group-data-[collapsible=icon]:hidden">Head Office Portal</div>
-        </SidebarHeader>
-        <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 pt-2">
-          <SidebarGroup className="p-0">
-            <SidebarGroupLabel className="px-4 mb-2 text-[9px] font-black uppercase tracking-[0.3em]">Office Workflow</SidebarGroupLabel>
-            <SidebarMenu>{headOfficeItems.map(({ href, tab, label, icon: Icon, color }) => (
-              <SidebarMenuItem key={tab}><SidebarMenuButton asChild isActive={pathname === '/dashboard/head-office' && (searchParams?.get('tab') || 'approvals') === tab} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white group-data-[collapsible=icon]:mr-0 group-data-[collapsible=icon]:p-0 ${color}`}><Icon className="h-4 w-4" /></span><span className="group-data-[collapsible=icon]:hidden">{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
-            ))}</SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // SECRETARY EDUCATION: approval and financial monitoring sidebar

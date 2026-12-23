@@ -215,12 +215,8 @@ export default function DashboardPage() {
       router.replace('/dashboard/super-admin');
     } else if (portalId === 'principal') {
       router.replace('/dashboard/principal');
-    } else if (portalId === 'secretary_education') {
+    } else if (portalId === 'secretary_education' || portalId === 'assistant_director' || portalId === 'head_office') {
       router.replace('/dashboard/executive');
-    } else if (portalId === 'assistant_director') {
-      router.replace('/dashboard/assistant-director');
-    } else if (portalId === 'head_office') {
-      router.replace('/dashboard/head-office');
     }
     // auditor, branch, staff remain on /dashboard
   }, [isActualSuperAdmin, portalId, isLoading, router]);

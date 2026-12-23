@@ -111,16 +111,6 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     icon: Landmark,
     accent: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/35 text-emerald-300',
   },
-  {
-    key: 'assistant-director',
-    name: 'Assistant Director Portal',
-    punjabiName: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਪੋਰਟਲ',
-    description: 'Academic supervision, inspections, examination analytics, and institutional oversight.',
-    punjabiDescription: 'ਅਕਾਦਮਿਕ ਨਿਗਰਾਨੀ, ਨਿਰੀਖਣ, ਪ੍ਰੀਖਿਆ ਵਿਸ਼ਲੇਸ਼ਣ ਅਤੇ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ।',
-    loginPath: '/login/assistant-director',
-    icon: ClipboardCheck,
-    accent: 'from-cyan-500/20 to-teal-700/10 border-cyan-400/35 text-cyan-300',
-  },
 ];
 
 const DESKTOP_PORTALS = PORTALS.map((portal, index) => ({ ...portal, index: index + 1 }));

@@ -150,10 +150,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (pathname === '/dashboard/student') return '/dashboard';
 
     // 2. Protect dedicated portal routes: prevent unauthorized cross-portal entry
-    if (pathname === '/dashboard/assistant-director' && profileRole !== 'assistant_director') {
-      return '/dashboard';
-    }
-    if (pathname === '/dashboard/head-office' && profileRole !== 'head_office') {
+    if (pathname === '/dashboard/assistant-director' || pathname === '/dashboard/head-office') {
       return '/dashboard';
     }
     if (pathname === '/dashboard/super-admin' && effectiveRole !== 'superadmin') {
@@ -167,8 +164,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (pathname === '/dashboard') {
       if (effectiveRole === 'superadmin') return '/dashboard/super-admin';
       if (effectiveRole === 'executive') return '/dashboard/executive';
-      if (profileRole === 'assistant_director') return '/dashboard/assistant-director';
-      if (profileRole === 'head_office') return '/dashboard/head-office';
       return null;
     }
 

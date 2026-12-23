@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
@@ -666,15 +665,8 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
         <div>
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl overflow-hidden border-2 border-emerald-600/30 shadow-lg bg-emerald-950/10">
-                <Image
-                  src="/secretary-education.jpg"
-                  alt="Secretary Education, SGPC"
-                  width={80}
-                  height={80}
-                  className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300"
-                  priority
-                />
+              <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl flex items-center justify-center border-2 border-emerald-600/30 shadow-lg bg-gradient-to-br from-emerald-700 to-teal-900 text-white">
+                <ShieldCheck className="h-8 w-8 md:h-10 md:w-10" />
               </div>
               <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs ring-2 ring-white" title="Secretary Education, SGPC">
                 <ShieldCheck className="h-3 w-3" />

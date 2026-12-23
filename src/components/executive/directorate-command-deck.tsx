@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
 import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
@@ -460,15 +459,8 @@ export function DirectorateCommandDeck({
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             <div className="relative shrink-0">
-              <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl overflow-hidden border-2 border-indigo-400/40 shadow-xl bg-slate-900/60 ring-2 ring-emerald-400/30">
-                <Image
-                  src="/secretary-education.jpg"
-                  alt="Secretary Education, SGPC"
-                  width={96}
-                  height={96}
-                  className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300"
-                  priority
-                />
+              <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl flex items-center justify-center border-2 border-indigo-400/40 shadow-xl bg-gradient-to-br from-indigo-600/40 to-emerald-700/40 text-emerald-300 ring-2 ring-emerald-400/30">
+                <ShieldCheck className="h-10 w-10 md:h-12 md:w-12" />
               </div>
               <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md ring-2 ring-slate-900 font-bold" title="Directorate of Education, SGPC">
                 <ShieldCheck className="h-3.5 w-3.5" />
