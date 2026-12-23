@@ -118,7 +118,7 @@ export function InvitationsTab({
 
   const handleCopyCredentials = (userItem: DirectoryUserRecord) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-    const text = `Official Invitation: SGPC Institutional Ledger Workspace
+    const text = `Official Invitation: EduLedger Workspace
 
 Dear ${userItem.name},
 

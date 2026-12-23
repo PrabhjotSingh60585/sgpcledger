@@ -5,7 +5,7 @@ interface SgpcAssistantIconProps {
   className?: string;
 }
 
-/** Custom emblem icon for the unified SGPC AI & Voice Assistant. */
+/** Custom emblem icon for the unified EduLedger AI & Voice Assistant. */
 export function SgpcAssistantIcon({ className }: SgpcAssistantIconProps) {
   return (
     <svg

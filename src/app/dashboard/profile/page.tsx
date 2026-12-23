@@ -1,7 +1,7 @@
 import { CompleteProfileClient } from './complete-profile-client';
 
 export const metadata = {
-  title: 'My Complete Profile | SGPC Institutional Ledger',
+  title: 'My Complete Profile | EduLedger',
   description:
     'View and complete your official personnel profile, service particulars, salary structure, and credential dossier.',
 };

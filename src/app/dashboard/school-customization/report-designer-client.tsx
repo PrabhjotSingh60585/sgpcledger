@@ -872,7 +872,7 @@ export function ReportDesignerClient({
           {/* Document Footer Notice */}
           <div className="border-t pt-2 flex flex-wrap items-center justify-between text-[10px] text-slate-500 gap-2 font-mono">
             <span>
-              {template.pdf.confidentialityNotice || 'SGPC Institutional Ledger • Official Certified Record'}
+              {template.pdf.confidentialityNotice || 'EduLedger • Official Certified Record'}
             </span>
             <span>{template.pdf.pageNumberFormat.replace('X', '1').replace('Y', '1')}</span>
           </div>

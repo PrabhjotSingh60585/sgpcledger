@@ -427,7 +427,7 @@ export function BiometricSqlConsole() {
                 onClick={() => {
                   setSqlHost('127.0.0.1');
                   setSqlPort('3306');
-                  setSqlDatabase('sgpc ledger');
+                  setSqlDatabase('eduledger');
                   setSqlTable('AttendanceLogs');
                   setSqlUser('root');
                   setColBiometricId('EmployeeCode');
@@ -436,7 +436,7 @@ export function BiometricSqlConsole() {
                   setColLogTime('LogTime');
                   setColDirection('Direction');
                   setColDeviceNo('DeviceId');
-                  toast({ title: 'Standard AttendanceLogs Preset Loaded', description: 'sgpc ledger AttendanceLogs table mapped.' });
+                  toast({ title: 'Standard AttendanceLogs Preset Loaded', description: 'eduledger AttendanceLogs table mapped.' });
                 }}
               >
                 Standard (AttendanceLogs)

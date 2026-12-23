@@ -127,7 +127,7 @@ function zeroLegacyDemoBalances<T extends { id: string; openingBalance?: number;
   });
 }
 
-// Built-in illustrative SGPC ledger heads from older releases are not real institution data.
+// Built-in illustrative EduLedger heads from older releases are not real institution data.
 // Remove only untouched, zero-balance seed rows; preserve user-edited and Tally-linked accounts.
 const LEGACY_DEMO_ACCOUNT_NAMES = new Map<string, string>([
   ['acc-1010', "Cash in Hand (General Golak & Counter)"],

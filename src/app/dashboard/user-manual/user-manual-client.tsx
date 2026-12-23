@@ -821,7 +821,7 @@ export function UserManualClient() {
               />
             </div>
             <div className="p-2.5 bg-slate-950/80 text-center text-xs text-slate-400 border-t border-slate-800">
-              Native High-Resolution Screen Capture (1440x920) · Verified SGPC Institutional Ledger Engine
+              Native High-Resolution Screen Capture (1440x920) · Verified EduLedger Engine
             </div>
           </div>
         </div>

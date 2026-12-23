@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { CommunicationHub } from '@/components/communication/communication-hub';
 
 export const metadata: Metadata = {
-  title: 'Staff Feedback & Grievance Terminal | SGPC Institutional Ledger',
+  title: 'Staff Feedback & Grievance Terminal | EduLedger',
   description: 'Submit confidential staff grievances, administrative feedback, and workplace inquiries with resolution tracking and email dispatch.',
 };
 

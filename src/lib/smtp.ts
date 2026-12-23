@@ -675,7 +675,7 @@ export async function sendSmtpMail(
       text: plainText,
       attachments: mail.attachments,
       headers: {
-        'X-Mailer': 'SGPC Institutional LedgerLink Dispatcher v4.2',
+        'X-Mailer': 'EduLedgerLink Dispatcher v4.2',
         'X-Priority': '3 (Normal)',
         'Auto-Submitted': 'auto-generated',
         'X-Auto-Response-Suppress': 'All',
@@ -2049,7 +2049,7 @@ export function buildPOStoreReceiptEmailHtml(params: {
     <div class="header">
       <div class="badge">ITEMS RECEIVED</div>
       <h1>PO Store Receipt Notification</h1>
-      <p>SGPC Institutional Ledger</p>
+      <p>EduLedger</p>
     </div>
     <div class="content">
       <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
@@ -2149,7 +2149,7 @@ export function buildPaymentConfirmationEmailHtml(params: {
     <div class="header">
       <div class="badge">PAYMENT SUCCESSFUL</div>
       <h1>Payment Confirmation Notification</h1>
-      <p>SGPC Institutional Ledger</p>
+      <p>EduLedger</p>
     </div>
     <div class="content">
       <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>

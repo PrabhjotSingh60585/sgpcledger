@@ -579,8 +579,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                     <Button 
                         variant="default" size="icon" className={cn("h-14 w-14 rounded-full shadow-2xl pointer-events-auto border-2 border-amber-200/80 text-white animate-in zoom-in duration-300 ring-4 ring-emerald-500/20 transition-all hover:scale-105", isAssistantOpen ? "bg-gradient-to-br from-amber-500 to-orange-600 ring-amber-400/35" : "bg-gradient-to-br from-slate-900 via-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600", isMobileLauncher ? "" : "cursor-grab active:cursor-grabbing")}
                         onMouseDown={isMobileLauncher ? undefined : handleMouseDown} onClick={handleAssistantClick}
-                        title="SGPC Assistant (AI + Voice · Ctrl+Shift+Space · EN / PA / HI)"
-                        aria-label="SGPC Assistant"
+                        title="EduLedger Assistant (AI + Voice · Ctrl+Shift+Space · EN / PA / HI)"
+                        aria-label="EduLedger Assistant"
                     ><SgpcAssistantIcon className="h-7 w-7" /></Button>
                   )}
 
@@ -673,7 +673,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
         <div className="flex flex-col items-center gap-1.5 text-center">
           <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-700 dark:text-amber-400">
-            SGPC Institutional Ledger
+            EduLedger
           </p>
           <p className="text-[11px] font-medium text-muted-foreground animate-pulse">
             Connecting to secure financial ledger & loading records...

@@ -286,7 +286,7 @@ export function UniversalLetterPopupDialog() {
                   <div className="space-y-3 font-serif text-[13px] leading-relaxed">
                     <p>Respected Sir / Madam,</p>
                     <p>
-                      Please find attached the official documentation verified and extracted directly from the SGPC Institutional Ledger ERP Suite. All entries have been reconciled against the institutional audit ledger with full digital checksum verification.
+                      Please find attached the official documentation verified and extracted directly from the EduLedger ERP Suite. All entries have been reconciled against the institutional audit ledger with full digital checksum verification.
                     </p>
                     <p>
                       This computer-generated document is issued under the authority of the SGPC Central Directorate. Any further verification can be validated via the central finance verification portal.

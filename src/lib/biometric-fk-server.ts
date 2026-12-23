@@ -230,7 +230,7 @@ export async function processRealtimeFkPunch(punch: {
         connectTimeout: 1000,
       });
 
-      const databases = ['sgpc ledger', 'Attendance_DB', 'Realsoftwebuser'];
+      const databases = ['eduledger', 'Attendance_DB', 'Realsoftwebuser'];
       for (const dbName of databases) {
         try {
           await conn.query(`USE \`${dbName}\``);

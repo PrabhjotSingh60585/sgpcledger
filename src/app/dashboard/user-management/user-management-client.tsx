@@ -922,7 +922,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
 
   const handleCopyCredentials = (userItem: any) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    const text = `Official Invitation: SGPC Institutional Ledger Workspace
+    const text = `Official Invitation: EduLedger Workspace
 
 Dear ${userItem.name},
 
@@ -952,7 +952,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
   const handleSendMailto = (userItem: any) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    const subject = encodeURIComponent(`Invitation: SGPC Institutional Ledger - ${userItem.name}`);
+    const subject = encodeURIComponent(`Invitation: EduLedger - ${userItem.name}`);
     const body = encodeURIComponent(`Dear ${userItem.name},\n\nYou have been onboarded to the SGPC Institutional Financial Ledger as ${userItem.role}.\n\nPortal: ${loginUrl}\nEmail: ${userItem.email}\nTemporary Password: ${userItem.temporaryPassword || '(Provided upon setup)'}\n\nPlease sign in to configure your permanent password.`);
     window.open(`mailto:${userItem.email}?subject=${subject}&body=${body}`, '_blank');
   };

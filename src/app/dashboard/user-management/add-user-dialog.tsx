@@ -459,7 +459,7 @@ export function AddUserDialog() {
   const getInvitationText = () => {
     if (!createdInvite) return '';
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    return `Official Invitation: SGPC Institutional Ledger Workspace
+    return `Official Invitation: EduLedger Workspace
 
 Dear ${createdInvite.name},
 
@@ -493,7 +493,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
   const handleSendMailto = () => {
     if (!createdInvite) return;
-    const subject = encodeURIComponent(`Invitation: Access to SGPC Institutional Ledger - ${createdInvite.name}`);
+    const subject = encodeURIComponent(`Invitation: Access to EduLedger - ${createdInvite.name}`);
     const body = encodeURIComponent(getInvitationText());
     window.open(`mailto:${createdInvite.email}?subject=${subject}&body=${body}`, '_blank');
   };
