@@ -1,5 +1,5 @@
 # EduLedger — Institution Portal User Guide (English)
-**Edition:** Institution ID / Branch Portal only  |  **Generated:** 10/11/2026
+**Edition:** Institution ID / Branch Portal only  |  **Generated:** 24/12/2026
 
 > Scope: institution/branch users. Central administration, staff self-service, student/parent and executive portal instructions are not included in this edition.
 

@@ -111,8 +111,9 @@ async function main() {
     const session = JSON.stringify({ profile, timestamp: Date.now() });
     await cdp.send('Runtime.evaluate', { expression: `sessionStorage.setItem('sgpc_active_offline_session', ${JSON.stringify(session)});` });
 
+    const forceRecapture = process.argv.includes('--force');
     const results = [];
-    for (const [filename, route] of routes.filter(([filename]) => !fs.existsSync(path.join(outputDir, filename)))) {
+    for (const [filename, route] of routes.filter(([filename]) => forceRecapture || !fs.existsSync(path.join(outputDir, filename)))) {
       await cdp.send('Page.navigate', { url: `${baseUrl}${route}` });
       await sleep(route === '/dashboard' ? 5500 : 3200);
       const state = await cdp.send('Runtime.evaluate', {

@@ -5,8 +5,8 @@ require('jspdf-autotable');
 
 const root = process.cwd();
 const screenshots = path.join(root, 'docs', 'user-manual', 'institution-portal-shots');
-const pdfDoc = path.join(root, 'docs', 'user-manual', 'SGPC_Institution_Portal_User_Guide_English.pdf');
-const pdfPublic = path.join(root, 'public', 'SGPC_Institution_Portal_User_Guide_English.pdf');
+const pdfDoc = path.join(root, 'docs', 'user-manual', 'EduLedger_Institution_Portal_User_Guide_English.pdf');
+const pdfPublic = path.join(root, 'public', 'EduLedger_Institution_Portal_User_Guide_English.pdf');
 const mdDoc = path.join(root, 'docs', 'user-manual', 'INSTITUTION_PORTAL_USER_GUIDE_ENGLISH.md');
 const pageW = 612, pageH = 792, left = 42, contentW = 528;
 const ink = [18, 28, 48], muted = [81, 94, 114], blue = [37, 60, 132], gold = [210, 143, 30];
@@ -14,7 +14,7 @@ const doc = new jsPDF({ unit: 'pt', format: 'letter' });
 let pageNo = 0;
 
 const modules = [
-  { title: '1. Sign in with your Institution ID', route: '/login/branch', image: 'institution_login.png', purpose: 'Use the Institution Portal for a branch or institution account. This is separate from staff self-service, student, executive and central administration portals.', steps: ['Open the SGPC Ledger sign-in page and choose Institution Portal.','Enter the Institution ID or the registered email address for the institution account. The portal resolves an Institution ID to its registered sign-in identity.','Enter the account password and select Sign In. Use Remember Email & Password only on a device you control.','If the account requires two-step verification, complete the displayed verification step before continuing.','If sign-in fails, verify that the ID belongs to this institution and contact the authorized administrator for a reset. Do not share passwords or one-time codes.'], note: 'The screenshot is from the real Institution Portal screen with a synthetic example account; it contains no real login details.' },
+  { title: '1. Sign in with your Institution ID', route: '/login/branch', image: 'institution_login.png', purpose: 'Use the Institution Portal for a branch or institution account. This is separate from staff self-service, student, executive and central administration portals.', steps: ['Open the EduLedger sign-in page and choose Institution Portal.','Enter the Institution ID or the registered email address for the institution account. The portal resolves an Institution ID to its registered sign-in identity.','Enter the account password and select Sign In. Use Remember Email & Password only on a device you control.','If the account requires two-step verification, complete the displayed verification step before continuing.','If sign-in fails, verify that the ID belongs to this institution and contact the authorized administrator for a reset. Do not share passwords or one-time codes.'], note: 'The screenshot is from the real Institution Portal screen with a synthetic example account; it contains no real login details.' },
   { title: '2. Institution dashboard and financial year', route: '/dashboard', image: 'institution_dashboard.png', purpose: 'The dashboard is the institution’s starting point for daily operations, current-year balances, approvals and common work areas.', steps: ['Confirm the signed-in institution and role in the top bar.','Use the Financial Year selector to choose the year being reviewed. Check the displayed date range before entering or comparing figures.','Use the Overview, Branch Approvals, Budget Allocation and Fee Management dashboard tabs to move between the available summaries.','Review daily collections, outflows, cash position and exceptions; open the source module to investigate a figure.','Use the navigation groups on the left to open a module. Access depends on the user’s assigned permissions.'], note: 'A zero on the example dashboard is sample-session state, not a statement about any real institution.' },
   { title: '3. HR Command Centre', route: '/dashboard/hr-command-centre', image: 'hr_command_centre.png', purpose: 'Use the HR workspace to locate workforce operations and review staff-related tasks.', steps: ['Open Human Resources and choose HR Command Centre.','Review the available staff and workforce summaries.','Open the relevant employee, attendance, leave or payroll workflow from the command-centre links.','Filter by employee, department, status or date where those controls are available.','Resolve missing or inconsistent staff records in Staff Management before preparing payroll.'], note: 'Available tiles and actions depend on the institution’s configured modules and the signed-in user’s permissions.' },
   { title: '4. Staff directory and employee records', route: '/dashboard/staff-documents?tab=directory', image: 'staff_directory.png', purpose: 'The Staff Management workspace contains staff dossiers, directory, recruitment, duties, verification and service history.', steps: ['Open Staff Management. Start in HR Overview to review the staff workspace.','Choose Staff Directory. Search by name or staff ID, then narrow results with category, department, designation or status filters.','Open a staff dossier to review or update the permitted personal, contact, job and document details. Save each change before leaving the record.','Use Recruitment & Vacancies to record a vacancy or recruitment item; use Service Book for dated service events.','Use Verification Desk to review submitted documents. Mark only documents actually checked against the original.','Use Export Excel only when an authorized roster extract is needed; store it according to institutional privacy rules.'], note: 'The captured directory contains no employee records; populate and verify the institution’s records in the app.' },
@@ -58,7 +58,7 @@ const modules = [
 function footer() {
   doc.setDrawColor(220, 226, 234); doc.line(left, 755, pageW - left, 755);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...muted);
-  doc.text('SGPC Ledger | Institution Portal Guide | English', left, 770);
+  doc.text('EduLedger | Institution Portal Guide | English', left, 770);
   doc.text(String(pageNo), pageW - left, 770, { align: 'right' });
 }
 function newPage() { if (pageNo) doc.addPage(); pageNo += 1; }
@@ -144,7 +144,7 @@ function addIntro(title, bullets, image) {
 }
 
 const markdown = [
-  '# SGPC Ledger — Institution Portal User Guide (English)',
+  '# EduLedger — Institution Portal User Guide (English)',
   `**Edition:** Institution ID / Branch Portal only  |  **Generated:** ${new Date().toLocaleDateString('en-IN')}`,
   '',
   '> Scope: institution/branch users. Central administration, staff self-service, student/parent and executive portal instructions are not included in this edition.',
@@ -158,7 +158,7 @@ const markdown = [
 ].join('\n');
 fs.writeFileSync(mdDoc, markdown, 'utf8');
 
-addIntro('SGPC Ledger | Institution Portal', [
+addIntro('EduLedger | Institution Portal', [
   'STEP-BY-STEP USER GUIDE',
   'Institution ID / Branch Portal edition',
   'English language edition. Covers institution-level operations and permission-gated workflows.',
