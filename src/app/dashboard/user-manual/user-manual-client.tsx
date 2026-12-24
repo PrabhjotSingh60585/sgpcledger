@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   CheckCircle2,
+  ArrowLeft,
   ArrowRight,
   Maximize2,
   X,
@@ -471,6 +472,41 @@ export function UserManualClient() {
     return filteredChapters.find((c) => c.id === activeChapterId) || filteredChapters[0] || CHAPTERS[0];
   }, [filteredChapters, activeChapterId]);
 
+  const activeIndex = useMemo(
+    () => filteredChapters.findIndex((c) => c.id === activeChapter.id),
+    [filteredChapters, activeChapter.id]
+  );
+
+  const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem('eduledger_manual_progress_v1');
+      if (raw) setCompletedSteps(JSON.parse(raw));
+    } catch {
+      // Ignore corrupt cache
+    }
+  }, []);
+
+  const toggleStepDone = (chapterId: string, stepNum: number) => {
+    const key = `${chapterId}:${stepNum}`;
+    setCompletedSteps((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem('eduledger_manual_progress_v1', JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  };
+
+  const chapterDoneCount = activeChapter.operationalSteps.filter(
+    (s) => completedSteps[`${activeChapter.id}:${s.step}`]
+  ).length;
+  const chapterTotalSteps = activeChapter.operationalSteps.length || 1;
+  const chapterPct = Math.round((chapterDoneCount / chapterTotalSteps) * 100);
+
   const handlePrint = () => {
     window.print();
   };
@@ -511,6 +547,16 @@ export function UserManualClient() {
               <a href="/api/user-manual" download="EduLedger_2_0_Enterprise_Operations_Manual.pdf">
                 <FileDown className="mr-2 h-4 w-4" />
                 {isPunjabi ? 'PDF ਡਾਊਨਲੋਡ ਕਰੋ' : 'Download PDF Manual'}
+              </a>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="border-emerald-400/50 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/20"
+            >
+              <a href="/EduLedger_Institution_Portal_User_Guide_English.pdf" download="EduLedger_Institution_Portal_User_Guide_English.pdf">
+                <FileDown className="mr-2 h-4 w-4" />
+                {isPunjabi ? 'ਸੰਸਥਾ ਗਾਈਡ (44 ਪੰਨੇ)' : 'Institution Guide (44 pp)'}
               </a>
             </Button>
             <Button
@@ -722,21 +768,50 @@ export function UserManualClient() {
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  {isPunjabi ? 'ਕਦਮ-ਦਰ-ਕਦਮ ਕਾਰਜ ਪ੍ਰਣਾਲੀ (SOP)' : 'Step-by-Step Standard Operating Procedure (SOP)'}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    {isPunjabi ? 'ਕਦਮ-ਦਰ-ਕਦਮ ਕਾਰਜ ਪ੍ਰਣਾਲੀ (SOP — ਕਲਿੱਕ ਕਰਕੇ ਪੂਰਾ ਕਰੋ)' : 'Interactive Step-by-Step SOP (Click to Check Off)'}
+                  </h3>
+                  <Badge variant={chapterPct === 100 ? 'default' : 'outline'} className="text-[10px] tabular-nums">
+                    {chapterDoneCount}/{activeChapter.operationalSteps.length} done ({chapterPct}%)
+                  </Badge>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${chapterPct}%` }}
+                  />
+                </div>
                 <div className="space-y-2.5">
-                  {activeChapter.operationalSteps.map((st) => (
-                    <div key={st.step} className="flex items-start gap-3 p-3.5 rounded-xl border bg-card shadow-xs">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 font-bold text-xs text-slate-950">
-                        {st.step}
-                      </div>
-                      <div className="space-y-1">
-                        <div className="text-sm font-bold text-foreground">{st.title}</div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">{st.desc}</p>
-                      </div>
-                    </div>
-                  ))}
+                  {activeChapter.operationalSteps.map((st) => {
+                    const isDone = Boolean(completedSteps[`${activeChapter.id}:${st.step}`]);
+                    return (
+                      <button
+                        type="button"
+                        key={st.step}
+                        onClick={() => toggleStepDone(activeChapter.id, st.step)}
+                        className={`w-full text-left flex items-start gap-3 p-3.5 rounded-xl border shadow-xs transition-all ${
+                          isDone
+                            ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300 dark:border-emerald-800'
+                            : 'bg-card hover:bg-muted/40 border-border'
+                        }`}
+                      >
+                        <div
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-bold text-xs transition-colors ${
+                            isDone ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'
+                          }`}
+                        >
+                          {isDone ? <CheckCircle2 className="h-4 w-4" /> : st.step}
+                        </div>
+                        <div className="space-y-1">
+                          <div className={`text-sm font-bold ${isDone ? 'line-through text-emerald-900 dark:text-emerald-200' : 'text-foreground'}`}>
+                            {st.title}
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed">{st.desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -795,8 +870,29 @@ export function UserManualClient() {
             </CardContent>
 
             <CardFooter className="bg-slate-50/50 dark:bg-slate-900/30 border-t flex flex-col sm:flex-row items-center justify-between gap-3 py-4">
-              <div className="text-xs text-muted-foreground">
-                Documented under EduLedger 2.0 Operational Standards
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={activeIndex <= 0}
+                  onClick={() => activeIndex > 0 && setActiveChapterId(filteredChapters[activeIndex - 1].id)}
+                >
+                  <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Prev
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={activeIndex < 0 || activeIndex >= filteredChapters.length - 1}
+                  onClick={() =>
+                    activeIndex >= 0 &&
+                    activeIndex < filteredChapters.length - 1 &&
+                    setActiveChapterId(filteredChapters[activeIndex + 1].id)
+                  }
+                >
+                  Next <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" asChild>
