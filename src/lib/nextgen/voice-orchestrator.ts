@@ -1,5 +1,5 @@
 /**
- * EduLedger — Voice 4.0 shared local-first orchestrator.
+ * SGPC Ledger — Voice 4.0 shared local-first orchestrator.
  *
  * All voice entry points (floating assistant, Voice Centre, wake word, and
  * typed command box) route through this single orchestrator:

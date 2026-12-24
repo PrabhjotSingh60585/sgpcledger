@@ -122,7 +122,7 @@ export function PurchaseBillReportsHub() {
   const handleDownloadDossier = async (bill: Bill) => {
     try {
       const branchObj = (branches || []).find((b: any) => b.id === bill.branchId);
-      const branchName = branchObj?.name || currentUserProfile?.branchName || 'EduLedger Central Accounts';
+      const branchName = branchObj?.name || currentUserProfile?.branchName || 'SGPC Ledger Central Accounts';
       const doc = await generateSingleBillDossierPdf(bill, branchName);
       doc.save(`Bill_Dossier_${bill.billNumber || bill.id.slice(0, 8)}.pdf`);
       toast({
@@ -158,7 +158,7 @@ export function PurchaseBillReportsHub() {
       for (let i = 0; i < selectedBills.length; i++) {
         const b = selectedBills[i];
         const branchObj = (branches || []).find((br: any) => br.id === b.branchId);
-        const branchName = branchObj?.name || 'EduLedger Branch';
+        const branchName = branchObj?.name || 'SGPC Ledger Branch';
         const doc = await generateSingleBillDossierPdf(b, branchName);
         const pdfBlob = doc.output('blob');
         const filename = `Bill_${b.billNumber || b.id.slice(0, 8)}_${b.vendorName || 'Vendor'}.pdf`.replace(/[^a-zA-Z0-9_.-]/g, '_');

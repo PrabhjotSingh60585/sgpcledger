@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { ExecutiveDashboardClient } from './executive-dashboard-client';
 
 export const metadata: Metadata = {
-  title: 'Secretary Education Portal | EduLedger',
+  title: 'Secretary Education Portal | SGPC Ledger',
   description: 'Centralized administrative monitoring, high-level approvals, and multi-institution consolidated financial governance for the Secretary and Directorate.',
 };
 

@@ -46,7 +46,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
 
   // Form State
   const [connectorType, setConnectorType] = useState<'tally_prime' | 'tally_bridge' | 'custom_erp_api' | 'approved_file_bridge'>('tally_prime');
-  const [connectorName, setConnectorName] = useState('EduLedger Central TallyPrime Bridge');
+  const [connectorName, setConnectorName] = useState('SGPC Ledger Central TallyPrime Bridge');
   const [endpointUrl, setEndpointUrl] = useState('http://localhost:9000');
   const [companyName, setCompanyName] = useState('Baba Ajapal Singh Khalsa Public School');
   const [companyGuid, setCompanyGuid] = useState('SGPC-TALLY-2026-CO-01');
@@ -142,7 +142,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Configure deterministic 2-way integration between EduLedger and TallyPrime / institutional ERPs.
+              Configure deterministic 2-way integration between SGPC Ledger and TallyPrime / institutional ERPs.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -184,7 +184,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                 },
                 {
                   id: 'tally_bridge',
-                  title: 'EduLedger Secure Local Bridge Agent',
+                  title: 'SGPC Ledger Secure Local Bridge Agent',
                   badge: 'Recommended',
                   desc: 'Cryptographically authenticated local daemon forwarding vouchers without public ports.',
                   icon: ShieldCheck,
@@ -328,7 +328,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                 Step 5: Map Branches &amp; Institutional Locations
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Map external Tally books to the authoritative EduLedger branch hierarchy.
+                Map external Tally books to the authoritative SGPC Ledger branch hierarchy.
               </p>
             </div>
             <div className="space-y-2 pt-2">

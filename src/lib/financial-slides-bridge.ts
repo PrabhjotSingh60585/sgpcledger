@@ -1,5 +1,5 @@
 /**
- * EduLedger — Financial Management Slides Cross-Integration Bridge
+ * SGPC Ledger — Financial Management Slides Cross-Integration Bridge
  * 
  * Enforces automated synchronization across all 15 Financial Management Slides:
  * - Slide 01: Master Chart of Accounts (COA Source of Truth)

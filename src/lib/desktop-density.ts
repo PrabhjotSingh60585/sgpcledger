@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 5.1 — Density & Typographic Scale Tokens
+ * SGPC Ledger Desktop 5.1 — Density & Typographic Scale Tokens
  */
 
 import type { DesktopRowDensity } from './desktop-preferences';

@@ -1,5 +1,5 @@
 /**
- * EduLedger — Sequential Cash Receipt Numbering & Hardcopy Receipt Book Calibration
+ * SGPC Ledger — Sequential Cash Receipt Numbering & Hardcopy Receipt Book Calibration
  * ────────────────────────────────────────────────────────────────────────────────────
  * Enforces starting Cash Fee Collections from an administrator/cashier-verified hardcopy
  * receipt book calibration:

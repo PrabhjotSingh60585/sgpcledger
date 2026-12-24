@@ -1050,7 +1050,7 @@ export function StudentFeeLedger({
       await addStudentReceipt(receiptData);
 
       toast({ 
-        title: 'EduLedger Receipt Logged 🟢', 
+        title: 'SGPC Ledger Receipt Logged 🟢', 
         description: `Receipt ${manualReceiptNo} created for ₹${currencyFormatter.format(depositAmount)}.` 
       });
 
@@ -1254,7 +1254,7 @@ export function StudentFeeLedger({
           <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-amber-400">
               <Landmark className="h-4 w-4 shrink-0" />
-              EduLedger Institutional Fee Bureau
+              SGPC Ledger Institutional Fee Bureau
             </div>
             <h1 className="text-2xl font-black leading-tight tracking-tight text-white md:text-3xl">
               Student Fee Registry &amp; Ledger
@@ -1349,7 +1349,7 @@ export function StudentFeeLedger({
                   <span className="truncate text-sm">
                     {currentStudent
                       ? `${currentStudent.name} — Adm ${currentStudent.admissionNo} • ${studentClass?.name || 'Class'}`
-                      : 'Lookup student in EduLedger registry…'}
+                      : 'Lookup student in SGPC Ledger registry…'}
                   </span>
                 </span>
                 <ChevronRight className={cn('h-4 w-4 shrink-0 opacity-50 transition-transform', isSearchOpen && 'rotate-90')} />

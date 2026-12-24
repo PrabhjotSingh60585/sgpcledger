@@ -93,19 +93,19 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Valid recipient email required' }, { status: 400 });
       }
 
-      const testSubject = `EDULEDGER: Live Email Delivery Test - ${new Date().toLocaleTimeString()}`;
+      const testSubject = `SGPC LEDGER: Live Email Delivery Test - ${new Date().toLocaleTimeString()}`;
       const testHtml = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
           <div style="background: linear-gradient(180deg, #0b2545 0%, #081d37 100%); padding: 24px 30px; color: #ffffff;">
             <div style="font-size: 11px; font-weight: 800; color: #d97706; letter-spacing: 1.5px; text-transform: uppercase;">SMTP CONNECTION VERIFIED</div>
-            <h1 style="margin: 4px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">EDULEDGER ERP</h1>
+            <h1 style="margin: 4px 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">SGPC LEDGER ERP</h1>
           </div>
           <div style="padding: 28px 30px; color: #1e293b; font-size: 14px; line-height: 1.6;">
             <p style="margin: 0 0 16px; font-weight: 700; color: #0f172a;">Live SMTP Delivery Test Successful 🟢</p>
-            <p style="margin: 0 0 16px; color: #334155;">This email confirms that the EDULEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
+            <p style="margin: 0 0 16px; color: #334155;">This email confirms that the SGPC LEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
             <div style="background: #edf3fc; border: 1px solid #d6e4f6; border-radius: 10px; padding: 14px 18px; margin: 18px 0; font-family: monospace; font-size: 12px;">
               <div><strong>Recipient:</strong> ${cleanTo}</div>
-              <div><strong>Sender:</strong> EDULEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
+              <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
               <div><strong>Timestamp:</strong> ${new Date().toUTCString()}</div>
             </div>
             <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
@@ -195,7 +195,7 @@ export async function POST(req: Request) {
       host: smtpHost,
       port: portNum,
       fromEmail: cleanUser,
-      fromName: 'EDULEDGER',
+      fromName: 'SGPC LEDGER',
     });
     // Force the next dispatch to re-read Firestore instead of a cached record.
     invalidateCloudSmtpCache();
@@ -206,7 +206,7 @@ export async function POST(req: Request) {
       process.env.SMTP_HOST = smtpHost;
       process.env.SMTP_PORT = String(portNum);
       process.env.SGPC_NOREPLY_EMAIL = cleanUser;
-      process.env.SGPC_FROM_NAME = 'EDULEDGER';
+      process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
     }
 
     // Persist to .env.local
@@ -216,7 +216,7 @@ export async function POST(req: Request) {
       SMTP_HOST: smtpHost,
       SMTP_PORT: String(portNum),
       SGPC_NOREPLY_EMAIL: cleanUser,
-      SGPC_FROM_NAME: 'EDULEDGER',
+      SGPC_FROM_NAME: 'SGPC LEDGER',
     });
 
     // Persist permanently in repository git config src/lib/smtp-config.json
@@ -226,7 +226,7 @@ export async function POST(req: Request) {
       host: smtpHost,
       port: portNum,
       fromEmail: cleanUser,
-      fromName: 'EDULEDGER',
+      fromName: 'SGPC LEDGER',
     });
 
     // Cloud synchronization to Firestore otps/email_gateway
@@ -239,7 +239,7 @@ export async function POST(req: Request) {
           host: smtpHost,
           port: portNum,
           fromEmail: cleanUser || 'babaajapalsingh@gmail.com',
-          fromName: 'EDULEDGER',
+          fromName: 'SGPC LEDGER',
           updatedAt: new Date().toISOString(),
         }, { merge: true });
       }
@@ -258,7 +258,7 @@ export async function POST(req: Request) {
               host: { stringValue: smtpHost },
               port: { integerValue: String(portNum) },
               fromEmail: { stringValue: cleanUser || 'babaajapalsingh@gmail.com' },
-              fromName: { stringValue: 'EDULEDGER' },
+              fromName: { stringValue: 'SGPC LEDGER' },
               updatedAt: { stringValue: new Date().toISOString() },
             },
           }),

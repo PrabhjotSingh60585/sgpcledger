@@ -1,5 +1,5 @@
 /**
- * EduLedger — infrastructure project control
+ * SGPC Ledger — infrastructure project control
  *
  * The construction project itself stays an `infrastructure_records` row. This
  * module adds the control layer: baseline cost and dates, milestone progress,

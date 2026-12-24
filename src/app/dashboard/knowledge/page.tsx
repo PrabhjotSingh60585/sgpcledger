@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import { KnowledgeClient } from './knowledge-client';
 
 export const metadata: Metadata = {
-  title: 'Knowledge Centre | EduLedger',
+  title: 'Knowledge Centre | SGPC Ledger',
   description: 'Versioned policy library with audience control and cited retrieval.',
 };
 

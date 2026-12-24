@@ -678,7 +678,7 @@ export default function SalaryStructuresTab() {
                                                 <div className='flex items-center gap-1 text-xs text-muted-foreground'>
                                                     <span>Govt: {structure.predefinedGovernmentShare}%</span>
                                                     <ArrowRight className='h-3 w-3' />
-                                                    <span>EduLedger: {structure.predefinedSgpcShare}%</span>
+                                                    <span>SGPC Ledger: {structure.predefinedSgpcShare}%</span>
                                                 </div>
                                             )}
                                             {structure.enableContractTypeIncrements !== false && structure.eligibleContractTypesForIncrement && structure.eligibleContractTypesForIncrement.length > 0 ? (

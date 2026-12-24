@@ -1,5 +1,5 @@
 /**
- * EduLedger Accounting 5.0 — Canonical Relationship Matrix, Connectors,
+ * SGPC Ledger Accounting 5.0 — Canonical Relationship Matrix, Connectors,
  * 6-Mode Automation Simulator & 3-Way Tally–ERP–Bank Reconciliation Engine
  */
 

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import VerifyClient from './verify-client';
 
 export const metadata: Metadata = {
-  title: 'Document Verification | EduLedger',
+  title: 'Document Verification | SGPC Ledger',
   description: 'Verify the authenticity of a securely generated document.',
 };
 

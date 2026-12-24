@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 3.2 – Complete Role-Aware Command, KeyGuide & Function-Key Registry
+ * SGPC Ledger Desktop 3.2 – Complete Role-Aware Command, KeyGuide & Function-Key Registry
  *
  * Every command carries:
  *  - Unique `code` (used in Gateway 3.0 and quick code entry)
@@ -209,7 +209,6 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'OS', label: 'Desktop OS 5.0 Command Hub', punjabiLabel: 'ਡੈਸਕਟਾਪ OS 5.0', module: 'System', category: 'system', path: '/dashboard/desktop-os', shortcut: 'Ctrl+Shift+A', keyGuideKey: 'O', handlerType: 'navigate' },
   { code: 'DS', label: 'Settings & Customization', punjabiLabel: 'ਸੈਟਿੰਗਾਂ', module: 'System', category: 'system', path: '/dashboard/settings', shortcut: 'Alt+0', altIndex: 0, keyGuideKey: 'P', handlerType: 'navigate' },
   { code: 'UM', label: 'User Management', punjabiLabel: 'ਵਰਤੋਂਕਾਰ ਪ੍ਰਬੰਧਨ', module: 'System', category: 'system', path: '/dashboard/user-management', keyGuideKey: 'U', allowedPortals: ['branch', 'auditor', 'secretary_education'], handlerType: 'navigate' },
-  { code: 'MN', label: 'User Operations Manual', punjabiLabel: 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ', module: 'System', category: 'system', path: '/dashboard/user-manual', keyGuideKey: 'M', handlerType: 'navigate' },
   { code: 'HP', label: 'Help Desk & Support', punjabiLabel: 'ਸਹਾਇਤਾ ਡੈਸਕ', module: 'System', category: 'system', path: '/dashboard/help', keyGuideKey: 'K', handlerType: 'navigate' },
 
   // ADDITIONAL INSTITUTIONAL SLIDES (All Dashboard Routes Accessible in Desktop App)

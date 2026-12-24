@@ -1,5 +1,5 @@
 /**
- * EduLedger — Party / Beneficiary Classification & Staff Name Matching
+ * SGPC Ledger — Party / Beneficiary Classification & Staff Name Matching
  * ───────────────────────────────────────────────────────────────────────
  * Ensures beneficiaries/parties whose name or Staff ID matches an Employee in
  * Staff Data are automatically grouped under the Staff (or Staff Advance) tab

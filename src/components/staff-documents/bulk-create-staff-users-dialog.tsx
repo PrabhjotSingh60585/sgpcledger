@@ -380,7 +380,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
     setIsSubmitting(true);
     const creationResults: CreationResult[] = [];
     const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Institutional Branch';
+    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Ledger Institutional Branch';
 
     for (let i = 0; i < selectedRows.length; i++) {
       const row = selectedRows[i];

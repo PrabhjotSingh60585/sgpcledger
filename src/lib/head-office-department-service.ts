@@ -1,5 +1,5 @@
 /**
- * EduLedger – Head Office Department & Granular Access Control Service
+ * SGPC Ledger – Head Office Department & Granular Access Control Service
  *
  * Replaces broad Executive capabilities for Head Office employees with
  * configurable departmental assignments and granular permissions:

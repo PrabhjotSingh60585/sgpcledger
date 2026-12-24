@@ -411,7 +411,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
     titleEn: 'AI Connect & Support',
     titlePa: 'ਏਆਈ ਸੰਪਰਕ ਅਤੇ ਸਹਾਇਤਾ',
     href: '/dashboard/ai-connect',
-    aliases: ['/dashboard/voice','/dashboard/help','/dashboard/user-manual'],
+    aliases: ['/dashboard/voice','/dashboard/help'],
     capability: 'ai_connect',
     scope: 'portal',
     mode: 'read-only',
@@ -422,7 +422,7 @@ export const ADMIN_SLIDES: AdminSlide[] = [
       { titleEn: 'Voice Commands', href: '/dashboard/voice' },
       { titleEn: 'AI Usage / Activity (authorized)', href: '/dashboard/ai-connect?tab=security' },
       { titleEn: 'Security & Routing Policy', href: '/dashboard/ai-connect?tab=security' },
-      { titleEn: 'Help & User Manual', href: '/dashboard/user-manual' },
+      { titleEn: 'Help Desk & Support', href: '/dashboard/help' },
     ],
   },
 ];

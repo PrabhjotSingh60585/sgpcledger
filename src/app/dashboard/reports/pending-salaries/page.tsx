@@ -231,7 +231,7 @@ export default function PendingSalariesPage() {
       );
       toast({
         title: 'Excel Exported',
-        description: `Exported ${computedEntries.length} pending salary records in official EduLedger Proforma format.`,
+        description: `Exported ${computedEntries.length} pending salary records in official SGPC Ledger Proforma format.`,
       });
     } catch (e: unknown) {
       toast({
@@ -260,7 +260,7 @@ export default function PendingSalariesPage() {
       );
       toast({
         title: 'PDF Exported',
-        description: 'Official EduLedger Pending Salary Proforma downloaded successfully.',
+        description: 'Official SGPC Ledger Pending Salary Proforma downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({

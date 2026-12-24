@@ -294,7 +294,7 @@ export default function DayBookOldPage() {
               Cryptographically Locked Historical Audit Archive ({selectedFY})
             </h4>
             <p className="text-[11px] font-medium text-amber-800">
-              Transactions in this section belong to closed financial periods and cannot be modified without EduLedger Executive Permission.
+              Transactions in this section belong to closed financial periods and cannot be modified without SGPC Ledger Executive Permission.
             </p>
           </div>
         </div>

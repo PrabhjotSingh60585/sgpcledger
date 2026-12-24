@@ -77,7 +77,7 @@ export function GrantOverviewDashboard({
               Grant-Wise Category Utilisation ({periodLabel})
             </CardTitle>
             <CardDescription className="text-xs">
-              Verified utilisation grouped across official EduLedger institutional financial assistance heads.
+              Verified utilisation grouped across official SGPC Ledger institutional financial assistance heads.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

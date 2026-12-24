@@ -1,7 +1,7 @@
 /**
- * EduLedger 2.0 — Institutional Intelligence & Health Scoring Engine
+ * SGPC Ledger 2.0 — Institutional Intelligence & Health Scoring Engine
  *
- * Pure, deterministic analytics engine powering the 3 signature pillars of EduLedger 2.0:
+ * Pure, deterministic analytics engine powering the 3 signature pillars of SGPC Ledger 2.0:
  *  1. Institutional Health Score (0–100) across Financial, Fee, Workforce & Governance
  *  2. Predictive Fee Collection Forecast (honestly returns `insufficient_data` when history < 2 months)
  *  3. Autonomous Workflow Chain Readiness (Biometric → Attendance → Timetable → Salary → Accounting)

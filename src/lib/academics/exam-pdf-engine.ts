@@ -1,5 +1,5 @@
 /**
- * EduLedger — Examination Centre 5.0 Unified A4 Preview & PDF Engine
+ * SGPC Ledger — Examination Centre 5.0 Unified A4 Preview & PDF Engine
  *
  * Guarantees that the Live A4 Paper Preview and Exported PDF use the exact
  * same pagination, margins, section headers, question numbering, OR blocks,

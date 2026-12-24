@@ -1,5 +1,5 @@
 /**
- * EduLedger 5.1 – Phases 6 & 7: Idempotent Automation Studio & Document Verification
+ * SGPC Ledger 5.1 – Phases 6 & 7: Idempotent Automation Studio & Document Verification
  */
 
 export interface AutomationRuleDef {

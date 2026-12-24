@@ -240,7 +240,7 @@ export function GrantMaterialVerificationTab() {
 
       doc.setFontSize(18);
       doc.setTextColor(15, 23, 42);
-      doc.text('EduLedger GRANT MATERIAL & PURCHASE VERIFICATION AUDIT CERTIFICATE', 40, 45);
+      doc.text('SGPC Ledger GRANT MATERIAL & PURCHASE VERIFICATION AUDIT CERTIFICATE', 40, 45);
 
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
@@ -297,7 +297,7 @@ export function GrantMaterialVerificationTab() {
           branchName: currentUserProfile?.branchName || currentBranchId || 'Central Grant Directorate',
           approvalStatus: 'Admin Sanctioned',
           isApproved: true,
-          approverName: 'EduLedger Central Audit Panel',
+          approverName: 'SGPC Ledger Central Audit Panel',
           signatoryAuthority: 'Management / Society Grant Verification & Procurement Authority',
         }
       );

@@ -1,5 +1,5 @@
 /**
- * EduLedger – Central Verified Payment Settlement Engine
+ * SGPC Ledger – Central Verified Payment Settlement Engine
  * 
  * Phase 2 Implementation of Financial Posting & Bank Settlement Control Plan.
  * 

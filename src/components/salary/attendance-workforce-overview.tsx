@@ -94,7 +94,7 @@ export function AttendanceWorkforceOverview({
     },
     {
       id: 'holidays',
-      title: 'Punjab & EduLedger Calendar',
+      title: 'Punjab & SGPC Ledger Calendar',
       description: 'Official gurpurabs & state gazetted holidays synchronized.',
       done: true,
       actionLabel: 'Holidays Calendar',
@@ -130,7 +130,7 @@ export function AttendanceWorkforceOverview({
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-2 text-teal-300 font-black uppercase tracking-[0.2em] text-[11px]">
             <Building2 className="h-4 w-4" />
-            EduLedger Institutional Workforce & Biometrics Bureau
+            SGPC Ledger Institutional Workforce & Biometrics Bureau
           </div>
           <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white flex items-center gap-3">
             Attendance Desk
@@ -139,7 +139,7 @@ export function AttendanceWorkforceOverview({
             </Badge>
           </h1>
           <p className="text-slate-300 text-xs md:text-sm max-w-3xl font-medium">
-            Centralized biometric hardware synchronization, live time-clock punch ingestion, gazetted Punjab & EduLedger Gurpurab holiday calendars, and integrated 3-stage leave workflows with automated draft salary push.
+            Centralized biometric hardware synchronization, live time-clock punch ingestion, gazetted Punjab & SGPC Ledger Gurpurab holiday calendars, and integrated 3-stage leave workflows with automated draft salary push.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 relative z-10 shrink-0">

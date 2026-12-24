@@ -159,7 +159,7 @@ export default function PendingSalaryTab({
     [allUsers, currentUserProfile]
   );
 
-  const currentInstName = selectedBranch === 'all' ? 'All EduLedger Governed Institutions' : getBranchLabel(selectedBranch);
+  const currentInstName = selectedBranch === 'all' ? 'All SGPC Ledger Governed Institutions' : getBranchLabel(selectedBranch);
 
   // Departments list from employees
   const availableDepartments = React.useMemo(() => {
@@ -573,7 +573,7 @@ export default function PendingSalaryTab({
                 Executive Pending Salary &amp; Financial Position Desk
               </CardTitle>
               <CardDescription className="text-slate-300 text-xs md:text-sm mt-1 max-w-3xl">
-                Comprehensive Directorate Statement integrating institutional bank balances, fee realisations, committed university/board dues, EduLedger aid grants, and staff pending salary liabilities.
+                Comprehensive Directorate Statement integrating institutional bank balances, fee realisations, committed university/board dues, SGPC Ledger aid grants, and staff pending salary liabilities.
               </CardDescription>
             </div>
 
@@ -940,7 +940,7 @@ export default function PendingSalaryTab({
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">EduLedger Financial Aid Received:</span>
+                      <span className="text-muted-foreground">SGPC Ledger Financial Aid Received:</span>
                       <span className="font-mono font-bold">₹{Math.round(sgpcGrantReceived).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex justify-between">
@@ -964,10 +964,10 @@ export default function PendingSalaryTab({
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-                      EduLedger Internal Audit Department — Directorate Submission Statement
+                      SGPC Ledger Internal Audit Department — Directorate Submission Statement
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      Authoritative consolidated position as requested by the Secretary, EduLedger for audit clearance on 02-10-2026.
+                      Authoritative consolidated position as requested by the Secretary, SGPC Ledger for audit clearance on 02-10-2026.
                     </p>
                   </div>
                   <Button
@@ -1016,7 +1016,7 @@ export default function PendingSalaryTab({
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-bold">5</TableCell>
-                        <TableCell className="font-semibold">EduLedger Financial Aid Received for Salaries</TableCell>
+                        <TableCell className="font-semibold">SGPC Ledger Financial Aid Received for Salaries</TableCell>
                         <TableCell className="text-right font-mono font-bold">₹{Math.round(sgpcGrantReceived).toLocaleString('en-IN')}</TableCell>
                         <TableCell className="text-muted-foreground">Disbursed for {sgpcUsedMonths}</TableCell>
                       </TableRow>

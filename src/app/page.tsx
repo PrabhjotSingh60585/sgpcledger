@@ -348,7 +348,7 @@ export default function HomePage() {
       <div
         className="sgpc-tagline-marquee relative z-20 overflow-hidden border-b border-amber-400/20 bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border-b border-amber-300 text-amber-950 font-bold"
         role="region"
-        aria-label="EduLedger motto"
+        aria-label="SGPC Ledger motto"
       >
         <div className="sgpc-tagline-track py-2">
           <div className="sgpc-tagline-group">
@@ -373,7 +373,7 @@ export default function HomePage() {
         <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 dark:from-amber-950/70 dark:via-amber-900/50 dark:to-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.16em]">
-            ੴ  · EDULEDGER · STABLE 1.0
+            ੴ  · SGPC LEDGER · STABLE 1.0
           </span>
           <Badge className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 ml-1">
             Stable 1.0 Live
@@ -427,7 +427,7 @@ export default function HomePage() {
 
         {/* Development and Authorship Notice */}
         <div className="mt-6 max-w-3xl rounded-2xl border border-sky-300 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-950/40 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-950 dark:text-sky-200 shadow-sm text-left sm:text-center">
-          <strong className="text-sky-950 dark:text-sky-200 font-black">Development & Authorship:</strong> EduLedger is an independently developed software platform by Prabhjot Singh, an independent developer. It operates as the central financial brain controlling every amount across any society, trust, or multi-branch institutional network. Prepared for institutional presentation and evaluation.
+          <strong className="text-sky-950 dark:text-sky-200 font-black">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an independent developer. It operates as the central financial brain controlling every amount across any society, trust, or multi-branch institutional network. Prepared for institutional presentation and evaluation.
         </div>
 
         {/* Hero Action CTAs */}
@@ -818,7 +818,7 @@ export default function HomePage() {
                       Primary Institutional Record Recognized
                     </p>
                     <p className="text-slate-800 dark:text-slate-300 font-bold font-bold text-[11px] leading-relaxed">
-                      Transaction was initiated and approved inside EduLedger. An official journal entry is posted to the central ledger immediately.
+                      Transaction was initiated and approved inside SGPC Ledger. An official journal entry is posted to the central ledger immediately.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-emerald-400 text-[11px] font-bold">
@@ -1453,7 +1453,7 @@ export default function HomePage() {
                 to <span className="academic-home-title-accent">smart classroom.</span>
               </h2>
               <p className="max-w-3xl text-sm font-medium leading-7 text-slate-300 sm:text-base">
-                One connected place for planning, teaching, student support and assessment. Open a workspace to use the tools already available in EduLedger.
+                One connected place for planning, teaching, student support and assessment. Open a workspace to use the tools already available in SGPC Ledger.
               </p>
             </div>
             <div className="academic-home-count-card flex items-center gap-4 self-start rounded-2xl px-5 py-4 lg:self-end">
@@ -1674,7 +1674,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-700 dark:text-slate-300 font-bold text-xs leading-relaxed max-w-md mt-4">
-                EduLedger brings institutional finance, administration and education together across a multi-branch network of schools and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
+                SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of schools and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
                 <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -1798,7 +1798,7 @@ export default function HomePage() {
           {/* Bottom Copyright & Security Strip */}
           <div className="pt-8 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400 font-bold">
             <div>
-              © {new Date().getFullYear()} EduLedger. Developed independently by Prabhjot Singh.
+              © {new Date().getFullYear()} SGPC Ledger. Developed independently by Prabhjot Singh.
             </div>
             <div className="flex items-center gap-3 flex-wrap text-[11px]">
               <span className="px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-slate-300 font-bold">
@@ -1810,7 +1810,7 @@ export default function HomePage() {
               </span>
               <span>•</span>
               <span className="text-amber-800 dark:text-amber-400 font-black">
-                EduLedger 1.0
+                SGPC Ledger 1.0
               </span>
             </div>
           </div>

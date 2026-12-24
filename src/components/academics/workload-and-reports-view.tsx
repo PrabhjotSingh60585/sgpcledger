@@ -170,7 +170,7 @@ export function WorkloadAndReportsView({
   const handleExportWorkloadPdf = () => {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
     doc.setFontSize(14);
-    doc.text('EduLedger ACADEMIC COUNCIL · FACULTY WORKLOAD & ALLOCATION REPORT', 40, 40);
+    doc.text('SGPC Ledger ACADEMIC COUNCIL · FACULTY WORKLOAD & ALLOCATION REPORT', 40, 40);
     doc.setFontSize(9);
     doc.text(`Scope: ${getBranchName(selectedBranchId)} | Date: ${new Date().toLocaleDateString()}`, 40, 56);
 

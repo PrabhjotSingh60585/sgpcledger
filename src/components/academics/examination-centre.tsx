@@ -331,7 +331,7 @@ export function ExaminationCentre() {
                 card.id,
                 await QRCode.toDataURL(
                   JSON.stringify({
-                    issuer: 'EduLedger',
+                    issuer: 'SGPC Ledger',
                     token: card.token,
                     examId: card.examId,
                     studentId: card.studentId,
@@ -863,7 +863,7 @@ export function ExaminationCentre() {
         if (admitCards.some((card) => card.examId === activeExam.id && card.studentId === studentId)) continue;
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
         const qr = await QRCode.toDataURL(
-          JSON.stringify({ issuer: 'EduLedger', token, examId: activeExam.id, studentId, branchId }),
+          JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }),
           { width: 220, margin: 1 }
         );
         const clearance = getStudentAcademicFeeClearance(
@@ -1042,7 +1042,7 @@ export function ExaminationCentre() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4A843]/40 bg-[#D4A843]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#F8D26A]">
-                <GraduationCap className="h-3.5 w-3.5" /> EduLedger Examination Centre 5.0
+                <GraduationCap className="h-3.5 w-3.5" /> SGPC Ledger Examination Centre 5.0
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
@@ -1551,7 +1551,7 @@ export function ExaminationCentre() {
                 <div>
                   <CardTitle className="text-base">Teacher Marks Register &amp; Grading</CardTitle>
                   <CardDescription>
-                    Auto-calculates percentage &amp; CBSE/EduLedger grade (A1–E). Works offline with cloud sync.
+                    Auto-calculates percentage &amp; CBSE/SGPC Ledger grade (A1–E). Works offline with cloud sync.
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">

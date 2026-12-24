@@ -832,7 +832,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' 
                     : 'bg-primary/10 text-primary'
                 }`}>
-                  <ShieldCheck className="h-3.5 w-3.5" /> {isSelfService ? 'Staff Self-Service Personnel Dossier' : 'EduLedger Institutional Staff Dossier'}
+                  <ShieldCheck className="h-3.5 w-3.5" /> {isSelfService ? 'Staff Self-Service Personnel Dossier' : 'SGPC Ledger Institutional Staff Dossier'}
                 </span>
                 <Badge variant="outline" className="font-mono text-[10px] font-bold">
                   Code: SGPC-{String(nextSrNo).padStart(4, '0')}
@@ -1139,7 +1139,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                       placeholder={`e.g. SGPC-${String(nextSrNo).padStart(4, '0')}`}
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-mono font-bold text-slate-700 dark:text-slate-300"
                     />
-                    <span className="text-[9px] text-muted-foreground font-semibold">Custom Staff ID or leave blank for EduLedger auto-format</span>
+                    <span className="text-[9px] text-muted-foreground font-semibold">Custom Staff ID or leave blank for SGPC Ledger auto-format</span>
                   </div>
 
                   <div className="space-y-1.5">
@@ -1364,7 +1364,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-indigo-700 dark:text-indigo-400">
-                      Amritdhari Status (EduLedger)
+                      Amritdhari Status (SGPC Ledger)
                     </Label>
                     <Select
                       value={formData.amritdhariStatus}
@@ -2379,7 +2379,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         <DialogFooter className="p-6 bg-white dark:bg-slate-900 border-t shrink-0 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <span>EduLedger Institutional Verification Protocol</span>
+            <span>SGPC Ledger Institutional Verification Protocol</span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">

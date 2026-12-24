@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { CommunicationHub } from '@/components/communication/communication-hub';
 
 export const metadata: Metadata = {
-  title: 'Communication, Messages, Feedback & Duty Orders | EduLedger',
+  title: 'Communication, Messages, Feedback & Duty Orders | SGPC Ledger',
   description: 'Centralized institutional communication suite integrating automated messaging, staff feedback, surveys, permission orders, and official duty rosters.',
 };
 

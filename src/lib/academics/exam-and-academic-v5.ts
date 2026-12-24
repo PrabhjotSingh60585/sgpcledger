@@ -1,5 +1,5 @@
 /**
- * EduLedger 5.1 – Phase 5: HR, Student Enrolment, Timetable & Examination Integrity
+ * SGPC Ledger 5.1 – Phase 5: HR, Student Enrolment, Timetable & Examination Integrity
  */
 
 export interface ExamSectionBlueprint {

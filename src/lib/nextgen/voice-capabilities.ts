@@ -1,5 +1,5 @@
 /**
- * EduLedger — Voice 4.0 capabilities, microphone mutex & TTS echo lock.
+ * SGPC Ledger — Voice 4.0 capabilities, microphone mutex & TTS echo lock.
  *
  * Keeps app-shell, session, network, microphone, local STT, local TTS and
  * Gateway statuses independent so UI never collapses them into one error.

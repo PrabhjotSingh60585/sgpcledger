@@ -14,7 +14,7 @@ export interface AccountEligibilityResult {
 
 /**
  * Verifies whether an email address is registered with an active, eligible account
- * in EduLedger before dispatching 2FA OTP codes, password reset links, or other
+ * in SGPC Ledger before dispatching 2FA OTP codes, password reset links, or other
  * sensitive communications.
  *
  * Rules:

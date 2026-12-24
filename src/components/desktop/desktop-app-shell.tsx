@@ -412,7 +412,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     }
 
     if (fk.key === 'F1') {
-      navigateTo('/dashboard/user-manual');
+      navigateTo('/dashboard/help');
       return;
     }
     if (fk.key === 'F3') {
@@ -852,7 +852,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       label: 'Go To',
       pa: 'ਇੱਥੇ ਜਾਓ',
       items: [
-        { id: 'gateway', label: 'Open EduLedger Gateway 3.0', pa: 'EduLedger ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
+        { id: 'gateway', label: 'Open SGPC Ledger Gateway 3.0', pa: 'SGPC Ledger ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
         { id: 'key-guide', label: 'KeyGuide', pa: 'ਕੀਬੋਰਡ ਗਾਈਡ', shortcut: 'Tap Alt', run: () => { setKeyGuideLevel(1); setKeyGuideCategory(null); setKeyGuideOpen(true); } },
         ...SGPC_GATEWAY_COMMANDS
           .filter((command) => getModulesForCategory(command.category, portalId).some((item) => item.code === command.code))
@@ -916,7 +916,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       pa: 'ਵਰਕਸਪੇਸ ਟੂਲ',
       items: [
         { id: 'diagnostics', label: 'Cloud Sync & Diagnostics', pa: 'ਕਲਾਉਡ ਸਿੰਕ ਅਤੇ ਜਾਂਚ', shortcut: 'Ctrl+Shift+D', run: () => setDiagnosticsOpen(true) },
-        { id: 'explorer', label: 'EduLedger Explorer — All Functions', pa: 'EduLedger ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
+        { id: 'explorer', label: 'SGPC Ledger Explorer — All Functions', pa: 'SGPC Ledger ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
         { id: 'tab-opening-sound', label: `Tab Opening Sound (${prefs.tabOpeningSoundEnabled ? 'On' : 'Off'})`, pa: `ਟੈਬ ਖੋਲ੍ਹਣ ਦੀ ਆਵਾਜ਼ (${prefs.tabOpeningSoundEnabled ? 'ਚਾਲੂ' : 'ਬੰਦ'})`, checked: Boolean(prefs.tabOpeningSoundEnabled), run: toggleTabOpeningSound },
         { id: 'updates', label: 'Check for Updates', pa: 'ਅੱਪਡੇਟ ਜਾਂਚੋ', shortcut: 'Ctrl+Shift+U', run: () => (window as any).electronAPI?.checkOtaInteractive?.() },
         { id: 'refresh', label: 'Refresh Cache & Data', pa: 'ਕੈਸ਼ ਅਤੇ ਡੇਟਾ ਤਾਜ਼ਾ ਕਰੋ', shortcut: 'F5', run: handleRefreshWorkspace },
@@ -927,11 +927,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       label: 'Help and support',
       pa: 'ਮਦਦ ਅਤੇ ਸਹਾਇਤਾ',
       items: [
-        { id: 'manual', label: 'Operations Manual', pa: 'ਕੰਮਕਾਜ ਦੀ ਹਦਾਇਤ ਪੁਸਤਕ', shortcut: 'F1', run: () => navigateTo('/dashboard/user-manual') },
-        { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
+        { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', shortcut: 'F1', run: () => navigateTo('/dashboard/help') },
         { id: 'whats-new', label: "What's New in Desktop 6.0", pa: 'ਡੈਸਕਟਾਪ 6.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
         { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
-        { id: 'about', label: 'About EduLedger Desktop', pa: 'EduLedger ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
+        { id: 'about', label: 'About SGPC Ledger Desktop', pa: 'SGPC Ledger ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
       ],
     },
   ];
@@ -997,12 +996,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         aria-label="Desktop categories"
         className={cn('sgpc-v6-ribbon no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
       >
-        <div className="sgpc-v6-brand shrink-0" aria-label="EduLedger Desktop 6.0">
+        <div className="sgpc-v6-brand shrink-0" aria-label="SGPC Ledger Desktop 6.0">
           <div className="sgpc-v6-brand-mark" aria-hidden="true">
             <ShieldCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[12px] font-black leading-none tracking-tight">EduLedger</div>
+            <div className="truncate text-[12px] font-black leading-none tracking-tight">SGPC Ledger</div>
             <div className="mt-1 truncate text-[8px] font-bold uppercase leading-none tracking-[0.18em] opacity-70">Desktop 6.0</div>
           </div>
         </div>
@@ -1422,7 +1421,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 handleRefreshWorkspace();
                 (window as any).electronAPI?.showNotification?.({
-                  title: 'EduLedger Desktop 6.0',
+                  title: 'SGPC Ledger Desktop 6.0',
                   body: 'Workspace cache refreshed and cloud sync triggered.',
                 });
               }}
@@ -1442,7 +1441,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setKeyGuideManagerOpen(true)}
-              title="EduLedger KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
+              title="SGPC Ledger KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
               className="inline-flex items-center gap-1 rounded border border-[#D4A843]/60 bg-[#FAF6EE] px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
             >
               <Keyboard className="h-3.5 w-3.5 text-[#B4851E]" /> KeyGuide
@@ -1483,7 +1482,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=copilot', 'OS')}
-              title="EduLedger Copilot — Institutional Assistant (Ctrl+Shift+A)"
+              title="SGPC Ledger Copilot — Institutional Assistant (Ctrl+Shift+A)"
               className="inline-flex items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2 py-0.5 font-semibold text-white hover:bg-[#173B66]"
             >
               <Bot className="h-3.5 w-3.5 text-[#F8D26A]" /> Copilot
@@ -1554,7 +1553,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
-              title="EduLedger Desktop 6.0 — EduLedger 6.0 visual atlas presentation"
+              title="SGPC Ledger Desktop 6.0 — SGPC Ledger 6.0 visual atlas presentation"
               className="hover:underline flex items-center gap-1 font-mono"
             >
               <RefreshCw className="h-3 w-3" /> Desktop 6.0
@@ -1605,9 +1604,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {appLocked && (
         <div className="fixed inset-0 z-50 bg-[#071426]/95 backdrop-blur-md flex items-center justify-center p-6 text-white">
           <div className="max-w-md w-full rounded-2xl border-2 border-[#D4A843]/50 bg-[#0B203B] p-6 text-center space-y-4 shadow-2xl">
-            <img src="/sgpc-desktop-logo.svg" alt="EduLedger" className="h-14 w-14 mx-auto rounded-xl border border-[#D4A843]/50" />
+            <img src="/sgpc-desktop-logo.svg" alt="SGPC Ledger" className="h-14 w-14 mx-auto rounded-xl border border-[#D4A843]/50" />
             <div>
-              <h2 className="text-lg font-black">EduLedger Desktop Locked</h2>
+              <h2 className="text-lg font-black">SGPC Ledger Desktop Locked</h2>
               <p className="text-xs text-slate-300 mt-1">
                 Active workspace tabs and drafts are safely preserved for {currentUserProfile?.displayName || currentUser?.email || 'Authorized User'}.
               </p>

@@ -357,7 +357,7 @@ export function OverrideStudentDetailsDialog({
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[10px]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                EduLedger Fee &amp; Transport Override Desk
+                SGPC Ledger Fee &amp; Transport Override Desk
               </div>
               <DialogTitle className="text-2xl font-black tracking-tight text-white">
                 Override Fee &amp; Transport
@@ -560,7 +560,7 @@ export function OverrideStudentDetailsDialog({
                           <span>Fleet Transport Enrollment</span>
                         </div>
                         <p className="text-xs text-amber-800">
-                          Toggle whether this student uses the EduLedger school bus / van fleet.
+                          Toggle whether this student uses the SGPC Ledger school bus / van fleet.
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

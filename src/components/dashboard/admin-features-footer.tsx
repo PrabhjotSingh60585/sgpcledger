@@ -75,7 +75,7 @@ export function AdminFeaturesFooter() {
         </div>
         <div className="mt-6 md:mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 md:gap-6">
           <span className="text-[9px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            EduLedger ERP — Admin Portal
+            SGPC Ledger ERP — Admin Portal
           </span>
           <HelpCircle className="h-4 w-4 text-sky-500" />
           <span className="text-[9px] md:text-xs text-muted-foreground">

@@ -187,7 +187,7 @@ export function CreatePurchaseOrderDialog({
       const key = head.name.toLowerCase().trim();
       if (!seenNames.has(key)) {
         seenNames.add(key);
-        list.push({ id: head.name, name: head.name, category: `EduLedger (${head.code})` });
+        list.push({ id: head.name, name: head.name, category: `SGPC Ledger (${head.code})` });
       }
     });
 
@@ -572,14 +572,14 @@ export function CreatePurchaseOrderDialog({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-amber-600" />
-                  EduLedger Resolution Purchasing Delegation
+                  SGPC Ledger Resolution Purchasing Delegation
                 </span>
                 <span className="text-[10px] font-bold text-amber-800">
                   {purchaseLimitStatus.tierPunjabi}
                 </span>
               </div>
               <p className="text-xs text-amber-800 leading-relaxed">
-                {purchaseLimitStatus.description} Single bills exceeding ₹1,000/- must be checked by the EduLedger Internal Auditor (Education). Single composite bill applies.
+                {purchaseLimitStatus.description} Single bills exceeding ₹1,000/- must be checked by the SGPC Ledger Internal Auditor (Education). Single composite bill applies.
               </p>
             </div>
             <div className="space-y-2">
@@ -1116,7 +1116,7 @@ Please grant official administrative sanction/permission so that this purchase o
 
 Thanking you,
 Principal / Office In-Charge
-EduLedger Institutional Branch`}
+SGPC Ledger Institutional Branch`}
         onSent={() => {
           toast({
             title: 'Permission Request Dispatched',

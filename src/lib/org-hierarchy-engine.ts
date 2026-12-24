@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 — Society, Trust & Branch Hierarchy Management Engine
+ * SGPC Ledger 2.0 — Society, Trust & Branch Hierarchy Management Engine
  * (Master Plan Sections 31.1–31.13 & Section 32 Platform-Foundation Priority)
  *
  * Implements the configurable, tenant-isolated organisation hierarchy model:

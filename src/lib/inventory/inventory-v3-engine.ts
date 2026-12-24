@@ -1,5 +1,5 @@
 /**
- * EduLedger – Inventory Management 3.0 Core Engine
+ * SGPC Ledger – Inventory Management 3.0 Core Engine
  *
  * - Mixed-unit stock grouping (never sums incompatible units)
  * - GRN partial delivery & over-receipt guard

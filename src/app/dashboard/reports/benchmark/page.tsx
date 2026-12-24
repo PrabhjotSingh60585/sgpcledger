@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import { BenchmarkClient } from './benchmark-client';
 
 export const metadata: Metadata = {
-  title: 'Institutional Benchmarking | EduLedger',
+  title: 'Institutional Benchmarking | SGPC Ledger',
   description: 'Normalised KPI cohorts across branches with small-group suppression.',
 };
 

@@ -47,7 +47,7 @@ export function SmtpSuperControl() {
   const [appPassword, setAppPassword] = useState('');
   const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
   const [smtpPort, setSmtpPort] = useState('587');
-  const [fromName, setFromName] = useState('EDULEDGER');
+  const [fromName, setFromName] = useState('SGPC LEDGER');
   const [fromEmail, setFromEmail] = useState('');
   const [testRecipient, setTestRecipient] = useState('');
   const [vercelToken, setVercelToken] = useState('');
@@ -90,7 +90,7 @@ export function SmtpSuperControl() {
           setGmailUser(data.credentials.user || '');
           setSmtpHost(data.credentials.host || 'smtp.gmail.com');
           setSmtpPort(String(data.credentials.port || 587));
-          setFromName(data.credentials.fromName || 'EDULEDGER');
+          setFromName(data.credentials.fromName || 'SGPC LEDGER');
           setFromEmail(data.credentials.fromEmail || data.credentials.user || '');
           if (!testRecipient && data.credentials.user) {
             setTestRecipient(data.credentials.user);
@@ -252,7 +252,7 @@ export function SmtpSuperControl() {
           `• Message ID: ${data.messageId || 'Generated'}\n` +
           `• Transport: ${data.transport || 'Direct Nodemailer TLS'}\n` +
           `• Server Response: 250 2.0.0 OK\n\n` +
-          `Check the inbox of ${target} for the official EduLedger verification test.`
+          `Check the inbox of ${target} for the official SGPC Ledger verification test.`
         );
 
         toast({

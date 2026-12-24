@@ -91,7 +91,7 @@ export function SgpcKeyGuideManagerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Keyboard className="h-5 w-5 text-[#102D50]" />
-            EduLedger KeyGuide 4.1 — 3-Level Shortcut Architecture
+            SGPC Ledger KeyGuide 4.1 — 3-Level Shortcut Architecture
           </DialogTitle>
           <DialogDescription>
             Global, Module, and Contextual shortcuts with live conflict detection and custom key bindings.

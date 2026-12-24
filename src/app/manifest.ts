@@ -5,7 +5,7 @@ export const dynamic = 'force-static';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'S.G.P.C. LEDGER',
-    short_name: 'EduLedger',
+    short_name: 'SGPC Ledger',
     description: 'Institutional Advance and Expense Management System',
     start_url: '/dashboard',
     display: 'standalone',

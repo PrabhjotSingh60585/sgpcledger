@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * EduLedger – Universal Transaction Control Panel
+ * SGPC Ledger – Universal Transaction Control Panel
  * 
  * Reusable Financial Posting & Bank Settlement Control Panel across all 15 slides:
  * - Slide 01: Financial Overview (Transaction Control Desk)

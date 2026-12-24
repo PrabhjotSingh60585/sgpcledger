@@ -132,7 +132,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     category: 'HR & Payroll',
     tagline: 'Automated payroll calculation, statutory compliance, and multi-tier approval',
     taglinePunjabi: 'ਆਟੋਮੈਟਿਕ ਤਨਖਾਹ ਗਣਨਾ, ਕਟੌਤੀਆਂ ਤੇ ਬਹੁ-ਪੱਧਰੀ ਮਨਜ਼ੂਰੀ',
-    description: 'Complete payroll engine supporting EduLedger standard pay bands, allowances (DA, HRA, Medical, Conveyance), statutory deductions (EPF, ESI, TDS, Professional Tax), salary advances, and direct bank disbursement format generation.',
+    description: 'Complete payroll engine supporting SGPC Ledger standard pay bands, allowances (DA, HRA, Medical, Conveyance), statutory deductions (EPF, ESI, TDS, Professional Tax), salary advances, and direct bank disbursement format generation.',
     keyFeatures: [
       'Automated payroll generation driven directly by biometric attendance records and leave ledger',
       'Configurable deduction engines for EPF (12%), ESI, Staff Welfare Fund, and Advance recovery',
@@ -194,7 +194,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     category: 'HR & Payroll',
     tagline: 'Digitized service books, qualification records, increments, and service verification',
     taglinePunjabi: 'ਡਿਜੀਟਲ ਸਰਵਿਸ ਬੁੱਕ, ਤਰੱਕੀ ਵੇਰਵੇ ਤੇ ਦਸਤਾਵੇਜ਼ ਪੜਤਾਲ',
-    description: 'Comprehensive digital personnel files storing educational qualifications, appointment letters, EduLedger service history, annual increments, transfer logs, awards, and mandatory Sikh identity verification credentials.',
+    description: 'Comprehensive digital personnel files storing educational qualifications, appointment letters, SGPC Ledger service history, annual increments, transfer logs, awards, and mandatory Sikh identity verification credentials.',
     keyFeatures: [
       'Complete digital service record eliminating physical paper file loss and tampering',
       'Annual increment tracking with grade pay revisions and automated arrear calculations',
@@ -240,7 +240,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     description: 'Core accounting backbone ensuring absolute debit-credit equilibrium across all 49 institutions. Automatically transforms module transactions into audit-standard journal entries compliant with Sikh Gurdwara Act financial guidelines.',
     keyFeatures: [
       'Real-time automated Day Book aggregating fee income, salaries, bills, advances, and bank transactions',
-      'Standardized EduLedger Chart of Accounts with hierarchical head codes for Income, Expense, Assets, and Liabilities',
+      'Standardized SGPC Ledger Chart of Accounts with hierarchical head codes for Income, Expense, Assets, and Liabilities',
       'Periodic accounting closing controls preventing backdated unauthorized modifications to finalized ledgers',
       'Seamless two-way XML sync and export compatibility with Tally ERP 9 / Tally Prime'
     ],
@@ -277,11 +277,11 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     title: 'Budget Builder & Variance Forecasting',
     titlePunjabi: 'ਸਾਲਾਨਾ ਬਜਟ ਤੇ ਵਿੱਤੀ ਯੋਜਨਾਬੰਦੀ',
     category: 'Finance & Banking',
-    tagline: 'Annual budget allocation, utilization tracking against 46 EduLedger standardized heads',
+    tagline: 'Annual budget allocation, utilization tracking against 46 SGPC Ledger standardized heads',
     taglinePunjabi: 'ਸਾਲਾਨਾ ਬਜਟ ਵੰਡ ਤੇ 46 ਮੁੱਖ ਮਦਾਂ ਅਧੀਨ ਖਰਚ ਨਿਗਰਾਨੀ',
     description: 'Empowers institutional principals and central leadership to draft, evaluate, and sanction annual budgets across all 46 mandatory budget heads. Prevents overspending through real-time allocation checks and variance analysis.',
     keyFeatures: [
-      'Standardized 46-head EduLedger budget catalog spanning academic, infrastructure, religious, and staff heads',
+      'Standardized 46-head SGPC Ledger budget catalog spanning academic, infrastructure, religious, and staff heads',
       'Multi-year historical comparison tracking expenditure trends across past 3 fiscal sessions',
       'Live budget utilization thermometers alerting branches when head spending approaches 80% and 100% capacity',
       'Supplementary budget sanction and inter-head virement approval workflows'
@@ -439,7 +439,7 @@ export function SystemDescriptionHub() {
           </div>
 
           <h2 className="text-2xl md:text-4xl font-black tracking-tight text-white leading-tight uppercase">
-            EduLedger System &amp; Module Directory
+            SGPC Ledger System &amp; Module Directory
           </h2>
           <p className="text-slate-300 text-xs md:text-sm font-medium leading-relaxed max-w-3xl">
             Interactive, compact reference directory for all 13 core enterprise modules. Cards stay compact and expand smoothly on hover or click to reveal full operational workflows and capabilities.

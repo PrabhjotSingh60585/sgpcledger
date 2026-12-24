@@ -341,7 +341,7 @@ export function MessagingHub() {
               {channel === 'Email' && (
                 <div>
                   <Label className="text-[10px] font-black uppercase text-slate-500">Email Subject Line *</Label>
-                  <Input value={messageSubject} onChange={e => setMessageSubject(e.target.value)} placeholder="Official EduLedger Notice / Holiday Announcement" className="rounded-xl h-11 mt-1" />
+                  <Input value={messageSubject} onChange={e => setMessageSubject(e.target.value)} placeholder="Official SGPC Ledger Notice / Holiday Announcement" className="rounded-xl h-11 mt-1" />
                 </div>
               )}
 

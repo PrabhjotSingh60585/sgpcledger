@@ -240,7 +240,7 @@ export default function VerifyClient() {
         }
       } else {
         setDocLog(null);
-        setError("Document not found in the EduLedger. Please check that the ID is entered correctly or that the document was exported using the official secure system.");
+        setError("Document not found in the SGPC Ledger. Please check that the ID is entered correctly or that the document was exported using the official secure system.");
         setLoading(false);
       }
     }
@@ -612,7 +612,7 @@ export default function VerifyClient() {
                     </Badge>
                   </div>
                   <p className="text-emerald-100 text-xs sm:text-sm font-medium leading-relaxed max-w-lg">
-                    This document is cryptographically registered in the EduLedger. Verified free of tampering.
+                    This document is cryptographically registered in the SGPC Ledger. Verified free of tampering.
                   </p>
                   <div className="flex items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] text-emerald-200 font-mono">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-ping" />
@@ -835,7 +835,7 @@ export default function VerifyClient() {
             </Button>
             <Link href="/" className="w-full sm:w-auto">
               <Button className="w-full sm:w-auto h-11 px-6 rounded-xl font-black text-xs uppercase tracking-wider bg-[#081b33] hover:bg-[#0c284d] text-white shadow-md">
-                <span>Return to EduLedger</span>
+                <span>Return to SGPC Ledger</span>
                 <ExternalLink className="h-3.5 w-3.5 ml-2" />
               </Button>
             </Link>
@@ -911,7 +911,7 @@ export default function VerifyClient() {
             </Button>
             <Link href="/" className="w-full sm:w-auto">
               <Button variant="outline" className="w-full sm:w-auto h-11 px-5 rounded-xl font-black text-xs uppercase tracking-wider">
-                Return to EduLedger
+                Return to SGPC Ledger
               </Button>
             </Link>
           </CardFooter>

@@ -146,7 +146,7 @@ export function BudgetRegistryTable({
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                  EduLedger Approved Budget Registry
+                  SGPC Ledger Approved Budget Registry
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Central authority ledger of all approved, active, and superseded institutional fiscal budgets.
@@ -317,7 +317,7 @@ export function BudgetRegistryTable({
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <FileText className="w-5 h-5 text-blue-600" />
-                  EduLedger Instruction & Sanction Registry
+                  SGPC Ledger Instruction & Sanction Registry
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Official sanction directives, resolution orders, and circulars referencing approved institutional budgets.

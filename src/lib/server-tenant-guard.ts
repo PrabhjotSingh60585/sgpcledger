@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 — Server-Side Tenant Context & Isolation Guard (Section 3.3 / P0)
+ * SGPC Ledger 2.0 — Server-Side Tenant Context & Isolation Guard (Section 3.3 / P0)
  *
  * Security invariants:
  *  - `tenantId` is resolved strictly from authenticated server session claims/profile.

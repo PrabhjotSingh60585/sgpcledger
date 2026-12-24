@@ -359,7 +359,7 @@ export function AcademicEnrichmentHub() {
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">Beyond the Classroom</h1>
             <p className="max-w-2xl text-xs md:text-sm text-indigo-200 leading-relaxed">
-              Clubs, olympiads, arts, sports, and life-skills programs that ignite student potential across all EduLedger institutions.
+              Clubs, olympiads, arts, sports, and life-skills programs that ignite student potential across all SGPC Ledger institutions.
             </p>
           </div>
           <div className="flex flex-wrap gap-4">

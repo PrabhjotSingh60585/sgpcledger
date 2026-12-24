@@ -1,5 +1,5 @@
 /**
- * EduLedger — Gmail sync diagnostics (mailbox scanner)
+ * SGPC Ledger — Gmail sync diagnostics (mailbox scanner)
  * ─────────────────────────────────────────────────────────────────────────────
  * Reads a real authorised mailbox and reports, per message, whether the bank
  * alert sync or the inward/outward Dak sync would import it, treat it as a

@@ -1,5 +1,5 @@
 /**
- * Allowlisted Command Registry & Validator for EduLedger Floating AI Assistant 1.0.
+ * Allowlisted Command Registry & Validator for SGPC Ledger Floating AI Assistant 1.0.
  * Strictly read-only navigation & search — never executes DB writes, deletions, or approvals.
  */
 

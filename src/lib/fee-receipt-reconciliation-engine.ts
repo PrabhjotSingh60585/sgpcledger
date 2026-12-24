@@ -1,5 +1,5 @@
 /**
- * EduLedger — Shared Read-Only Fee Receipt, Deposit & Reconciliation Engine
+ * SGPC Ledger — Shared Read-Only Fee Receipt, Deposit & Reconciliation Engine
  * ─────────────────────────────────────────────────────────────────────────────
  * Pure, branch-scoped aggregation engine connecting Fee Hub receipts,
  * Fee Counter / Cash in Hand custody, Bank Deposits, Online Payments, and

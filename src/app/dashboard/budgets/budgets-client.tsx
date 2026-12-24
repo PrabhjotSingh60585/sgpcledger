@@ -231,7 +231,7 @@ export function BudgetsClient() {
   const [isImporting, setIsImporting] = React.useState<boolean>(false);
   const [importTargetFY, setImportTargetFY] = React.useState<string>(selectedFinancialYear !== 'ALL' ? selectedFinancialYear : '2026-2027');
   const [importAsApproved, setImportAsApproved] = React.useState<boolean>(true);
-  const [importApprovedBy, setImportApprovedBy] = React.useState<string>('Secretary Education / Finance Wing, EduLedger');
+  const [importApprovedBy, setImportApprovedBy] = React.useState<string>('Secretary Education / Finance Wing, SGPC Ledger');
   const [importInstructionNo, setImportInstructionNo] = React.useState<string>('');
 
   // Dialog State: Approval & Registration
@@ -500,7 +500,7 @@ export function BudgetsClient() {
       handleUpdateActiveBudget(updated);
       toast({
         title: 'Audit Certification Complete',
-        description: 'Forwarded for final sanction to Secretary, Directorate of Education, EduLedger.',
+        description: 'Forwarded for final sanction to Secretary, Directorate of Education, SGPC Ledger.',
       });
     }
   };
@@ -656,7 +656,7 @@ export function BudgetsClient() {
 
       toast({
         title: 'New Budget Created',
-        description: `Initialized ${newBudgetName} (${budgetId}) with official 77 EduLedger heads.`
+        description: `Initialized ${newBudgetName} (${budgetId}) with official 77 SGPC Ledger heads.`
       });
     } catch (err: unknown) {
       toast({ title: 'Error Creating Budget', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
@@ -709,7 +709,7 @@ export function BudgetsClient() {
     }
     try {
       setIsApproving(true);
-      const approverName = currentUserProfile?.name || currentUser?.displayName || 'Secretary, Directorate of Education, EduLedger';
+      const approverName = currentUserProfile?.name || currentUser?.displayName || 'Secretary, Directorate of Education, SGPC Ledger';
 
       const updated = await updateBudgetStatus(activeBudget.id, 'APPROVED', approverName, approvalRemarks);
       if (updated) {
@@ -869,7 +869,7 @@ export function BudgetsClient() {
 
       if (importAsApproved) {
         importedBudget.status = 'APPROVED';
-        importedBudget.approvedBy = importApprovedBy || 'Secretary Education, EduLedger';
+        importedBudget.approvedBy = importApprovedBy || 'Secretary Education, SGPC Ledger';
         importedBudget.approvedAt = new Date().toISOString();
         importedBudget.registeredAt = new Date().toISOString();
         if (importInstructionNo.trim()) {
@@ -885,7 +885,7 @@ export function BudgetsClient() {
         await saveBudgetDocument(importedBudget);
         await registerApprovedBudget(
           importedBudget,
-          importApprovedBy || 'Secretary Education, EduLedger',
+          importApprovedBy || 'Secretary Education, SGPC Ledger',
           importInstructionNo.trim() || undefined
         );
 
@@ -1146,7 +1146,7 @@ export function BudgetsClient() {
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: 'builder', label: 'Spreadsheet Budget Builder' },
-                { id: 'proforma', label: 'Official EduLedger Proforma (Schedules A–D)' },
+                { id: 'proforma', label: 'Official SGPC Ledger Proforma (Schedules A–D)' },
                 { id: 'finance_sync', label: 'Historical Data & Tally Snapshot' },
                 { id: 'master_heads', label: 'Master Head Directory (77 Heads)' },
               ].map(sub => (
@@ -1421,7 +1421,7 @@ export function BudgetsClient() {
               Create New Institutional Budget
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Initialize a new EduLedger budget draft with all official Income, P/L Support, and Expense heads.
+              Initialize a new SGPC Ledger budget draft with all official Income, P/L Support, and Expense heads.
             </DialogDescription>
           </DialogHeader>
 
@@ -1548,7 +1548,7 @@ export function BudgetsClient() {
               Approve Budget & Register into Registry
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Sanction <strong>{activeBudget.budgetName}</strong> ({activeBudget.financialYear}) under official EduLedger authority.
+              Sanction <strong>{activeBudget.budgetName}</strong> ({activeBudget.financialYear}) under official SGPC Ledger authority.
             </DialogDescription>
           </DialogHeader>
 
@@ -1566,12 +1566,12 @@ export function BudgetsClient() {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Official Instruction / Sanction Directive No.</Label>
               <Input
-                placeholder={`EduLedger/BUD/${activeBudget.financialYear}/0042`}
+                placeholder={`SGPC Ledger/BUD/${activeBudget.financialYear}/0042`}
                 value={approvalInstructionNo}
                 onChange={e => setApprovalInstructionNo(e.target.value)}
                 className="text-xs"
               />
-              <p className="text-[10px] text-muted-foreground">Resolution number passed by EduLedger Finance Wing.</p>
+              <p className="text-[10px] text-muted-foreground">Resolution number passed by SGPC Ledger Finance Wing.</p>
             </div>
 
             <div className="space-y-1.5">
@@ -1612,7 +1612,7 @@ export function BudgetsClient() {
             <DialogDescription className="text-xs">
               {importAsApproved
                 ? 'Upload the official sanctioned budget for any financial year. This approved budget will become active and be used across the app.'
-                : 'Attach an existing EduLedger budget report in Excel or CSV format as a working draft.'}
+                : 'Attach an existing SGPC Ledger budget report in Excel or CSV format as a working draft.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -1668,7 +1668,7 @@ export function BudgetsClient() {
                     <Input
                       value={importApprovedBy}
                       onChange={e => setImportApprovedBy(e.target.value)}
-                      placeholder="e.g. Secretary Education, EduLedger"
+                      placeholder="e.g. Secretary Education, SGPC Ledger"
                       className="h-7 text-xs bg-white dark:bg-slate-950"
                     />
                   </div>
@@ -1677,7 +1677,7 @@ export function BudgetsClient() {
                     <Input
                       value={importInstructionNo}
                       onChange={e => setImportInstructionNo(e.target.value)}
-                      placeholder="e.g. EduLedger/FIN/SANCTION/2026/041"
+                      placeholder="e.g. SGPC Ledger/FIN/SANCTION/2026/041"
                       className="h-7 text-xs bg-white dark:bg-slate-950"
                     />
                   </div>
@@ -1789,7 +1789,7 @@ export function BudgetsClient() {
                 </Label>
                 <Input
                   required
-                  placeholder="e.g. Directorate of Education EduLedger / Branch Nabha"
+                  placeholder="e.g. Directorate of Education SGPC Ledger / Branch Nabha"
                   value={editBudgetHead}
                   onChange={e => setEditBudgetHead(e.target.value)}
                   className="text-xs font-medium"
@@ -1845,7 +1845,7 @@ export function BudgetsClient() {
                 {isPunjabi ? 'ਪ੍ਰੋਫਾਰਮਾ ਵਿਸਥਾਰ / ਪ੍ਰਵਾਨਗੀ ਹਵਾਲਾ' : 'Description & Administrative Sanction Reference'}
               </Label>
               <Textarea
-                placeholder="Institutional budget proforma prepared under EduLedger rules and accounts regulations..."
+                placeholder="Institutional budget proforma prepared under SGPC Ledger rules and accounts regulations..."
                 value={editDescription}
                 onChange={e => setEditDescription(e.target.value)}
                 className="text-xs min-h-[60px]"

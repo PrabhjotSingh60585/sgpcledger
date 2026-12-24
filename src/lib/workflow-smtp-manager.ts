@@ -348,7 +348,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, WorkflowSmtpTemplate> = 
     description: 'Triggered when a new administrator, branch manager, or staff user is invited.',
     punjabiDesc: 'ਜਦੋਂ ਕਿਸੇ ਨਵੇਂ ਕਰਮਚਾਰੀ ਜਾਂ ਪ੍ਰਬੰਧਕ ਨੂੰ ਸਿਸਟਮ ਵਰਤੋਂ ਲਈ ਸੱਦਾ ਭੇਜਿਆ ਜਾਵੇ।',
     enabled: true,
-    subject: 'EduLedger: Official Invitation to join as {{role}} - {{branch}}',
+    subject: 'SGPC Ledger: Official Invitation to join as {{role}} - {{branch}}',
     bodyHtml: `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
   <div style="background: linear-gradient(135deg, #1e293b, #0f172a); padding: 24px; text-align: center; color: #ffffff;">
@@ -606,7 +606,7 @@ export async function editAndDispatchWorkflowMessage(params: {
     subject: params.subject,
     html: params.html,
     text: params.text || params.subject,
-    fromName: 'EduLedger Central Dispatch',
+    fromName: 'SGPC Ledger Central Dispatch',
     fromEmail: activeCreds.fromEmail || activeCreds.user,
     user: activeCreds.user,
     pass: activeCreds.pass,

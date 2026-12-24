@@ -366,7 +366,7 @@ export default function InternalAuditMakerPage() {
     );
     toast({
       title: 'PDF Audit Report Exported',
-      description: 'Official EduLedger format Internal Audit and Pending Salary PDF downloaded.',
+      description: 'Official SGPC Ledger format Internal Audit and Pending Salary PDF downloaded.',
     });
   };
 
@@ -562,7 +562,7 @@ export default function InternalAuditMakerPage() {
           <Card className="rounded-2xl border-slate-200 bg-white">
             <CardHeader className="p-5 pb-3 border-b">
               <CardTitle className="text-base font-black">Institutional Financial Position</CardTitle>
-              <CardDescription className="text-xs">Summary audit sheet matching EduLedger standard review proforma</CardDescription>
+              <CardDescription className="text-xs">Summary audit sheet matching SGPC Ledger standard review proforma</CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -722,7 +722,7 @@ export default function InternalAuditMakerPage() {
             <CardHeader className="p-5 pb-3 border-b flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base font-black">Pending Salary Schedule</CardTitle>
-                <CardDescription className="text-xs">Liabilities by financial cycle awaiting EduLedger authorization</CardDescription>
+                <CardDescription className="text-xs">Liabilities by financial cycle awaiting SGPC Ledger authorization</CardDescription>
               </div>
               <Badge className="font-bold bg-amber-500/10 text-amber-700 border-amber-300">
                 Total: {currencyFormatter.format(auditData.totalPendingSalary)}

@@ -238,7 +238,7 @@ export function InstitutionalBudgetControlCentre({
   const handleExportMatrixExcel = () => {
     const exportData = matrixData.items.map(item => ({
       'Head Code': item.headCode,
-      'Account Particulars (EduLedger)': item.coaName,
+      'Account Particulars (SGPC Ledger)': item.coaName,
       'Mapped Tally Ledgers': item.tallyNames.join(', '),
       'Category': item.category,
       'Approved Budget (Rs.)': item.approvedBudget,
@@ -261,7 +261,7 @@ export function InstitutionalBudgetControlCentre({
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'A4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text('EDULEDGER — PERIOD FINANCIAL MOVEMENT', 40, 45);
+    doc.text('SGPC LEDGER — PERIOD FINANCIAL MOVEMENT', 40, 45);
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.text(`Financial Year: ${periodData.financialYear} | Period: ${periodData.periodLabel} | Generated: ${format(new Date(), 'dd-MMM-yyyy HH:mm')}`, 40, 62);

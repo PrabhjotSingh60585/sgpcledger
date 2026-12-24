@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Local-First & Offline Engine Exports
+ * SGPC Ledger 2.0 - Local-First & Offline Engine Exports
  */
 
 export * from './types';

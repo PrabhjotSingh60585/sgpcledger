@@ -69,7 +69,7 @@ export default function GlobalError({
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.5, margin: '0 0 20px 0' }}>
               {isChunkLoadError
-                ? 'A new version of EduLedger was deployed. Please update and reload to continue.'
+                ? 'A new version of SGPC Ledger was deployed. Please update and reload to continue.'
                 : 'An unexpected error occurred during application execution.'}
             </p>
 

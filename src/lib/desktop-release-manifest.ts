@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 3.2 — Controlled Release & What's New Manifest
+ * SGPC Ledger Desktop 3.2 — Controlled Release & What's New Manifest
  *
  * Central release registry shared across the Desktop Portal Launcher,
  * What's New Centre, About Dialog, and OTA update verification.
@@ -61,7 +61,7 @@ export interface ReleaseVersionRecord {
 export const CURRENT_APP_VERSION = '6.0.1';
 export const CURRENT_BUILD_NUMBER = '2026.12.20-STABLE100';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
-export const PRODUCT_TITLE = 'EduLedger';
+export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
 export const PRODUCT_EDITION = '1.0 Professional Edition';
 export const PUBLIC_WEBSITE_URL = 'https://sgpcledger.org';
@@ -71,13 +71,13 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'EduLedger 6.0.0 — Report Completeness, 3D Campus Atlas & Unified Desktop Suite',
+    releaseName: 'SGPC Ledger 6.0.0 — Report Completeness, 3D Campus Atlas & Unified Desktop Suite',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 6.0.0 — ਰਿਪੋਰਟ ਸੰਪੂਰਨਤਾ, 3D ਕੈਂਪਸ ਐਟਲਸ ਅਤੇ ਡੈਸਕਟਾਪ ਸੂਟ',
     releaseDate: '2026-12-07',
     commitRef: 'desktop-6.0.0',
     channel: 'desktop-stable',
     summary:
-      'EduLedger 6.0.0 unifies the web, desktop, and MSI installer release around v6.0.0 with complete 256-report registry & 1,245-field contract reconciliation, null-safe Excel/PDF report rendering, snapshot parity verification, 3D campus infrastructure map views, and the 2050 Institutional UI.',
+      'SGPC Ledger 6.0.0 unifies the web, desktop, and MSI installer release around v6.0.0 with complete 256-report registry & 1,245-field contract reconciliation, null-safe Excel/PDF report rendering, snapshot parity verification, 3D campus infrastructure map views, and the 2050 Institutional UI.',
     highlights: [
       {
         id: 'd60-reports',
@@ -107,15 +107,15 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
     ],
     walkthroughs: [
       {
-        title: 'Operating EduLedger 6.0.0',
+        title: 'Operating SGPC Ledger 6.0.0',
         steps: [
-          'Launch EduLedger 6.0.0 to verify the unified v6.0.0 banner in the Portal Launcher, About dialog, and OTA manifest.',
+          'Launch SGPC Ledger 6.0.0 to verify the unified v6.0.0 banner in the Portal Launcher, About dialog, and OTA manifest.',
           'Open Report Centre 6.0 to export null-safe Excel/PDF reports with verified column layout and snapshot parity.',
         ],
       },
     ],
     shortcutTips: [
-      { keys: 'Ctrl+Shift+U', description: 'Check for EduLedger Desktop Updates' },
+      { keys: 'Ctrl+Shift+U', description: 'Check for SGPC Ledger Desktop Updates' },
       { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
       { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
     ],
@@ -123,13 +123,13 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '5.1.0',
     buildNumber: '2026.12.02-D510',
-    releaseName: 'EduLedger 5.1.0 — Intelligent Procurement, Finance Integrity & Launcher Upgrade',
+    releaseName: 'SGPC Ledger 5.1.0 — Intelligent Procurement, Finance Integrity & Launcher Upgrade',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 5.1.0 — ਖਰੀਦ ਨਿਗਰਾਨੀ, ਵਿੱਤੀ ਸ਼ੁੱਧਤਾ ਅਤੇ ਡੈਸਕਟਾਪ ਲਾਂਚਰ',
     releaseDate: '2026-12-02',
     commitRef: 'desktop-5.1.0',
     channel: 'desktop-stable',
     summary:
-      'EduLedger 5.1.0 introduces the SGPC Market Intelligence Engine (SMIE), Purchase Price Firewall, 3-Way Match & Risk Scanner, 4-Event Integer Paise Finance Integrity, Report Linkage Governance, Exam & Automation Studio 5.1, and the redesigned Desktop 5.1 Launcher & Splash with live version & OTA update status.',
+      'SGPC Ledger 5.1.0 introduces the SGPC Market Intelligence Engine (SMIE), Purchase Price Firewall, 3-Way Match & Risk Scanner, 4-Event Integer Paise Finance Integrity, Report Linkage Governance, Exam & Automation Studio 5.1, and the redesigned Desktop 5.1 Launcher & Splash with live version & OTA update status.',
     highlights: [
       {
         id: 'd51-procurement',
@@ -159,15 +159,15 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
     ],
     walkthroughs: [
       {
-        title: 'Operating EduLedger 5.1',
+        title: 'Operating SGPC Ledger 5.1',
         steps: [
-          'Launch EduLedger to view the v5.1.0 splash and redesigned Portal Launcher with live update status.',
+          'Launch SGPC Ledger to view the v5.1.0 splash and redesigned Portal Launcher with live update status.',
           'Open Bill Management → Market Intelligence to verify market rates and run the Purchase Price Firewall.',
         ],
       },
     ],
     shortcutTips: [
-      { keys: 'Ctrl+Shift+U', description: 'Check for EduLedger Desktop Updates' },
+      { keys: 'Ctrl+Shift+U', description: 'Check for SGPC Ledger Desktop Updates' },
       { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
       { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
     ],
@@ -175,13 +175,13 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '5.0.0',
     buildNumber: '2026.12.01-D500',
-    releaseName: 'EduLedger Desktop 5.0.0 — Institutional Operating System',
+    releaseName: 'SGPC Ledger Desktop 5.0.0 — Institutional Operating System',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.0.0 — ਸੰਸਥਾਗਤ ਆਪਰੇਟਿੰਗ ਸਿਸਟਮ',
     releaseDate: '2026-12-01',
     commitRef: 'desktop-5.0.0',
     channel: 'desktop-stable',
     summary:
-      'Desktop 5.0.0 transforms EduLedger into a complete Institutional Operating System featuring Intelligent Workspace Profiles, Encrypted Local-First IndexedDB Vault, SGPC Copilot, Continuous Audit Intelligence, Accounting 5.0 (12 Connectors + 3-Way Recon + Audit Centre), Report Centre 5.0 (17 Tally Books/Statements + Direct Export), Examination Centre 5.0 (Textbook OCR + Live A4 Paper Studio), Device Control Centre, Workflow Automation Studio, and Disaster Recovery.',
+      'Desktop 5.0.0 transforms SGPC Ledger into a complete Institutional Operating System featuring Intelligent Workspace Profiles, Encrypted Local-First IndexedDB Vault, SGPC Copilot, Continuous Audit Intelligence, Accounting 5.0 (12 Connectors + 3-Way Recon + Audit Centre), Report Centre 5.0 (17 Tally Books/Statements + Direct Export), Examination Centre 5.0 (Textbook OCR + Live A4 Paper Studio), Device Control Centre, Workflow Automation Studio, and Disaster Recovery.',
     highlights: [
       {
         id: 'd50-os',
@@ -211,7 +211,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
     ],
     walkthroughs: [
       {
-        title: 'Operating EduLedger Desktop 5.0',
+        title: 'Operating SGPC Ledger Desktop 5.0',
         steps: [
           'Press Ctrl+Shift+A to open SGPC Copilot or click Copilot / Workspace in the Action Toolbar.',
           'Press Ctrl+Shift+W to switch between Accountant, Cashier, HR, Exam In-Charge, Principal, Auditor, and Executive workspaces.',
@@ -229,7 +229,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '4.1.0',
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'EduLedger Desktop 4.1.0 — Complete Desktop Transformation & Examination Centre 5.0',
+    releaseName: 'SGPC Ledger Desktop 4.1.0 — Complete Desktop Transformation & Examination Centre 5.0',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.1.0 — ਸੰਪੂਰਨ ਡੈਸਕਟਾਪ ਅਤੇ ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ 5.0',
     releaseDate: '2026-12-01',
     commitRef: 'desktop-4.1.0',
@@ -279,7 +279,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '4.0.4',
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'EduLedger Desktop 4.0.4 — Tally Import & Sync Slide',
+    releaseName: 'SGPC Ledger Desktop 4.0.4 — Tally Import & Sync Slide',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.4 — ਟੈਲੀ ਇੰਪੋਰਟ ਅਤੇ ਸਿੰਕ ਸਲਾਈਡ',
     releaseDate: '2026-11-29',
     commitRef: '37199c5d',
@@ -304,7 +304,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '4.0.3',
     buildNumber: '2026.11.29-D43',
-    releaseName: 'EduLedger Desktop 4.0.3 — Shortcuts, Help & Dashboard Insights',
+    releaseName: 'SGPC Ledger Desktop 4.0.3 — Shortcuts, Help & Dashboard Insights',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.3 — ਸ਼ਾਰਟਕੱਟ, ਸਹਾਇਤਾ ਅਤੇ ਡੈਸ਼ਬੋਰਡ ਜਾਣਕਾਰੀ',
     releaseDate: '2026-11-29',
     commitRef: 'a1b6dc6b',
@@ -349,7 +349,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '4.0.2',
     buildNumber: '2026.11.29-D42',
-    releaseName: 'EduLedger 4.0 — Workspace, Shortcuts & Branch Dashboard',
+    releaseName: 'SGPC Ledger 4.0 — Workspace, Shortcuts & Branch Dashboard',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 4.0 — ਕਾਰਜ-ਖੇਤਰ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਸ਼ਾਖਾ ਡੈਸ਼ਬੋਰਡ',
     releaseDate: '2026-11-29',
     commitRef: 'desktop-4.0.2',
@@ -402,7 +402,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: '3.2.0',
     buildNumber: '2026.11.28-D32',
-    releaseName: 'EduLedger Desktop 3.2 — Professional Desktop ERP Transformation',
+    releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP Transformation',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 3.2 — ਸੰਪੂਰਨ ਪੇਸ਼ੇਵਰ ਅਪਡੇਟ',
     releaseDate: '2026-11-28',
     commitRef: 'desktop-3.2',

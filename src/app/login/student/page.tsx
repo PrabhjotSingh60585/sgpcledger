@@ -149,7 +149,7 @@ export default function StudentLoginPage() {
             <p className="mt-6 border-t border-slate-200 pt-5 text-center text-sm leading-6 text-slate-600">Keep your access code and passcode private. Contact your school branch if you lose access.</p>
           </div>
         </div>
-        <p className="mt-6 text-center text-xs font-bold uppercase tracking-[2px] text-slate-500">EduLedger · Student Portal</p>
+        <p className="mt-6 text-center text-xs font-bold uppercase tracking-[2px] text-slate-500">SGPC Ledger · Student Portal</p>
       </div>
     </div>
   );

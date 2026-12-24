@@ -344,7 +344,7 @@ export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
     color: 'from-amber-600 via-red-700 to-slate-950',
     badge: 'Audit, Locks, Exceptions',
     fullPageRoute: '/dashboard/auditor',
-    description: 'Closed period locking, transaction reversal tracking, Tally vs EduLedger difference audit, and tamper-evident history.',
+    description: 'Closed period locking, transaction reversal tracking, Tally vs SGPC Ledger difference audit, and tamper-evident history.',
     requiredAccountTypes: 'Audit Trail, Locked Periods, Difference Reports',
   },
 ];
@@ -2183,7 +2183,7 @@ export function FinancialManagementCentre() {
             <div>
               <div className="flex items-center gap-2">
                 <Badge className="bg-slate-900 text-white font-mono text-[10px]">ERP CONNECTOR</Badge>
-                <h2 className="text-base font-black text-slate-900">EduLedger ERP &amp; TallyPrime Integration Wizard</h2>
+                <h2 className="text-base font-black text-slate-900">SGPC Ledger ERP &amp; TallyPrime Integration Wizard</h2>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
                 End-to-end connector: XML payload generation, live staging validation, 3-case reconciliation, and bidirectional push.
@@ -2256,7 +2256,7 @@ export function FinancialManagementCentre() {
                 <h2 className="text-base font-black text-slate-900">Chart of Accounts &amp; Tally Master Mapping Matrix</h2>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Deterministic 1-to-1 and 1-to-many mapping between EduLedger internal ledger accounts and external ERP / Tally Prime masters.
+                Deterministic 1-to-1 and 1-to-many mapping between SGPC Ledger internal ledger accounts and external ERP / Tally Prime masters.
               </p>
             </div>
             <Button

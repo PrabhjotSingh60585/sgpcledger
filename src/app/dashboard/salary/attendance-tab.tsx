@@ -1096,7 +1096,7 @@ function BiometricUploadCard({
       await updateHolidays({ holidays: newDates, holidayItems: newItems });
       toast({
         title: 'Institutional / Gurpurabs Synced',
-        description: `Imported ${sgpc.length} official EduLedger sacred Gurpurabs for ${year}.`
+        description: `Imported ${sgpc.length} official SGPC Ledger sacred Gurpurabs for ${year}.`
       });
     } catch (e: unknown) {
       toast({ variant: 'destructive', title: 'Sync Failed', description: (e instanceof Error ? e.message : String(e)) });
@@ -1877,7 +1877,7 @@ function BiometricUploadCard({
                     <SelectContent>
                       <SelectItem value="all">All categories</SelectItem>
                       <SelectItem value="punjab_govt">Punjab Government</SelectItem>
-                      <SelectItem value="sgpc">EduLedger / Gurpurab</SelectItem>
+                      <SelectItem value="sgpc">SGPC Ledger / Gurpurab</SelectItem>
                       <SelectItem value="national">National</SelectItem>
                       <SelectItem value="institutional">Institutional</SelectItem>
                     </SelectContent>
@@ -1890,7 +1890,7 @@ function BiometricUploadCard({
                       <CalendarIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
                       <p className="text-xs font-bold">No holidays registered in {format(calendarMonth, 'MMMM yyyy')}</p>
                       <p className="text-[11px] mt-1 text-slate-500">
-                        Click the buttons above to load official Punjab Govt or EduLedger holidays, or click a date on the calendar.
+                        Click the buttons above to load official Punjab Govt or SGPC Ledger holidays, or click a date on the calendar.
                       </p>
                     </div>
                   ) : (
@@ -1910,7 +1910,7 @@ function BiometricUploadCard({
                           </div>
                           <div className="flex items-center gap-2">
                             {h.category === 'sgpc' ? (
-                              <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">EduLedger</Badge>
+                              <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">SGPC Ledger</Badge>
                             ) : h.category === 'punjab_govt' ? (
                               <Badge className="bg-blue-100 text-blue-900 border-blue-300 text-[9px] font-bold">Punjab Govt</Badge>
                             ) : h.category === 'national' ? (

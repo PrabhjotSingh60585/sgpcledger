@@ -1,5 +1,5 @@
 /**
- * EduLedger — Institutional Chart of Accounts (COA) Generator & Tally XML Exporter
+ * SGPC Ledger — Institutional Chart of Accounts (COA) Generator & Tally XML Exporter
  * 
  * Rules:
  * 1. Generates accounting masters directly from EduLedger:
@@ -457,7 +457,7 @@ export function buildTallyCoaXml(options: {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  EduLedger — TallyPrime Chart of Accounts Master Export
+  SGPC Ledger — TallyPrime Chart of Accounts Master Export
   Company: ${escapeTallyXml(companyName)}
   Generated: ${new Date().toISOString()}
   Ledgers: ${exportLedgers.length}

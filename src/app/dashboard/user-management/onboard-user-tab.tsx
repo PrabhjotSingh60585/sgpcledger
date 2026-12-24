@@ -595,7 +595,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   const handleCopyFullCredentials = () => {
     if (!createdResult) return;
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
-    const text = `🏢 EduLedger INSTITUTIONAL LEDGER - STAFF ACCESS CREDENTIALS\n\nDear ${createdResult.name},\nYour account has been provisioned on the EduLedger portal.\n\n🔗 Login Portal: ${origin}/login\n📧 Login ID (Email): ${createdResult.email}\n🔑 Temporary Access Key: ${createdResult.temporaryPassword}\n🎖️ Designation: ${createdResult.designation}\n🛡️ Assigned Clearance: ${createdResult.presetName}\n\n⚠️ You will be prompted to set your permanent secure password upon your initial sign-in.`;
+    const text = `🏢 SGPC Ledger INSTITUTIONAL LEDGER - STAFF ACCESS CREDENTIALS\n\nDear ${createdResult.name},\nYour account has been provisioned on the SGPC Ledger portal.\n\n🔗 Login Portal: ${origin}/login\n📧 Login ID (Email): ${createdResult.email}\n🔑 Temporary Access Key: ${createdResult.temporaryPassword}\n🎖️ Designation: ${createdResult.designation}\n🛡️ Assigned Clearance: ${createdResult.presetName}\n\n⚠️ You will be prompted to set your permanent secure password upon your initial sign-in.`;
 
     navigator.clipboard.writeText(text);
     setCopiedAll(true);
@@ -616,7 +616,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
         recipientEmail: createdResult.email,
         recipientName: createdResult.name,
         designation: createdResult.designation,
-        branchName: currentUserProfile?.branchName || 'EduLedger Institutional Administration',
+        branchName: currentUserProfile?.branchName || 'SGPC Ledger Institutional Administration',
         role: createdResult.role as any,
         temporaryPassword: createdResult.temporaryPassword,
         presetName: createdResult.presetName,

@@ -693,7 +693,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           <p className="text-xs text-muted-foreground mt-0.5">
             {previewMode === 'pdf'
               ? 'Authoritative print-exact PDF viewer — identical output across Preview, Direct Print, and Downloaded PDF.'
-              : 'Data Sheet inspector matching the authoritative 13-column EduLedger comparative matrix.'}
+              : 'Data Sheet inspector matching the authoritative 13-column SGPC Ledger comparative matrix.'}
           </p>
         </div>
 
@@ -1281,7 +1281,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               ) : (
                 <div className="flex h-[620px] items-center justify-center gap-2 text-sm text-slate-300">
                   <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
-                  <span>Generating official EduLedger PDF preview…</span>
+                  <span>Generating official SGPC Ledger PDF preview…</span>
                 </div>
               )}
             </div>
@@ -1702,7 +1702,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
               <div className="space-y-6">
                 <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
-                  EduLedger Internal Audit Wing
+                  SGPC Ledger Internal Audit Wing
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
@@ -1716,13 +1716,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
               <div className="space-y-6">
                 <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
-                  {budget.approvedBy || 'Director / Secretary, EduLedger'}
+                  {budget.approvedBy || 'Director / Secretary, SGPC Ledger'}
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
                     ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
                     : langMode === 'bilingual'
-                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (EduLedger)'
+                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (SGPC Ledger)'
                     : 'Approved By (Secretary / President)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Directorate of Education</p>

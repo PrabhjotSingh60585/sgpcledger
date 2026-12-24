@@ -1,5 +1,5 @@
 /**
- * EduLedger — voice export.
+ * SGPC Ledger — voice export.
  *
  * "Generate this report in PDF" (or "in Excel") must produce a real file. This
  * module reads the screen the person is looking at (the <main> element) and
@@ -125,7 +125,7 @@ function readTextLines(root: ParentNode | null | undefined): string[] {
 
 function pickTitle(root: ParentNode | null | undefined, fallback: string): string {
   const heading = root && typeof root.querySelector === 'function' ? readText(root.querySelector('h1')) : '';
-  return heading || cleanText(fallback) || 'EduLedger report';
+  return heading || cleanText(fallback) || 'SGPC Ledger report';
 }
 
 export function buildScreenFilename(title: string, when: Date = new Date(), format: VoiceExportFormat = 'pdf'): string {

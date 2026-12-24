@@ -113,7 +113,7 @@ export function SchoolsDirectorySection() {
         {/* Section Header (Light Institutional Theme) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
           <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
-            EduLedger Institutional Network • {schoolsList.length} Schools • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
+            SGPC Ledger Institutional Network • {schoolsList.length} Schools • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
             Our Schools <span className="text-amber-700">Directory</span>

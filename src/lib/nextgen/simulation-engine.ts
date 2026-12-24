@@ -1,5 +1,5 @@
 /**
- * EduLedger — Institutional Simulation Lab engine
+ * SGPC Ledger — Institutional Simulation Lab engine
  *
  * A deterministic projection of salary, fee and enrolment levers. It reads a
  * baseline snapshot and returns month-by-month numbers. It never writes a

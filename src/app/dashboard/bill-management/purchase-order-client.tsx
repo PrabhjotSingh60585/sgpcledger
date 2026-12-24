@@ -269,11 +269,11 @@ export function PurchaseOrderClient() {
                                 variant="outline"
                                 onClick={() => {
                                     printCustomOfficialLetter({
-                                        title: 'EduLedger Institutional Procurement & Official Letter Desk',
+                                        title: 'SGPC Ledger Institutional Procurement & Official Letter Desk',
                                         subtitle: 'Central Procurement Sanction Order & Dispatch Memo',
                                         branchName: currentUserProfile?.branchId || 'Directorate of Education & Finance',
                                         budgetHead: 'General Institutional Fund / Sanctioned Budget',
-                                        content: 'Official procurement letter issued under the authority of EduLedger Central Directorate. This official correspondence certifies budgetary concurrence, compliance with financial rules, and authorized vendor fulfillment.'
+                                        content: 'Official procurement letter issued under the authority of SGPC Ledger Central Directorate. This official correspondence certifies budgetary concurrence, compliance with financial rules, and authorized vendor fulfillment.'
                                     });
                                 }}
                                 className="h-6 rounded-lg bg-white/10 hover:bg-white/20 text-white border-white/20 text-[10px] font-black gap-1 px-2.5 transition-all shadow-sm"

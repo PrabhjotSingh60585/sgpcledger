@@ -1,5 +1,5 @@
 /**
- * EduLedger — AI Connect Centre 3.0 shared contracts.
+ * SGPC Ledger — AI Connect Centre 3.0 shared contracts.
  *
  * These types are the single normalized vocabulary for providers, capabilities,
  * measures, statuses and error categories. They are type-only plus frozen

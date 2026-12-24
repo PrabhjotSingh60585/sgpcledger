@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Offline & Local-First Type Definitions
+ * SGPC Ledger 2.0 - Offline & Local-First Type Definitions
  */
 
 export type SyncStatus =

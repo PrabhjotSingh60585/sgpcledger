@@ -168,7 +168,7 @@ export function EmailAttachmentDesk({ onComposeClick }: EmailAttachmentDeskProps
 
       toast({
         title: 'Saved to Google Drive',
-        description: `Attachment "${selectedAttachment.filename}" filed under "${finalCategory}" in EduLedger Drive.`,
+        description: `Attachment "${selectedAttachment.filename}" filed under "${finalCategory}" in SGPC Ledger Drive.`,
       });
       setSaveDriveModalOpen(false);
       setDriveNotes('');

@@ -1209,7 +1209,7 @@ export default function JournalVouchersPage() {
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Reference / Bill # (Optional)</Label>
                     <Input 
-                      placeholder="e.g. BILL-9941 or SANCTION-EduLedger" 
+                      placeholder="e.g. BILL-9941 or SANCTION-SGPC Ledger" 
                       value={formRef} 
                       onChange={e => setFormRef(e.target.value)}
                       className="h-10 rounded-xl"

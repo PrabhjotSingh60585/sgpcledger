@@ -18,7 +18,7 @@ function getBiometricConfigPath(): string {
   const cwdPath = path.join(process.cwd(), 'biometric.config.json');
   if (fs.existsSync(cwdPath)) return cwdPath;
   if (process.env.APPDATA) {
-    const appDataPath = path.join(process.env.APPDATA, 'EduLedger', 'biometric.config.json');
+    const appDataPath = path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json');
     if (fs.existsSync(appDataPath)) return appDataPath;
   }
   return cwdPath;

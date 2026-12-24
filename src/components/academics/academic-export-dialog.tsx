@@ -405,7 +405,7 @@ export function AcademicExportDropdown({
         doc.setFontSize(7);
         doc.setTextColor(140, 150, 165);
         doc.text(
-          `EduLedger • Directorate of Education • Page ${p} of ${totalPages} • Generated in ${orientation.toUpperCase()} orientation`,
+          `SGPC Ledger • Directorate of Education • Page ${p} of ${totalPages} • Generated in ${orientation.toUpperCase()} orientation`,
           pageWidth / 2,
           pageHeight - 6,
           { align: 'center' }

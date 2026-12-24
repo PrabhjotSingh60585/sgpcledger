@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 5.0 — Intelligent Workspace Profiles & OS Capabilities
+ * SGPC Ledger Desktop 5.0 — Intelligent Workspace Profiles & OS Capabilities
  */
 
 import type { PortalId } from './portal-registry';

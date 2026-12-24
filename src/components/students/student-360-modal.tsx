@@ -417,7 +417,7 @@ export function Student360Modal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div>
                     <span className="text-slate-500 block">Fleet Mode</span>
-                    <strong className="text-slate-900">{student.transportRouteName ? 'Official EduLedger Bus' : (student.privateVanMobile ? 'Private Contract Van' : 'Self / Walking')}</strong>
+                    <strong className="text-slate-900">{student.transportRouteName ? 'Official SGPC Ledger Bus' : (student.privateVanMobile ? 'Private Contract Van' : 'Self / Walking')}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Vehicle / Van Number</span>
@@ -514,7 +514,7 @@ export function Student360Modal({
                   </div>
                   <Separator className="my-2" />
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Student is enrolled in standard EduLedger curriculum. Attendance, examination roll, and teacher lesson evaluations synchronize with the Central Academic Planner.
+                    Student is enrolled in standard SGPC Ledger curriculum. Attendance, examination roll, and teacher lesson evaluations synchronize with the Central Academic Planner.
                   </p>
                 </Card>
 

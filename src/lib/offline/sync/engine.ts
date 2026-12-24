@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Reliable Synchronization Engine
+ * SGPC Ledger 2.0 - Reliable Synchronization Engine
  * Handles connection listeners, exponential backoff, conflict detection, and branch authorization.
  */
 

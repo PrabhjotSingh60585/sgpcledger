@@ -1,5 +1,5 @@
 /**
- * Central Slide and Feature Registry for EduLedger
+ * Central Slide and Feature Registry for SGPC Ledger
  * 
  * Maps genuine sidebar slides to their underlying features, action capabilities,
  * and associated application routes.

@@ -1,5 +1,5 @@
 /**
- * EduLedger 6.0 — Comprehensive English-to-Punjabi (Gurmukhi) Dictionary & Phrase Engine
+ * SGPC Ledger 6.0 — Comprehensive English-to-Punjabi (Gurmukhi) Dictionary & Phrase Engine
  * Covers UI chrome, navigation, desktop shell, reports, salary, fees, accounts, Tally,
  * inventory, transport, infrastructure, academics, biometric, and status labels.
  */

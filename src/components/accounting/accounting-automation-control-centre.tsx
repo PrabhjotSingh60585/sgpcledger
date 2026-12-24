@@ -120,7 +120,7 @@ export function AccountingAutomationControlCentre({
           )}
           <div>
             <div className="flex items-center gap-2">
-              <Badge className="bg-indigo-900 text-white font-mono text-[10px]">EduLedger AUTOMATION SUITE 2.0</Badge>
+              <Badge className="bg-indigo-900 text-white font-mono text-[10px]">SGPC Ledger AUTOMATION SUITE 2.0</Badge>
               <span className="text-xs text-slate-500 font-mono">FY {selectedFinancialYear}</span>
             </div>
             <h1 className="text-xl font-black text-slate-900 tracking-tight mt-0.5">

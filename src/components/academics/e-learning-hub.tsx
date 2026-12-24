@@ -305,7 +305,7 @@ export function ELearningChapterHub() {
         number: c.chapterNumber || i + 1,
         title: c.title,
         punjabiTitle: c.punjabiTitle,
-        description: (c.learningOutcomes && c.learningOutcomes[0]) || 'Approved EduLedger syllabus curriculum unit with verified learning materials.',
+        description: (c.learningOutcomes && c.learningOutcomes[0]) || 'Approved SGPC Ledger syllabus curriculum unit with verified learning materials.',
         hours: c.plannedHours || 10,
         progress: c.completedHours && c.plannedHours ? Math.round((c.completedHours / c.plannedHours) * 100) : 0,
       }));
@@ -517,7 +517,7 @@ export function ELearningChapterHub() {
                   <Badge className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200/60 font-bold text-xs px-2.5 py-0.5">
                     Academic Year 2026-27
                   </Badge>
-                  <span className="text-xs text-slate-500 font-medium">EduLedger Curriculum Board</span>
+                  <span className="text-xs text-slate-500 font-medium">SGPC Ledger Curriculum Board</span>
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                   {isPunjabi ? 'ਵਿਸ਼ਾ ਅਤੇ ਅਧਿਆਇ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub'}
@@ -800,7 +800,7 @@ export function ELearningChapterHub() {
                     {selectedSubject}
                   </Badge>
                   <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200 text-xs font-bold">
-                    <CheckCircle className="h-3.5 w-3.5 mr-1" /> EduLedger Verified
+                    <CheckCircle className="h-3.5 w-3.5 mr-1" /> SGPC Ledger Verified
                   </Badge>
                 </div>
 
@@ -1916,7 +1916,7 @@ export function ELearningChapterHub() {
                           Textbook &amp; Syllabus Alignment Audit
                         </h3>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          Verified match between EduLedger curriculum benchmarks and learning objectives.
+                          Verified match between SGPC Ledger curriculum benchmarks and learning objectives.
                         </p>
                       </div>
 

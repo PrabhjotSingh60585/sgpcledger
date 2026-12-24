@@ -832,7 +832,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const handleExportPdf = () => {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
     doc.setFontSize(16);
-    doc.text('EduLedger ACADEMIC & INSTITUTIONAL TIMETABLE REPORT', 40, 40);
+    doc.text('SGPC Ledger ACADEMIC & INSTITUTIONAL TIMETABLE REPORT', 40, 40);
     doc.setFontSize(10);
     doc.text(`Scope: ${selectedBranchId === 'ALL' ? 'Consolidated All Institutions' : getBranchName(selectedBranchId)} | Date: ${new Date().toLocaleDateString()}`, 40, 60);
 

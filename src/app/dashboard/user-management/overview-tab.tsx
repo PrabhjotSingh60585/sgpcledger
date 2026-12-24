@@ -91,7 +91,7 @@ export function OverviewTab({
             </div>
             <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
               <Building2 className="h-6 w-6 text-emerald-400 shrink-0" />
-              <span>{branchName || 'EduLedger Institutional Branch'} — User Management Desk</span>
+              <span>{branchName || 'SGPC Ledger Institutional Branch'} — User Management Desk</span>
             </h2>
             <p className="text-xs font-medium text-slate-300 max-w-2xl">
               Centralized administrative dashboard for staff account provisioning, employee dossier linkage, Gmail 2FA OTP policies, and institutional access control.

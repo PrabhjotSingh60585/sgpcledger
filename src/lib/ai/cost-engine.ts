@@ -1,5 +1,5 @@
 /**
- * EduLedger — AI cost engine (plan AI-11).
+ * SGPC Ledger — AI cost engine (plan AI-11).
  *
  * All money is held as integer micro units of one currency (1 unit = 1_000_000
  * micro). Sums and multiplications are done in integer space where possible and

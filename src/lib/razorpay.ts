@@ -1,5 +1,5 @@
 /**
- * Razorpay Checkout SDK Integration Utility for EduLedger
+ * Razorpay Checkout SDK Integration Utility for SGPC Ledger
  */
 
 declare global {

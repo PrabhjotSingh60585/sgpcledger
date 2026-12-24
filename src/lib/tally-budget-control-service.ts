@@ -1,5 +1,5 @@
 /**
- * EduLedger – Tally-Based Budget Control, Bank Reconciliation & Advance Management Service
+ * SGPC Ledger – Tally-Based Budget Control, Bank Reconciliation & Advance Management Service
  * 
  * Implements the institutional master blueprint:
  * 1. Bank-selected Tally data fetching (preserves unselected accounts).

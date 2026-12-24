@@ -38,8 +38,8 @@ const defaults: Customization = {
   email: '',
   logoUrl: '',
   theme: 'blue',
-  footerText: 'Managed by EduLedger Institutional Directorate',
-  documents: { accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by EduLedger Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 },
+  footerText: 'Managed by SGPC Ledger Institutional Directorate',
+  documents: { accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by SGPC Ledger Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 },
 };
 
 const themes: Record<Customization['theme'], string> = {
@@ -361,7 +361,7 @@ export default function SchoolCustomizationPage() {
         <AlertTitle>Branch-Scoped Customization & Institutional Governance</AlertTitle>
         <AlertDescription>
           Every school branch maintains independent control over report columns, PDF typography, headers, footers, and
-          signatories while preserving core financial auditability and central EduLedger compliance.
+          signatories while preserving core financial auditability and central SGPC Ledger compliance.
         </AlertDescription>
       </Alert>
 
@@ -509,7 +509,7 @@ export default function SchoolCustomizationPage() {
                       id="footerText"
                       value={form.footerText}
                       onChange={(e) => update('footerText', e.target.value)}
-                      placeholder="Managed by EduLedger Institutional Directorate"
+                      placeholder="Managed by SGPC Ledger Institutional Directorate"
                       disabled={!canEdit || loading}
                     />
                   </div>
@@ -589,7 +589,7 @@ export default function SchoolCustomizationPage() {
                         </div>
                       )}
                       <div>
-                        <p className="text-xs uppercase tracking-widest opacity-75">EduLedger INSTITUTION</p>
+                        <p className="text-xs uppercase tracking-widest opacity-75">SGPC Ledger INSTITUTION</p>
                         <h2 className="font-bold text-lg">{form.schoolName || 'Your School Display Name'}</h2>
                         <p className="text-xs opacity-80">{form.schoolCode || 'Branch Code: GNK-001'}</p>
                       </div>
@@ -603,7 +603,7 @@ export default function SchoolCustomizationPage() {
                       {form.phone || 'Contact Phone'} {form.email ? ' · ' + form.email : ''}
                     </p>
                     <div className="border-t pt-3 text-xs text-muted-foreground">
-                      {form.footerText || 'Managed by EduLedger Institutional Directorate'}
+                      {form.footerText || 'Managed by SGPC Ledger Institutional Directorate'}
                     </div>
                   </div>
                 </div>
@@ -622,7 +622,7 @@ export default function SchoolCustomizationPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <School className="h-5 w-5 text-amber-600" />
-                  <CardTitle>EduLedger Master Schools Directory & Public Portal Setup</CardTitle>
+                  <CardTitle>SGPC Ledger Master Schools Directory & Public Portal Setup</CardTitle>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-xs font-bold">
@@ -794,7 +794,7 @@ export default function SchoolCustomizationPage() {
                   disabled={savingDirectory || !canEdit}
                   className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl gap-2 shadow-md"
                 >
-                  {savingDirectory ? 'Publishing Updates…' : 'Publish to EduLedger Public Directory'}
+                  {savingDirectory ? 'Publishing Updates…' : 'Publish to SGPC Ledger Public Directory'}
                 </Button>
                 <p className="text-[11px] text-muted-foreground">
                   Saved updates take effect immediately on the homepage directory and fee payment portal.

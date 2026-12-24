@@ -490,7 +490,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json(
     {
-      service: 'EduLedger ERP - Native Realtime FK Server',
+      service: 'SGPC Ledger ERP - Native Realtime FK Server',
       status: 'active',
       protocol: 'Realtime FK Web Server & Log Client Gateway',
       version: '1.0.6',

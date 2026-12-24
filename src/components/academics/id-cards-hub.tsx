@@ -163,7 +163,7 @@ export function IdCardsHub() {
       const token = await getAuthToken();
       const cardPayload = {
         branchId: currentUserProfile?.branchId || 'main_branch',
-        branchName: currentUserProfile?.branchName || 'EduLedger Institutional Campus',
+        branchName: currentUserProfile?.branchName || 'SGPC Ledger Institutional Campus',
         targetType: formCard.targetType || 'student',
         holderId: formCard.holderId,
         holderName: formCard.holderName,
@@ -174,7 +174,7 @@ export function IdCardsHub() {
         emergencyContact: formCard.emergencyContact || '',
         validUpto: formCard.validUpto || '2027-03-31',
         address: formCard.address || '',
-        qrCodeData: `EduLedger:${formCard.targetType?.toUpperCase()}:${formCard.holderId}:${formCard.holderName.replace(/\s+/g, '')}`,
+        qrCodeData: `SGPC Ledger:${formCard.targetType?.toUpperCase()}:${formCard.holderId}:${formCard.holderName.replace(/\s+/g, '')}`,
         status: 'active',
         issuedAt: new Date().toISOString().split('T')[0],
       };
@@ -357,7 +357,7 @@ export function IdCardsHub() {
           <div className="mx-auto w-[340px] rounded-2xl border-2 border-primary bg-white text-slate-900 p-5 shadow-none overflow-hidden relative">
             <div className="text-center border-b pb-2">
               <h2 className="text-xs font-black tracking-widest text-primary uppercase">
-                {selectedForPrint.branchName || 'EduLedger INSTITUTIONAL NETWORK'}
+                {selectedForPrint.branchName || 'SGPC Ledger INSTITUTIONAL NETWORK'}
               </h2>
               <p className="text-[10px] text-slate-500 font-medium"></p>
               <div className="inline-block mt-1 px-3 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider">
@@ -547,7 +547,7 @@ export function IdCardsHub() {
                       S
                     </div>
                     <div>
-                      <div className="text-xs font-bold leading-tight line-clamp-1">{card.branchName || 'EduLedger Campus'}</div>
+                      <div className="text-xs font-bold leading-tight line-clamp-1">{card.branchName || 'SGPC Ledger Campus'}</div>
                       <div className="text-[10px] text-muted-foreground">Authorized Biometric ID</div>
                     </div>
                   </div>

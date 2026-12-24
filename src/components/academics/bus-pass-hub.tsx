@@ -183,7 +183,7 @@ export function BusPassHub() {
         validUpto: formPass.validUpto || '2027-03-31',
         fareAmount: Number(formPass.fareAmount) || 0,
         fareStatus: (formPass.fareStatus as any) || 'paid',
-        qrCodeData: `EduLedger:BUSPASS:${passNumber}:${formPass.holderName.replace(/\s+/g, '')}`,
+        qrCodeData: `SGPC Ledger:BUSPASS:${passNumber}:${formPass.holderName.replace(/\s+/g, '')}`,
         status: editingPass?.status || 'active',
       };
 
@@ -279,7 +279,7 @@ export function BusPassHub() {
             <div className="flex items-center justify-between border-b-2 border-amber-500 pb-3">
               <div>
                 <h2 className="text-xs font-black tracking-wider text-amber-700 uppercase">
-                  {selectedPassForPrint.branchName || 'EduLedger INSTITUTION'}
+                  {selectedPassForPrint.branchName || 'SGPC Ledger INSTITUTION'}
                 </h2>
                 <p className="text-[10px] text-slate-500">Official Institutional Transport Board</p>
               </div>

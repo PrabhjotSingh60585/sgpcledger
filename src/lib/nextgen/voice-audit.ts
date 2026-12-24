@@ -1,5 +1,5 @@
 /**
- * EduLedger — minimized voice command audit trail.
+ * SGPC Ledger — minimized voice command audit trail.
  *
  * Telemetry stores intent ID, result status, engine class, latency and
  * minimized actor/branch identifiers. Raw spoken transcripts, personal email

@@ -1,7 +1,7 @@
 import { ReportDefinition } from './template-types';
 
 /**
- * 110 Additional Enterprise Report Definitions for EduLedger ERP
+ * 110 Additional Enterprise Report Definitions for SGPC Ledger ERP
  *
  * Categorized into 11 Enterprise Domains:
  * A. Accounting & Tally Integration (12 Reports)
@@ -29,7 +29,7 @@ export const ADDITIONAL_REPORT_DEFINITIONS: ReportDefinition[] = [
     title: 'ERP vs Tally Transaction Reconciliation',
     punjabiTitle: 'ERP ਅਤੇ ਟੈਲੀ ਲੈਣ-ਦੇਣ ਮਿਲਾਨ ਰਿਪੋਰਟ',
     category: 'Tally Reconciliation',
-    description: 'Voucher-by-voucher comparison of EduLedger posted financial events against imported Tally Day Book xml entries.',
+    description: 'Voucher-by-voucher comparison of SGPC Ledger posted financial events against imported Tally Day Book xml entries.',
     fields: [
       { id: 'date', label: 'Voucher Date', type: 'date', defaultVisible: true, defaultWidth: 12, defaultAlign: 'left', isSortable: true },
       { id: 'voucherNo', label: 'ERP Voucher #', type: 'text', defaultVisible: true, defaultWidth: 14, defaultAlign: 'left' },
@@ -56,7 +56,7 @@ export const ADDITIONAL_REPORT_DEFINITIONS: ReportDefinition[] = [
     title: 'Unmapped Tally Ledgers and Account Heads',
     punjabiTitle: 'ਗੈਰ-ਮੈਪ ਕੀਤੇ ਟੈਲੀ ਖਾਤੇ ਅਤੇ ਅਕਾਊਂਟ ਹੈੱਡ',
     category: 'Tally Integration',
-    description: 'Audit listing of imported Tally master ledgers that do not have an active mapped EduLedger account head.',
+    description: 'Audit listing of imported Tally master ledgers that do not have an active mapped SGPC Ledger account head.',
     fields: [
       { id: 'tallyLedgerName', label: 'Tally Ledger Name', type: 'text', defaultVisible: true, defaultWidth: 28, defaultAlign: 'left', isSortable: true },
       { id: 'tallyGroup', label: 'Tally Parent Group', type: 'text', defaultVisible: true, defaultWidth: 20, defaultAlign: 'left' },
@@ -181,7 +181,7 @@ export const ADDITIONAL_REPORT_DEFINITIONS: ReportDefinition[] = [
     title: 'ERP-to-Tally Account Mapping Coverage',
     punjabiTitle: 'ERP ਤੋਂ ਟੈਲੀ ਖਾਤਾ ਮੈਪਿੰਗ ਕਵਰੇਜ ਰਿਪੋਰਟ',
     category: 'Chart of Accounts',
-    description: 'Comprehensive mapping coverage ratio across all institutional EduLedger account heads to statutory Tally ledgers.',
+    description: 'Comprehensive mapping coverage ratio across all institutional SGPC Ledger account heads to statutory Tally ledgers.',
     fields: [
       { id: 'accountGroup', label: 'Account Category', type: 'text', defaultVisible: true, defaultWidth: 20, defaultAlign: 'left' },
       { id: 'erpHeadCode', label: 'ERP Head Code', type: 'text', defaultVisible: true, defaultWidth: 14, defaultAlign: 'left' },

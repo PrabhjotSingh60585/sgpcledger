@@ -1,5 +1,5 @@
 /**
- * EduLedger — Workflow graph validation
+ * SGPC Ledger — Workflow graph validation
  *
  * A workflow draft is a small directed graph: one event node, optional condition
  * nodes and action nodes from the automation allowlist. This module checks the

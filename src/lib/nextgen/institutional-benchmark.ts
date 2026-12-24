@@ -1,5 +1,5 @@
 /**
- * EduLedger — institutional benchmarking
+ * SGPC Ledger — institutional benchmarking
  *
  * Normalised KPI cohorts across branches. Branches are grouped by student
  * count band, medians and percentiles are computed only inside a cohort, and

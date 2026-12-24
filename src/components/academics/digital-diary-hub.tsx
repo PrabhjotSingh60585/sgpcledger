@@ -140,7 +140,7 @@ export function DigitalDiaryHub() {
       const token = await getAuthToken();
       const entryPayload = {
         branchId: currentUserProfile?.branchId || 'main_branch',
-        branchName: currentUserProfile?.branchName || 'EduLedger Institutional Campus',
+        branchName: currentUserProfile?.branchName || 'SGPC Ledger Institutional Campus',
         class: newEntry.class || '10th',
         section: newEntry.section || 'A',
         subject: newEntry.subject || 'General',

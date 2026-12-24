@@ -269,7 +269,7 @@ export default function HolidayManagerDialog({
         }
       }
       toast({
-        title: 'Punjab Govt & EduLedger Synced',
+        title: 'Punjab Govt & SGPC Ledger Synced',
         description: `Combined official list loaded for ${selectedYear} (${added} dates added).`
       });
       return merged.sort((a, b) => a.date.localeCompare(b.date));
@@ -455,7 +455,7 @@ export default function HolidayManagerDialog({
                 className="h-8 text-xs font-bold border-purple-200 text-purple-800 hover:bg-purple-50"
               >
                 <Download className="h-3.5 w-3.5 mr-1.5 text-purple-600" />
-                Both (PB Govt + EduLedger)
+                Both (PB Govt + SGPC Ledger)
               </Button>
               <Button
                 type="button"

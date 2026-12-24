@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 4.0 — Centralized Desktop Feature Registry
+ * SGPC Ledger Desktop 4.0 — Centralized Desktop Feature Registry
  *
  * Single source of truth for:
  *  - Hierarchical Top Main Menu (File, Navigate, Finance, Academics, Students,

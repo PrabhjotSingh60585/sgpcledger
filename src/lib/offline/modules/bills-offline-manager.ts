@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Bills & Purchase Orders Offline Manager
+ * SGPC Ledger 2.0 - Bills & Purchase Orders Offline Manager
  * Supports offline draft creation, local document attachment staging,
  * version conflict detection, and server-side approval authorization.
  */

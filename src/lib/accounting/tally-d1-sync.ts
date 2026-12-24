@@ -1,5 +1,5 @@
 /**
- * EduLedger – Cloudflare D1 Optional Reporting Replica for Tally
+ * SGPC Ledger – Cloudflare D1 Optional Reporting Replica for Tally
  *
  * Stores reporting copies of historical vouchers, ledger entries, and analytical
  * summaries in Cloudflare D1 without replacing Firebase authoritative records.

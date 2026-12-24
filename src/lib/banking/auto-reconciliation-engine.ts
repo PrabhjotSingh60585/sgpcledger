@@ -1,5 +1,5 @@
 /**
- * EduLedger — Enterprise Automated Bank Reconciliation Engine
+ * SGPC Ledger — Enterprise Automated Bank Reconciliation Engine
  *
  * Grounded in SGPC Institutional Operations:
  * 1. Multi-source ERP candidate extraction (Fees, Salaries, Bills, Advances, Cheques, Cashbook)

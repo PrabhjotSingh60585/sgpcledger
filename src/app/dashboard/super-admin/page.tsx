@@ -769,7 +769,7 @@ function SuperAdminPageContent() {
                   <Badge className="bg-primary text-white text-[9px] font-bold">Universal Security</Badge>
                 </div>
                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  Enforce Universal Dual 2FA Engine Across EduLedger
+                  Enforce Universal Dual 2FA Engine Across SGPC Ledger
                 </p>
                 <p className="text-xs text-muted-foreground">
                   When enabled, functions selected below require dual verification (Gmail OTP or Google Authenticator TOTP).

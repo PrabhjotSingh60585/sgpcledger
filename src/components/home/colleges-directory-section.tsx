@@ -32,9 +32,9 @@ export function CollegesDirectorySection() {
     <section id="colleges-directory" className="relative z-10 py-20 bg-gradient-to-b from-sky-50 via-white to-indigo-50 dark:from-[#001923] dark:via-[#00171f] dark:to-[#001923] border-y border-sky-200/70 dark:border-sky-900/40">
       <div className="mx-auto w-full max-w-[2560px] px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="mx-auto mb-12 max-w-4xl space-y-4 text-center">
-          <Badge className="border border-sky-300 bg-sky-100 px-4 py-1 text-[11px] font-bold uppercase tracking-widest text-sky-900">EduLedger Higher Education Network · {colleges.length} Colleges</Badge>
+          <Badge className="border border-sky-300 bg-sky-100 px-4 py-1 text-[11px] font-bold uppercase tracking-widest text-sky-900">SGPC Ledger Higher Education Network · {colleges.length} Colleges</Badge>
           <h2 className="text-3xl font-black uppercase tracking-tight text-slate-950 dark:text-white sm:text-5xl">Our <span className="text-sky-700 dark:text-sky-400">Colleges</span></h2>
-          <p className="text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-300 sm:text-base">Browse EduLedger colleges by region and university affiliation. Search by college, location, or university.</p>
+          <p className="text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-300 sm:text-base">Browse SGPC Ledger colleges by region and university affiliation. Search by college, location, or university.</p>
           <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-sky-200 bg-white p-2 shadow-sm dark:border-white/10 dark:bg-slate-900">
             <Search className="ml-2 h-4 w-4 text-sky-600" />
             <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search college, city or district..." className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none dark:text-white" />
@@ -57,7 +57,7 @@ export function CollegesDirectorySection() {
           </div> :
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map(college => {
-              const name = college.branchName || college.name || 'EduLedger College';
+              const name = college.branchName || college.name || 'SGPC Ledger College';
               const phone = college.contactPhone || college.phone;
               const email = college.contactEmail || college.email;
               const location = college.address || [college.city,college.district].filter(Boolean).join(', ');

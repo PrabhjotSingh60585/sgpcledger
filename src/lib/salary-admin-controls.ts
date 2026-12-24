@@ -1,5 +1,5 @@
 /**
- * EduLedger — Admin Salary Desk P0 financial safety & role-tab controls.
+ * SGPC Ledger — Admin Salary Desk P0 financial safety & role-tab controls.
  *
  * Framework-free for direct node:test verification.
  */

@@ -517,7 +517,7 @@ export default function DayBookPage() {
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 116, 139);
-      doc.text('Authenticated transaction posted into EduLedger General Ledger double-entry books with complete audit trail.', 20, finalY + 28);
+      doc.text('Authenticated transaction posted into SGPC Ledger General Ledger double-entry books with complete audit trail.', 20, finalY + 28);
       doc.text(`Generated securely from SGPC Cloud Portal on ${new Date().toLocaleString('en-IN')}.`, 20, finalY + 34);
 
       // Three Official Signature Blocks

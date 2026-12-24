@@ -8,7 +8,7 @@ import type {
 } from './types';
 
 /**
- * EduLedger — Attendance / Academic Bridge
+ * SGPC Ledger — Attendance / Academic Bridge
  * ---------------------------------------------------------------------------
  * One shared place that answers "was this staff member in, absent, or on a
  * holiday?" using the SAME biometric attendance matrix and holiday calendar

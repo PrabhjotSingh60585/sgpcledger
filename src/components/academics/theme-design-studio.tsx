@@ -88,7 +88,7 @@ export const DEFAULT_TEMPLATES: AcademicTemplate[] = [
     targetScope: 'all',
     academicYear: '2026-27',
     layout: 'CR80_Card',
-    primaryTitle: 'EduLedger ACADEMIC COUNCIL',
+    primaryTitle: 'SGPC Ledger ACADEMIC COUNCIL',
     subtitle: 'Directorate of Education · Sri Amritsar',
     bodyContent: 'Valid across institutional premises, library desks, and transit access points.',
     primaryColor: '#1e3a8a',
@@ -114,7 +114,7 @@ export const DEFAULT_TEMPLATES: AcademicTemplate[] = [
     targetScope: 'student',
     academicYear: '2026-27',
     layout: 'Horizontal',
-    primaryTitle: 'EduLedger TRANSPORT FLEET BOARD',
+    primaryTitle: 'SGPC Ledger TRANSPORT FLEET BOARD',
     subtitle: 'Institutional Commuter Pass & Boarding Seal',
     bodyContent: 'Authorized for boarding allocated institutional transport fleet along designated stops.',
     primaryColor: '#b45309',
@@ -140,7 +140,7 @@ export const DEFAULT_TEMPLATES: AcademicTemplate[] = [
     targetScope: 'student',
     academicYear: '2026-27',
     layout: 'A4_Portrait',
-    primaryTitle: 'EduLedger INSTITUTIONAL NETWORK',
+    primaryTitle: 'SGPC Ledger INSTITUTIONAL NETWORK',
     subtitle: 'Under the Aegis of ',
     bodyContent: 'This is to certify that {{name}}, Son/Daughter of {{fatherName}}, is a bonafide student of this institution studying in Class {{class}} under Admission ID {{id}} for the academic session {{academicYear}}. He/She bears an exemplary moral character.',
     primaryColor: '#1e3a8a',
@@ -156,7 +156,7 @@ export const DEFAULT_TEMPLATES: AcademicTemplate[] = [
     signatory1Name: 'Principal',
     signatory1Title: 'Head of Institution',
     signatory2Name: 'Secretary Education',
-    signatory2Title: 'EduLedger Educational Directorate',
+    signatory2Title: 'SGPC Ledger Educational Directorate',
     isDefault: true,
   },
 ];
@@ -293,12 +293,12 @@ export function ThemeDesignStudio({
     setFormLayout(type === 'id_card' ? 'CR80_Card' : type === 'bus_pass' ? 'Horizontal' : 'A4_Portrait');
     setFormPrimaryTitle(
       type === 'id_card'
-        ? 'EduLedger ACADEMIC COUNCIL'
+        ? 'SGPC Ledger ACADEMIC COUNCIL'
         : type === 'bus_pass'
         ? 'INSTITUTIONAL COMMUTER PASS'
         : 'BONAFIDE & CONDUCT CERTIFICATE'
     );
-    setFormSubtitle(currentUserProfile?.branchName || 'EduLedger Institutional Directorate');
+    setFormSubtitle(currentUserProfile?.branchName || 'SGPC Ledger Institutional Directorate');
     setFormBodyContent(
       type === 'certificate'
         ? 'This is to certify that {{name}}, Son/Daughter of {{fatherName}}, is an officially enrolled candidate of Class {{class}} under ID {{id}}. He/She bears good moral character.'
@@ -642,7 +642,7 @@ export function ThemeDesignStudio({
                           <span className="truncate max-w-[140px]">{tpl.primaryTitle}</span>
                           {tpl.showOfficialSeal && <span className="text-[9px]">ੴ SEAL</span>}
                         </div>
-                        <p className="text-slate-500 text-[9px] truncate">{tpl.subtitle || 'EduLedger Institutional Directorate'}</p>
+                        <p className="text-slate-500 text-[9px] truncate">{tpl.subtitle || 'SGPC Ledger Institutional Directorate'}</p>
                         <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[8px] text-slate-400">
                           <span>{tpl.showPhoto ? 'Photo: YES' : 'Text Only'}</span>
                           <span>{tpl.showQrCode ? 'QR: Enabled' : 'No QR'}</span>
@@ -834,7 +834,7 @@ export function ThemeDesignStudio({
                   <Input
                     value={formSubtitle}
                     onChange={e => setFormSubtitle(e.target.value)}
-                    placeholder="e.g. Under the Management of EduLedger, Sri Amritsar"
+                    placeholder="e.g. Under the Management of SGPC Ledger, Sri Amritsar"
                     className="h-9 text-xs rounded-xl"
                   />
                 </div>
@@ -921,7 +921,7 @@ export function ThemeDesignStudio({
                           <SelectItem value="solid">Solid Border</SelectItem>
                           <SelectItem value="double">Double Frame</SelectItem>
                           <SelectItem value="dashed">Dashed Border</SelectItem>
-                          <SelectItem value="ornate">Ornate EduLedger Golden Frame</SelectItem>
+                          <SelectItem value="ornate">Ornate SGPC Ledger Golden Frame</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1286,7 +1286,7 @@ export function ThemeDesignStudio({
                     className="p-2.5 rounded-lg text-white mb-3 text-center"
                     style={{ backgroundColor: bulkTemplate.primaryColor || '#1e3a8a' }}
                   >
-                    <h3 className="text-xs font-black uppercase tracking-wider">{bulkTemplate.primaryTitle || 'EduLedger INSTITUTION'}</h3>
+                    <h3 className="text-xs font-black uppercase tracking-wider">{bulkTemplate.primaryTitle || 'SGPC Ledger INSTITUTION'}</h3>
                     {bulkTemplate.subtitle && (
                       <p className="text-[9px] opacity-80">{bulkTemplate.subtitle}</p>
                     )}
@@ -1311,7 +1311,7 @@ export function ThemeDesignStudio({
                     )}
                     <div className="text-right">
                       <p className="text-[8px] font-bold">{bulkTemplate.signatory1Name || 'Authorized Signatory'}</p>
-                      <p className="text-[7px] text-slate-500 uppercase">{bulkTemplate.signatory1Title || 'EduLedger Executive'}</p>
+                      <p className="text-[7px] text-slate-500 uppercase">{bulkTemplate.signatory1Title || 'SGPC Ledger Executive'}</p>
                     </div>
                   </div>
                 </div>
@@ -1345,7 +1345,7 @@ export interface AcademicThemeConfig {
 export const ACADEMIC_THEME_PRESETS: AcademicThemeConfig[] = [
   {
     id: 'sgpc-institutional-gold',
-    name: 'Institutional Gold & Blue (Official EduLedger)',
+    name: 'Institutional Gold & Blue (Official SGPC Ledger)',
     primaryColor: '#1e3a8a',
     secondaryColor: '#f59e0b',
     accentColor: '#d97706',

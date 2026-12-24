@@ -271,7 +271,7 @@ export function DefaultersDemandNoticesTab() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(71, 85, 105);
-      const refNo = `EduLedger/DEMAND/${student.admissionNo || student.id}/${new Date().getFullYear()}`;
+      const refNo = `SGPC Ledger/DEMAND/${student.admissionNo || student.id}/${new Date().getFullYear()}`;
       const dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
       doc.text(`Notice Ref: ${refNo}`, 18, 47);
       doc.text(`Date of Issue: ${dateStr}`, 192, 47, { align: 'right' });
@@ -317,7 +317,7 @@ export function DefaultersDemandNoticesTab() {
       const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 
       const p1 = `As per official institutional financial audit records for the current academic session, an amount of ${dueFormatted} remains overdue against the fee allocation of your ward. Despite prior academic term notifications, this balance has not yet been reconciled.`;
-      const p2 = `You are hereby formally requested to remit the pending balance on or before ${dueDate} via the school fee counter or through the official EduLedger zero-fee digital payment portal provided below.`;
+      const p2 = `You are hereby formally requested to remit the pending balance on or before ${dueDate} via the school fee counter or through the official SGPC Ledger zero-fee digital payment portal provided below.`;
 
       doc.text(doc.splitTextToSize(p1, 174), 18, 100);
       doc.text(doc.splitTextToSize(p2, 174), 18, 111);
@@ -491,7 +491,7 @@ export function DefaultersDemandNoticesTab() {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-indigo-800 tracking-wider">Statutory Notice Engine</span>
-              <h3 className="text-base font-black text-indigo-900">EduLedger Legal Header</h3>
+              <h3 className="text-base font-black text-indigo-900">SGPC Ledger Legal Header</h3>
               <p className="text-[10px] text-indigo-700 font-semibold">Instant 1-click notice print</p>
             </div>
             <div className="h-10 w-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-black">
@@ -675,7 +675,7 @@ export function DefaultersDemandNoticesTab() {
                   </p>
                 </div>
                 <p className="text-[10px] text-slate-500 pt-0.5">
-                  Official Statutory Fee Demand Notice • Reg: EduLedger/EDU/FEE/{new Date().getFullYear()}
+                  Official Statutory Fee Demand Notice • Reg: SGPC Ledger/EDU/FEE/{new Date().getFullYear()}
                 </p>
               </div>
 
@@ -683,7 +683,7 @@ export function DefaultersDemandNoticesTab() {
               <div className="flex items-center justify-between border-b pb-3 text-xs">
                 <div>
                   <span className="font-bold text-slate-500">Notice Ref:</span>{' '}
-                  <span className="font-mono font-bold text-slate-900">EduLedger/DEMAND/{noticeStudent.admissionNo || '001'}/{new Date().getFullYear()}</span>
+                  <span className="font-mono font-bold text-slate-900">SGPC Ledger/DEMAND/{noticeStudent.admissionNo || '001'}/{new Date().getFullYear()}</span>
                 </div>
                 <div>
                   <span className="font-bold text-slate-500">Date:</span>{' '}
@@ -716,7 +716,7 @@ export function DefaultersDemandNoticesTab() {
                 <p>
                   You are hereby requested to remit the pending balance on or before{' '}
                   <strong>{new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })}</strong>{' '}
-                  via the school fee counter or the official EduLedger zero-fee digital payment gateway provided below.
+                  via the school fee counter or the official SGPC Ledger zero-fee digital payment gateway provided below.
                 </p>
               </div>
 

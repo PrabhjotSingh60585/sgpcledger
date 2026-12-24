@@ -538,7 +538,7 @@ export default function ReportsPage() {
                 Interactive Layout Studio & Saved Templates
               </div>
               <h2 className="text-2xl font-black text-foreground">
-                EduLedger Custom Report Designer
+                SGPC Ledger Custom Report Designer
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Customize column layouts, page dimensions, logo placements, and authorized signature blocks across institutional reports.

@@ -116,10 +116,10 @@ export function AdminCustomHeadsGroupsPanel({
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                Predefined EduLedger Baseline + Admin Custom Heads &amp; Groups
+                Predefined SGPC Ledger Baseline + Admin Custom Heads &amp; Groups
               </CardTitle>
               <CardDescription className="text-xs">
-                Official EduLedger heads remain locked as the protected baseline. Add custom bilingual groups and heads below without altering historical records.
+                Official SGPC Ledger heads remain locked as the protected baseline. Add custom bilingual groups and heads below without altering historical records.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">

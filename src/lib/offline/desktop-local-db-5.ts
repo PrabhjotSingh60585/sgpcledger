@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 5.1 — Encrypted Local Vault (IndexedDB + AES-GCM 256)
+ * SGPC Ledger Desktop 5.1 — Encrypted Local Vault (IndexedDB + AES-GCM 256)
  *
  * Security hardening (P0):
  *  - Eliminates predictable key derivation and unencrypted 'plain' Base64 fallback.

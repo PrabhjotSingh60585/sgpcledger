@@ -201,7 +201,7 @@ export function AdvancesClient() {
             didDrawPage: () => {
                 const page = (doc as any).internal.getNumberOfPages();
                 doc.setFontSize(8);
-                doc.text(`Page ${page} • EduLedger • Read-only approved summary`, doc.internal.pageSize.getWidth() - 36, doc.internal.pageSize.getHeight() - 18, { align: 'right' });
+                doc.text(`Page ${page} • SGPC Ledger • Read-only approved summary`, doc.internal.pageSize.getWidth() - 36, doc.internal.pageSize.getHeight() - 18, { align: 'right' });
             },
         });
         doc.save(`approved-advance-summary-${group.userId}-${group.period}.pdf`);

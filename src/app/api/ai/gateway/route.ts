@@ -182,7 +182,7 @@ export async function POST(req: Request) {
       systemPrompt:
         typeof body?.systemPrompt === 'string' && body.systemPrompt.trim()
           ? body.systemPrompt.trim()
-          : 'You are the EduLedger advisory assistant. Be concise and accurate. Never claim to perform financial writes.',
+          : 'You are the SGPC Ledger advisory assistant. Be concise and accurate. Never claim to perform financial writes.',
       userPrompt,
       primaryModel: policyState.policy.primaryModel,
       backupModel: policyState.policy.backupModel,

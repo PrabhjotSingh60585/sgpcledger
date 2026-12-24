@@ -101,7 +101,7 @@ export function DispatchPrintSlip({ open, onOpenChange, dispatch }: DispatchPrin
           <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg">
             <div className="space-y-1">
               <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Sending Office</p>
-              <p className="font-black text-xs text-slate-900">{dispatch.senderOffice || 'EduLedger Authority'}</p>
+              <p className="font-black text-xs text-slate-900">{dispatch.senderOffice || 'SGPC Ledger Authority'}</p>
               <p className="text-slate-700">{dispatch.senderDesignation || 'Authorized Officer'}</p>
               <p className="text-slate-600">{dispatch.senderName || ''}</p>
             </div>
@@ -203,7 +203,7 @@ export function DispatchPrintSlip({ open, onOpenChange, dispatch }: DispatchPrin
 
           {/* Footer Timestamp */}
           <div className="text-center text-[9px] text-slate-400 pt-4 border-t">
-            Generated via EduLedger Digital Dispatch Registry on {format(new Date(), 'dd/MM/yyyy HH:mm:ss')} | Document Ref: {dispatch.id}
+            Generated via SGPC Ledger Digital Dispatch Registry on {format(new Date(), 'dd/MM/yyyy HH:mm:ss')} | Document Ref: {dispatch.id}
           </div>
         </div>
       </DialogContent>

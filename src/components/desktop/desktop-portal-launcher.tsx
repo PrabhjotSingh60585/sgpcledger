@@ -306,12 +306,12 @@ export function DesktopPortalLauncher() {
           <div className="flex items-center gap-3.5">
             <img
               src="/sgpc-desktop-logo.svg"
-              alt="EduLedger Desktop"
+              alt="SGPC Ledger Desktop"
               className="sgpc-launcher-crest-glow h-11 w-11 rounded-xl border border-[#D4A843]/60 shrink-0"
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-lg font-black tracking-wide">EDULEDGER</span>
+                <span className="text-lg font-black tracking-wide">SGPC LEDGER</span>
               </div>
               <p className={cn('text-[11px] font-semibold', isLightTheme ? 'text-slate-600' : 'text-[#F8D26A]')}>
                 {lang === 'pa' ? 'ਪੇਸ਼ੇਵਰ ਡੈਸਕਟਾਪ ERP' : 'Professional Desktop ERP'}
@@ -455,8 +455,8 @@ export function DesktopPortalLauncher() {
             </h1>
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
-                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ EduLedger ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
-                : 'Select an authorized EduLedger portal to continue securely.'}
+                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ SGPC Ledger ਲੈਜਰ ਪੋਰਟਲ ਚੁਣੋ।'
+                : 'Select an authorized SGPC Ledger portal to continue securely.'}
             </p>
           </div>
 
@@ -675,8 +675,8 @@ export function DesktopPortalLauncher() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             {lang === 'pa'
-              ? <>EduLedger ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
-              : <>EduLedger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
+              ? <>SGPC Ledger ਲੈਜਰ ਡੈਸਕਟਾਪ ERP · ਸਟੇਬਲ 1.0 (v{latestRelease.version}) · ਬਿਲਡ {latestRelease.buildNumber} · ਜਾਂਚ ਲਈ <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> ਦਬਾਓ</>
+              : <>SGPC Ledger Desktop ERP · Stable 1.0 (v{latestRelease.version}) · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> for Diagnostics</>}
           </span>
           <div className="flex items-center gap-3">
             <button

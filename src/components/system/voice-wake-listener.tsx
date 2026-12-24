@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * EduLedger — background wake word.
+ * SGPC Ledger — background wake word.
  *
  * This component has no visible UI. It listens for "Hey Ledger" while the
  * dashboard is open, even when the assistant panel is closed, then opens the

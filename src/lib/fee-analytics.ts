@@ -1,5 +1,5 @@
 /**
- * EduLedger — Fee Hub analytics
+ * SGPC Ledger — Fee Hub analytics
  * ─────────────────────────────────────────────────────────────────────────────
  * Builds the numbers behind the fee intelligence dashboard: class-wise demand
  * and realization, payment-channel split and month-wise collection.

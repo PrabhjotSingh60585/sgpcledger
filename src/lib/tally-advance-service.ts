@@ -1,5 +1,5 @@
 /**
- * EduLedger – Advance Management Real Tally-Integrated Financial Service
+ * SGPC Ledger – Advance Management Real Tally-Integrated Financial Service
  * 
  * Central financial service for live Tally-integrated advance control:
  * - Direct Management Bank Account & Advance/Expense Ledger selection
@@ -94,7 +94,7 @@ export interface DisbursementAuditItem {
   expenseLedger?: string;
   expenseLedgerId?: string;
   amount: number;
-  source: 'Tally Bank Day Book' | 'Tally Journal Voucher' | 'Tally Cash Day Book' | 'EduLedger Pending';
+  source: 'Tally Bank Day Book' | 'Tally Journal Voucher' | 'Tally Cash Day Book' | 'SGPC Ledger Pending';
   voucherType: 'Payment' | 'Journal' | 'Receipt' | 'Contra';
   verificationStatus: 'Matched' | 'Unmatched' | 'Exception';
   verificationNotes: string;
@@ -229,7 +229,7 @@ export function getAdvanceLedgersWithLiveBalances(branchId?: string): AdvanceLed
 
     const tallyClosing = openingBal + disbursements - settlements - recoveries;
 
-    // Check EduLedger pending advances
+    // Check SGPC Ledger pending advances
     const pendingAdvances = unifiedTxns
       .filter((tx) => !tx.isReversed && (tx.paymentStatus !== 'Paid' || tx.approvalStatus !== 'Approved') && tx.debitAccountId === acc.id)
       .reduce((sum, tx) => sum + tx.amount, 0);
@@ -411,7 +411,7 @@ export function getDisbursementAuditRecords(options?: {
         voucherType: (entry.voucherType as any) || 'Payment',
         verificationStatus: isMatched ? 'Matched' : 'Unmatched',
         verificationNotes: isMatched
-          ? 'Authoritative Tally voucher matches verified EduLedger disbursement.'
+          ? 'Authoritative Tally voucher matches verified SGPC Ledger disbursement.'
           : 'Imported from Tally Day Book; pending matching with internal advance requisition.',
         narration: entry.particulars || 'Advance disbursement',
       });
@@ -444,7 +444,7 @@ export function getDisbursementAuditRecords(options?: {
     }
   });
 
-  // 3. Process EduLedger Pending Unified Transactions
+  // 3. Process SGPC Ledger Pending Unified Transactions
   unifiedTxns
     .filter((tx) => !tx.isReversed && (tx.paymentStatus !== 'Paid' || tx.approvalStatus !== 'Approved'))
     .forEach((tx) => {
@@ -465,7 +465,7 @@ export function getDisbursementAuditRecords(options?: {
           expenseLedger: meta.settlementExpenseLedgerName,
           expenseLedgerId: meta.settlementExpenseLedgerId,
           amount: tx.amount,
-          source: 'EduLedger Pending',
+          source: 'SGPC Ledger Pending',
           voucherType: 'Payment',
           verificationStatus: 'Unmatched',
           verificationNotes: 'Pending approval and synchronization with Tally financial records.',

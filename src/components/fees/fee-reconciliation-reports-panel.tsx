@@ -375,7 +375,7 @@ export function FeeReconciliationReportsPanel({
   const handleExportPdf = async () => {
     try {
       await exportEnhancedFeeReportToPdf(report, resolvedBranchId);
-      toast({ title: 'PDF Generated', description: `${report.title} prepared using EduLedger institutional template.` });
+      toast({ title: 'PDF Generated', description: `${report.title} prepared using SGPC Ledger institutional template.` });
     } catch (err: unknown) {
       toast({ variant: 'destructive', title: 'PDF Export Failed', description: (err instanceof Error ? err.message : String(err)) });
     }

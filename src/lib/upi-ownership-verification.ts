@@ -104,7 +104,7 @@ export async function startVpaOwnershipValidation(input: {
     source_account_number: sourceAccountNumber,
     validation_type: 'pennydrop',
     reference_id: referenceId,
-    notes: { system: 'EduLedger', purpose: 'UPI ownership verification' },
+    notes: { system: 'SGPC Ledger', purpose: 'UPI ownership verification' },
     fund_account: {
       account_type: 'vpa',
       vpa: { address: cleanVpa },

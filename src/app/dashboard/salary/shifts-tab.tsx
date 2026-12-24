@@ -141,7 +141,7 @@ export default function ShiftsTab() {
             </div>
             <div>
               <CardTitle className="text-base font-black">Standard Institutional Shifts (ਮਿਆਰੀ ਸੰਸਥਾਗਤ ਸ਼ਿਫਟਾਂ)</CardTitle>
-              <CardDescription className="text-xs">Click any preset to automatically populate the shift creator with EduLedger school standard timings.</CardDescription>
+              <CardDescription className="text-xs">Click any preset to automatically populate the shift creator with SGPC Ledger school standard timings.</CardDescription>
             </div>
           </div>
         </CardHeader>

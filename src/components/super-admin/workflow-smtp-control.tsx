@@ -685,7 +685,7 @@ export function WorkflowSmtpControl() {
                     <Input
                       value={editSubject}
                       onChange={(e) => setEditSubject(e.target.value)}
-                      placeholder="e.g. EduLedger Notice: {{employeeName}}"
+                      placeholder="e.g. SGPC Ledger Notice: {{employeeName}}"
                       className="font-medium text-sm rounded-xl h-11"
                     />
                   </div>
@@ -889,7 +889,7 @@ export function WorkflowSmtpControl() {
             <DialogDescription className="text-xs">
               {isPunjabi
                 ? 'ਚੁਣੀ ਗਈ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਦਾ ਨਮੂਨਾ ਸੁਨੇਹਾ ਭਰ ਕੇ ਦਿੱਤੇ ਪਤੇ ਤੇ ਭੇਜੋ।'
-                : 'Interpolates mock EduLedger sample data into the template and sends it through the live SMTP gateway.'}
+                : 'Interpolates mock SGPC Ledger sample data into the template and sends it through the live SMTP gateway.'}
             </DialogDescription>
           </DialogHeader>
 

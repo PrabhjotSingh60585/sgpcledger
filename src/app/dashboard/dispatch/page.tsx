@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { DispatchClient } from './dispatch-client';
 
 export const metadata: Metadata = {
-  title: 'Official DAK & Dispatch Register | EduLedger',
+  title: 'Official DAK & Dispatch Register | SGPC Ledger',
   description: 'Official Inward DAK receipt, Outward dispatch register, statutory letterhead wizard, and delivery tracking.',
 };
 

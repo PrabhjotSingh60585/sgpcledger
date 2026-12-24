@@ -13,7 +13,7 @@ type DocumentType = 'bill' | 'receipt' | 'letter' | 'payment';
 const DOCUMENT_TYPES: DocumentType[] = ['bill', 'receipt', 'letter', 'payment'];
 
 const BILL_PROMPT = `
-You are an automated institutional accounting assistant for EduLedger.
+You are an automated institutional accounting assistant for SGPC Ledger.
 Extract the invoice details from the raw OCR text and map the expense to the single most accurate SGPC Budget Head from the allowed list below.
 
 ALLOWED SGPC BUDGET HEADS:
@@ -35,7 +35,7 @@ Respond ONLY with a valid JSON object matching this exact schema:
 `;
 
 const RECEIPT_PROMPT = `
-You are an automated stores assistant for EduLedger.
+You are an automated stores assistant for SGPC Ledger.
 Extract the goods receipt / delivery challan details from the raw OCR text.
 
 Respond ONLY with a valid JSON object matching this exact schema:
@@ -54,7 +54,7 @@ Only include items you can actually read; never invent a line item or quantity.
 `;
 
 const LETTER_PROMPT = `
-You are an automated correspondence clerk for EduLedger.
+You are an automated correspondence clerk for SGPC Ledger.
 Extract the letter details from the raw OCR text of an official letter or dispatch.
 
 Respond ONLY with a valid JSON object matching this exact schema:
@@ -70,7 +70,7 @@ Respond ONLY with a valid JSON object matching this exact schema:
 `;
 
 const PAYMENT_PROMPT = `
-You are an automated fee-counter clerk for EduLedger.
+You are an automated fee-counter clerk for SGPC Ledger.
 Extract the payment details from the raw OCR text of a bank receipt, UPI screenshot, cheque or counter slip.
 
 Respond ONLY with a valid JSON object matching this exact schema:

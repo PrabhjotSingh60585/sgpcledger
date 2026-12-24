@@ -1,5 +1,5 @@
 /**
- * EduLedger — Payroll Integrity Gates
+ * SGPC Ledger — Payroll Integrity Gates
  *
  * Pure checks used by the web UI, the background payroll worker and the
  * server-side approval route. These gates never calculate money; they decide

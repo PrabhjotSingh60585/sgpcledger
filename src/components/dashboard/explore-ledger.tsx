@@ -29,12 +29,12 @@ export function ExploreLedger({ commands, onSearch }: { commands: GatewayCommand
       {['auditor', 'branch', 'principal', 'secretary_education', 'assistant_director'].includes(portal) && (
         <InstitutionalAnalytics commands={commands} />
       )}
-      <section aria-label="Explore EduLedger" className="overflow-hidden rounded-lg border bg-card">
+      <section aria-label="Explore SGPC Ledger" className="overflow-hidden rounded-lg border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-[#102b49] px-5 py-4 text-white">
-          <div><h2 className="text-lg font-semibold">Explore EduLedger</h2>
+          <div><h2 className="text-lg font-semibold">Explore SGPC Ledger</h2>
             <p className="text-sm text-slate-200">One platform for complete institutional management</p></div>
           <button type="button" onClick={onSearch} className="flex items-center gap-3 rounded-md border border-white/40 px-3 py-2 text-sm hover:bg-white/10 focus-visible:outline-amber-300">
-            <Search size={15} /> Search EduLedger <kbd>Ctrl+K</kbd>
+            <Search size={15} /> Search SGPC Ledger <kbd>Ctrl+K</kbd>
           </button>
         </header>
         <div className="grid divide-y sm:grid-cols-2 xl:grid-cols-3">

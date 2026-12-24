@@ -751,7 +751,7 @@ export default function AccountsHubPage() {
                 ੴ
               </span>
               <Badge variant="secondary" className="border border-orange-400/30 bg-orange-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-orange-300 backdrop-blur-md">
-                EduLedger Institutional Financial Registry
+                SGPC Ledger Institutional Financial Registry
               </Badge>
               <Badge variant="outline" className="border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-300">
                 <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-emerald-400" /> Statutory Audit Ready

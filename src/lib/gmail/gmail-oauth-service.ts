@@ -1,5 +1,5 @@
 /**
- * EduLedger - Gmail OAuth Service
+ * SGPC Ledger - Gmail OAuth Service
  *
  * Implements Google OAuth 2.0 connection, scope isolation, server-side token encryption,
  * token refreshing, connection testing, and revocation.

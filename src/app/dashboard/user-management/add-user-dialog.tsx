@@ -389,7 +389,7 @@ export function AddUserDialog() {
 
     try {
       const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Branch Desk';
+      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Ledger Branch Desk';
 
       const res = await sendEmailInvitationAction({
         recipientEmail: createdInvite.email,
@@ -459,11 +459,11 @@ export function AddUserDialog() {
   const getInvitationText = () => {
     if (!createdInvite) return '';
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    return `Official Invitation: EduLedger Workspace
+    return `Official Invitation: SGPC Ledger Workspace
 
 Dear ${createdInvite.name},
 
-You have been onboarded to the EduLedger Institutional Financial Ledger as:
+You have been onboarded to the SGPC Ledger Institutional Financial Ledger as:
 • Designation: ${createdInvite.designation} (${createdInvite.role.toUpperCase()})
 • Operational Clearance Preset: ${createdInvite.presetName}
 • Registered Email: ${createdInvite.email}
@@ -493,7 +493,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
   const handleSendMailto = () => {
     if (!createdInvite) return;
-    const subject = encodeURIComponent(`Invitation: Access to EduLedger - ${createdInvite.name}`);
+    const subject = encodeURIComponent(`Invitation: Access to SGPC Ledger - ${createdInvite.name}`);
     const body = encodeURIComponent(getInvitationText());
     window.open(`mailto:${createdInvite.email}?subject=${subject}&body=${body}`, '_blank');
   };
@@ -956,7 +956,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                       <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
                         <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span className="text-[11px] font-medium leading-tight">
-                          <b>Institutional Policy:</b> Only EduLedger Central Admin can create new Branch IDs. This user will be created under your branch.
+                          <b>Institutional Policy:</b> Only SGPC Ledger Central Admin can create new Branch IDs. This user will be created under your branch.
                         </span>
                       </div>
                     )}

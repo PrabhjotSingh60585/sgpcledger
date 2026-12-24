@@ -243,7 +243,7 @@ function ApprovedSalaryReportContent() {
                 {
                     creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                     creatorEmail: currentUserProfile?.email || '',
-                    branchName: currentUserProfile?.displayName || headerFromParams || 'EduLedger Central Accounts',
+                    branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Ledger Central Accounts',
                     institutionName: headerFromParams.toUpperCase(),
                     approvalStatus: 'Approved'
                 }
@@ -364,7 +364,7 @@ function ApprovedSalaryReportContent() {
             {
                 creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                 creatorEmail: currentUserProfile?.email || '',
-                branchName: currentUserProfile?.displayName || headerFromParams || 'EduLedger Central Accounts',
+                branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Ledger Central Accounts',
                 institutionName: headerFromParams.toUpperCase(),
                 approvalStatus: 'Approved'
             }

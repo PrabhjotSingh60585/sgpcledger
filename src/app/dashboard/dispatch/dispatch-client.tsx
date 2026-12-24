@@ -393,7 +393,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
               referenceNumber: data.dispatchNo,
               dispatchLetterId: data.id,
               branchId: currentUserProfile?.branchId || currentUser?.uid || 'main-branch',
-              branchName: currentUserProfile?.branchName || 'EduLedger Institutional Branch',
+              branchName: currentUserProfile?.branchName || 'SGPC Ledger Institutional Branch',
               requesterId: currentUser?.uid || 'user',
               requesterName: currentUserProfile?.name || currentUser?.displayName || 'Branch Officer',
               department: currentUserProfile?.department || 'Administration',
@@ -646,7 +646,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="border-primary/30 text-primary text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 bg-primary/5">
               <Send className="mr-1.5 h-3 w-3" />
-              {isPunjabi ? ' · ਦਫ਼ਤਰੀ ਡਾਕ ਰਜਿਸਟਰੀ' : 'EduLedger CENTRAL EDUCATION & AUDIT DIRECTORATE'}
+              {isPunjabi ? ' · ਦਫ਼ਤਰੀ ਡਾਕ ਰਜਿਸਟਰੀ' : 'SGPC Ledger CENTRAL EDUCATION & AUDIT DIRECTORATE'}
             </Badge>
             <Badge variant="secondary" className="text-[10px] font-bold">
               {isPunjabi ? 'ਅਧਿਕਾਰਤ ਸੰਚਾਲਨ' : 'Official Portal'}
@@ -889,7 +889,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                 <CardContent className="p-0 divide-y divide-slate-100 dark:divide-slate-800">
                     {inboxLetters.length > 0 ? (
                         inboxLetters.map(letter => {
-                            const senderName = getUserName(letter.branchId) || 'EduLedger Authority';
+                            const senderName = getUserName(letter.branchId) || 'SGPC Ledger Authority';
                             const initials = senderName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || 'SG';
                             return (
                                 <div 
@@ -1454,7 +1454,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                           <CardTitle className="text-xl font-black">Official Resolutions & Circulars</CardTitle>
                           <Badge className="bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40 text-[10px]">ਦਫ਼ਤਰੀ ਹੁਕਮ ਤੇ ਮਤੇ</Badge>
                         </div>
-                        <CardDescription className="text-sm font-medium mt-1">Institutional resolutions passed by the EduLedger Executive Committee, General House, and Chief Secretary Directives.</CardDescription>
+                        <CardDescription className="text-sm font-medium mt-1">Institutional resolutions passed by the SGPC Ledger Executive Committee, General House, and Chief Secretary Directives.</CardDescription>
                     </div>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -1470,7 +1470,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                         </TableHeader>
                         <TableBody>
                             <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
-                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">EduLedger/RES/2026/014</TableCell>
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC Ledger/RES/2026/014</TableCell>
                                 <TableCell className="text-center font-bold text-xs">15/03/2026</TableCell>
                                 <TableCell className="font-bold text-xs">
                                   <Badge variant="outline" className="text-[9px] border-amber-400 text-amber-800">Executive Committee</Badge>
@@ -1485,7 +1485,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                             </TableRow>
 
                             <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
-                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">EduLedger/CIR/2026/089</TableCell>
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC Ledger/CIR/2026/089</TableCell>
                                 <TableCell className="text-center font-bold text-xs">28/02/2026</TableCell>
                                 <TableCell className="font-bold text-xs">
                                   <Badge variant="outline" className="text-[9px] border-blue-400 text-blue-800">Education Directorate</Badge>
@@ -1500,7 +1500,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                             </TableRow>
 
                             <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
-                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">EduLedger/CIR/2026/055</TableCell>
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC Ledger/CIR/2026/055</TableCell>
                                 <TableCell className="text-center font-bold text-xs">20/01/2026</TableCell>
                                 <TableCell className="font-bold text-xs">
                                   <Badge variant="outline" className="text-[9px] border-purple-400 text-purple-800">Treasury Controller</Badge>
@@ -1537,7 +1537,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
               <div>
                 <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
                   <BookCheck className="h-6 w-6 text-primary" />
-                  Official EduLedger Dak Diary Register (ਆਮਦ ਅਤੇ ਜਾਵਕ ਡਾਇਰੀ ਰਜਿਸਟਰ)
+                  Official SGPC Ledger Dak Diary Register (ਆਮਦ ਅਤੇ ਜਾਵਕ ਡਾਇਰੀ ਰਜਿਸਟਰ)
                 </CardTitle>
                 <CardDescription className="text-xs font-medium mt-1">
                   Chronological institutional master diary tracking all incoming correspondence and outgoing postal/courier dispatches.
@@ -1734,7 +1734,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
               <Mail className="h-5 w-5 text-primary" /> Send Letter via Email
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Send PDF copy of {mailLetter?.dispatchNo} via Universal EduLedger SMTP or Connected Gmail
+              Send PDF copy of {mailLetter?.dispatchNo} via Universal SGPC Ledger SMTP or Connected Gmail
             </DialogDescription>
           </DialogHeader>
 
@@ -1742,7 +1742,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl flex items-center justify-between gap-3 text-xs text-blue-900 dark:text-blue-200">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="font-medium">Using Universal Institutional EduLedger SMTP gateway</span>
+                <span className="font-medium">Using Universal Institutional SGPC Ledger SMTP gateway</span>
               </div>
               <Button
                 type="button"

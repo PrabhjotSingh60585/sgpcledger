@@ -291,13 +291,13 @@ export function DesktopPropertiesDialog({
             {category === 'keyboard' && (
               <div className="space-y-3">
                 <div className="font-bold text-slate-900 border-b border-slate-200 pb-1.5">
-                  Keyboard Shortcuts &amp; EduLedger KeyGuide
+                  Keyboard Shortcuts &amp; SGPC Ledger KeyGuide
                 </div>
                 <p className="text-slate-600">
                   All shortcuts obey strict precedence: Modal → Focused Editor → Document → Module → Global Shell.
                 </p>
                 <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-1.5">
-                  <div><strong>Ctrl+K</strong> — EduLedger Gateway 5.1 Search &amp; Filters</div>
+                  <div><strong>Ctrl+K</strong> — SGPC Ledger Gateway 5.1 Search &amp; Filters</div>
                   <div><strong>Tap Alt</strong> — 3-Level Sequential KeyGuide Chords</div>
                   <div><strong>Ctrl+Shift+T</strong> — Restore Last Closed Workspace Tab</div>
                   <div><strong>F12</strong> — Open Desktop Properties Window</div>
@@ -526,7 +526,7 @@ export function DesktopPropertiesDialog({
                 )}
 
                 <div className="flex items-center justify-between rounded border border-slate-200 px-3 py-2">
-                  <span>Start EduLedger automatically with Windows</span>
+                  <span>Start SGPC Ledger automatically with Windows</span>
                   <Button
                     type="button"
                     size="sm"

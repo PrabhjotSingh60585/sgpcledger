@@ -496,10 +496,10 @@ function BankStatementContent() {
           </div>
         </Card>
 
-        {/* Card 2: EduLedger Balance */}
+        {/* Card 2: SGPC Ledger Balance */}
         <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm p-4">
           <div className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-            EduLedger Running Balance (All-Time)
+            SGPC Ledger Running Balance (All-Time)
           </div>
           <div className="text-2xl font-black text-slate-900 mt-1 font-mono">
             ₹{currencyFormatter.format(allTimeInternal?.calculatedLedgerBalance || 0)}

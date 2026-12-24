@@ -87,7 +87,7 @@ export function GmailConnectionCentre() {
         await launchDesktopGoogleOAuth(currentUser, branchId, selectedPurpose);
         toast({
           title: 'Google authorization opened in your browser',
-          description: 'Complete consent in your default browser, return to EduLedger, then refresh the account list.',
+          description: 'Complete consent in your default browser, return to SGPC Ledger, then refresh the account list.',
         });
         return;
       }
@@ -251,7 +251,7 @@ export function GmailConnectionCentre() {
                       {acc.email}
                     </CardTitle>
                     <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                      {acc.institutionName || 'EduLedger Institutional Branch'}
+                      {acc.institutionName || 'SGPC Ledger Institutional Branch'}
                     </p>
                   </div>
                   <Badge

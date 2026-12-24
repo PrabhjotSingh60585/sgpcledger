@@ -1,5 +1,5 @@
 /**
- * EduLedger — NextGen Integration 2.0 canonical cross-module handoffs.
+ * SGPC Ledger — NextGen Integration 2.0 canonical cross-module handoffs.
  *
  * All cross-feature handoffs produce deterministic, idempotent draft records in
  * existing ERP collections (`purchase_orders`) without bypassing approvals,

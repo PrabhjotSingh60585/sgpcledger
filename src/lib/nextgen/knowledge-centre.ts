@@ -1,5 +1,5 @@
 /**
- * EduLedger — Digital Knowledge Centre
+ * SGPC Ledger — Digital Knowledge Centre
  *
  * A versioned policy library. An article carries a content version hash so a
  * later edit raises the version and keeps the earlier hash. Audience control

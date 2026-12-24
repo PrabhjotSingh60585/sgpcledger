@@ -255,7 +255,7 @@ function SalaryDesk() {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.15em] text-[8px] md:text-[10px]">
             <Wallet className="h-3 w-3" />
-            EduLedger Salary Desk · Institutional Payroll Platform
+            SGPC Ledger Salary Desk · Institutional Payroll Platform
           </div>
           <h1 className="text-2xl font-black tracking-tight md:text-3xl text-slate-900 dark:text-slate-50">
             {isAdmin ? 'Salary Audit & Payroll' : 'Salary Desk (ਤਨਖਾਹ ਡੈਸਕ)'}

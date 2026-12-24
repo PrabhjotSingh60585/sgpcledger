@@ -1,5 +1,5 @@
 /**
- * EduLedger — Official Gate Pass & Security Permit PDF Generator
+ * SGPC Ledger — Official Gate Pass & Security Permit PDF Generator
  * ─────────────────────────────────────────────────────────────────────────────
  * Produces an official, high-resolution security gate pass / exit permit PDF
  * with Report Designer styling, SGPC insignia, QR anti-counterfeit verification,

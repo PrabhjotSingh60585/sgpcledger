@@ -1,5 +1,5 @@
 /**
- * EduLedger – Historical Mapping Intelligence (Deterministic, No AI)
+ * SGPC Ledger – Historical Mapping Intelligence (Deterministic, No AI)
  *
  * Studies historical Tally transactions to suggest mappings across 11 categories,
  * enforces authoritative Punjabi budget-head names, supports many-to-one mapping

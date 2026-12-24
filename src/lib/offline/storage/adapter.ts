@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Storage Adapter Interface & Implementations
+ * SGPC Ledger 2.0 - Storage Adapter Interface & Implementations
  * Supports IndexedDB in browsers and Memory in Node.js tests and SSR.
  */
 

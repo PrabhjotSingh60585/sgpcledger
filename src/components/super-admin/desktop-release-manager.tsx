@@ -179,7 +179,7 @@ export function DesktopReleaseManager() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Publish failed.');
-      setNotice(`Published EduLedger Desktop v${json.activeRelease.version} to sgpcledger.org/download and desktop notifications.`);
+      setNotice(`Published SGPC Ledger Desktop v${json.activeRelease.version} to sgpcledger.org/download and desktop notifications.`);
       await loadReleases();
     } catch (err: unknown) {
       setError((err instanceof Error ? err.message : String(err)) || 'Unable to publish release.');

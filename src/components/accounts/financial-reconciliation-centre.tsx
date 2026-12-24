@@ -219,7 +219,7 @@ export function FinancialReconciliationCentre() {
 
     toast({
       title: '🟢 Match Confirmed & Linked',
-      description: `Imported voucher #${selectedResult.imported.voucherNo} paired with EduLedger Journal #${selectedResult.ledger.voucherNumber}.`,
+      description: `Imported voucher #${selectedResult.imported.voucherNo} paired with SGPC Ledger Journal #${selectedResult.ledger.voucherNumber}.`,
     });
     setDialogAction(null);
     setSelectedResult(null);
@@ -229,7 +229,7 @@ export function FinancialReconciliationCentre() {
   // Action: Map to Another Journal
   const handleMapToJournal = () => {
     if (!selectedResult || !selectedLedgerIdForMap) {
-      toast({ variant: 'destructive', title: 'Journal Required', description: 'Select a target EduLedger Journal.' });
+      toast({ variant: 'destructive', title: 'Journal Required', description: 'Select a target SGPC Ledger Journal.' });
       return;
     }
     const currentMappings = getStoredTallyErpMappings();
@@ -526,13 +526,13 @@ export function FinancialReconciliationCentre() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md">
         <div>
           <div className="flex items-center gap-2 text-indigo-300 font-black uppercase tracking-wider text-[11px] mb-1">
-            <ShieldCheck className="h-4 w-4" /> EduLedger Central Financial Control Architecture
+            <ShieldCheck className="h-4 w-4" /> SGPC Ledger Central Financial Control Architecture
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
             Financial Reconciliation Centre &amp; Audit Engine
           </h2>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-            Compare external Tally ERP and bank imports side-by-side with official EduLedger journal vouchers. Resolve discrepancies with immutable audit verification.
+            Compare external Tally ERP and bank imports side-by-side with official SGPC Ledger journal vouchers. Resolve discrepancies with immutable audit verification.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -652,7 +652,7 @@ export function FinancialReconciliationCentre() {
               Reconciliation Comparison Ledger ({filteredResults.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              Side-by-side reconciliation of external imports versus EduLedger authoritative accounts
+              Side-by-side reconciliation of external imports versus SGPC Ledger authoritative accounts
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -717,7 +717,7 @@ export function FinancialReconciliationCentre() {
               <TableRow className="text-[11px] font-black uppercase text-slate-600">
                 <TableHead className="w-12 pl-6">Status</TableHead>
                 <TableHead className="w-1/3">Imported Data (Tally / Bank)</TableHead>
-                <TableHead className="w-1/3">EduLedger Data (Recorded)</TableHead>
+                <TableHead className="w-1/3">SGPC Ledger Data (Recorded)</TableHead>
                 <TableHead className="w-40">Variance / Notes</TableHead>
                 <TableHead className="text-right pr-6 w-36">Action</TableHead>
               </TableRow>
@@ -768,7 +768,7 @@ export function FinancialReconciliationCentre() {
                         )}
                       </TableCell>
 
-                      {/* EduLedger Data Column */}
+                      {/* SGPC Ledger Data Column */}
                       <TableCell className="align-top pt-4 space-y-1">
                         {led ? (
                           <>
@@ -891,7 +891,7 @@ export function FinancialReconciliationCentre() {
           <DialogHeader>
             <DialogTitle className="text-base font-black">Confirm Reconciliation Match</DialogTitle>
             <DialogDescription className="text-xs">
-              Link external imported transaction with EduLedger Journal entry.
+              Link external imported transaction with SGPC Ledger Journal entry.
             </DialogDescription>
           </DialogHeader>
           {selectedResult && (
@@ -937,7 +937,7 @@ export function FinancialReconciliationCentre() {
       <Dialog open={dialogAction === 'MAP'} onOpenChange={(open) => !open && setDialogAction(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base font-black">Map to Existing EduLedger Journal</DialogTitle>
+            <DialogTitle className="text-base font-black">Map to Existing SGPC Ledger Journal</DialogTitle>
             <DialogDescription className="text-xs">
               Select the appropriate journal voucher from the authoritative general ledger.
             </DialogDescription>
@@ -950,7 +950,7 @@ export function FinancialReconciliationCentre() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Target EduLedger Journal Entry</Label>
+                <Label className="text-xs font-bold">Target SGPC Ledger Journal Entry</Label>
                 <Select value={selectedLedgerIdForMap} onValueChange={setSelectedLedgerIdForMap}>
                   <SelectTrigger className="text-xs rounded-xl">
                     <SelectValue placeholder="Select candidate journal voucher..." />
@@ -994,7 +994,7 @@ export function FinancialReconciliationCentre() {
           <DialogHeader>
             <DialogTitle className="text-base font-black">Create Missing Journal Entry</DialogTitle>
             <DialogDescription className="text-xs">
-              Generate a balanced journal entry for an external transaction not yet in EduLedger.
+              Generate a balanced journal entry for an external transaction not yet in SGPC Ledger.
             </DialogDescription>
           </DialogHeader>
           {selectedResult && (

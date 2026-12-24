@@ -1,8 +1,8 @@
 /**
- * EduLedger - Imported Transaction Matching Engine
+ * SGPC Ledger - Imported Transaction Matching Engine
  * 
  * Intelligent matching engine comparing imported external records (Tally, Bank statements, Excel)
- * against official EduLedger journal entries and operational records.
+ * against official SGPC Ledger journal entries and operational records.
  * 
  * Enforces all 8 statutory matching statuses:
  * - Matched: Exact match on amount, date (within tolerance), reference, and account.
@@ -11,7 +11,7 @@
  * - Date Mismatch: Same reference and amount, but dates differ beyond tolerance window.
  * - Account Mismatch: Same reference, amount, and date, but mapped to different ledger account heads.
  * - Duplicate: Imported row matches an already posted or previously reconciled voucher.
- * - Unmatched: No candidate found in EduLedger.
+ * - Unmatched: No candidate found in SGPC Ledger.
  * - Requires Manual Review: Multiple ambiguous candidates or high-variance items requiring auditor sign-off.
  */
 
@@ -179,9 +179,9 @@ export function classifyImportedTransaction(
       imported,
       status: 'Unmatched',
       confidenceScore: 0,
-      discrepancies: { notes: 'No corresponding voucher or receipt found in EduLedger.' },
+      discrepancies: { notes: 'No corresponding voucher or receipt found in SGPC Ledger.' },
       suggestedAction: 'CREATE_JOURNAL',
-      reason: 'Missing journal entry in EduLedger books for this imported transaction.',
+      reason: 'Missing journal entry in SGPC Ledger books for this imported transaction.',
     };
   }
 

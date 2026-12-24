@@ -1,5 +1,5 @@
 /**
- * EduLedger — Gmail Communication Service
+ * SGPC Ledger — Gmail Communication Service
  * ─────────────────────────────────────────────────────────────────────────────
  * Handles composing, MIME encoding (RFC 2822), sending, retrieving, and searching
  * institutional emails via the official Google Gmail API (googleapis).

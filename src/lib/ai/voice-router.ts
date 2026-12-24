@@ -1,5 +1,5 @@
 /**
- * EduLedger — AI Connect routing for voice.
+ * SGPC Ledger — AI Connect routing for voice.
  *
  * The local parser handles known phrases for free. Only when it cannot match a
  * phrase does the server ask the configured AI provider to choose ONE screen

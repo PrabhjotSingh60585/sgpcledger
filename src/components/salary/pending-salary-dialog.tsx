@@ -117,7 +117,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
       );
       toast({
         title: 'Excel Generated',
-        description: 'EduLedger Pending Salary Proforma (.xlsx) downloaded successfully.',
+        description: 'SGPC Ledger Pending Salary Proforma (.xlsx) downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({
@@ -146,7 +146,7 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
       );
       toast({
         title: 'PDF Generated',
-        description: 'Official EduLedger Pending Salary Proforma (PDF) downloaded successfully.',
+        description: 'Official SGPC Ledger Pending Salary Proforma (PDF) downloaded successfully.',
       });
     } catch (e: unknown) {
       toast({

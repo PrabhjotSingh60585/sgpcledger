@@ -1271,7 +1271,7 @@ function LegacyTallyIntegrationPage() {
     if (exportScope === 'JV') bodyData = jvXmlList;
     if (exportScope === 'DAYBOOK') bodyData = dayBookXmlList;
 
-    const institution = currentUserProfile?.branchName || 'EduLedger Institutional Unit';
+    const institution = currentUserProfile?.branchName || 'SGPC Ledger Institutional Unit';
     const scopeLabel =
       exportScope === 'JV' ? 'Journal Vouchers' : exportScope === 'DAYBOOK' ? 'Day Book (Cash / Bank)' : 'All Vouchers';
     const recordSummary =
@@ -1284,14 +1284,14 @@ function LegacyTallyIntegrationPage() {
 
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  EduLedger — TallyPrime Interchange Export
+  SGPC Ledger — TallyPrime Interchange Export
   Institution : ${escapeXml(institution)}
   Scope       : ${scopeLabel}
   Period      : ${exportStartDate || 'Beginning'} to ${exportEndDate || 'Latest'}
   Records     : ${recordSummary}
   Generated   : ${generatedAt}
   Names       : ${exportLedgerNameMode === 'budget_head' ? 'Approved Budget head names (mapped only)' : 'Original Tally/source ledger names'}
-  Prepared by : EduLedger Accounting Engine v3.0
+  Prepared by : SGPC Ledger Accounting Engine v3.0
 -->
 <ENVELOPE>
     <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
@@ -1300,7 +1300,7 @@ function LegacyTallyIntegrationPage() {
             <REQUESTDESC>
                 <REPORTNAME>Vouchers</REPORTNAME>
                 <STATICVARIABLES>
-                    <SVCURRENTCOMPANY>${escapeXml(currentUserProfile?.branchName || 'EduLedger Institutional Unit')}</SVCURRENTCOMPANY>
+                    <SVCURRENTCOMPANY>${escapeXml(currentUserProfile?.branchName || 'SGPC Ledger Institutional Unit')}</SVCURRENTCOMPANY>
                 </STATICVARIABLES>
             </REQUESTDESC>
             <REQUESTDATA>
@@ -1456,7 +1456,7 @@ ${bodyData}
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
           >
             <FileCode className="h-4 w-4 mr-2" />
-            Export EduLedger to Tally XML
+            Export SGPC Ledger to Tally XML
           </TabsTrigger>
           {/* 6. Step-by-Step Migration Guide */}
           <TabsTrigger
@@ -1728,7 +1728,7 @@ ${bodyData}
                               {analysisResult.binaryMetadata.explanation}
                             </p>
                             <p className="font-semibold text-amber-900">
-                              EduLedger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 2 validated pathways below:
+                              SGPC Ledger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 2 validated pathways below:
                             </p>
                           </div>
 
@@ -2051,7 +2051,7 @@ ${bodyData}
                           <tr>
                             <th className="p-3 pl-5">Tally Ledger Name</th>
                             <th className="p-3">Parent / Group</th>
-                            <th className="p-3">EduLedger Proposed Category</th>
+                            <th className="p-3">SGPC Ledger Proposed Category</th>
                             <th className="p-3 text-right">Opening Balance</th>
                             <th className="p-3 text-center pr-5">Balance Type</th>
                           </tr>
@@ -2252,7 +2252,7 @@ ${bodyData}
           )}
 
           {/* -------------------------------------------------------------
-              STAGE 3: BASIC LEDGER MAPPING & EduLedger BUDGET HEAD LINKING
+              STAGE 3: BASIC LEDGER MAPPING & SGPC Ledger BUDGET HEAD LINKING
              ------------------------------------------------------------- */}
           {importStep === 3 && (
             <div className="space-y-6 animate-in fade-in duration-300">
@@ -2273,7 +2273,7 @@ ${bodyData}
                   </div>
                 </div>
                 <Badge variant="outline" className="text-xs font-bold text-slate-700 py-1.5 px-3 bg-white border-slate-300">
-                  {rawLedgers.length > 0 ? `${rawLedgers.length} Tally Ledgers Extracted` : `${existingAccounts.length} EduLedger Master Heads`}
+                  {rawLedgers.length > 0 ? `${rawLedgers.length} Tally Ledgers Extracted` : `${existingAccounts.length} SGPC Ledger Master Heads`}
                 </Badge>
               </div>
 
@@ -2340,7 +2340,7 @@ ${bodyData}
                       <p className="text-3xl font-black text-amber-950 mt-1 font-mono">
                         {mappedLedgers.filter(l => l.mappedAccountId && !l.isNewAccountProposed).length}
                       </p>
-                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Mapped to EduLedger Accounts</p>
+                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Mapped to SGPC Ledger Accounts</p>
                     </Card>
 
                     <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
@@ -2442,7 +2442,7 @@ ${bodyData}
                         <AlertTriangle className="h-4 w-4 text-amber-600" />
                       </div>
                       <p className="text-3xl font-black text-amber-950 mt-1 font-mono">{validationStats.duplicateCount}</p>
-                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Already present in EduLedger Books</p>
+                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Already present in SGPC Ledger Books</p>
                     </Card>
 
                     <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
@@ -2526,7 +2526,7 @@ ${bodyData}
                             </Badge>
                           </div>
                           <p className="text-xs text-slate-600 mt-1">
-                            EduLedger verified debit and credit equality across each individual financial year. Verify year balances before committing.
+                            SGPC Ledger verified debit and credit equality across each individual financial year. Verify year balances before committing.
                           </p>
                         </div>
 
@@ -2879,7 +2879,7 @@ ${bodyData}
                   </Badge>
                 </div>
                 <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                  Complete Step-by-Step Guide: Migrate All Tally Data to EduLedger
+                  Complete Step-by-Step Guide: Migrate All Tally Data to SGPC Ledger
                 </h2>
                 <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
                   Follow this 5-step operational playbook to export your school masters, day book, and cash transactions from Tally, clean pre-existing template accounts, map ledgers with zero manual effort, and establish an audit-compliant ledger.
@@ -2906,7 +2906,7 @@ ${bodyData}
                   Clean Slate Option: Replace Default Template Accounts with Tally Masters
                 </h4>
                 <p className="text-xs text-purple-900/80 leading-relaxed max-w-3xl">
-                  By default, EduLedger comes with 25 general template account heads (e.g., Golak, Sundry Creditors). If you want your genuine Tally Chart of Accounts to be the sole master accounts without old template heads, you can reset the pre-existing accounts before importing. A complete backup is automatically saved to your browser.
+                  By default, SGPC Ledger comes with 25 general template account heads (e.g., Golak, Sundry Creditors). If you want your genuine Tally Chart of Accounts to be the sole master accounts without old template heads, you can reset the pre-existing accounts before importing. A complete backup is automatically saved to your browser.
                 </p>
               </div>
               <Button
@@ -3338,7 +3338,7 @@ ${bodyData}
         </TabsContent>
 
         {/* =========================================================================
-            TAB 5: EXPORT EduLedger TO TALLY XML GENERATOR
+            TAB 5: EXPORT SGPC Ledger TO TALLY XML GENERATOR
            ========================================================================= */}
         <TabsContent value="export" className="space-y-6 m-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -3491,7 +3491,7 @@ ${bodyData}
               Reset Pre-existing Chart of Accounts?
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-600 pt-2 leading-relaxed">
-              This will clear the 25 default EduLedger template accounts so that your imported Tally ledgers become the fresh, authoritative Chart of Accounts.
+              This will clear the 25 default SGPC Ledger template accounts so that your imported Tally ledgers become the fresh, authoritative Chart of Accounts.
               <br /><br />
               <strong className="text-slate-800">Safety Notice:</strong> A complete backup of the current accounts is automatically saved to your browser storage (<code>sgpc_accounts_heads_backup</code>) before clearing.
             </DialogDescription>

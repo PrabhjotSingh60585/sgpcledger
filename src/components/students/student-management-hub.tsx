@@ -259,7 +259,7 @@ function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
     pdf.roundedRect(cardX, y, cardWidth, cardHeight, 4, 4, 'FD');
     pdf.setFillColor(24, 63, 110); pdf.roundedRect(cardX, y, cardWidth, 19, 4, 4, 'F'); pdf.rect(cardX, y + 13, cardWidth, 6, 'F');
     pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13);
-    pdf.text('EDULEDGER - PARENT PORTAL', cardX + 7, y + 8);
+    pdf.text('SGPC LEDGER - PARENT PORTAL', cardX + 7, y + 8);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.text(record.branchName || 'School / Branch', cardX + 7, y + 14);
     pdf.setTextColor(25, 35, 50); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.text('Student details for verification', cardX + 7, y + 29);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
@@ -690,7 +690,7 @@ export function StudentManagementHub() {
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-2 text-sky-400 font-black uppercase tracking-[0.2em] text-[11px]">
             <Users className="h-4 w-4" />
-            EduLedger Institutional Student Registry
+            SGPC Ledger Institutional Student Registry
           </div>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
             Student Management Hub

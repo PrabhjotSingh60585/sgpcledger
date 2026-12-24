@@ -1072,7 +1072,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                             </Select>
                         ) : (
                             <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium bg-amber-500/10 p-2 rounded-xl">
-                                Standard EduLedger Institutional Letterhead active. You can upload custom branch letterheads under Administration.
+                                Standard SGPC Ledger Institutional Letterhead active. You can upload custom branch letterheads under Administration.
                             </div>
                         )}
                     </div>

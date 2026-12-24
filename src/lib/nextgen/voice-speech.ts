@@ -1,5 +1,5 @@
 /**
- * EduLedger — multilingual voice speech helpers & persistent TTS controller.
+ * SGPC Ledger — multilingual voice speech helpers & persistent TTS controller.
  *
  * Features:
  * - Grapheme-safe sentence chunking via Intl.Segmenter (keeps Gurmukhi/Devanagari

@@ -3,7 +3,7 @@ import { StaffManagementHub } from '@/components/staff/staff-management-hub';
 import { Loader2 } from 'lucide-react';
 
 export const metadata = {
-  title: 'Staff Management | EduLedger',
+  title: 'Staff Management | SGPC Ledger',
   description: 'Manage staff dossiers, verification, non-teaching duties, recruitment, service books, and workforce administration.',
 };
 

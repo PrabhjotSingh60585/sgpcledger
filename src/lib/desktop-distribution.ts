@@ -1,5 +1,5 @@
 /**
- * EduLedger Desktop 4.1 — Distribution, Google Drive Normalizer & Integrity Helpers
+ * SGPC Ledger Desktop 4.1 — Distribution, Google Drive Normalizer & Integrity Helpers
  */
 
 import { CURRENT_APP_VERSION, RELEASE_MANIFEST } from './desktop-release-manifest';
@@ -94,7 +94,7 @@ export function getDefaultDesktopRelease(): DesktopReleaseRecord {
     alternateUrl: '',
     releaseNotes:
       latest?.summary ||
-      'EduLedger Desktop 4.1.0 — Action Toolbar, Split-Screen Workspaces, SGPC KeyGuide 4.1, and Examination Centre 5.0.',
+      'SGPC Ledger Desktop 4.1.0 — Action Toolbar, Split-Screen Workspaces, SGPC KeyGuide 4.1, and Examination Centre 5.0.',
     minimumSupportedVersion: '4.0.0',
     publisherName: ' / Prabhjot Singh',
     codeSigned: false,

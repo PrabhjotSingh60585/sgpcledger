@@ -89,7 +89,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
         status,
         recordType: 'Bill / Expense',
         branchName,
-        actorName: currentUserProfile?.name || currentUser?.email || 'EduLedger user',
+        actorName: currentUserProfile?.name || currentUser?.email || 'SGPC Ledger user',
         remarks,
       });
       if (!result.success) console.warn('[Bill Status Notification]:', result.errors);

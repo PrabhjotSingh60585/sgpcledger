@@ -364,10 +364,10 @@ export default function MyBankDetailsPage() {
                       </div>
                     </div>
 
-                    {/* 2. EduLedger Calculated Balance */}
+                    {/* 2. SGPC Ledger Calculated Balance */}
                     <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] font-black uppercase text-slate-600 tracking-wider">
-                        EduLedger Calculated Ledger
+                        SGPC Ledger Calculated Ledger
                       </div>
                       <div className="text-xl font-black text-slate-900 mt-1 font-mono">
                         ₹{currencyFormatter.format(internal.calculatedLedgerBalance)}
@@ -475,7 +475,7 @@ export default function MyBankDetailsPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">EduLedger Calculated:</span>
+                  <span className="text-slate-500 font-medium">SGPC Ledger Calculated:</span>
                   <span className="font-mono font-bold text-slate-800">
                     ₹{currencyFormatter.format(
                       calculateAccountBalances(selectedDiscrepancyAccount).internal.calculatedLedgerBalance
@@ -495,8 +495,8 @@ export default function MyBankDetailsPage() {
               <div className="space-y-2 text-xs text-slate-600">
                 <span className="font-bold text-slate-800 block">Common causes for ledger variance:</span>
                 <ul className="list-disc list-inside space-y-1 font-medium text-slate-600">
-                  <li><strong>Cheques issued but not yet presented:</strong> Payments recorded in EduLedger that the payee hasn&apos;t cashed.</li>
-                  <li><strong>Direct bank credits / interest:</strong> Credits posted directly by the bank not yet entered in EduLedger receipts.</li>
+                  <li><strong>Cheques issued but not yet presented:</strong> Payments recorded in SGPC Ledger that the payee hasn&apos;t cashed.</li>
+                  <li><strong>Direct bank credits / interest:</strong> Credits posted directly by the bank not yet entered in SGPC Ledger receipts.</li>
                   <li><strong>Bank charges / TDS:</strong> Small automated bank service deductions.</li>
                   <li><strong>Uncredited deposits:</strong> Cheques deposited near statement cut-off pending clearing.</li>
                 </ul>

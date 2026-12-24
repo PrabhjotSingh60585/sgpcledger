@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils';
 const REVISION_TYPES: ReadonlyArray<{ type: BudgetRevisionRequestType; desc: string }> = [
   { type: 'Supplementary Budget', desc: 'Request additional sanctioned funds beyond original allocation' },
   { type: 'Reappropriation', desc: 'Transfer unused allocation between existing approved heads' },
-  { type: 'Budget Surrender', desc: 'Return unspent sanctioned allocation back to EduLedger pool' },
+  { type: 'Budget Surrender', desc: 'Return unspent sanctioned allocation back to SGPC Ledger pool' },
   { type: 'Emergency Expenditure', desc: 'Request exceptional sanction for urgent institutional need' },
   { type: 'Revised Estimate', desc: 'Update current FY forecast without altering sanctioned ceiling' },
   { type: 'Capital Project Demand', desc: 'Request dedicated infrastructure / building capital allocation' },
@@ -147,7 +147,7 @@ export function BudgetRevisionsPanel({
     setSupportingDocRef('');
     toast({
       title: 'Revision Request Submitted',
-      description: `${requestType} for ${targetDetail.headCode} submitted to EduLedger sanctioning authority.`,
+      description: `${requestType} for ${targetDetail.headCode} submitted to SGPC Ledger sanctioning authority.`,
     });
   };
 
@@ -162,7 +162,7 @@ export function BudgetRevisionsPanel({
               New Supplementary / Reappropriation
             </CardTitle>
             <CardDescription className="text-xs">
-              All modifications become effective only after authorised EduLedger approval.
+              All modifications become effective only after authorised SGPC Ledger approval.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 sm:p-5">
@@ -295,7 +295,7 @@ export function BudgetRevisionsPanel({
               <CardDescription className="text-xs">
                 {canSanction
                   ? 'You hold delegated sanctioning authority to approve or reject pending requests.'
-                  : 'Read-only status monitor — sanction is restricted to authorised EduLedger finance/executive authorities.'}
+                  : 'Read-only status monitor — sanction is restricted to authorised SGPC Ledger finance/executive authorities.'}
               </CardDescription>
             </div>
             <Badge variant="outline" className="font-mono text-xs">{requests.length} Request(s)</Badge>
@@ -364,7 +364,7 @@ export function BudgetRevisionsPanel({
                                 <Button
                                   size="sm"
                                   className="h-7 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold gap-1"
-                                  onClick={() => onReviewRequest(req.id, 'APPROVED', reviewNoteById[req.id] || 'Approved under delegated EduLedger financial powers')}
+                                  onClick={() => onReviewRequest(req.id, 'APPROVED', reviewNoteById[req.id] || 'Approved under delegated SGPC Ledger financial powers')}
                                 >
                                   <CheckCircle2 className="h-3 w-3" /> Sanction
                                 </Button>

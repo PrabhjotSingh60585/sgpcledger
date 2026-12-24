@@ -1,5 +1,5 @@
 /**
- * EduLedger – Inventory Management 3.0: Complete 18 Digital Registers
+ * SGPC Ledger – Inventory Management 3.0: Complete 18 Digital Registers
  */
 
 export type InventoryRegisterId =

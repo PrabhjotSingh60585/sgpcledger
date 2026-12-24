@@ -1,5 +1,5 @@
 /**
- * EduLedger 6.0 — Report Column Layout & Wide-Page Planner
+ * SGPC Ledger 6.0 — Report Column Layout & Wide-Page Planner
  * Ensures stable column ID mapping, default visibility for new schema columns,
  * strict distinction between null/missing numeric values and genuine zero,
  * and horizontal continuation panel planning for wide reports.

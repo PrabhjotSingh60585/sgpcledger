@@ -152,7 +152,7 @@ export function ReceiptClient() {
         <div className="space-y-1">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                 <Inbox className="h-3 w-3" />
-                EduLedger Institutional Communication & Official DAK Registry
+                SGPC Ledger Institutional Communication & Official DAK Registry
             </div>
             <div className="flex items-center gap-3">
               <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">

@@ -84,7 +84,7 @@ export function Logo({
         )}>
           <Image
             src="/sgpc-3d-logo.png"
-            alt="EduLedger Emblem"
+            alt="SGPC Ledger Emblem"
             width={imageSize}
             height={imageSize}
             className="object-contain rounded-lg [image-rendering:crisp-edges] drop-shadow-[0_2px_8px_rgba(245,158,11,0.3)]"
@@ -121,7 +121,7 @@ export function Logo({
               'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           }}
         >
-          EDULEDGER
+          SGPC LEDGER
         </span>
         {showSubtitle && (
           <div className="flex items-center gap-1.5 mt-0.5">

@@ -105,7 +105,7 @@ const DEFAULT_TEMPLATES: CertificateTemplate[] = [
     bodyTemplate:
       'This is to certify that [StaffName] has served in our esteemed institution as [Designation] in the Department of [Department]. During their tenure, their dedication, academic acumen, and professional commitment have been exemplary.',
     signatoryName: 'Secretary Education',
-    signatoryTitle: 'EduLedger Educational Trust',
+    signatoryTitle: 'SGPC Ledger Educational Trust',
     hasQrVerification: true,
   },
 ];
@@ -228,7 +228,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
     }
 
     const tpl = templates.find(t => t.id === issueData.templateId) || templates[0];
-    const certNum = `EduLedger/CERT/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`;
+    const certNum = `SGPC Ledger/CERT/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`;
 
     const isTransferCert = tpl.certificateType === 'transfer';
     if (isTransferCert && issueData.recipientType === 'student') {
@@ -257,7 +257,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
       const certPayload = {
         certificateNumber: certNum,
         branchId: currentUserProfile?.branchId || 'main_branch',
-        branchName: currentUserProfile?.branchName || 'EduLedger Institutional Campus',
+        branchName: currentUserProfile?.branchName || 'SGPC Ledger Institutional Campus',
         templateId: tpl.id,
         certificateType: tpl.certificateType,
         recipientType: issueData.recipientType || 'student',
@@ -269,7 +269,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
         renderedContent: rendered,
         signatoryName: tpl.signatoryName || 'Principal',
         signatoryTitle: tpl.signatoryTitle || 'Head of Institution',
-        qrCodeData: `EduLedger:CERT:${certNum}:${issueData.recipientName.replace(/\s+/g, '')}:${tpl.certificateType.toUpperCase()}`,
+        qrCodeData: `SGPC Ledger:CERT:${certNum}:${issueData.recipientName.replace(/\s+/g, '')}:${tpl.certificateType.toUpperCase()}`,
         status: 'approved',
       };
 
@@ -368,7 +368,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
 
   // Revoke / Delete Certificate
   const handleDeleteCert = async (id: string, certNum: string) => {
-    if (!confirm(`Are you sure you want to permanently revoke certificate ${certNum}? This action is recorded in EduLedger audit logs.`)) {
+    if (!confirm(`Are you sure you want to permanently revoke certificate ${certNum}? This action is recorded in SGPC Ledger audit logs.`)) {
       return;
     }
 
@@ -451,7 +451,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
                   </div>
                 </div>
                 <h1 className="text-2xl font-black tracking-widest text-primary uppercase font-serif">
-                  {selectedCertForPrint.branchName || 'EduLedger INSTITUTIONAL NETWORK'}
+                  {selectedCertForPrint.branchName || 'SGPC Ledger INSTITUTIONAL NETWORK'}
                 </h1>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 mt-0.5">
                   Under the Aegis of , Sri Amritsar
@@ -482,7 +482,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
                   <div className="text-[10px] text-slate-500 space-y-0.5 font-mono">
                     <div className="font-bold text-slate-800">E-VERIFIED CERTIFICATE</div>
                     <div>Scan QR to verify authenticity</div>
-                    <div>EduLedger Central Ledger Validated</div>
+                    <div>SGPC Ledger Central Ledger Validated</div>
                   </div>
                 </div>
 
@@ -519,7 +519,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
               Certificates & Documents Bureau
             </h1>
             <p className="text-xs md:text-sm text-white/80 max-w-2xl font-medium">
-              Issue Bonafide, Character, Transfer Certificates (TC), and Faculty Service credentials with tamper-proof QR validation and ornate EduLedger layout.
+              Issue Bonafide, Character, Transfer Certificates (TC), and Faculty Service credentials with tamper-proof QR validation and ornate SGPC Ledger layout.
             </p>
           </div>
 
@@ -730,7 +730,7 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
             <Card className="rounded-2xl border p-6">
               <h3 className="font-bold text-base">Certificate Issuance Log</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Institutional record of all official documents generated with EduLedger verification credentials.
+                Institutional record of all official documents generated with SGPC Ledger verification credentials.
               </p>
 
               <div className="mt-4 rounded-xl border divide-y text-xs">

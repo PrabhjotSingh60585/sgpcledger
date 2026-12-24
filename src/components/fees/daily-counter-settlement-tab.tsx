@@ -347,7 +347,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14);
-      doc.text('EduLedger INSTITUTIONAL EDUCATION BUREAU', 14, 12);
+      doc.text('SGPC Ledger INSTITUTIONAL EDUCATION BUREAU', 14, 12);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);

@@ -489,7 +489,7 @@ export function StatutoryPaymentDialog({
 
           <DialogFooter className="p-4 bg-slate-50 border-t flex items-center justify-between">
             <span className="text-[11px] text-slate-500 font-medium">
-              EduLedger Institutional Treasury & Statutory Compliance Gateway
+              SGPC Ledger Institutional Treasury & Statutory Compliance Gateway
             </span>
             <Button
               type="button"

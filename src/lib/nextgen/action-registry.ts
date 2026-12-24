@@ -1,5 +1,5 @@
 /**
- * EduLedger — Automation action allowlist
+ * SGPC Ledger — Automation action allowlist
  *
  * Workflow nodes and voice intents may call only the actions listed here.
  * The list is deliberately narrow: it can notify, create a draft or open an

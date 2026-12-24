@@ -3,7 +3,7 @@
  *
  * Mirrors the conventions used by the biometric / ADMS module
  * (src/lib/biometric-auth.ts, src/lib/firebase-admin.ts) so the POS API
- * surface is consistent with the rest of the EduLedger backend.
+ * surface is consistent with the rest of the SGPC Ledger backend.
  */
 
 export type PosDeviceStatus = 'active' | 'inactive' | 'blocked' | 'pending';

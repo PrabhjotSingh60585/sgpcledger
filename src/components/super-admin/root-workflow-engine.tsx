@@ -141,7 +141,7 @@ export function RootWorkflowEngine() {
       'superAdminPolicyChange',
       {
         title: 'Authorize Root Workflow Engine Updates',
-        description: 'Applying systemic business rule modifications across all EduLedger ERP institutional branches.',
+        description: 'Applying systemic business rule modifications across all SGPC Ledger ERP institutional branches.',
       },
       async () => {
         setIsSaving(true);

@@ -1,5 +1,5 @@
 /**
- * EduLedger — Academic & Accounts Automated Integration Bridge
+ * SGPC Ledger — Academic & Accounts Automated Integration Bridge
  *
  * Provides real-time synchronization between Academic workflows and Accounts:
  * 1. Automatically posts student fee receipts into Day Book, Cash Book & Bank balances.

@@ -964,7 +964,7 @@ const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
             {
                 creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
-                branchName: currentUserProfile?.branchName || 'EduLedger Central Accounts',
+                branchName: currentUserProfile?.branchName || 'SGPC Ledger Central Accounts',
                 institutionName: '',
                 approvalStatus: 'Approved'
             }
@@ -1068,7 +1068,7 @@ function PendingPaymentsTab() {
             {
                 creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
-                branchName: currentUserProfile?.branchName || 'EduLedger Central Accounts',
+                branchName: currentUserProfile?.branchName || 'SGPC Ledger Central Accounts',
                 institutionName: '',
                 approvalStatus: 'Draft'
             }

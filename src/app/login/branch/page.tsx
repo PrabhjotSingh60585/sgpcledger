@@ -285,7 +285,7 @@ export default function BranchLoginPage() {
       <div className="relative z-10 w-full max-w-[560px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between gap-3 mb-6">
-          <Link href="/login" aria-label="EduLedger login portals" className="transition-transform hover:scale-[1.02]">
+          <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
           </Link>
           <Link
@@ -430,7 +430,7 @@ export default function BranchLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          EduLedger · Institution Portal
+          SGPC Ledger · Institution Portal
         </p>
       </div>
 

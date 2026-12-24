@@ -1,5 +1,5 @@
 /**
- * EduLedger — Multi-Language Registry & ERP Translation Engine
+ * SGPC Ledger — Multi-Language Registry & ERP Translation Engine
  *
  * Supports English (en), Hindi (hi), Punjabi (pa), Marathi (mr), Gujarati (gu),
  * Bengali (bn), Tamil (ta), and Urdu (ur, RTL) across every portal and module.

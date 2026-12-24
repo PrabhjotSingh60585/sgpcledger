@@ -621,7 +621,7 @@ export function UniversalReportViewerDialog({
         <div className="p-4 border-t bg-muted/10 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             {hasRows ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
-            <span>{completeness?.summaryText || (hasRows ? 'Verified live records — EduLedger Institutional Framework' : 'No live records available for the selected filters')}</span>
+            <span>{completeness?.summaryText || (hasRows ? 'Verified live records — SGPC Ledger Institutional Framework' : 'No live records available for the selected filters')}</span>
             {linkage?.sourceRoute && (
               <Link href={`${linkage.sourceRoute}?tab=${encodeURIComponent(linkage.sourceTab)}`} className="font-semibold text-primary hover:underline">
                 Open source slide

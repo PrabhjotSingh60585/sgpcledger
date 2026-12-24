@@ -346,7 +346,7 @@ function FeePortalLookupContent() {
               <span>Fee Portal Feature Not Yet Active For This Branch</span>
             </div>
             <p className="text-xs text-amber-900 dark:text-amber-200/90 leading-relaxed font-bold">
-              <strong>{selectedSchool.name}</strong> has not yet been assigned an active branch ID in the central EduLedger. Digital fee portal features will be activated once the branch onboarding is completed by the Directorate of Education.
+              <strong>{selectedSchool.name}</strong> has not yet been assigned an active branch ID in the central SGPC Ledger. Digital fee portal features will be activated once the branch onboarding is completed by the Directorate of Education.
             </p>
             <div className="pt-1">
               <Link href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}`}>

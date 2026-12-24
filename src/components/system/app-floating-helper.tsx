@@ -88,7 +88,7 @@ const KNOWLEDGE_CATALOG: FeatureGuide[] = [
     module: 'All Operational Modules',
     category: 'Accounting & BRS',
     action: 'How to Save and Commit Data Safely',
-    summary: 'EduLedger employs server-authoritative state. Learn how transactions are validated before committing.',
+    summary: 'SGPC Ledger employs server-authoritative state. Learn how transactions are validated before committing.',
     stepByStep: [
       'Complete all mandatory fields highlighted in red or marked with an asterisk (*).',
       'For vouchers, ensure Total Debits equal Total Credits (the system blocks unbalanced journals).',
@@ -178,7 +178,7 @@ const KNOWLEDGE_CATALOG: FeatureGuide[] = [
     module: 'DAK & Dispatch Management (ਆਮਦ / ਜਾਵਕ)',
     category: 'Operations & DAK',
     action: 'Where to View Inward DAK, Outward DAK & Emails',
-    summary: 'Track official correspondence, EduLedger head office circulars, registered post, and connected institutional email alerts.',
+    summary: 'Track official correspondence, SGPC Ledger head office circulars, registered post, and connected institutional email alerts.',
     stepByStep: [
       'Click "DAK & Dispatch" in the sidebar or open /dashboard/dispatch.',
       'Tab 1 (Inward DAK / ਆਮਦ): Letters received from SGPC Amritsar, Punjab Govt, or parents, with dispatch diary numbers and scanned attachments.',
@@ -361,7 +361,7 @@ export function AppFloatingHelper({ isOpen, onClose, position }: AppFloatingHelp
           </div>
           <div>
             <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
-              <span>EduLedger App Guide</span>
+              <span>SGPC Ledger App Guide</span>
               <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white text-[9px] font-black px-1.5 py-0 border-none">
                 Zero AI · Instant
               </Badge>

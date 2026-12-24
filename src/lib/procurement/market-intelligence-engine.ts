@@ -1,5 +1,5 @@
 /**
- * EduLedger 5.1 – SGPC Market Intelligence Engine (SMIE)
+ * SGPC Ledger 5.1 – SGPC Market Intelligence Engine (SMIE)
  *
  * - Automatic product specification extraction (English, Punjabi, Hindi)
  * - Rate normalisation (unit, GST, freight, installation)

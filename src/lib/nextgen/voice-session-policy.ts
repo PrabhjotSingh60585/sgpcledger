@@ -1,5 +1,5 @@
 /**
- * EduLedger — Voice 4.0 session & permission policy.
+ * SGPC Ledger — Voice 4.0 session & permission policy.
  *
  * Evaluates live Firebase sessions and existing unexpired offline sessions
  * without fabricating Firebase User objects or bypassing two-factor verification.
@@ -123,7 +123,7 @@ export function resolveVoiceSessionPolicy(input: VoiceSessionInput): VoiceSessio
       branchId: null,
       role: null,
       scopeKey: '',
-      reason: 'Sign in to use EduLedger voice commands.',
+      reason: 'Sign in to use SGPC Ledger voice commands.',
     };
   }
   const op = offline.profile;

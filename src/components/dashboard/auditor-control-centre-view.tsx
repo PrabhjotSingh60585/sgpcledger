@@ -588,7 +588,7 @@ export function AuditorControlCentrePage() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">
-                EduLedger · Central Directorate
+                SGPC Ledger · Central Directorate
               </span>
               <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold">
                 Rule-Based Audit Sentinel Active
@@ -1398,7 +1398,7 @@ export function AuditorControlCentrePage() {
                   <Scale className="h-4 w-4 text-emerald-600" /> Multi-Branch Fee Receipt, Cash Custody &amp; Bank Deposit Consolidation
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Consolidated read-only oversight across all authorized EduLedger institutions ({selectedFinancialYear}). Unreconciled differences require verification and never auto-penalize staff.
+                  Consolidated read-only oversight across all authorized SGPC Ledger institutions ({selectedFinancialYear}). Unreconciled differences require verification and never auto-penalize staff.
                 </CardDescription>
               </div>
               <Button

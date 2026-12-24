@@ -198,7 +198,7 @@ function parseTallyPushStats(xml: string) {
 export async function GET() {
   return NextResponse.json(
     {
-      service: 'EduLedger TallyPrime XML Gateway',
+      service: 'SGPC Ledger TallyPrime XML Gateway',
       defaultHost: '127.0.0.1',
       defaultPort: Number(process.env.TALLY_PORT || 9000),
       permittedPortRange: '9000-9050 (plus 8080, 9080)',

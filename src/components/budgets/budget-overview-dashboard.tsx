@@ -163,7 +163,7 @@ export function BudgetOverviewDashboard({
         <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-purple-500 shadow-xs hover:shadow-md transition-all">
           <CardContent className="p-4 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">EduLedger Assistance</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">SGPC Ledger Assistance</span>
               <Coins className="h-4 w-4 text-purple-600" />
             </div>
             <div className="text-2xl font-black tracking-tight text-slate-900">{fmtCompact(summary.financialAssistance)}</div>

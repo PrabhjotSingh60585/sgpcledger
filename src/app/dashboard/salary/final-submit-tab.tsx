@@ -86,7 +86,7 @@ function HoldSalaryDialog({ salary, onConfirm }: { salary: Salary, onConfirm: (r
                             id="hold-reason"
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
-                            placeholder="e.g., Awaiting EduLedger permission for this employee."
+                            placeholder="e.g., Awaiting SGPC Ledger permission for this employee."
                         />
                     </div>
                 </div>
@@ -358,7 +358,7 @@ function PostSalaryJournalDialog({
             <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-black text-indigo-950">
                 <ShieldCheck className="h-4 w-4 text-indigo-600" />
-                Accrual Recognition Mode (EduLedger Core Principle)
+                Accrual Recognition Mode (SGPC Ledger Core Principle)
               </div>
               <p className="text-[11px] text-indigo-900/80 leading-relaxed">
                 Posts authorized salary expenditure and statutory liabilities without prematurely moving bank or treasury balances. <strong>₹{currencyFormatter.format(totalNetApproved)}</strong> will be booked under <strong>{salaryPayableLiabilityAcc.name}</strong> until confirmed bank payment evidence is verified.

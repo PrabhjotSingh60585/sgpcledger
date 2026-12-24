@@ -1,5 +1,5 @@
 /**
- * EduLedger – Tally Import, Mapping & Accounting Integration 3.0
+ * SGPC Ledger – Tally Import, Mapping & Accounting Integration 3.0
  *
  * Core orchestration, mandatory import sequence, master/transaction separation,
  * missing-ledger quarantine, import register, and financial statement verification.

@@ -1,5 +1,5 @@
 /**
- * EduLedger - Vendor Bill & Payment Accounting Adapter
+ * SGPC Ledger - Vendor Bill & Payment Accounting Adapter
  * 
  * Implements two-stage institutional accrual accounting:
  * Stage 1 (Bill Recognition / Accrual upon Approval):

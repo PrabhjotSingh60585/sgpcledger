@@ -1,5 +1,5 @@
 /**
- * EduLedger — Intelligent ERP Function Registry & Model Routing
+ * SGPC Ledger — Intelligent ERP Function Registry & Model Routing
  *
  * Maps authorized ERP read-only and preview-only functions to appropriate
  * AI engines while keeping all financial calculations deterministic.

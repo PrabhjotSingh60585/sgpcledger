@@ -822,7 +822,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     setSendingGmailId(userItem.id);
     try {
       const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Branch Hub';
+      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Ledger Branch Hub';
 
       const res = await sendEmailInvitationAction({
         recipientEmail: userItem.email,
@@ -880,7 +880,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     let failCount = 0;
 
     const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
-    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'EduLedger Branch Hub';
+    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Ledger Branch Hub';
 
     for (let i = 0; i < pendingInvites.length; i++) {
       const u = pendingInvites[i];
@@ -922,11 +922,11 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
 
   const handleCopyCredentials = (userItem: any) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    const text = `Official Invitation: EduLedger Workspace
+    const text = `Official Invitation: SGPC Ledger Workspace
 
 Dear ${userItem.name},
 
-You have been onboarded to the EduLedger Institutional Financial Ledger as:
+You have been onboarded to the SGPC Ledger Institutional Financial Ledger as:
 • Designation: ${userItem.role}
 • Registered Email: ${userItem.email}
 
@@ -952,8 +952,8 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
   const handleSendMailto = (userItem: any) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
-    const subject = encodeURIComponent(`Invitation: EduLedger - ${userItem.name}`);
-    const body = encodeURIComponent(`Dear ${userItem.name},\n\nYou have been onboarded to the EduLedger Institutional Financial Ledger as ${userItem.role}.\n\nPortal: ${loginUrl}\nEmail: ${userItem.email}\nTemporary Password: ${userItem.temporaryPassword || '(Provided upon setup)'}\n\nPlease sign in to configure your permanent password.`);
+    const subject = encodeURIComponent(`Invitation: SGPC Ledger - ${userItem.name}`);
+    const body = encodeURIComponent(`Dear ${userItem.name},\n\nYou have been onboarded to the SGPC Ledger Institutional Financial Ledger as ${userItem.role}.\n\nPortal: ${loginUrl}\nEmail: ${userItem.email}\nTemporary Password: ${userItem.temporaryPassword || '(Provided upon setup)'}\n\nPlease sign in to configure your permanent password.`);
     window.open(`mailto:${userItem.email}?subject=${subject}&body=${body}`, '_blank');
   };
   

@@ -1,5 +1,5 @@
 /**
- * EduLedger — Accounting Management 2.0 (Phase P3)
+ * SGPC Ledger — Accounting Management 2.0 (Phase P3)
  * Three-Way Reconciliation Engine (ERP Posted Journals ⇄ Tally Staging ⇄ Bank Statement)
  *
  * Enforces strict 1-to-1 matching by exact integer-paise amount + UTR or exact date.

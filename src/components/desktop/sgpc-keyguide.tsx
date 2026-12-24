@@ -47,7 +47,7 @@ export function SgpcKeyGuideOverlay({
   return (
     <div
       role="dialog"
-      aria-label={isPunjabi ? 'EduLedger ਕੀ-ਗਾਈਡ ਕੀਬੋਰਡ ਨੈਵੀਗੇਸ਼ਨ' : 'EduLedger KeyGuide Keyboard Navigation'}
+      aria-label={isPunjabi ? 'SGPC Ledger ਕੀ-ਗਾਈਡ ਕੀਬੋਰਡ ਨੈਵੀਗੇਸ਼ਨ' : 'SGPC Ledger KeyGuide Keyboard Navigation'}
       className={cn(
         'sgpc-v6-keyguide fixed inset-x-0 top-10 z-50 flex justify-center px-4 pointer-events-none',
         !reducedMotion && 'animate-in fade-in duration-100'

@@ -204,7 +204,7 @@ export function GenerateSignupCodeDialog({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>EduLedger — Staff Registration Slip</title>
+          <title>SGPC Ledger — Staff Registration Slip</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; margin: 0; }
             .card { border: 2px dashed #0284c7; border-radius: 16px; padding: 24px; max-width: 480px; margin: 0 auto; background: #f8fafc; }
@@ -225,7 +225,7 @@ export function GenerateSignupCodeDialog({
         <body>
           <div class="card">
             <div class="header">
-              <div class="title">EDULEDGER INSTITUTIONAL ERP</div>
+              <div class="title">SGPC LEDGER INSTITUTIONAL ERP</div>
               <div class="subtitle">Confidential Staff Registration Access Code</div>
             </div>
             <div class="code-box">

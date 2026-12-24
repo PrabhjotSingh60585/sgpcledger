@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import { ContractsClient } from './contracts-client';
 
 export const metadata: Metadata = {
-  title: 'Contracts | EduLedger',
+  title: 'Contracts | SGPC Ledger',
   description: 'Vendor contracts with version hash, milestones and renewal reminders.',
 };
 

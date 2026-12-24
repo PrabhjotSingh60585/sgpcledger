@@ -1,5 +1,5 @@
 /**
- * EduLedger – Reporting & Document Studio (Release 1.0)
+ * SGPC Ledger – Reporting & Document Studio (Release 1.0)
  * Unified, deduplicated catalogue metadata connecting Report Center,
  * Report Templates, Institutional Reports, and Central Audit Reports.
  */

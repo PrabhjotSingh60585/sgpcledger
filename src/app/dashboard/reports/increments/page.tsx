@@ -345,7 +345,7 @@ function IncrementReportContent() {
     doc.setFontSize(14);
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.text('EduLedger INSTITUTIONAL AUDIT REGISTER: STAFF INCREMENTS & PAY REVISIONS', pageWidth / 2, 26, { align: 'center' });
+    doc.text('SGPC Ledger INSTITUTIONAL AUDIT REGISTER: STAFF INCREMENTS & PAY REVISIONS', pageWidth / 2, 26, { align: 'center' });
 
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
@@ -414,7 +414,7 @@ function IncrementReportContent() {
         const pageCount = (doc as any).internal.getNumberOfPages();
         doc.setFontSize(7);
         doc.setTextColor(148, 163, 184);
-        doc.text(`Page ${data.pageNumber} of ${pageCount} • EduLedger Institutional Audit System`, pageWidth / 2, doc.internal.pageSize.getHeight() - 12, { align: 'center' });
+        doc.text(`Page ${data.pageNumber} of ${pageCount} • SGPC Ledger Institutional Audit System`, pageWidth / 2, doc.internal.pageSize.getHeight() - 12, { align: 'center' });
       }
     });
 

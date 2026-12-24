@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 /**
- * EduLedger — stable overlay portal layer
+ * SGPC Ledger — stable overlay portal layer
  * ─────────────────────────────────────────────────────────────────────────────
  * Every Radix overlay (dialogs, sheets, popovers, menus) is rendered into one
  * permanent `<div data-sgpc-portal-layer>` instead of `document.body`.

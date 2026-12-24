@@ -678,7 +678,7 @@ export function LeaveHubClient() {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text("EduLedger INSTITUTIONAL LEAVE REGISTER", 40, 40);
+        doc.text("SGPC Ledger INSTITUTIONAL LEAVE REGISTER", 40, 40);
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
         doc.text(`Generated on: ${format(new Date(), 'dd MMM yyyy HH:mm')} | Total Records: ${filteredRequests.length}`, 40, 58);
@@ -974,7 +974,7 @@ export function LeaveHubClient() {
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(15);
-        doc.text(`EDULEDGER · ${leaveReportDataset.title.toUpperCase()}`, 36, 30);
+        doc.text(`SGPC LEDGER · ${leaveReportDataset.title.toUpperCase()}`, 36, 30);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
         doc.text(`${leaveReportDataset.subtitle} | Generated: ${format(new Date(), 'dd MMM yyyy HH:mm')} | Records: ${leaveReportDataset.rows.length}`, 36, 50);
@@ -1010,7 +1010,7 @@ export function LeaveHubClient() {
         const width = doc.internal.pageSize.getWidth() - 96;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(19);
-        doc.text('EduLedger · Leave Management Guide', left, 56);
+        doc.text('SGPC Ledger · Leave Management Guide', left, 56);
         doc.setFontSize(14);
         doc.text(leaveGuide.title, left, 86);
         doc.setFont('helvetica', 'normal');

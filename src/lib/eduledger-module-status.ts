@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 — Section 2.3 Module Status Classification Register
+ * SGPC Ledger 2.0 — Section 2.3 Module Status Classification Register
  *
  * Honest, evidence-based status tracking so planned or partially integrated
  * features are never presented as production-verified.
@@ -130,7 +130,7 @@ export const EDULEDGER_MODULE_STATUS_REGISTER: ModuleStatusEntry[] = [
     priority: 'P2',
     status: 'planned',
     owner: 'Commercial Operations',
-    evidenceNote: 'Scoped for EduLedger 2.1 after stable shared API contracts.',
+    evidenceNote: 'Scoped for SGPC Ledger 2.1 after stable shared API contracts.',
   },
   {
     id: 'ocr-document-intake',

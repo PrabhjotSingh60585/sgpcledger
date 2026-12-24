@@ -142,7 +142,7 @@ export function GoogleIntegrationsSuite() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {isPunjabi ? ' • ਗੂਗਲ ਵਰਕਸਪੇਸ' : 'EduLedger Institutional Google Workspace Suite'}
+              {isPunjabi ? ' • ਗੂਗਲ ਵਰਕਸਪੇਸ' : 'SGPC Ledger Institutional Google Workspace Suite'}
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight flex items-center gap-3">
               <Globe className="h-8 w-8 text-sky-400" />
@@ -151,7 +151,7 @@ export function GoogleIntegrationsSuite() {
             <p className="text-sm md:text-base text-slate-300 max-w-2xl">
               {isPunjabi
                 ? 'ਸੰਸਥਾਗਤ ਜੀਮੇਲ, ਗੂਗਲ ਡਰਾਈਵ ਸਟੋਰੇਜ, ਗੂਗਲ ਫਾਰਮ, ਗੂਗਲ ਡੌਕਸ, ਟਾਸਕ ਅਤੇ ਨੋਟਸ ਨੂੰ ਇੱਕ ਥਾਂ ਤੋਂ ਸੰਚਾਲਿਤ ਕਰੋ।'
-                : 'Centralised gateway for Institutional Gmail, Google Drive Storage, Google Forms, Calendar, Official Docs, Tasks & Keep Notes across EduLedger.'}
+                : 'Centralised gateway for Institutional Gmail, Google Drive Storage, Google Forms, Calendar, Official Docs, Tasks & Keep Notes across SGPC Ledger.'}
             </p>
           </div>
 

@@ -420,7 +420,7 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
 
                 <div className="space-y-6">
                     <Label className="text-xs font-black uppercase tracking-[0.2em] text-primary flex items-center gap-2">
-                        <ShieldCheck className="h-4 w-4" /> EduLedger Personal & Demographic Particulars
+                        <ShieldCheck className="h-4 w-4" /> SGPC Ledger Personal & Demographic Particulars
                     </Label>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-slate-900">
                         <FormField control={form.control} name="fatherOrHusbandName" render={({ field }) => (
@@ -476,7 +476,7 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                         )} />
                         <FormField control={form.control} name="amritdhariStatus" render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase text-indigo-700 ml-1">Amritdhari Status (EduLedger)</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase text-indigo-700 ml-1">Amritdhari Status (SGPC Ledger)</FormLabel>
                                 <Select onValueChange={field.onChange} value={field.value || 'Non-Amritdhari'}>
                                     <FormControl><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-indigo-900 shadow-inner border-indigo-200"><SelectValue /></SelectTrigger></FormControl>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
@@ -566,7 +566,7 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                         <FormField control={form.control} name="appointmentOrderNo" render={({ field }) => (
                             <FormItem>
                                 <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Appointment Order No.</FormLabel>
-                                <FormControl><Input {...field} value={field.value || ''} placeholder="e.g. EduLedger/ED/2024/782" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
+                                <FormControl><Input {...field} value={field.value || ''} placeholder="e.g. SGPC Ledger/ED/2024/782" className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />
                         <FormField control={form.control} name="appointmentOrderDate" render={({ field }) => (

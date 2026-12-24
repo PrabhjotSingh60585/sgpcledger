@@ -1,5 +1,5 @@
 /**
- * EduLedger 5.1 – Phase 2: Financial Integrity, Integer Paise & 4-Event Semantics
+ * SGPC Ledger 5.1 – Phase 2: Financial Integrity, Integer Paise & 4-Event Semantics
  *
  * Enforces:
  * - Integer paise arithmetic (no binary float drift)

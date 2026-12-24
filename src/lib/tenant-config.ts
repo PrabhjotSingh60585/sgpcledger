@@ -1,5 +1,5 @@
 /**
- * EduLedger — Universal Society, Multi-Tenant & Edition Configuration Engine
+ * SGPC Ledger — Universal Society, Multi-Tenant & Edition Configuration Engine
  *
  * Enables one codebase to serve any school, college, university, trust, or
  * institutional group with independent branding, financial year rules,
@@ -143,8 +143,8 @@ export const DEFAULT_APPROVAL_THRESHOLDS: TenantApprovalThreshold[] = [
 
 export const DEFAULT_TENANT_CONFIG: TenantConfig = {
   tenantId: 'default',
-  societyName: 'EduLedger Institutional Network',
-  shortName: 'EduLedger',
+  societyName: 'SGPC Ledger Institutional Network',
+  shortName: 'SGPC Ledger',
   institutionType: 'group',
   edition: 'institutional',
   currency: 'INR',

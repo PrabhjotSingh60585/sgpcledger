@@ -330,7 +330,7 @@ export function DynamicUpiPaymentCard({
                 Payment Confirmed & Verified by Bank
               </div>
               <p className="text-xs font-medium text-emerald-800">
-                UTR <span className="font-mono font-black">{verifiedData.utr}</span> matched successfully. Official EduLedger Receipt <span className="font-mono font-black">{verifiedData.receiptNo}</span> has been issued and linked to this fee ledger.
+                UTR <span className="font-mono font-black">{verifiedData.utr}</span> matched successfully. Official SGPC Ledger Receipt <span className="font-mono font-black">{verifiedData.receiptNo}</span> has been issued and linked to this fee ledger.
               </p>
             </div>
           </div>
@@ -409,7 +409,7 @@ export function DynamicUpiPaymentCard({
                 <span>Configured Trust Beneficiary</span>
               </div>
               <div className="font-black text-slate-900 text-xs leading-snug">
-                {session?.payeeName || 'EduLedger Trust Account'}
+                {session?.payeeName || 'SGPC Ledger Trust Account'}
               </div>
               {session?.bankName && (
                 <div className="text-[11px] text-slate-500 font-medium">

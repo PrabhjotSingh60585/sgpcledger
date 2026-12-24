@@ -70,7 +70,7 @@ function BudgetSummaryReportContent() {
           <p className="text-xs text-muted-foreground mt-0.5">
             {isPunjabi
               ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਰੀਅਲ-ਟਾਈਮ ਫਾਈਨੈਂਸ਼ਲ ਕੰਟਰੋਲ, ਬੈਂਕ ਮੂਵਮੈਂਟ, ਐਡਵਾਂਸ ਡਿਊਲ-ਦਸਤਖ਼ਤੀ, ਅਤੇ ਅਧਿਕਾਰਤ ਬਜਟ ਸ਼ਡਿਊਲ।'
-              : 'Real-time TallyPrime budget control, bank movements, dual-signatory advance funding, and official EduLedger budget schedules.'}
+              : 'Real-time TallyPrime budget control, bank movements, dual-signatory advance funding, and official SGPC Ledger budget schedules.'}
           </p>
         </div>
 

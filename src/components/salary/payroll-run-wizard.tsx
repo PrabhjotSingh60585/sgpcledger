@@ -540,7 +540,7 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
                   Recorded net salary of <strong>₹{netPayable.toLocaleString('en-IN')}</strong> to <strong>{totalStaff}</strong> employee salary records; bank verification required.
                 </p>
                 <div className="p-3 bg-white rounded-xl border border-blue-100 space-y-1">
-                  <p className="font-bold text-slate-900">EduLedger Approval Trail:</p>
+                  <p className="font-bold text-slate-900">SGPC Ledger Approval Trail:</p>
                   <p className="text-slate-600 text-[11px]">
                     Approval status must be verified in Salary Desk.
                   </p>

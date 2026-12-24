@@ -1,5 +1,5 @@
 /**
- * EduLedger 2.0 - Student & Attendance Offline Manager
+ * SGPC Ledger 2.0 - Student & Attendance Offline Manager
  * Supports classroom offline attendance roll call, biometric LAN punch buffering,
  * device fingerprinting, and conflict-safe batch synchronization.
  */

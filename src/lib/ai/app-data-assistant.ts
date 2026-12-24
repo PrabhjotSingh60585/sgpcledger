@@ -1,5 +1,5 @@
 /**
- * Live ERP App Data Context & Local Q&A Engine for EduLedger Assistant.
+ * Live ERP App Data Context & Local Q&A Engine for SGPC Ledger Assistant.
  * Uses only already-loaded, permission-filtered collections from `useData()`.
  * Strictly read-only and never exposes sensitive PII (emails, PAN, bank account numbers).
  */

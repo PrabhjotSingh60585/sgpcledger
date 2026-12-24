@@ -1,5 +1,5 @@
 /**
- * EduLedger — Class Sequence & Ordering Helper
+ * SGPC Ledger — Class Sequence & Ordering Helper
  * ─────────────────────────────────────────────────────────────────────────────
  * Ensures class ordering defined in Class Management (via srNo) is strictly
  * respected across Timetable, Attendance, Fees, Promotions, Certificates,

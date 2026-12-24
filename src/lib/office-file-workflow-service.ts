@@ -1,5 +1,5 @@
 /**
- * EduLedger – Digital Office File & Immutable Noting Sheet Service
+ * SGPC Ledger – Digital Office File & Immutable Noting Sheet Service
  *
  * Manages traceable office files (SGPC/EDU/YYYY/NNNN), departmental movement,
  * and chronological noting sheets where previous signed notes cannot be overwritten.

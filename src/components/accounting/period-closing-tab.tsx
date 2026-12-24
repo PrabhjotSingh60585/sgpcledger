@@ -403,7 +403,7 @@ export function PeriodClosingTab({
                 7-Step Statutory Pre-Closing Checklist
               </CardTitle>
               <CardDescription className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1">
-                Mandatory Institutional Audit Verification for EduLedger Financial Period Sealing
+                Mandatory Institutional Audit Verification for SGPC Ledger Financial Period Sealing
               </CardDescription>
             </div>
             {auditReport && (
@@ -617,10 +617,10 @@ export function PeriodClosingTab({
 
             <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl text-[11px] text-amber-900 space-y-1">
               <p className="font-bold flex items-center gap-1">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" /> EduLedger Financial Rule Guarantee:
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" /> SGPC Ledger Financial Rule Guarantee:
               </p>
               <p>
-                Period locking preserves immutable accounting records for the Directorate of Education and EduLedger central auditors.
+                Period locking preserves immutable accounting records for the Directorate of Education and SGPC Ledger central auditors.
               </p>
             </div>
           </div>
@@ -675,7 +675,7 @@ export function PeriodClosingTab({
                 <AlertOctagon className="h-3.5 w-3.5 text-rose-600" /> Audit Log Warning:
               </p>
               <p>
-                Your user ID, timestamp, and rationale will be permanently recorded in the EduLedger institutional audit history.
+                Your user ID, timestamp, and rationale will be permanently recorded in the SGPC Ledger institutional audit history.
               </p>
             </div>
           </div>

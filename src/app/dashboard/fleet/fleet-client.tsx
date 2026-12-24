@@ -870,7 +870,7 @@ export function FleetClient() {
 
       doc.setFontSize(18);
       doc.setTextColor(30, 41, 59);
-      doc.text('EduLedger FLEET & TRANSPORT AUDIT REPORT', 105, 25, { align: 'center' });
+      doc.text('SGPC Ledger FLEET & TRANSPORT AUDIT REPORT', 105, 25, { align: 'center' });
 
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
@@ -928,11 +928,11 @@ export function FleetClient() {
           creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Fleet Supervisor',
           creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
           creatorRole: currentUserProfile?.role || 'Branch User',
-          branchName: currentUserProfile?.branchName || currentBranchId || 'EduLedger Fleet Logistics',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Ledger Fleet Logistics',
           approvalStatus: 'Branch Approved',
           isApproved: true,
           approverName: currentUserProfile?.displayName || 'Transport Manager',
-          signatoryAuthority: 'EduLedger Vehicle & Fleet Directorate',
+          signatoryAuthority: 'SGPC Ledger Vehicle & Fleet Directorate',
         }
       );
 

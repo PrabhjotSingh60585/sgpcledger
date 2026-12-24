@@ -86,7 +86,7 @@ export default function Error({
           </CardTitle>
           <CardDescription className="text-slate-400 text-sm mt-2">
             {isChunkLoadError
-              ? 'A newer version of EduLedger was deployed. Your active browser session was referencing an older cached asset. Reload to get the latest updates.'
+              ? 'A newer version of SGPC Ledger was deployed. Your active browser session was referencing an older cached asset. Reload to get the latest updates.'
               : 'A client-side issue occurred while loading this view. The error details are provided below to assist in debugging.'}
           </CardDescription>
         </CardHeader>

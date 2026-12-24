@@ -169,7 +169,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: false,
         connected: false,
-        error: 'Cloud web server cannot open direct LAN TCP sockets to private 192.168.x.x terminals. Run the EduLedger Desktop App on your branch PC for Direct LAN TCP probes.',
+        error: 'Cloud web server cannot open direct LAN TCP sockets to private 192.168.x.x terminals. Run the SGPC Ledger Desktop App on your branch PC for Direct LAN TCP probes.',
       });
     }
 

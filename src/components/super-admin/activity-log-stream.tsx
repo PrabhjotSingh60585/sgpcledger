@@ -85,7 +85,7 @@ export function ActivityLogStream() {
             category: d.category || 'ROOT_ENGINE',
             actorName: d.actorName || d.actor || 'System',
             actorEmail: d.actorEmail || d.actor || 'system@sgpcledger.local',
-            branchName: d.branchName || 'EduLedger Central',
+            branchName: d.branchName || 'SGPC Ledger Central',
             branchId: d.branchId || 'central',
             timestamp: d.timestamp || new Date().toISOString(),
             severity: d.severity || 'info',
@@ -328,7 +328,7 @@ export function ActivityLogStream() {
             </Badge>
           </div>
           <p className="text-xs text-white/70 max-w-2xl">
-            Unified transaction stream logging every operational, financial, payroll, and identity event across all EduLedger branches in one view.
+            Unified transaction stream logging every operational, financial, payroll, and identity event across all SGPC Ledger branches in one view.
           </p>
         </div>
 

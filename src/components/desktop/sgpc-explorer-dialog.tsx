@@ -53,7 +53,7 @@ export function SgpcExplorerDialog({
               </div>
               <div>
                 <DialogTitle className="text-base font-black text-white">
-                  EduLedger Explorer — All Modules &amp; Functions
+                  SGPC Ledger Explorer — All Modules &amp; Functions
                 </DialogTitle>
                 <p className="text-[11px] text-slate-300">
                   Auto-generated from the Central Desktop Feature Registry ({results.length} authorized functions)

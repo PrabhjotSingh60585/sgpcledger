@@ -1,5 +1,5 @@
 /**
- * EduLedger — document review gate
+ * SGPC Ledger — document review gate
  *
  * Checks a scanned bill before it reaches the purchase record. A document is
  * blocked when a required field is missing or the same bill was already read.

@@ -79,7 +79,7 @@ function extractSenderVpa(text: string): string | null {
 }
 
 /**
- * EduLedger Bank & UPI Reconciliation Webhook
+ * SGPC Ledger Bank & UPI Reconciliation Webhook
  *
  * Handles two modes:
  * 1. Direct UTR Matching & Instant Verification (`action === 'match_utr'`)

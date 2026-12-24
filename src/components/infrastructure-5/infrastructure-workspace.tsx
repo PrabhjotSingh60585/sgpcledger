@@ -170,7 +170,7 @@ export function InfrastructureWorkspacePrototype() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0E7490]">
-            EduLedger / Infrastructure Management
+            SGPC Ledger / Infrastructure Management
           </div>
           <h1 className="mt-0.5 text-[22px] font-bold leading-tight text-[#102D50]">{workspace.title}</h1>
           <p className="text-[13px] text-[#52657C]">{workspace.strap}</p>

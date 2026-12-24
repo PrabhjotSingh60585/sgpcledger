@@ -4,8 +4,8 @@ import { AcademicPortalGuard } from '@/components/academics/academic-portal-guar
 import { Loader2 } from 'lucide-react';
 
 export const metadata = {
-  title: 'Academic Management | EduLedger',
-  description: 'Manage teaching assignments, workload, class timetables, and relief substitutions across EduLedger colleges and schools.',
+  title: 'Academic Management | SGPC Ledger',
+  description: 'Manage teaching assignments, workload, class timetables, and relief substitutions across SGPC Ledger colleges and schools.',
 };
 
 export default function AcademicManagementPage() {

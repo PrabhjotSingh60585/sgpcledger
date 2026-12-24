@@ -14,7 +14,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_02",
@@ -28,7 +28,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_03",
@@ -42,7 +42,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_04",
@@ -56,7 +56,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_05",
@@ -70,7 +70,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_06",
@@ -84,7 +84,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_07",
@@ -98,7 +98,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_08",
@@ -112,7 +112,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_09",
@@ -126,7 +126,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_10",
@@ -140,7 +140,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_11",
@@ -154,7 +154,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_inc_12",
@@ -168,7 +168,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Income Master"
+    "remarks": "Official SGPC Ledger Institutional Income Master"
   },
   {
     "headId": "hd_pl_01",
@@ -176,13 +176,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "punjabiName": "ਵਿੱਤੀ ਸਹਾਇਤਾ (ਸਟਾਫ਼ ਤਨਖ਼ਾਹਾਂ ਲਈ - ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫ਼ੰਡਾਂ ਵਿੱਚੋਂ)",
     "englishName": "Financial Assistance for Staff Salaries from SGPC Funds",
     "category": "pl_support",
-    "subCategory": "EduLedger Central Fund Support",
+    "subCategory": "SGPC Ledger Central Fund Support",
     "active": true,
     "sortOrder": 1,
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Central Treasury Grant Head"
+    "remarks": "Official SGPC Ledger Central Treasury Grant Head"
   },
   {
     "headId": "hd_pl_02",
@@ -190,13 +190,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "punjabiName": "ਨਵੀਨੀਕਰਨ ਅਤੇ ਬੁਨਿਆਦੀ ਢਾਂਚੇ ਲਈ ਸਹਾਇਤਾ",
     "englishName": "Assistance for Renovation & Infrastructure",
     "category": "pl_support",
-    "subCategory": "EduLedger Central Fund Support",
+    "subCategory": "SGPC Ledger Central Fund Support",
     "active": true,
     "sortOrder": 2,
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Central Treasury Grant Head"
+    "remarks": "Official SGPC Ledger Central Treasury Grant Head"
   },
   {
     "headId": "hd_pl_03",
@@ -204,13 +204,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "punjabiName": "ਇਮਾਰਤਾਂ ਦੀ ਸਾਂਭ-ਸੰਭਾਲ ਅਤੇ ਰੰਗ-ਰੋਗਨ ਲਈ ਸਹਾਇਤਾ",
     "englishName": "Assistance for Building Maintenance & Painting",
     "category": "pl_support",
-    "subCategory": "EduLedger Central Fund Support",
+    "subCategory": "SGPC Ledger Central Fund Support",
     "active": true,
     "sortOrder": 3,
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Central Treasury Grant Head"
+    "remarks": "Official SGPC Ledger Central Treasury Grant Head"
   },
   {
     "headId": "hd_pl_04",
@@ -218,13 +218,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "punjabiName": "ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ ਅਤੇ ਵਾਧੇ ਲਈ ਸਹਾਇਤਾ",
     "englishName": "Assistance for New Building Construction",
     "category": "pl_support",
-    "subCategory": "EduLedger Central Fund Support",
+    "subCategory": "SGPC Ledger Central Fund Support",
     "active": true,
     "sortOrder": 4,
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Central Treasury Grant Head"
+    "remarks": "Official SGPC Ledger Central Treasury Grant Head"
   },
   {
     "headId": "hd_exp_01",
@@ -238,7 +238,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_02",
@@ -252,7 +252,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_03",
@@ -266,7 +266,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_04",
@@ -280,7 +280,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_05",
@@ -294,7 +294,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_06",
@@ -308,7 +308,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_07",
@@ -322,7 +322,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_08",
@@ -336,7 +336,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_09",
@@ -350,7 +350,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_10",
@@ -364,7 +364,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_11",
@@ -378,7 +378,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_12",
@@ -392,7 +392,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_13",
@@ -406,7 +406,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_14",
@@ -420,7 +420,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_15",
@@ -434,7 +434,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_16",
@@ -448,7 +448,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_17",
@@ -462,7 +462,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_18",
@@ -476,7 +476,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_19",
@@ -490,7 +490,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_20",
@@ -504,7 +504,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_21",
@@ -518,7 +518,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_22",
@@ -532,7 +532,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_23",
@@ -546,7 +546,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_24",
@@ -560,7 +560,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_25",
@@ -574,7 +574,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_26",
@@ -588,7 +588,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_27",
@@ -602,7 +602,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_28",
@@ -616,7 +616,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_29",
@@ -630,7 +630,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_30",
@@ -644,7 +644,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_31",
@@ -658,7 +658,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_32",
@@ -672,7 +672,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_33",
@@ -686,7 +686,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_34",
@@ -700,13 +700,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_35",
     "headCode": "EXP-35",
     "punjabiName": "ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਫ਼ੀਸ",
-    "englishName": "EduLedger Internal Audit Wing Inspection Fees",
+    "englishName": "SGPC Ledger Internal Audit Wing Inspection Fees",
     "category": "expense",
     "subCategory": "Institutional Operating Expense",
     "active": true,
@@ -714,7 +714,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_36",
@@ -728,7 +728,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_37",
@@ -742,7 +742,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_38",
@@ -756,7 +756,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_39",
@@ -770,7 +770,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_40",
@@ -784,7 +784,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_41",
@@ -798,7 +798,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_42",
@@ -812,7 +812,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_43",
@@ -826,7 +826,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_44",
@@ -840,7 +840,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_45",
@@ -854,7 +854,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_46",
@@ -868,7 +868,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_47",
@@ -882,7 +882,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_48",
@@ -896,7 +896,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_49",
@@ -910,7 +910,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_50",
@@ -924,7 +924,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_51",
@@ -938,13 +938,13 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_52",
     "headCode": "EXP-52",
     "punjabiName": "ਗ੍ਰੈਚੁਟੀ ਅਤੇ ਪੈਨਸ਼ਨ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)",
-    "englishName": "EduLedger Gratuity & Pension Trust Contribution",
+    "englishName": "SGPC Ledger Gratuity & Pension Trust Contribution",
     "category": "expense",
     "subCategory": "Institutional Operating Expense",
     "active": true,
@@ -952,7 +952,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_53",
@@ -966,7 +966,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_54",
@@ -980,7 +980,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_55",
@@ -994,7 +994,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_56",
@@ -1008,7 +1008,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_57",
@@ -1022,7 +1022,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_58",
@@ -1036,7 +1036,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_59",
@@ -1050,7 +1050,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_60",
@@ -1064,7 +1064,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   },
   {
     "headId": "hd_exp_61",
@@ -1078,7 +1078,7 @@ export const SGPC_OFFICIAL_ACCOUNT_HEADS: BudgetMasterHead[] = [
     "openingBalanceAllowed": true,
     "quarterWiseBudgetAllowed": true,
     "actualTransactionsAllowed": true,
-    "remarks": "Official EduLedger Institutional Expense Master"
+    "remarks": "Official SGPC Ledger Institutional Expense Master"
   }
 ];
 

@@ -1280,7 +1280,7 @@ export function BudgetBuilderGrid({
         <Card className="border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-slate-900">
           <CardHeader className="pb-1 pt-3">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-              2. EduLedger Financial Support (P/L)
+              2. SGPC Ledger Financial Support (P/L)
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0 pb-3">
@@ -1316,7 +1316,7 @@ export function BudgetBuilderGrid({
               {netSurplusDeficit >= 0 ? `+ ₹${netSurplusDeficit.toLocaleString('en-IN')} (Surplus)` : `- ₹${Math.abs(netSurplusDeficit).toLocaleString('en-IN')} (Deficit)`}
             </div>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              {netSurplusDeficit >= 0 ? 'Available surplus funds balanced' : 'Requires EduLedger central grant assistance'}
+              {netSurplusDeficit >= 0 ? 'Available surplus funds balanced' : 'Requires SGPC Ledger central grant assistance'}
             </p>
           </CardContent>
         </Card>
@@ -1596,7 +1596,7 @@ export function BudgetBuilderGrid({
         renderSectionTable('Institutional Revenue', 'ਆਮਦਨ ਸੈਕਸ਼ਨ', incomeHeads, 'income', 'bg-indigo-100 text-indigo-800', incomeTotals)}
 
       {(activeCategory === 'all' || activeCategory === 'pl_support') &&
-        renderSectionTable('EduLedger Central Assistance', 'ਵਿੱਤੀ ਸਹਾਇਤਾ (P/L)', plHeads, 'pl_support', 'bg-amber-100 text-amber-800', plTotals)}
+        renderSectionTable('SGPC Ledger Central Assistance', 'ਵਿੱਤੀ ਸਹਾਇਤਾ (P/L)', plHeads, 'pl_support', 'bg-amber-100 text-amber-800', plTotals)}
 
       {(activeCategory === 'all' || activeCategory === 'expense') &&
         renderSectionTable('Institutional Expenditures', 'ਖਰਚੇ ਸੈਕਸ਼ਨ', expenseHeads, 'expense', 'bg-rose-100 text-rose-800', expenseTotals)}

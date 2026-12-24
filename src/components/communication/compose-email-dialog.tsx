@@ -55,10 +55,10 @@ const INSTITUTIONAL_TEMPLATES = [
   {
     id: 'circular',
     name: 'Official Circular',
-    subject: 'EduLedger Institutional Circular: Academic & Administrative Notice',
+    subject: 'SGPC Ledger Institutional Circular: Academic & Administrative Notice',
     body: `Dear Colleagues and Heads of Departments,
 
-Please take note of the attached institutional notification issued under the guidance of the EduLedger Central Secretariat.
+Please take note of the attached institutional notification issued under the guidance of the SGPC Ledger Central Secretariat.
 
 Key directives:
 1. All concerned branches must adhere to the prescribed operational timelines.
@@ -73,18 +73,18 @@ Central Administration Office
   {
     id: 'fee_reminder',
     name: 'Fee Schedule Reminder',
-    subject: 'EduLedger Educational Institution: Academic Fee Schedule Reminder',
+    subject: 'SGPC Ledger Educational Institution: Academic Fee Schedule Reminder',
     body: `Respected Parents / Guardians and Students,
 
 This is a gentle reminder regarding the institutional fee submission schedule for the current academic session.
 
-Please verify that pending dues are cleared via the official EduLedger payment desk or authorized banking counter to ensure continuous enrollment.
+Please verify that pending dues are cleared via the official SGPC Ledger payment desk or authorized banking counter to ensure continuous enrollment.
 
 For any fee-concession or adjustment queries, please contact the Accounts Office.
 
 Warm regards,
 Accounts & Finance Branch
-EduLedger Educational Institutions`,
+SGPC Ledger Educational Institutions`,
   },
   {
     id: 'duty_allotment',
@@ -100,7 +100,7 @@ Compliance report must be forwarded to the Office in-charge without delay.
 
 By Order,
 Executive Administration
-EduLedger`,
+SGPC Ledger`,
   },
   {
     id: 'dak_acknowledgement',
@@ -388,7 +388,7 @@ export function ComposeEmailDialog({
             </Badge>
           </div>
           <DialogDescription className="text-xs text-slate-500 pt-1">
-            Dispatch official letters, directives, and notifications with verified EduLedger institutional email delivery.
+            Dispatch official letters, directives, and notifications with verified SGPC Ledger institutional email delivery.
           </DialogDescription>
         </DialogHeader>
 

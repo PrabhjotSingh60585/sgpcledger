@@ -155,7 +155,7 @@ export function HardwarePrinterScannerService({
       } else {
         toast({
           title: 'Physical Scanner (WIA 2.0) 📄',
-          description: 'Physical scanner bridge is fully active in the EduLedger Desktop App.',
+          description: 'Physical scanner bridge is fully active in the SGPC Ledger Desktop App.',
         });
       }
     } catch (err: unknown) {
@@ -188,7 +188,7 @@ export function HardwarePrinterScannerService({
       } else {
         toast({
           title: 'Cash Drawer Trigger ℹ️',
-          description: 'ESC/POS RJ11 pulse is supported in the EduLedger Desktop App.',
+          description: 'ESC/POS RJ11 pulse is supported in the SGPC Ledger Desktop App.',
         });
       }
     } catch (e: unknown) {
@@ -218,7 +218,7 @@ export function HardwarePrinterScannerService({
       // Standard fallback list
       const fallbackList: HardwarePrinterInfo[] = [
         { name: 'System Default Printer', isDefault: true, description: 'OS Default (Laser / Inkjet / Network)' },
-        { name: 'EduLedger Institutional Laser Printer', isDefault: false, description: 'High-Speed Official Ledger Printer' },
+        { name: 'SGPC Ledger Institutional Laser Printer', isDefault: false, description: 'High-Speed Official Ledger Printer' },
         { name: 'Thermal Receipt Printer (80mm)', isDefault: false, description: 'Direct Counter Fee & Voucher Slip Printer' },
         { name: 'Microsoft Print to PDF', isDefault: false, description: 'Digital PDF Archival Printer' },
       ];
@@ -569,7 +569,7 @@ export function HardwarePrinterScannerService({
                     <Scan className="h-4 w-4" /> Native Windows Image Acquisition (WIA 2.0)
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Direct low-latency bridge communicates with Windows COM device manager to capture high-fidelity scans directly into the EduLedger workflow without third-party utility windows.
+                    Direct low-latency bridge communicates with Windows COM device manager to capture high-fidelity scans directly into the SGPC Ledger workflow without third-party utility windows.
                   </p>
                 </div>
                 <Button
@@ -812,7 +812,7 @@ export function HardwarePrinterScannerService({
                       <SelectItem value="Receipt 80mm" className="text-xs">Thermal Receipt Slip (80mm Roll)</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-slate-400">Auto-formatted for EduLedger institutional headers & borders.</p>
+                  <p className="text-[11px] text-slate-400">Auto-formatted for SGPC Ledger institutional headers & borders.</p>
                 </div>
               </div>
 
@@ -876,7 +876,7 @@ export function HardwarePrinterScannerService({
                   <Sparkles className="h-4 w-4" /> Hardware Direct Print Protocol
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  EduLedger sends native vector graphics directly to the selected hardware spooler. Margins, barcodes, Gurmukhi Unicode fonts, and QR verification blocks are rasterized for smudge-free printing on all official stationary.
+                  SGPC Ledger sends native vector graphics directly to the selected hardware spooler. Margins, barcodes, Gurmukhi Unicode fonts, and QR verification blocks are rasterized for smudge-free printing on all official stationary.
                 </p>
               </div>
 

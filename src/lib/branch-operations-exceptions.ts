@@ -1,5 +1,5 @@
 /**
- * EduLedger — pure Branch Daily Operations exception & source-readiness helpers.
+ * SGPC Ledger — pure Branch Daily Operations exception & source-readiness helpers.
  *
  * Ensures unverified online fee payments and overdue advances (>15 days) are
  * strictly scoped to the active branch keys, and evaluates all contributing

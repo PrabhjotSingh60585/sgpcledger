@@ -74,7 +74,7 @@ export function OnlinePaymentPortal({
   const [coupiWebhookSecret, setCoupiWebhookSecret] = useState('');
   const [coupiEnabled, setCoupiEnabled] = useState(false);
   const [coupiTestMode, setCoupiTestMode] = useState(true);
-  const [coupiLabel, setCoupiLabel] = useState('EduLedger Gateway UPI');
+  const [coupiLabel, setCoupiLabel] = useState('SGPC Ledger Gateway UPI');
   const [hasCoupiSecret, setHasCoupiSecret] = useState(false);
   // Coupon/Promo code settings
   const [disableCoupons, setDisableCoupons] = useState(false);
@@ -166,7 +166,7 @@ export function OnlinePaymentPortal({
           setCoupiMerchantId(data.merchantId || '');
           setCoupiEnabled(data.enabled === true);
           setCoupiTestMode(data.testMode ?? true);
-          setCoupiLabel(data.paymentMethodLabel || 'EduLedger Gateway UPI');
+          setCoupiLabel(data.paymentMethodLabel || 'SGPC Ledger Gateway UPI');
           setHasCoupiSecret(data.hasWebhookSecret === true);
           setDisableCoupons(data.disableCoupons === true);
           setAutoAssignRole(data.autoAssignRole === true);
@@ -342,7 +342,7 @@ export function OnlinePaymentPortal({
 
       const data = await res.json();
       if (data.success) {
-        toast({ title: '✅ EduLedger Gateway Configuration Saved', description: 'Institutional payment provider settings updated.' });
+        toast({ title: '✅ SGPC Ledger Gateway Configuration Saved', description: 'Institutional payment provider settings updated.' });
         setCoupiWebhookSecret('');
         loadCoupiConfig();
       } else {
@@ -378,7 +378,7 @@ export function OnlinePaymentPortal({
         if (data.isBuiltin) {
           setCoupiApiUrl('');
         }
-        toast({ title: '🟢 EduLedger Gateway Online', description: data.message || `Gateway responded in ${data.latencyMs}ms. Ready for fee collections.` });
+        toast({ title: '🟢 SGPC Ledger Gateway Online', description: data.message || `Gateway responded in ${data.latencyMs}ms. Ready for fee collections.` });
       } else {
         await activateBuiltinMode();
       }
@@ -406,21 +406,21 @@ export function OnlinePaymentPortal({
             merchantId: coupiMerchantId || 'sgpc_sovereign_merchant',
             enabled: true,
             testMode: coupiTestMode,
-            paymentMethodLabel: coupiLabel || 'EduLedger Gateway UPI',
+            paymentMethodLabel: coupiLabel || 'SGPC Ledger Gateway UPI',
             instituteName: instituteName || 'Institution',
           }),
         });
       }
       setCoupiHealthStatus('online');
       toast({
-        title: '🟢 EduLedger Sovereign Engine Active',
-        description: 'Zero-fee Built-in EduLedger Trust Bank & UTR Engine activated successfully. Ready for fee collections.',
+        title: '🟢 SGPC Ledger Sovereign Engine Active',
+        description: 'Zero-fee Built-in SGPC Ledger Trust Bank & UTR Engine activated successfully. Ready for fee collections.',
       });
     } catch {
       setCoupiHealthStatus('online');
       toast({
-        title: '🟢 EduLedger Sovereign Engine Active',
-        description: 'Built-in EduLedger Trust Bank & UTR Matching Engine ready.',
+        title: '🟢 SGPC Ledger Sovereign Engine Active',
+        description: 'Built-in SGPC Ledger Trust Bank & UTR Matching Engine ready.',
       });
     } finally {
       setIsSavingCoupi(false);
@@ -611,7 +611,7 @@ export function OnlinePaymentPortal({
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-emerald-600" /> EduLedger Gateway (COUPI)
+              <Sparkles className="h-3 w-3 text-emerald-600" /> SGPC Ledger Gateway (COUPI)
             </p>
             <p className="text-2xl font-black text-emerald-600 tracking-tight mt-1">{INR(stats.coupiTotal)}</p>
             <p className="text-[10px] text-slate-500 font-medium mt-1">Zero-fee sovereign UPI direct collection</p>
@@ -642,7 +642,7 @@ export function OnlinePaymentPortal({
                 Stage 1: Branch Digital Payment Gateway &amp; Channel Configuration
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Manage your branch&apos;s zero-fee EduLedger Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
+                Manage your branch&apos;s zero-fee SGPC Ledger Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
               </p>
             </div>
             {onNavigateToVerification && (
@@ -664,7 +664,7 @@ export function OnlinePaymentPortal({
                 </div>
                 <div>
                   <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Branch Payment Gateway Setup' : 'Gateway Configuration'}</CardTitle>
-                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s EduLedger Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
+                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s SGPC Ledger Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -694,8 +694,8 @@ export function OnlinePaymentPortal({
                   {/* Enable Switch */}
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div>
-                      <p className="text-xs font-black text-slate-900">Enable EduLedger Gateway</p>
-                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the EduLedger payment gateway</p>
+                      <p className="text-xs font-black text-slate-900">Enable SGPC Ledger Gateway</p>
+                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the SGPC Ledger payment gateway</p>
                     </div>
                     <input
                       type="checkbox"
@@ -811,7 +811,7 @@ export function OnlinePaymentPortal({
                     <Input
                       value={coupiLabel}
                       onChange={e => setCoupiLabel(e.target.value)}
-                      placeholder="EduLedger Gateway UPI"
+                      placeholder="SGPC Ledger Gateway UPI"
                       className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
                     />
                   </div>
@@ -900,7 +900,7 @@ export function OnlinePaymentPortal({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-rose-50 border border-rose-200">
                         <div className="text-xs text-rose-700">
                           <p className="font-bold flex items-center gap-1.5"><AlertCircle className="h-4 w-4" /> Gateway Offline / 404</p>
-                          <p className="text-[11px] text-rose-600 mt-0.5">External endpoint unreachable. Activate zero-setup Built-in EduLedger Trust Bank mode.</p>
+                          <p className="text-[11px] text-rose-600 mt-0.5">External endpoint unreachable. Activate zero-setup Built-in SGPC Ledger Trust Bank mode.</p>
                         </div>
                         <Button
                           type="button"
@@ -1226,7 +1226,7 @@ export function OnlinePaymentPortal({
             <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
-                <CardDescription className="text-xs">Real-time ledger of EduLedger Gateway (COUPI) and Razorpay transactions</CardDescription>
+                <CardDescription className="text-xs">Real-time ledger of SGPC Ledger Gateway (COUPI) and Razorpay transactions</CardDescription>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1425,7 +1425,7 @@ export function OnlinePaymentPortal({
                 </div>
                 <div>
                   <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Branch Payment Gateway Setup' : 'Gateway Configuration'}</CardTitle>
-                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s EduLedger Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
+                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s SGPC Ledger Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -1455,8 +1455,8 @@ export function OnlinePaymentPortal({
                   {/* Enable Switch */}
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div>
-                      <p className="text-xs font-black text-slate-900">Enable EduLedger Gateway</p>
-                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the EduLedger payment gateway</p>
+                      <p className="text-xs font-black text-slate-900">Enable SGPC Ledger Gateway</p>
+                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the SGPC Ledger payment gateway</p>
                     </div>
                     <input
                       type="checkbox"
@@ -1572,7 +1572,7 @@ export function OnlinePaymentPortal({
                     <Input
                       value={coupiLabel}
                       onChange={e => setCoupiLabel(e.target.value)}
-                      placeholder="EduLedger Gateway UPI"
+                      placeholder="SGPC Ledger Gateway UPI"
                       className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
                     />
                   </div>
@@ -1661,7 +1661,7 @@ export function OnlinePaymentPortal({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-rose-50 border border-rose-200">
                         <div className="text-xs text-rose-700">
                           <p className="font-bold flex items-center gap-1.5"><AlertCircle className="h-4 w-4" /> Gateway Offline / 404</p>
-                          <p className="text-[11px] text-rose-600 mt-0.5">External endpoint unreachable. Activate zero-setup Built-in EduLedger Trust Bank mode.</p>
+                          <p className="text-[11px] text-rose-600 mt-0.5">External endpoint unreachable. Activate zero-setup Built-in SGPC Ledger Trust Bank mode.</p>
                         </div>
                         <Button
                           type="button"
@@ -1961,7 +1961,7 @@ export function OnlinePaymentPortal({
             <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
-                <CardDescription className="text-xs">Real-time ledger of EduLedger Gateway (COUPI) and Razorpay transactions</CardDescription>
+                <CardDescription className="text-xs">Real-time ledger of SGPC Ledger Gateway (COUPI) and Razorpay transactions</CardDescription>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

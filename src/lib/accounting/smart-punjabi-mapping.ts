@@ -1,5 +1,5 @@
 /**
- * EduLedger — Smart Punjabi Account Mapping Engine
+ * SGPC Ledger — Smart Punjabi Account Mapping Engine
  * 
  * Rules:
  * 1. ERP Budget Head column displays ONLY original approved Punjabi budget head names.

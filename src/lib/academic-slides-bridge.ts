@@ -1,5 +1,5 @@
 /**
- * EduLedger — Academic Management Slides Cross-Integration Bridge
+ * SGPC Ledger — Academic Management Slides Cross-Integration Bridge
  * 
  * Enforces automated synchronization across all Academic Slides:
  * - Slide A1: Reception & Admission Enquiry (Front-Desk Lead Conversion)

@@ -75,7 +75,7 @@ export type PostingValidation =
 
 const MONEY_EPSILON = 0.005;
 const MAX_JOURNAL_LINES = 200;
-// EduLedger financial books are maintained in INR. Foreign-currency
+// SGPC Ledger financial books are maintained in INR. Foreign-currency
 // transactions must be converted and evidenced before entering this ledger.
 const SUPPORTED_ACCOUNTING_CURRENCIES = new Set(['INR']);
 
@@ -123,7 +123,7 @@ export function validateAccountingSourceEvent(
   }
 
   if (event.currency && !SUPPORTED_ACCOUNTING_CURRENCIES.has(event.currency)) {
-    return { ok: false, error: 'Only INR is currently supported in the EduLedger accounting journal.' };
+    return { ok: false, error: 'Only INR is currently supported in the SGPC Ledger accounting journal.' };
   }
 
   // Period locking applies to every source module, not only manual journals.

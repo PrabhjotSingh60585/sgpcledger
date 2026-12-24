@@ -1,5 +1,5 @@
 /**
- * EduLedger - Bank Email Parser Service
+ * SGPC Ledger - Bank Email Parser Service
  *
  * High-accuracy multi-bank regex parser specialized for Indian institutional bank alerts:
  * - State Bank of India (SBI)

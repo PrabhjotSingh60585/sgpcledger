@@ -1,5 +1,5 @@
 /**
- * EduLedger — Digital Maintenance Desk
+ * SGPC Ledger — Digital Maintenance Desk
  *
  * A maintenance ticket is an ordinary infrastructure record in the
  * `Maintenance` category. This module reads it, works out its priority and

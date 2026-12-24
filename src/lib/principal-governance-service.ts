@@ -1,5 +1,5 @@
 /**
- * EduLedger – Principal Governance & Approval Policy Service
+ * SGPC Ledger – Principal Governance & Approval Policy Service
  *
  * Centralizes approval threshold wording (>= ₹5,000 requires Secretary Education),
  * branch-isolated approval filtering, actual stage labelling, and mandatory

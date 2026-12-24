@@ -263,7 +263,7 @@ export function Header() {
             <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 md:gap-3">
                     <h2 className="font-black text-sm md:text-base tracking-tight truncate max-w-[120px] xs:max-w-[180px] md:max-w-md uppercase text-slate-900 dark:text-slate-100">
-                        {currentUserProfile?.displayName || (isStudentPortal ? 'Student / Parent Portal' : 'EduLedger Staff')}
+                        {currentUserProfile?.displayName || (isStudentPortal ? 'Student / Parent Portal' : 'SGPC Ledger Staff')}
                     </h2>
                     <Badge variant="secondary" className="text-[8px] md:text-[10px] uppercase font-black tracking-widest px-1.5 md:px-2 h-4 md:h-5 bg-primary text-white border-none shadow-md">
                         {currentUserProfile?.role || (isStudentPortal ? 'Student' : 'Staff')}
@@ -408,7 +408,7 @@ export function Header() {
                     variant="outline"
                     onClick={handleLogout}
                     className="hidden md:inline-flex h-10 rounded-2xl border-red-500/25 bg-red-500/5 px-3 text-red-600 hover:bg-red-500/10 hover:border-red-500/40 gap-2"
-                    title="Log out of EduLedger"
+                    title="Log out of SGPC Ledger"
                     aria-label="Log out"
                 >
                     <LogOut className="h-4 w-4" />
@@ -550,30 +550,12 @@ export function Header() {
                                   )}
 
                                   <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                      <Link href="/dashboard/user-manual" className="flex items-center w-full text-primary font-black">
-                                          <BookOpen className="mr-3 h-4 w-4 text-amber-500" />
-                                          <span className="font-black uppercase text-[10px] tracking-wider">
-                                            {isPunjabi ? 'ਸੰਚਾਲਨ ਯੂਜ਼ਰ ਮੈਨੂਅਲ (ਆਨਲਾਈਨ)' : 'Operations User Manual (Online)'}
-                                          </span>
-                                      </Link>
-                                  </DropdownMenuItem>
-
-                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
                                       <Link href="/dashboard/help" className="flex items-center w-full">
                                           <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
                                           <span className="font-black uppercase text-[10px] tracking-wider">
                                             {isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support'}
                                           </span>
                                       </Link>
-                                  </DropdownMenuItem>
-
-                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                      <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf" className="flex items-center w-full text-primary font-black">
-                                          <FileDown className="mr-3 h-4 w-4 text-amber-500" />
-                                          <span className="font-black uppercase text-[10px] tracking-wider">
-                                            {isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਡਾਊਨਲੋਡ ਕਰੋ' : 'Download User Manual (PDF)'}
-                                          </span>
-                                      </a>
                                   </DropdownMenuItem>
                                 </>
                             )}
@@ -647,7 +629,7 @@ export function Header() {
                         {/* Institutional Engine Badge */}
                         <div className="p-2.5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-slate-800 text-white my-1 shadow-inner">
                             <div className="flex items-center justify-between">
-                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">EduLedger ERP</span>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">SGPC Ledger ERP</span>
                                 <span className="text-[8px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">Offline Local Engine</span>
                             </div>
                             <p className="text-[10px] font-bold text-slate-300 mt-1">Supreme Architect: Prabhjot Singh</p>
