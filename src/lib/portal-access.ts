@@ -44,8 +44,7 @@ export function getPortalLandingPath(portal: RolePortalType | string): string {
   if (portal === 'super-admin' || portal === 'developer') return '/dashboard/super-admin';
   if (portal === 'admin' || portal === 'auditor') return '/dashboard/auditor';
   if (portal === 'executive' || portal === 'secretary_education' || portal === 'assistant-director' || portal === 'assistant_director' || portal === 'head-office' || portal === 'head_office') return '/dashboard/executive';
-  if (portal === 'principal') return '/dashboard/principal';
-  if (portal === 'branch') return '/dashboard/branch';
+  if (portal === 'principal' || portal === 'branch') return '/dashboard/branch';
   if (portal === 'student') return '/dashboard/student';
   return '/dashboard';
 }

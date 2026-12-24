@@ -1571,28 +1571,6 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* 3. Principal Portal */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 hover:border-violet-400 transition-all flex flex-col justify-between shadow-xl hover:shadow-2xl text-slate-950 dark:text-white">
-            <div className="space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-violet-500/20 text-violet-400 flex items-center justify-center">
-                <GraduationCap className="w-6 h-6" />
-              </div>
-              <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/40 text-[10px]">
-                INSTITUTIONAL REVIEW
-              </Badge>
-              <h3 className="text-xl font-black text-slate-950 dark:text-white">Principal Portal</h3>
-              <p className="text-xs text-violet-800 dark:text-violet-300 font-bold">ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
-                Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor verification.
-              </p>
-            </div>
-            <Link href="/login/principal" className="mt-6">
-              <Button className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Principal Login <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-
           {/* 4. Staff Portal */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl hover:shadow-2xl text-slate-950 dark:text-white">
             <div className="space-y-4">
@@ -1771,12 +1749,6 @@ export default function HomePage() {
                   <Link href="/login/branch" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Branch Operations Desk</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login/principal" className="text-slate-700 hover:text-violet-700 dark:text-slate-200 dark:hover:text-violet-300 font-bold transition-colors flex items-center gap-1.5">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>Principal Review Desk</span>
                   </Link>
                 </li>
                 <li>

@@ -214,7 +214,7 @@ export default function DashboardPage() {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
     } else if (portalId === 'principal') {
-      router.replace('/dashboard/principal');
+      router.replace('/dashboard/branch');
     } else if (portalId === 'secretary_education' || portalId === 'assistant_director' || portalId === 'head_office') {
       router.replace('/dashboard/executive');
     }

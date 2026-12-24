@@ -314,7 +314,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     id: 'principal',
     label: 'Principal',
     labelPunjabi: 'ਪ੍ਰਿੰਸੀਪਲ',
-    homeRoute: '/dashboard/principal',
+    homeRoute: '/dashboard/branch',
     capabilities: {
       ...BASE,
       canApproveOperational:   true,  // first approval stage for branch submissions

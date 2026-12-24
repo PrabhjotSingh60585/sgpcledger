@@ -1,18 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { 
-  Building2, 
-  ShieldCheck, 
-  Users, 
-  ShieldAlert, 
-  GraduationCap, 
-  FolderLock, 
-  Code2, 
-  Mail, 
-  Lock, 
-  ChevronRight, 
-  Layers, 
+import {
+  Building2,
+  ShieldCheck,
+  Users,
+  ShieldAlert,
+  GraduationCap,
+  FolderLock,
+  Code2,
+  Mail,
+  Lock,
+  ChevronRight,
+  Layers,
   Sparkles,
   ArrowRight,
   PhoneCall,
@@ -32,7 +32,6 @@ export default function LoginLandingPage() {
   const visibleRoles: RolePortalType[] = [
     'branch',
     'admin',
-    'principal',
     'executive',
     'staff',
     'student'
@@ -40,13 +39,13 @@ export default function LoginLandingPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#00141c] text-slate-900 dark:text-slate-100 selection:bg-amber-500/30 selection:text-amber-800 dark:selection:text-amber-200 overflow-x-hidden flex flex-col justify-between relative transition-colors duration-300">
-      
+
       {/* Background Decorative Radial Gradient matching homepage */}
       <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-500/10 via-transparent to-transparent opacity-70" />
         <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-amber-500/10 blur-[100px] rounded-full mix-blend-screen" />
         <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/10 blur-[100px] rounded-full mix-blend-screen" />
-        
+
         {/* Subtle grid pattern */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#00000005_1px,transparent_1px),linear-gradient(to_bottom,#00000005_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:48px_48px] pointer-events-none" />
       </div>
@@ -76,7 +75,7 @@ export default function LoginLandingPage() {
       {/* Hero Section */}
       <section id="hero" className="relative pt-12 pb-16 lg:pt-16 lg:pb-20 flex-1 flex flex-col justify-center">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 relative z-10 space-y-12">
-          
+
           {/* Main Hero Header */}
           <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-6xl space-y-6">
             <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 shadow-sm">
@@ -168,7 +167,7 @@ export default function LoginLandingPage() {
               <p className="text-sm text-slate-950 dark:text-white font-black tracking-tight">Prabhjot Singh</p>
             </div>
           </div>
-          
+
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
             <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>ੴ  · Sri Amritsar Sahib</span>

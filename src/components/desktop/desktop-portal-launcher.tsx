@@ -83,16 +83,6 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     accent: 'from-sky-500/20 to-blue-700/10 border-sky-400/35 text-sky-300',
   },
   {
-    key: 'principal',
-    name: 'Principal Portal',
-    punjabiName: 'ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ',
-    description: 'Institutional governance, Stage-1 approvals, staff oversight, documents & academic supervision.',
-    punjabiDescription: 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧ, ਪੜਾਅ-1 ਮਨਜ਼ੂਰੀਆਂ, ਸਟਾਫ਼ ਨਿਗਰਾਨੀ, ਦਸਤਾਵੇਜ਼ ਅਤੇ ਅਕਾਦਮਿਕ ਨਿਰੀਖਣ।',
-    loginPath: '/login/principal',
-    icon: GraduationCap,
-    accent: 'from-indigo-500/20 to-violet-700/10 border-indigo-400/35 text-indigo-300',
-  },
-  {
     key: 'staff',
     name: 'Staff Portal',
     punjabiName: 'ਸਟਾਫ਼ ਪੋਰਟਲ',
