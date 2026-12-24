@@ -269,8 +269,8 @@ export function ReceiptBookCalibrationDialog({
             Hardcopy Cash Receipt Book Initialization
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-600">
-            Before starting cash fee collection, upload clear photos of your <strong>last 3 used hardcopy receipts</strong>{' '}
-            and your <strong>first empty (blank) hardcopy receipt</strong>. The empty receipt number becomes your first auto-assigned cash receipt number.
+            Optionally configure a <strong>starting receipt number</strong> to auto-increment Cash receipts.
+            Uploading photos of the last 3 used receipts or the blank receipt is <strong>optional</strong> and no longer blocks fee collection.
           </DialogDescription>
         </DialogHeader>
 
@@ -302,12 +302,12 @@ export function ReceiptBookCalibrationDialog({
               <div key={idx} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <Badge variant="outline" className="text-[10px] font-black uppercase bg-white">
-                    Previous Receipt #{idx + 1}
+                    Previous Receipt #{idx + 1} (Optional)
                   </Badge>
                   {slot.photoDataUrl && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
                 </div>
                 <div>
-                  <Label className="text-[10px] font-bold uppercase text-slate-500">Receipt No. *</Label>
+                  <Label className="text-[10px] font-bold uppercase text-slate-500">Receipt No. (Optional)</Label>
                   <Input
                     value={slot.receiptNo}
                     onChange={(e) => {

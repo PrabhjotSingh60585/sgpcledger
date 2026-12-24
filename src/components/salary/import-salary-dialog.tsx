@@ -2639,7 +2639,7 @@ export function ImportSalaryDialog({
                   {isProcessingFile ? 'Parsing Spreadsheet...' : 'Or Drop your modified Excel sheet here'}
                 </p>
                 <p className="text-xs md:text-sm text-muted-foreground font-medium">
-                  Supports .xlsx, .xls, and .csv files from EduLedger exports or custom templates
+                  Supports .xlsx, .xls, and .csv files from SGPC Ledger exports or custom templates
                 </p>
               </div>
 

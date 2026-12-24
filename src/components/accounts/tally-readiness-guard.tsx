@@ -81,7 +81,7 @@ export function TallyReadinessGuard({
 
         <CardContent className="p-8 space-y-6">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
-            To properly use <strong>{featureName}</strong>, you must first import your Tally accounting data and complete the mapping of Tally accounts and transactions with EduLedger ERP.
+            To properly use <strong>{featureName}</strong>, you must first import your Tally accounting data and complete the mapping of Tally accounts and transactions with SGPC Ledger ERP.
           </p>
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 text-xs text-muted-foreground space-y-1">
             <p className="font-bold text-slate-900 dark:text-slate-100">Why is this mandatory?</p>

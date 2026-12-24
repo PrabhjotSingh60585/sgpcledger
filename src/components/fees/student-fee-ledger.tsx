@@ -966,15 +966,6 @@ export function StudentFeeLedger({
       return;
     }
     if (!currentStudent || !depositAmount) return;
-    if (paymentMode === 'Cash' && !nextCashSequence.ready && !allowAdminManualOverride) {
-      toast({
-        variant: 'destructive',
-        title: 'Receipt Book Calibration Required',
-        description: 'Upload your previous 3 hardcopy receipts and the first empty receipt before recording your first Cash fee collection.',
-      });
-      setIsBookCalibrationOpen(true);
-      return;
-    }
     if (!manualReceiptNo.trim()) { 
       toast({ variant: 'destructive', title: 'Receipt No. Required' }); 
       return; 
@@ -1761,8 +1752,8 @@ export function StudentFeeLedger({
                     <CheckCircle2 className="h-3 w-3" /> Book Active (First Empty: #{nextCashSequence.startReceiptNo})
                   </Badge>
                 ) : (
-                  <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-bold gap-1">
-                    <AlertTriangle className="h-3 w-3" /> Receipt Book Calibration Needed
+                  <Badge variant="outline" className="text-[10px] font-bold gap-1 text-slate-600 border-slate-300">
+                    Manual Receipt Entry
                   </Badge>
                 )}
                 <Button
@@ -1773,7 +1764,7 @@ export function StudentFeeLedger({
                   className="h-7 px-2.5 text-[11px] font-bold gap-1 rounded-lg"
                 >
                   <BookOpenCheck className="h-3.5 w-3.5 text-amber-600" />
-                  {nextCashSequence.ready ? 'Book Calibration / New Book' : 'Upload 3 Prev + 1 Empty'}
+                  {nextCashSequence.ready ? 'Book Calibration / New Book' : 'Starting Receipt No. (Optional)'}
                 </Button>
               </div>
             </CardHeader>
@@ -1781,25 +1772,6 @@ export function StudentFeeLedger({
             {isCounterClosedForDate && (
               <div className="border-b border-rose-200 bg-rose-50 px-6 py-3 text-xs font-semibold text-rose-800">
                 The counter for {collectionDate} is closed and settled. Re-open it in Counter Settlement before creating receipts.
-              </div>
-            )}
-
-            {paymentMode === 'Cash' && !nextCashSequence.ready && (
-              <div className="border-b border-amber-300 bg-amber-50 px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs text-amber-950">
-                  <p className="font-black">First Cash Collection Requires Hardcopy Receipt Book Setup</p>
-                  <p className="text-[11px] opacity-90">
-                    Upload photos of your <strong>last 3 used receipts</strong> and the <strong>first empty receipt</strong>. That empty receipt number will be auto-assigned as your first Cash receipt, and subsequent receipts will auto-generate.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setIsBookCalibrationOpen(true)}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0 gap-1.5"
-                >
-                  <BookOpenCheck className="h-4 w-4" /> Setup Receipt Book Now
-                </Button>
               </div>
             )}
 

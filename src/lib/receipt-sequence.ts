@@ -84,49 +84,34 @@ export function validateReceiptBookCalibration(params: {
 }): ReceiptBookValidationResult {
   const { previousReceipts = [], emptyFirstReceipt = {}, existingBranchReceipts = [], branchId } = params;
 
-  if (previousReceipts.length !== 3) {
-    return { valid: false, error: 'You must upload all 3 previous hardcopy receipts.' };
-  }
-
-  for (let i = 0; i < 3; i++) {
-    const rec = previousReceipts[i];
-    if (!String(rec?.receiptNo || '').trim()) {
-      return { valid: false, error: `Enter the receipt number for Previous Receipt #${i + 1}.` };
-    }
-    if (!String(rec?.photoDataUrl || '').trim()) {
-      return { valid: false, error: `Upload or capture the hardcopy photo of Previous Receipt #${i + 1}.` };
-    }
-  }
-
   const emptyNo = String(emptyFirstReceipt?.receiptNo || '').trim();
   if (!emptyNo) {
-    return { valid: false, error: 'Enter the receipt number of the first Empty (Blank) Receipt.' };
-  }
-  if (!String(emptyFirstReceipt?.photoDataUrl || '').trim()) {
-    return { valid: false, error: 'Upload or capture the hardcopy photo of the first Empty (Blank) Receipt.' };
+    return { valid: false, error: 'Enter the starting receipt number to enable auto-sequencing.' };
   }
 
   const parsedEmpty = parseReceiptToken(emptyNo);
   if (parsedEmpty.numeric === null) {
     return {
       valid: false,
-      error: 'The Empty First Receipt number must end with digits (e.g. 10104 or REC-10104) so the system can auto-generate the next receipts sequentially.',
+      error: 'The starting receipt number must end with digits (e.g. 10104 or REC-10104) so the system can auto-generate the next receipts sequentially.',
     };
   }
 
-  const allFourNos = [
-    ...previousReceipts.map((r) => String(r.receiptNo || '').trim().toUpperCase()),
+  // Optional previous receipts: validate only any entries the user chose to provide.
+  const providedPrev = previousReceipts.filter((r) => String(r?.receiptNo || '').trim().length > 0);
+  const allNos = [
+    ...providedPrev.map((r) => String(r.receiptNo || '').trim().toUpperCase()),
     emptyNo.toUpperCase(),
   ];
-  if (new Set(allFourNos).size !== 4) {
+  if (new Set(allNos).size !== allNos.length) {
     return {
       valid: false,
-      error: 'Previous 3 receipt numbers and the Empty First Receipt number must all be distinct.',
+      error: 'Provided previous receipt numbers and the starting receipt number must all be distinct.',
     };
   }
 
-  // Check ordering relative to numeric previous receipts
-  const prevParsed = previousReceipts.map((r) => parseReceiptToken(r.receiptNo));
+  // Check ordering relative to any numeric previous receipts provided
+  const prevParsed = providedPrev.map((r) => parseReceiptToken(r.receiptNo));
   let maxPrevNumeric: number | null = null;
   for (let i = 0; i < prevParsed.length; i++) {
     const p = prevParsed[i];
@@ -192,7 +177,7 @@ export function getNextSequentialCashReceiptNumber(params: {
       nextNumeric: null,
       startReceiptNo: '',
       issuedInSequenceCount: 0,
-      reason: 'Upload previous 3 hardcopy receipts & first empty receipt to initialize sequence.',
+      reason: 'Optional: set a starting receipt number to auto-increment Cash receipts.',
     };
   }
 

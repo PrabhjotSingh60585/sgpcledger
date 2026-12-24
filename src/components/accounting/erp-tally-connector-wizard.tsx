@@ -281,7 +281,7 @@ export function ErpTallyConnectorWizard({ onSuccess, onCancel }: ErpTallyConnect
                   Two-Factor Authenticated Vault
                 </p>
                 <p className="text-emerald-800/80 dark:text-emerald-300/80">
-                  All requests between EduLedger and Tally are signed with cryptographic timestamps. Passwords and tokens are never printed in logs or sent to browser localStorage.
+                  All requests between SGPC Ledger and Tally are signed with cryptographic timestamps. Passwords and tokens are never printed in logs or sent to browser localStorage.
                 </p>
               </div>
             </div>
