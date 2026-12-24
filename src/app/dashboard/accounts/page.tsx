@@ -48,7 +48,7 @@ import {
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getBranchDisplayName } from '@/lib/branch-display';
-import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, saveStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
@@ -851,9 +851,85 @@ export default function AccountsHubPage() {
       {integrity.warnings.length > 0 && (
         <div
           role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950"
+          className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <span className="font-bold">Data Integrity Notice:</span> {integrity.warnings.join(' · ')}
+          <div>
+            <span className="font-bold">Data Integrity Notice:</span> {integrity.warnings.join(' · ')}
+            {integrity.hasLocalDivergence && (
+              <span className="block text-[11px] text-amber-800 mt-0.5">
+                Server Firestore journals are untouched. Export a backup or clear the stale local browser cache after reviewing.
+              </span>
+            )}
+          </div>
+          {integrity.hasLocalDivergence && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-[11px] font-bold border-amber-300 bg-white hover:bg-amber-100 text-amber-950"
+                onClick={() => {
+                  const target = sectionToInternalTab('ledgers');
+                  if (target) setActiveTab(target as AccountsActiveTab);
+                }}
+              >
+                Inspect Day Book
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-[11px] font-bold border-amber-300 bg-white hover:bg-amber-100 text-amber-950"
+                onClick={() => {
+                  const payload = {
+                    exportedAt: new Date().toISOString(),
+                    localVouchers: vouchers,
+                    localDayBook: dayBook,
+                  };
+                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `sgpc-local-accounting-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast({
+                    title: 'Local Backup Exported',
+                    description: `Saved ${vouchers.length} voucher(s) and ${dayBook.length} day-book row(s) as JSON.`,
+                  });
+                }}
+              >
+                Export Backup
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 px-2.5 text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white"
+                onClick={() => {
+                  const ok = window.confirm(
+                    `Clear ${vouchers.length} local voucher(s) and ${dayBook.length} local day-book row(s) from this browser cache? Server Firestore journal records will NOT be deleted.`
+                  );
+                  if (!ok) return;
+                  saveStoredJournalVouchers([]);
+                  saveStoredDayBook([]);
+                  setVouchers([]);
+                  setDayBook([]);
+                  try {
+                    window.dispatchEvent(new Event('sgpc:daybook-updated'));
+                    window.dispatchEvent(new Event('sgpc:transactions-updated'));
+                  } catch {
+                    // ignore
+                  }
+                  toast({
+                    title: 'Local Cache Cleared',
+                    description: 'Browser cache cleared safely. Server journal records remain intact.',
+                  });
+                }}
+              >
+                Clear Local Cache
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
