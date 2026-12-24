@@ -1615,32 +1615,6 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* 6. Executive / Secretary Portal */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 hover:border-teal-400 transition-all flex flex-col justify-between shadow-xl hover:shadow-2xl text-slate-950 dark:text-white">
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-teal-500/10 rounded-2xl border border-teal-500/20 text-teal-600 dark:text-teal-400">
-                  <ShieldCheck className="w-8 h-8" />
-                </div>
-                <div>
-                  <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/40 text-[10px]">
-                    SECRETARIAT CLEARANCE
-                  </Badge>
-                  <h3 className="text-xl font-black text-slate-950 dark:text-white mt-0.5">Secretary Portal</h3>
-                  <p className="text-xs text-teal-800 dark:text-teal-300 font-bold">ਸਕੱਤਰ ਪੋਰਟਲ</p>
-                </div>
-              </div>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
-                Executive Secretariat oversight, multi-branch consolidated reporting, and high-level bill sanctions (&ge; ₹5,000 threshold).
-              </p>
-            </div>
-            <Link href="/login/executive" className="mt-6">
-              <Button className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Secretary Login <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-
         </div>
       </section>
 
@@ -1755,12 +1729,6 @@ export default function HomePage() {
                   <Link href="/login/staff" className="text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Staff Self-Service Portal</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login/executive" className="text-slate-700 hover:text-teal-700 dark:text-slate-200 dark:hover:text-teal-300 font-bold transition-colors flex items-center gap-1.5">
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>Secretariat Clearance Portal</span>
                   </Link>
                 </li>
               </ul>

@@ -196,7 +196,6 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'AP', label: 'Approvals & Workflows', punjabiLabel: 'ਮਨਜ਼ੂਰੀਆਂ', module: 'Governance', category: 'governance', path: '/dashboard/workflows', keyGuideKey: 'A', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
   { code: 'DP', label: 'Dispatch Archive & DAK', punjabiLabel: 'ਡਿਸਪੈਚ', module: 'Administration', category: 'governance', path: '/dashboard/dispatch', keyGuideKey: 'K', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office'], handlerType: 'navigate' },
   { code: 'AU', label: 'Auditor Portal', punjabiLabel: 'ਆਡਿਟ ਪੋਰਟਲ', module: 'Governance', category: 'governance', path: '/dashboard/auditor', keyGuideKey: 'U', allowedPortals: ['auditor', 'secretary_education'], handlerType: 'navigate' },
-  { code: 'ES', label: 'Secretary Education', punjabiLabel: 'ਸਕੱਤਰ ਸਿੱਖਿਆ', module: 'Governance', category: 'governance', path: '/dashboard/executive', keyGuideKey: 'E', allowedPortals: ['secretary_education'], handlerType: 'navigate' },
   { code: 'DEV', label: 'Developer Security Console', punjabiLabel: 'ਡਿਵੈਲਪਰ ਕੰਸੋਲ', module: 'Developer', category: 'governance', path: '/dashboard/super-admin', keyGuideKey: 'X', allowedPortals: ['developer'], handlerType: 'navigate' },
 
   // REPORTS (Alt -> R)

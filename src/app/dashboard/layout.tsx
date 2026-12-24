@@ -150,20 +150,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (pathname === '/dashboard/student') return '/dashboard';
 
     // 2. Protect dedicated portal routes: prevent unauthorized cross-portal entry
-    if (pathname === '/dashboard/assistant-director' || pathname === '/dashboard/head-office') {
+    if (pathname === '/dashboard/assistant-director' || pathname === '/dashboard/head-office' || pathname === '/dashboard/executive') {
       return '/dashboard';
     }
     if (pathname === '/dashboard/super-admin' && effectiveRole !== 'superadmin') {
-      return '/dashboard';
-    }
-    if (pathname === '/dashboard/executive' && effectiveRole !== 'executive') {
       return '/dashboard';
     }
 
     // 3. Initial landing page redirect: ONLY when user navigates directly to root '/dashboard'
     if (pathname === '/dashboard') {
       if (effectiveRole === 'superadmin') return '/dashboard/super-admin';
-      if (effectiveRole === 'executive') return '/dashboard/executive';
       return null;
     }
 

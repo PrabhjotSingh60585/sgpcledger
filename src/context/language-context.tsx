@@ -22,8 +22,6 @@ export interface LanguageContextType {
   setLanguage: (lang: AppLanguage) => void;
   toggleLanguage: () => void;
   isPunjabi: boolean;
-  isHindi: boolean;
-  isRtl: boolean;
   t: (key: string, fallback?: string) => string;
   toGurmukhiDigits: (input: string | number) => string;
   toLocalizedDigits: (input: string | number) => string;
@@ -152,8 +150,6 @@ const LanguageContext = createContext<LanguageContextType>({
   setLanguage: () => {},
   toggleLanguage: () => {},
   isPunjabi: false,
-  isHindi: false,
-  isRtl: false,
   t: (key: string, fallback?: string) => fallback || key,
   toGurmukhiDigits: (input: string | number) => String(input),
   toLocalizedDigits: (input: string | number) => String(input),
@@ -230,9 +226,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       const item = DICTIONARY[key];
       if (item) {
         if (language === 'en') return item.en || fallback || key;
-        if (language === 'pa') return item.pa || fallback || item.en || key;
-        if (language === 'hi' && item.hi) return item.hi;
-        return translateText(fallback || item.en || key, language);
+        return item.pa || fallback || item.en || key;
       }
       const base = fallback || key;
       return language === 'en' ? base : translateText(base, language);
@@ -260,8 +254,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLanguage,
       toggleLanguage,
       isPunjabi: language === 'pa',
-      isHindi: language === 'hi',
-      isRtl: languageMeta.dir === 'rtl',
       t,
       toGurmukhiDigits,
       toLocalizedDigits,

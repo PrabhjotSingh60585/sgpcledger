@@ -188,6 +188,25 @@ export function StudentFeeLedger({
   const [isBookCalibrationOpen, setIsBookCalibrationOpen] = React.useState(false);
   const [allowAdminManualOverride, setAllowAdminManualOverride] = React.useState(false);
   const [receiptBookCalibration, setReceiptBookCalibration] = React.useState<CashReceiptBookCalibration | null>(null);
+  const [isReceiptSeqLocked, setIsReceiptSeqLocked] = React.useState(false);
+
+  // Restore local receipt sequence lock per branch
+  React.useEffect(() => {
+    try {
+      const key = `sgpc_receipt_seq_lock_${currentStudent?.branchId || 'default'}`;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.locked) {
+          setIsReceiptSeqLocked(true);
+          return;
+        }
+      }
+      setIsReceiptSeqLocked(false);
+    } catch {
+      setIsReceiptSeqLocked(false);
+    }
+  }, [currentStudent?.branchId]);
 
   // Cancel Receipt Dialog state (requires cancelled real receipt photo, never deletes from history)
   const [cancelTargetReceipt, setCancelTargetReceipt] = React.useState<StudentReceipt | null>(null);
@@ -1781,31 +1800,98 @@ export function StudentFeeLedger({
                   <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     Receipt number *
                   </Label>
-                  {paymentMode === 'Cash' && nextCashSequence.ready && (
+                  {paymentMode === 'Cash' && isReceiptSeqLocked ? (
+                    <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-0.5">
+                      <Lock className="h-2.5 w-2.5" /> Verified &amp; Locked
+                    </span>
+                  ) : paymentMode === 'Cash' && nextCashSequence.ready ? (
                     <span className="text-[10px] font-bold text-emerald-700">Auto-Generated</span>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Input
                     value={manualReceiptNo}
-                    readOnly={paymentMode === 'Cash' && !allowAdminManualOverride}
+                    readOnly={paymentMode === 'Cash' && isReceiptSeqLocked && !allowAdminManualOverride}
                     onChange={e => setManualReceiptNo(e.target.value)}
-                    placeholder={paymentMode === 'Cash' && !nextCashSequence.ready ? 'Calibrate receipt book first' : 'Receipt no.'}
+                    placeholder={paymentMode === 'Cash' ? 'Enter & lock receipt no.' : 'Receipt no.'}
                     className={cn(
                       'h-10 rounded-xl border-slate-200 font-mono text-sm font-black',
-                      paymentMode === 'Cash' && !allowAdminManualOverride ? 'bg-emerald-50/70 text-emerald-950 border-emerald-200' : 'bg-white'
+                      paymentMode === 'Cash' && isReceiptSeqLocked && !allowAdminManualOverride
+                        ? 'bg-emerald-50/70 text-emerald-950 border-emerald-200'
+                        : 'bg-white'
                     )}
                   />
-                  {paymentMode === 'Cash' && isAdmin && (
+                  {paymentMode === 'Cash' && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant={isReceiptSeqLocked ? 'outline' : 'default'}
                       size="icon"
-                      title={allowAdminManualOverride ? 'Return to auto-sequence' : 'Admin manual override'}
-                      onClick={() => setAllowAdminManualOverride(v => !v)}
-                      className="h-10 w-9 shrink-0 rounded-xl border border-slate-200"
+                      title={
+                        isReceiptSeqLocked
+                          ? 'Unlock receipt sequence (Admin override)'
+                          : 'Verify & lock receipt sequence locally'
+                      }
+                      onClick={() => {
+                        const key = `sgpc_receipt_seq_lock_${currentStudent?.branchId || 'default'}`;
+                        if (isReceiptSeqLocked) {
+                          if (!isAdmin && !allowAdminManualOverride) {
+                            toast({
+                              variant: 'destructive',
+                              title: 'Sequence Locked',
+                              description: 'Only an Administrator can unlock the verified receipt sequence.',
+                            });
+                            return;
+                          }
+                          setIsReceiptSeqLocked(false);
+                          setAllowAdminManualOverride(true);
+                          try { localStorage.removeItem(key); } catch {}
+                          toast({
+                            title: 'Sequence Unlocked',
+                            description: 'Receipt number can now be updated. Re-lock after verification.',
+                          });
+                          return;
+                        }
+                        const candidate = manualReceiptNo.trim();
+                        if (!candidate || !/\d+$/.test(candidate)) {
+                          toast({
+                            variant: 'destructive',
+                            title: 'Invalid Receipt Number',
+                            description: 'Enter a receipt number ending with digits (e.g. 10104 or REC-10104) before locking.',
+                          });
+                          return;
+                        }
+                        const dup = (branchReceipts || []).find(
+                          (r) => String(r.receiptNo || r.receiptNumber || '').trim().toUpperCase() === candidate.toUpperCase()
+                        );
+                        if (dup) {
+                          toast({
+                            variant: 'destructive',
+                            title: 'Duplicate Receipt Number',
+                            description: `Receipt #${candidate} already exists in ledger history. Choose the next unused number.`,
+                          });
+                          return;
+                        }
+                        setIsReceiptSeqLocked(true);
+                        setAllowAdminManualOverride(false);
+                        try {
+                          localStorage.setItem(
+                            key,
+                            JSON.stringify({ locked: true, verified: true, receiptNo: candidate, lockedAt: new Date().toISOString() })
+                          );
+                        } catch {}
+                        toast({
+                          title: 'Receipt Sequence Verified & Locked',
+                          description: `Local sequence locked starting from #${candidate}. Subsequent receipts cannot skip accidentally.`,
+                        });
+                      }}
+                      className={cn(
+                        'h-10 w-9 shrink-0 rounded-xl border',
+                        isReceiptSeqLocked
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          : 'border-amber-500 bg-amber-500 text-slate-950 hover:bg-amber-400'
+                      )}
                     >
-                      {allowAdminManualOverride ? <Lock className="h-3.5 w-3.5 text-amber-600" /> : <Unlock className="h-3.5 w-3.5 text-slate-500" />}
+                      {isReceiptSeqLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
                     </Button>
                   )}
                 </div>

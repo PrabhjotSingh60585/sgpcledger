@@ -1534,10 +1534,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               data-desktop-language-toggle
               onClick={toggleLanguage}
-              title="Cycle Language: EN → हिं (Hindi) → ਪੰ (Punjabi)"
+              title="Toggle Language: English ↔ ਪੰਜਾਬੀ"
               className="hover:underline flex items-center gap-1 rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-bold"
             >
-              <span data-no-translate="true">EN | हिं | ਪੰ</span>
+              <span data-no-translate="true">EN | ਪੰਜਾਬੀ</span>
             </button>
             <span className="flex items-center gap-1" data-fy-selector>
               <FinancialYearSelector compact />

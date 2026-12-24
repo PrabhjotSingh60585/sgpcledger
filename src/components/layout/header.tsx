@@ -327,7 +327,7 @@ export function Header() {
                     </div>
                 )}
 
-                {/* 5b. REFINED MULTI-LANGUAGE SWITCHER TABS (EN | हिं | ਪੰ + 5 more languages) */}
+                {/* 5b. REFINED BILINGUAL LANGUAGE TABS (English | ਪੰਜਾਬੀ) */}
                 <LanguageSwitcherTabs variant="tabs" />
 
                 {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSettings', currentUserRole, currentUserProfile?.assignedDuties)) && (

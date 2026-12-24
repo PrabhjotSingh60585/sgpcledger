@@ -216,7 +216,7 @@ export default function DashboardPage() {
     } else if (portalId === 'principal') {
       router.replace('/dashboard/branch');
     } else if (portalId === 'secretary_education' || portalId === 'assistant_director' || portalId === 'head_office') {
-      router.replace('/dashboard/executive');
+      router.replace('/dashboard/auditor');
     }
     // auditor, branch, staff remain on /dashboard
   }, [isActualSuperAdmin, portalId, isLoading, router]);

@@ -192,7 +192,7 @@ export function AppSidebar() {
     Boolean(currentBranchId && currentBranchId !== 'central' && currentBranchId !== 'ALL') ||
     Boolean(currentUserProfile?.branchId && currentUserProfile?.branchId !== 'central' && currentUserProfile?.branchId !== 'ALL');
   const canAccessApprovals = isAdmin || isSuperAdmin || isActualSuperAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(effectiveRole).toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
-  const executivePortalPath = '/dashboard/executive';
+  const executivePortalPath = '/dashboard/auditor';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
   // Evaluate permissions via root permission engine with assignedDuties precedence

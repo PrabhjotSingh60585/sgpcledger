@@ -32,7 +32,6 @@ export default function LoginLandingPage() {
   const visibleRoles: RolePortalType[] = [
     'branch',
     'admin',
-    'executive',
     'staff',
     'student'
   ];
@@ -120,8 +119,8 @@ export default function LoginLandingPage() {
                   <div className="h-full p-7 rounded-3xl bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-xl hover:shadow-2xl border border-slate-200/90 dark:border-white/10 hover:border-amber-400 dark:hover:border-amber-400/60 transition-all duration-300 flex flex-col justify-between group-hover:-translate-y-1 relative overflow-hidden">
                     <div className="space-y-4 relative z-10">
                       <div className="flex items-center justify-between">
-                        <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shadow-md", portal.bgAccent)}>
-                          <Icon className="h-7 w-7 text-white" />
+                        <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shadow-md", portal.badgeColor)}>
+                          <Icon className="h-7 w-7" />
                         </div>
                         <Badge className={cn("font-black text-[10px] uppercase px-3 py-1 rounded-full border-none shadow-xs", portal.badgeColor)}>
                           {portal.badge}

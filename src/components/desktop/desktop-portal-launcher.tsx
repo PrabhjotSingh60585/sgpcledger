@@ -92,16 +92,6 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     icon: Users,
     accent: 'from-teal-500/20 to-emerald-700/10 border-teal-400/35 text-teal-300',
   },
-  {
-    key: 'executive',
-    name: 'Secretary Education Portal',
-    punjabiName: 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਪੋਰਟਲ',
-    description: 'Executive sanction authority, Rs 5,000+ final financial clearance, budgets & institutional oversight.',
-    punjabiDescription: 'ਕਾਰਜਕਾਰੀ ਮਨਜ਼ੂਰੀ ਅਧਿਕਾਰ, ₹5,000+ ਅੰਤਿਮ ਵਿੱਤੀ ਪ੍ਰਵਾਨਗੀ, ਬਜਟ ਅਤੇ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ।',
-    loginPath: '/login/executive',
-    icon: Landmark,
-    accent: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/35 text-emerald-300',
-  },
 ];
 
 const DESKTOP_PORTALS = PORTALS.map((portal, index) => ({ ...portal, index: index + 1 }));
