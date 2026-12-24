@@ -1792,5 +1792,41 @@ service cloud.firestore {
         matchesVerifiedTenant(resource.data.get('tenantId', ''));
       allow write: if false;
     }
+
+    // --- EduLedger 2.0: Multi-Society, Institutions, Licensing & Audit ---
+    function belongsToSociety(societyId) {
+      return isActiveUser() && (
+        isSuperAdmin() ||
+        currentProfile().data.get('societyId', 'default_society') == societyId
+      );
+    }
+
+    match /societies/{societyId} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && belongsToSociety(societyId);
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /institutions/{institutionId} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() &&
+        belongsToSociety(resource.data.get('societyId', 'default_society'));
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /tenant_licenses/{societyId} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && belongsToSociety(societyId);
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /tenant_audit_logs/{logId} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isSuperAdmin() ||
+        belongsToSociety(resource.data.get('societyId', 'default_society'))
+      );
+      // Immutable append-only audit log — written via authenticated server API only.
+      allow write: if false;
+    }
   }
 }
