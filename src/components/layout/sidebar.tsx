@@ -1006,6 +1006,7 @@ export function AppSidebar() {
       items: [
         ...itemsFor(['/dashboard/google-integrations']),
         { href: '/dashboard/ai-connect', label: isPunjabi ? 'ਏਆਈ ਕਨੈਕਟ ਸੈਂਟਰ' : 'AI Connect Centre', icon: Cpu, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-800' },
+        { href: '/dashboard/website-cms', label: isPunjabi ? 'ਵੈੱਬਸਾਈਟ ਪ੍ਰਬੰਧਨ' : 'Website Publication Centre', icon: Globe, color: 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800', roles: ['admin', 'branch'] },
       ],
     },
     {

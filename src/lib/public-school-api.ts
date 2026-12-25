@@ -126,6 +126,19 @@ export interface PublicSchoolProfile {
   admissionsOpen: boolean;
   admissionSession: string | null;
   transportPublished: boolean;
+  transportMonthlyRange: { min: number; max: number } | null;
+  seo: {
+    metaTitle: string | null;
+    metaDescription: string | null;
+    ogImageUrl: string | null;
+  };
+  calendarEvents: Array<{
+    id: string;
+    title: string;
+    date: string;
+    category: string;
+    description: string;
+  }>;
   dataSource: 'erp';
   updatedAt: string | null;
 }
@@ -144,6 +157,25 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     if (branchSnap.exists) branchData = branchSnap.data() || {};
   }
 
+  const transportPublished = config.transportPublished === true;
+  const minT = Number(config.transportMinMonthly ?? 0);
+  const maxT = Number(config.transportMaxMonthly ?? 0);
+  const transportMonthlyRange =
+    transportPublished && minT > 0 && maxT >= minT ? { min: minT, max: maxT } : null;
+
+  const rawEvents: Array<Record<string, any>> = Array.isArray(config.calendarEvents) ? config.calendarEvents : [];
+  const calendarEvents = rawEvents
+    .filter((ev) => ev && ev.published === true && ev.title && ev.date)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .slice(0, 40)
+    .map((ev, idx) => ({
+      id: cleanText(ev.id || `event-${idx + 1}`, 80),
+      title: cleanText(ev.title, 180),
+      date: cleanText(ev.date, 32),
+      category: cleanText(ev.category || 'Academic', 40),
+      description: cleanText(ev.description || '', 500),
+    }));
+
   return {
     slug: BASKPS_SLUG,
     schoolName: cleanText(config.schoolName || branchData.schoolName || branchData.name || BASKPS_SCHOOL_NAME, 180),
@@ -156,7 +188,14 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     currentSession: config.currentSession ? cleanText(config.currentSession, 32) : null,
     admissionsOpen: config.admissionsOpen === true,
     admissionSession: config.admissionSession ? cleanText(config.admissionSession, 32) : null,
-    transportPublished: config.transportPublished === true,
+    transportPublished: Boolean(transportMonthlyRange),
+    transportMonthlyRange,
+    seo: {
+      metaTitle: config.seo?.metaTitle ? cleanText(config.seo.metaTitle, 120) : null,
+      metaDescription: config.seo?.metaDescription ? cleanText(config.seo.metaDescription, 260) : null,
+      ogImageUrl: config.seo?.ogImageUrl ? cleanText(config.seo.ogImageUrl, 300) : null,
+    },
+    calendarEvents,
     dataSource: 'erp',
     updatedAt: config.updatedAt || branchData.updatedAt || null,
   };
