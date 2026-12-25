@@ -21,6 +21,7 @@ export interface SgpcGridSubheadDef {
   headId: string;
   namePa: string;
   nameEn?: string;
+  isCustom?: boolean;
 }
 
 export interface SgpcGridHeadDef {
@@ -30,6 +31,7 @@ export interface SgpcGridHeadDef {
   titlePa: string;
   titleEn?: string;
   displayTitle: string;
+  isCustom?: boolean;
 }
 
 export interface SgpcGridCategoryDef {
@@ -60,6 +62,8 @@ export interface SgpcGridComputedColumns extends SgpcGridValues {
 export interface SgpcOfficialGridState {
   financialYearStart: number; // e.g. 2026 => current FY 2026-27, report title 2027-2028
   entries: Record<string, SgpcGridValues>;
+  customHeads?: SgpcGridHeadDef[];
+  customSubheads?: SgpcGridSubheadDef[];
   updatedAt?: string;
   sourceInstituteId?: string;
 }
@@ -560,21 +564,152 @@ export interface SgpcGridBalanceReport {
 }
 
 /**
+ * Merge built-in 28 heads with any user-added custom heads.
+ */
+export function getMergedHeads(customHeads?: SgpcGridHeadDef[]): SgpcGridHeadDef[] {
+  if (!customHeads || customHeads.length === 0) return SGPC_GRID_HEADS;
+  return [...SGPC_GRID_HEADS, ...customHeads];
+}
+
+/**
+ * Merge built-in 77 subheads with any user-added custom subheads.
+ */
+export function getMergedSubheads(customSubheads?: SgpcGridSubheadDef[]): SgpcGridSubheadDef[] {
+  if (!customSubheads || customSubheads.length === 0) return SGPC_GRID_SUBHEADS;
+  return [...SGPC_GRID_SUBHEADS, ...customSubheads];
+}
+
+export function addCustomHead(
+  state: SgpcOfficialGridState,
+  input: { category: SgpcGridCategoryId; titlePa: string; titleEn?: string }
+): { state: SgpcOfficialGridState; head: SgpcGridHeadDef } {
+  const titlePa = input.titlePa.trim();
+  const titleEn = input.titleEn?.trim() || undefined;
+  const allHeads = getMergedHeads(state.customHeads);
+  const maxSNo = allHeads
+    .filter((h) => h.category === input.category)
+    .reduce((m, h) => Math.max(m, h.printSNo), 0);
+  const prefix = input.category === 'INCOME' ? 'INC' : input.category === 'PL' ? 'PL' : 'EXP';
+  const id = `${prefix}_CH_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
+  const head: SgpcGridHeadDef = {
+    id,
+    printSNo: maxSNo + 1,
+    category: input.category,
+    titlePa,
+    titleEn,
+    displayTitle: titleEn ? `${titlePa} ${titleEn}` : titlePa,
+    isCustom: true,
+  };
+  return {
+    head,
+    state: {
+      ...state,
+      customHeads: [...(state.customHeads || []), head],
+    },
+  };
+}
+
+export function removeCustomHead(
+  state: SgpcOfficialGridState,
+  headId: string
+): SgpcOfficialGridState {
+  // Never delete built-in official heads
+  if (SGPC_GRID_HEADS.some((h) => h.id === headId)) return state;
+  const remainingHeads = (state.customHeads || []).filter((h) => h.id !== headId);
+  const removedSubIds = new Set(
+    (state.customSubheads || []).filter((s) => s.headId === headId).map((s) => s.id)
+  );
+  const remainingSubs = (state.customSubheads || []).filter((s) => s.headId !== headId);
+  const nextEntries = { ...state.entries };
+  for (const id of removedSubIds) delete nextEntries[id];
+  return {
+    ...state,
+    customHeads: remainingHeads,
+    customSubheads: remainingSubs,
+    entries: nextEntries,
+  };
+}
+
+export function addCustomSubhead(
+  state: SgpcOfficialGridState,
+  input: { headId: string; namePa: string; nameEn?: string }
+): { state: SgpcOfficialGridState; subhead: SgpcGridSubheadDef } {
+  const allHeads = getMergedHeads(state.customHeads);
+  const parentHead = allHeads.find((h) => h.id === input.headId);
+  if (!parentHead) {
+    throw new Error(`Parent head "${input.headId}" not found.`);
+  }
+  const allSubs = getMergedSubheads(state.customSubheads);
+  const maxSNo = allSubs
+    .filter((s) => s.category === parentHead.category)
+    .reduce((m, s) => Math.max(m, s.printSNo), 0);
+  const prefix = parentHead.category === 'INCOME' ? 'INC' : parentHead.category === 'PL' ? 'PL' : 'EXP';
+  const id = `${prefix}_CS_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
+  const subhead: SgpcGridSubheadDef = {
+    id,
+    printSNo: maxSNo + 1,
+    category: parentHead.category,
+    headId: parentHead.id,
+    namePa: input.namePa.trim(),
+    nameEn: input.nameEn?.trim() || undefined,
+    isCustom: true,
+  };
+  return {
+    subhead,
+    state: {
+      ...state,
+      customSubheads: [...(state.customSubheads || []), subhead],
+      entries: {
+        ...state.entries,
+        [subhead.id]: emptySgpcGridValues(),
+      },
+    },
+  };
+}
+
+export function removeCustomSubhead(
+  state: SgpcOfficialGridState,
+  subheadId: string
+): SgpcOfficialGridState {
+  // Never delete built-in official subheads
+  if (SGPC_GRID_SUBHEADS.some((s) => s.id === subheadId)) return state;
+  const remainingSubs = (state.customSubheads || []).filter((s) => s.id !== subheadId);
+  const nextEntries = { ...state.entries };
+  delete nextEntries[subheadId];
+  return {
+    ...state,
+    customSubheads: remainingSubs,
+    entries: nextEntries,
+  };
+}
+
+/**
  * Exact verified balancing engine from PrintBudgetReport & PrintBudgetReportSummary.
+ * Supports built-in 28 heads / 77 subheads plus any custom heads / subheads.
  * Guarantees incomeGrandTotal === expenseGrandTotal across all 11 numeric columns.
  */
-export function computeSgpcGridReport(entries: Record<string, SgpcGridValues>): SgpcGridBalanceReport {
+export function computeSgpcGridReport(
+  entries: Record<string, SgpcGridValues>,
+  customHeads?: SgpcGridHeadDef[],
+  customSubheads?: SgpcGridSubheadDef[]
+): SgpcGridBalanceReport {
   const incomeTotal = emptyComputedColumns();
   const plTotal = emptyComputedColumns();
   const expenseTotal = emptyComputedColumns();
   const headTotals: Record<string, SgpcGridComputedColumns> = {};
 
-  for (const head of SGPC_GRID_HEADS) {
+  const allHeads = getMergedHeads(customHeads);
+  const allSubs = getMergedSubheads(customSubheads);
+
+  for (const head of allHeads) {
     headTotals[head.id] = emptyComputedColumns();
   }
 
-  for (const sub of SGPC_GRID_SUBHEADS) {
+  for (const sub of allSubs) {
     const row = computeSubheadColumns(entries[sub.id]);
+    if (!headTotals[sub.headId]) {
+      headTotals[sub.headId] = emptyComputedColumns();
+    }
     addColumnsInto(headTotals[sub.headId], row);
     if (sub.category === 'INCOME') addColumnsInto(incomeTotal, row);
     else if (sub.category === 'PL') addColumnsInto(plTotal, row);
@@ -624,12 +759,93 @@ export function computeSgpcGridReport(entries: Record<string, SgpcGridValues>): 
   };
 }
 
-export function getSubheadsByCategorySortedForPrint(category: SgpcGridCategoryId): SgpcGridSubheadDef[] {
-  return SGPC_GRID_SUBHEADS.filter((s) => s.category === category).sort((a, b) => a.printSNo - b.printSNo);
+export interface SgpcGroupSummaryRow {
+  head: SgpcGridHeadDef;
+  subheadCount: number;
+  totals: SgpcGridComputedColumns;
+  sharePercent: number;       // % of parent category fyTotal
+  varianceApproved: number;   // approved - fyTotal
+  utilisationPercent: number; // fyTotal / approved * 100 (0 when approved === 0)
+  growthPercent: number;      // (demandNext - fyTotal) / fyTotal * 100 (0 when fyTotal === 0)
 }
 
-export function getHeadsByCategory(category: SgpcGridCategoryId): SgpcGridHeadDef[] {
-  return SGPC_GRID_HEADS.filter((h) => h.category === category).sort((a, b) => a.printSNo - b.printSNo);
+export interface SgpcGroupSummaryCategory {
+  category: SgpcGridCategoryDef;
+  totals: SgpcGridComputedColumns;
+  subheadCount: number;
+  rows: SgpcGroupSummaryRow[];
+}
+
+export function computeGroupSummary(
+  report: SgpcGridBalanceReport,
+  customHeads?: SgpcGridHeadDef[],
+  customSubheads?: SgpcGridSubheadDef[]
+): SgpcGroupSummaryCategory[] {
+  const allSubs = getMergedSubheads(customSubheads);
+  const countByHead = new Map<string, number>();
+  for (const sub of allSubs) {
+    countByHead.set(sub.headId, (countByHead.get(sub.headId) || 0) + 1);
+  }
+
+  return SGPC_GRID_CATEGORIES.map((category) => {
+    const catTotals =
+      category.id === 'INCOME'
+        ? report.incomeTotal
+        : category.id === 'PL'
+        ? report.plTotal
+        : report.expenseTotal;
+    const heads = getHeadsByCategory(category.id, customHeads);
+    let subheadCount = 0;
+
+    const rows: SgpcGroupSummaryRow[] = heads.map((head) => {
+      const totals = report.headTotals[head.id] || emptyComputedColumns();
+      const count = countByHead.get(head.id) || 0;
+      subheadCount += count;
+      const sharePercent =
+        catTotals.fyTotal > 0 ? (totals.fyTotal / catTotals.fyTotal) * 100 : 0;
+      const varianceApproved = totals.approved - totals.fyTotal;
+      const utilisationPercent =
+        totals.approved > 0 ? (totals.fyTotal / totals.approved) * 100 : 0;
+      const growthPercent =
+        totals.fyTotal > 0
+          ? ((totals.demandNext - totals.fyTotal) / totals.fyTotal) * 100
+          : 0;
+      return {
+        head,
+        subheadCount: count,
+        totals,
+        sharePercent,
+        varianceApproved,
+        utilisationPercent,
+        growthPercent,
+      };
+    });
+
+    return {
+      category,
+      totals: catTotals,
+      subheadCount,
+      rows,
+    };
+  });
+}
+
+export function getSubheadsByCategorySortedForPrint(
+  category: SgpcGridCategoryId,
+  customSubheads?: SgpcGridSubheadDef[]
+): SgpcGridSubheadDef[] {
+  return getMergedSubheads(customSubheads)
+    .filter((s) => s.category === category)
+    .sort((a, b) => a.printSNo - b.printSNo);
+}
+
+export function getHeadsByCategory(
+  category: SgpcGridCategoryId,
+  customHeads?: SgpcGridHeadDef[]
+): SgpcGridHeadDef[] {
+  return getMergedHeads(customHeads)
+    .filter((h) => h.category === category)
+    .sort((a, b) => a.printSNo - b.printSNo);
 }
 
 export function formatGridDecimal(value: number): string {
@@ -647,7 +863,7 @@ export function formatPrintInteger(value: number, dashIfZero = false): string {
 }
 
 /**
- * Normalizes a saved grid object so every one of the 77 subheads has valid numeric keys.
+ * Normalizes a saved grid object so every built-in and custom subhead has valid numeric keys.
  */
 export function normalizeSgpcGridState(
   raw: Partial<SgpcOfficialGridState> | undefined,
@@ -658,11 +874,25 @@ export function normalizeSgpcGridState(
       ? raw.financialYearStart
       : fallbackFyStart
   );
-  if (raw?.entries) {
-    for (const sub of SGPC_GRID_SUBHEADS) {
-      const existing = raw.entries[sub.id];
-      if (existing) {
-        base.entries[sub.id] = {
+  const customHeads: SgpcGridHeadDef[] = Array.isArray(raw?.customHeads)
+    ? raw!.customHeads
+        .filter((h) => h && h.id && h.titlePa && !SGPC_GRID_HEADS.some((b) => b.id === h.id))
+        .map((h) => ({ ...h, isCustom: true }))
+    : [];
+  const customSubheads: SgpcGridSubheadDef[] = Array.isArray(raw?.customSubheads)
+    ? raw!.customSubheads
+        .filter((s) => s && s.id && s.namePa && s.headId && !SGPC_GRID_SUBHEADS.some((b) => b.id === s.id))
+        .map((s) => ({ ...s, isCustom: true }))
+    : [];
+
+  if (customHeads.length > 0) base.customHeads = customHeads;
+  if (customSubheads.length > 0) base.customSubheads = customSubheads;
+
+  const allSubs = getMergedSubheads(customSubheads);
+  for (const sub of allSubs) {
+    const existing = raw?.entries?.[sub.id];
+    base.entries[sub.id] = existing
+      ? {
           y1: safeNum(existing.y1),
           y2: safeNum(existing.y2),
           prevQ4: safeNum(existing.prevQ4),
@@ -673,9 +903,8 @@ export function normalizeSgpcGridState(
           q4: safeNum(existing.q4),
           approved: safeNum(existing.approved),
           demandNext: safeNum(existing.demandNext),
-        };
-      }
-    }
+        }
+      : emptySgpcGridValues();
   }
   if (raw?.updatedAt) base.updatedAt = raw.updatedAt;
   if (raw?.sourceInstituteId) base.sourceInstituteId = raw.sourceInstituteId;

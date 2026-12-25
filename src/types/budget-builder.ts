@@ -111,7 +111,7 @@ export interface BudgetDocument {
   heads: BudgetHeadRow[];
   /** Institution-specific SGPC Budget 2026-27 proforma schedules and annexures. */
   officialProformaData?: Record<string, string | number | boolean | null>;
-  /** Official SGPC Budget Portal (CreateGrid) 77-subhead values keyed by subheadId. */
+  /** Official SGPC Budget Portal (CreateGrid) 77-subhead + custom heads/subheads state. */
   officialGridData?: {
     financialYearStart: number;
     entries: Record<
@@ -129,6 +129,24 @@ export interface BudgetDocument {
         demandNext: number;
       }
     >;
+    customHeads?: Array<{
+      id: string;
+      printSNo: number;
+      category: 'INCOME' | 'PL' | 'EXPENSE';
+      titlePa: string;
+      titleEn?: string;
+      displayTitle: string;
+      isCustom?: boolean;
+    }>;
+    customSubheads?: Array<{
+      id: string;
+      printSNo: number;
+      category: 'INCOME' | 'PL' | 'EXPENSE';
+      headId: string;
+      namePa: string;
+      nameEn?: string;
+      isCustom?: boolean;
+    }>;
     updatedAt?: string;
     sourceInstituteId?: string;
   };

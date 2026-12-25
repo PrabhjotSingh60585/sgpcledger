@@ -7,6 +7,11 @@ const {
   SGPC_GRID_SUBHEADS,
   SGPC_GRID_NUMERIC_KEYS,
   computeSgpcGridReport,
+  computeGroupSummary,
+  addCustomHead,
+  removeCustomHead,
+  addCustomSubhead,
+  removeCustomSubhead,
   createBlankSgpcBudgetGrid,
   getSgpcGridYearLabels,
   getSubheadsByCategorySortedForPrint,
@@ -142,4 +147,73 @@ test('exact balancing formulas match live FY 2026-27 Institute 89 totals & fix H
   assert.equal(rep.surplus.demandNext, 0);
   assert.equal(rep.deficit.demandNext, 0);
   assert.equal(rep.incomeGrandTotal.demandNext, 15917800);
+});
+
+test('custom heads & subheads add/remove cleanly, protect built-ins, and compute Group Summary', () => {
+  let state = createBlankSgpcBudgetGrid(2026);
+  // Built-ins must never be deleted
+  assert.equal(removeCustomHead(state, 'EXP_H1').customHeads, undefined);
+  assert.equal(removeCustomSubhead(state, 'EXP_01').customSubheads, undefined);
+
+  const addedHead = addCustomHead(state, {
+    category: 'EXPENSE',
+    titlePa: 'ਸੋਲਰ ਪੈਨਲ ਖਰਚ',
+    titleEn: 'Solar Panel Maintenance',
+  });
+  state = addedHead.state;
+  assert.equal(state.customHeads.length, 1);
+  assert.equal(addedHead.head.isCustom, true);
+
+  const addedSub = addCustomSubhead(state, {
+    headId: addedHead.head.id,
+    namePa: 'ਸੋਲਰ ਬੈਟਰੀ ਮੁਰੰਮਤ',
+    nameEn: 'Solar Battery Repair',
+  });
+  state = addedSub.state;
+  state.entries[addedSub.subhead.id] = {
+    y1: 0,
+    y2: 0,
+    prevQ4: 0,
+    y3: 50000,
+    q1: 25000,
+    q2: 25000,
+    q3: 0,
+    q4: 50000,
+    approved: 120000,
+    demandNext: 110000,
+  };
+  state.entries.INC_01 = {
+    y1: 0,
+    y2: 0,
+    prevQ4: 0,
+    y3: 80000,
+    q1: 40000,
+    q2: 40000,
+    q3: 0,
+    q4: 40000,
+    approved: 150000,
+    demandNext: 150000,
+  };
+
+  const rep = computeSgpcGridReport(state.entries, state.customHeads, state.customSubheads);
+  assert.equal(rep.isBalancedAllColumns, true);
+  assert.equal(rep.headTotals[addedHead.head.id].fyTotal, 100000);
+  assert.equal(rep.expenseTotal.fyTotal, 100000);
+  assert.equal(rep.incomeTotal.fyTotal, 120000);
+  assert.equal(rep.surplus.fyTotal, 20000);
+
+  const groups = computeGroupSummary(rep, state.customHeads, state.customSubheads);
+  const expGroup = groups.find((g) => g.category.id === 'EXPENSE');
+  const solarRow = expGroup.rows.find((r) => r.head.id === addedHead.head.id);
+  assert.ok(solarRow);
+  assert.equal(solarRow.subheadCount, 1);
+  assert.equal(solarRow.sharePercent, 100);
+  assert.equal(solarRow.varianceApproved, 20000);
+  assert.equal(Math.round(solarRow.growthPercent), 10);
+
+  // Removing custom head cleans up its custom subhead & entries
+  const afterRemove = removeCustomHead(state, addedHead.head.id);
+  assert.equal(afterRemove.customHeads.length, 0);
+  assert.equal(afterRemove.customSubheads.length, 0);
+  assert.equal(afterRemove.entries[addedSub.subhead.id], undefined);
 });

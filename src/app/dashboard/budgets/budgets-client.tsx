@@ -162,6 +162,7 @@ export function BudgetsClient() {
   // Consolidated 7-Tab Navigation (defaulting to Overview, supporting URL deep links)
   const [activeTab, setActiveTab] = React.useState<string>('overview');
   const [prepSubTab, setPrepSubTab] = React.useState<string>('builder');
+  const [previewMode, setPreviewMode] = React.useState<'official' | 'legacy'>('official');
   const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
 
   React.useEffect(() => {
@@ -1351,25 +1352,57 @@ export function BudgetsClient() {
           {prepSubTab === 'master_heads' && <BudgetMasterHeadDirectory />}
         </TabsContent>
 
-        {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW */}
+        {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW (UNIFIED WITH PREPARATION REPORTS) */}
         <TabsContent value="preview" className="m-0 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-2.5">
-            <span className="text-xs font-bold text-blue-900 dark:text-blue-200">
-              Need the official 13-column Gurmukhi Print Full / Summary Report (matching budget.sgpcaccounts.com)?
+          <div className="print:hidden flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('official')}
+                className={cn(
+                  'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
+                  previewMode === 'official'
+                    ? 'bg-[#0056a3] text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                )}
+              >
+                Official SGPC Reports (Full · Summary · Group)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('legacy')}
+                className={cn(
+                  'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
+                  previewMode === 'legacy'
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                )}
+              >
+                Classic Budget Report View
+              </button>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500">
+              Synced live with Preparation → SGPC Official Grid
             </span>
-            <Button
-              size="sm"
-              className="h-8 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold gap-1.5"
-              onClick={() => {
+          </div>
+
+          {previewMode === 'official' ? (
+            <SgpcOfficialBudgetGrid
+              budget={activeBudget}
+              onUpdateBudget={handleUpdateActiveBudget}
+              onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
+              isSaving={isSaving}
+              canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
+              initialView="print_full"
+              isPreviewTab
+              onEditInPreparation={() => {
                 setActiveTab('preparation');
                 setPrepSubTab('sgpc_grid');
               }}
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Open Official SGPC Grid &amp; Reports
-            </Button>
-          </div>
-          <BudgetReportView budget={activeBudget} />
+            />
+          ) : (
+            <BudgetReportView budget={activeBudget} />
+          )}
         </TabsContent>
 
         {/* TAB 4: APPROVED BUDGET REGISTER */}
