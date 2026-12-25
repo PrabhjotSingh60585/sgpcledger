@@ -32,7 +32,10 @@ export function cleanText(value: unknown, max = 200): string {
 // ---------------------------------------------------------------------------
 // CORS helper (explicit allow-list via BASKPS_ALLOWED_ORIGINS + safe defaults)
 // ---------------------------------------------------------------------------
+export const BASKPS_DEFAULT_WEBSITE_URL = 'https://baskps.vercel.app';
+
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://baskps.vercel.app',
   'https://www.sgpcledger.org',
   'https://sgpcledger.org',
 ];
@@ -67,10 +70,10 @@ export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxag
     if (origin && isOriginAllowed(origin)) {
       headers['Access-Control-Allow-Origin'] = origin;
     }
+  } else if (origin && isOriginAllowed(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
   } else {
-    // Public read-only / rate-limited school API: allow BASKPS website domains out of the box
-    // until BASKPS_ALLOWED_ORIGINS is explicitly configured.
-    headers['Access-Control-Allow-Origin'] = origin || '*';
+    headers['Access-Control-Allow-Origin'] = origin || BASKPS_DEFAULT_WEBSITE_URL;
   }
   return headers;
 }

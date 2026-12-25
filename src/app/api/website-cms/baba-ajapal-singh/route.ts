@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   BASKPS_ALIAS_SET,
+  BASKPS_DEFAULT_WEBSITE_URL,
   BASKPS_PRIMARY_BRANCH_ID,
   BASKPS_PUBLIC_CONFIG_DOC,
   BASKPS_SCHOOL_NAME,
@@ -102,6 +103,10 @@ export async function GET(req: Request) {
       workflowStatus,
       scheduledFor: raw.scheduledFor ? cleanText(raw.scheduledFor, 40) : null,
       reviewNotes: cleanText(raw.reviewNotes || '', 500),
+      websiteUrl: cleanText(raw.websiteUrl || BASKPS_DEFAULT_WEBSITE_URL, 240),
+      allowedOrigins: Array.isArray(raw.allowedOrigins) && raw.allowedOrigins.length > 0
+        ? raw.allowedOrigins.map((o: unknown) => cleanText(o, 200)).filter(Boolean)
+        : [BASKPS_DEFAULT_WEBSITE_URL],
       schoolName: cleanText(raw.schoolName || BASKPS_SCHOOL_NAME, 180),
       punjabiName: cleanText(raw.punjabiName || 'ਬਾਬਾ ਅਜਾਪਾਲ ਸਿੰਘ ਖ਼ਾਲਸਾ ਪਬਲਿਕ ਸਕੂਲ, ਨਾਭਾ', 180),
       city: cleanText(raw.city || 'Nabha', 100),
@@ -300,6 +305,14 @@ export async function PUT(req: Request) {
       workflowStatus,
       scheduledFor: body?.scheduledFor ? cleanText(body.scheduledFor, 40) : null,
       reviewNotes: cleanText(body?.reviewNotes || '', 500),
+      websiteUrl:
+        typeof body?.websiteUrl === 'string' && /^https?:\/\//i.test(body.websiteUrl.trim())
+          ? cleanText(body.websiteUrl.trim(), 240)
+          : BASKPS_DEFAULT_WEBSITE_URL,
+      allowedOrigins: (Array.isArray(body?.allowedOrigins) ? body.allowedOrigins : [BASKPS_DEFAULT_WEBSITE_URL])
+        .map((o: unknown) => cleanText(o, 200))
+        .filter((o: string) => /^https?:\/\//i.test(o))
+        .slice(0, 10),
       schoolName: cleanText(body?.schoolName || BASKPS_SCHOOL_NAME, 180),
       punjabiName: cleanText(body?.punjabiName || '', 180),
       city: cleanText(body?.city || 'Nabha', 100),

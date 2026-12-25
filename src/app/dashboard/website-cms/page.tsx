@@ -109,6 +109,8 @@ interface WebsiteConfig {
   workflowStatus: WorkflowStatus;
   scheduledFor: string | null;
   reviewNotes: string;
+  websiteUrl: string;
+  allowedOrigins: string[];
   schoolName: string;
   punjabiName: string;
   city: string;
@@ -161,6 +163,8 @@ const DEFAULT_CONFIG: WebsiteConfig = {
   workflowStatus: 'published',
   scheduledFor: null,
   reviewNotes: '',
+  websiteUrl: 'https://baskps.vercel.app',
+  allowedOrigins: ['https://baskps.vercel.app'],
   schoolName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
   punjabiName: 'ਬਾਬਾ ਅਜਾਪਾਲ ਸਿੰਘ ਖ਼ਾਲਸਾ ਪਬਲਿਕ ਸਕੂਲ, ਨਾਭਾ',
   city: 'Nabha',
@@ -439,7 +443,78 @@ export default function WebsiteCmsPage() {
         </TabsList>
 
         {/* TAB 1: DASHBOARD & WORKFLOW HISTORY */}
-        <TabsContent value="dashboard" className="grid gap-4 lg:grid-cols-2">
+        <TabsContent value="dashboard" className="space-y-4">
+          <Card className="rounded-2xl border-sky-200 dark:border-sky-900">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center justify-between flex-wrap gap-2">
+                <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-[#0056a3]" /> Connected BASKPS Website</span>
+                <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px]">CORS Configured</Badge>
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Connect your live school website URL so SGPC Ledger allows API calls and links directly to it.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Live Website URL</Label>
+                <Input
+                  value={config.websiteUrl}
+                  onChange={(e) => setConfig({ ...config, websiteUrl: e.target.value })}
+                  placeholder="https://baskps.vercel.app"
+                  className="text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Allowed CORS Origins (comma-separated)</Label>
+                <Input
+                  value={(config.allowedOrigins || []).join(', ')}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      allowedOrigins: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="https://baskps.vercel.app"
+                  className="text-xs font-mono"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-2 pt-1">
+                <Button
+                  size="sm"
+                  className="h-8 text-xs font-bold bg-[#0056a3] hover:bg-[#004482] text-white gap-1.5"
+                  disabled={saving || Boolean(error)}
+                  onClick={() => void saveWithWorkflow(config.workflowStatus, 'Updated Website Connection URL')}
+                >
+                  <Save className="w-3.5 h-3.5" /> Save Website Connection
+                </Button>
+                {/^https?:\/\//i.test(config.websiteUrl) && (
+                  <a href={config.websiteUrl} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="outline" className="h-8 text-xs font-bold gap-1.5">
+                      <ExternalLink className="w-3.5 h-3.5" /> Open Website
+                    </Button>
+                  </a>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-8 text-xs font-bold gap-1.5"
+                  onClick={() => void testEndpoint('/api/public/schools/baba-ajapal-singh/notices')}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Test Notices API
+                </Button>
+              </div>
+              {testResult && (
+                <pre className="sm:col-span-2 max-h-56 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] text-emerald-300 font-mono">
+                  {testResult}
+                </pre>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-2">
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="text-base">Publication Workflow Controls</CardTitle>
@@ -490,6 +565,7 @@ export default function WebsiteCmsPage() {
               )}
             </CardContent>
           </Card>
+          </div>
         </TabsContent>
 
         {/* TAB 2: HOME & SECTIONS */}
