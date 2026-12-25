@@ -76,11 +76,27 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, commands: [] });
     }
 
-    const snap = await db
-      .collection('biometric_commands')
-      .where('branchId', '==', branchId)
-      .limit(100)
-      .get();
+    const [snap, devSnap, pollSnap] = await Promise.all([
+      db.collection('biometric_commands').where('branchId', '==', branchId).limit(100).get(),
+      db.collection('biometric_devices').where('branchId', '==', branchId).limit(50).get(),
+      db.collection('system_settings').doc(`biometric_poll_status_${branchId}`).get(),
+    ]);
+
+    const lastPoll = pollSnap.exists ? pollSnap.data() : null;
+    const registeredDevices = devSnap.docs.map((d: any) => {
+      const data = d.data() || {};
+      return {
+        id: d.id,
+        deviceId: String(data.deviceId || d.id),
+        serialNumber: String(data.serialNumber || ''),
+        name: String(data.name || data.deviceName || data.deviceId || d.id),
+        status: String(data.status || 'unknown'),
+        lastSeenAt: data.lastSeenAt || null,
+        lastPollAt: data.lastPollAt || null,
+        lastPollStatus: data.lastPollStatus || null,
+        lastPollError: data.lastPollError || null,
+      };
+    });
 
     const nowMs = Date.now();
     const staleUpdates: Promise<unknown>[] = [];
@@ -90,10 +106,11 @@ export async function GET(req: Request) {
         const status = String(data.status || 'pending').toLowerCase();
         const refTs = Date.parse(String(data.dispatchedAt || data.createdAt || '')) || 0;
         if ((status === 'pending' || status === 'running') && refTs > 0 && nowMs - refTs > COMMAND_TIMEOUT_MS) {
+          const lastPollReason = lastPoll?.reason ? ` Last poll diagnostic: ${lastPoll.reason}` : '';
           const timeoutMsg =
             status === 'pending'
-              ? 'Timed out waiting for biometric device to poll FKWeb endpoint (>10 min).'
-              : 'Timed out waiting for biometric device command result (>10 min).';
+              ? `Timed out waiting for biometric device to poll FKWeb endpoint (>10 min).${lastPollReason}`
+              : `Timed out waiting for biometric device command result (>10 min).${lastPollReason}`;
           const updatedAt = new Date(nowMs).toISOString();
           staleUpdates.push(
             d.ref
@@ -123,7 +140,17 @@ export async function GET(req: Request) {
       await Promise.allSettled(staleUpdates);
     }
 
-    return NextResponse.json({ success: true, commands });
+    return NextResponse.json({
+      success: true,
+      commands,
+      pollDiagnostics: {
+        lastPoll,
+        registeredDevices,
+        pollEndpoint: '/api/biometric/realtime-fkweb',
+        requiredRequestCode: 'receive_cmd',
+        requiresApiKey: true,
+      },
+    });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : String(error)) || 'Failed to load commands' }, { status: 500 });
   }
@@ -149,6 +176,32 @@ export async function POST(req: Request) {
     const db = getAdminDb();
     if (!db) {
       return NextResponse.json({ success: false, error: 'Command queue storage is unavailable.' }, { status: 503 });
+    }
+
+    // Pre-flight check: verify devId matches an active registered device for this branch
+    // so commands never sit stuck on "pending" forever due to a typo or unregistered terminal.
+    const devIdLower = devId.toLowerCase();
+    const branchDevicesSnap = await db
+      .collection('biometric_devices')
+      .where('branchId', '==', branchId)
+      .limit(50)
+      .get();
+    const matchedDeviceDoc = branchDevicesSnap.docs.find((d: any) => {
+      const data = d.data() || {};
+      if (data.status === 'disabled' || data.status === 'inactive') return false;
+      const aliases = [d.id, data.deviceId, data.serialNumber, data.cloudDeviceId]
+        .map((v) => String(v || '').trim().toLowerCase())
+        .filter(Boolean);
+      return aliases.includes(devIdLower);
+    });
+    if (!matchedDeviceDoc) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Device "${devId}" is not registered or active in this branch. Register the terminal's real Device ID / Serial Number first so its FKWeb poll can match this command.`,
+        },
+        { status: 400 }
+      );
     }
 
     let cmdParamObj: Record<string, unknown> | null = null;
@@ -279,12 +332,33 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
     if (!authorization.authorized) return authorization.response;
+    const clearStale = searchParams.get('clearStale') === '1';
+    const db = getAdminDb();
+    if (!db) return NextResponse.json({ success: false, error: 'Storage unavailable' }, { status: 503 });
+
+    if (clearStale) {
+      const staleSnap = await db
+        .collection('biometric_commands')
+        .where('branchId', '==', authorization.branchId)
+        .limit(100)
+        .get();
+      let deleted = 0;
+      const deletes: Promise<unknown>[] = [];
+      for (const d of staleSnap.docs) {
+        const st = String(d.data()?.status || '').toLowerCase();
+        if (st === 'pending' || st === 'timeout' || st === 'error') {
+          deleted++;
+          deletes.push(d.ref.delete());
+        }
+      }
+      await Promise.allSettled(deletes);
+      return NextResponse.json({ success: true, deleted });
+    }
+
     const id = (searchParams.get('id') || '').trim();
     if (!id) {
       return NextResponse.json({ success: false, error: 'Command id is required' }, { status: 400 });
     }
-    const db = getAdminDb();
-    if (!db) return NextResponse.json({ success: false, error: 'Storage unavailable' }, { status: 503 });
     const ref = db.collection('biometric_commands').doc(id);
     const snap = await ref.get();
     if (snap.exists && snap.data()?.branchId === authorization.branchId) {

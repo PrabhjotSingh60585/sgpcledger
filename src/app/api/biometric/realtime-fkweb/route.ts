@@ -52,17 +52,32 @@ async function resolveAuthorizedDevice(devId: string): Promise<{ branchId: strin
   };
 }
 
-async function touchDeviceHeartbeat(docId: string, clientIp: string, punchIncrement = 0) {
+async function touchDeviceHeartbeat(
+  docId: string,
+  clientIp: string,
+  punchIncrement = 0,
+  pollMeta?: {
+    requestCode?: string;
+    status?: 'ok' | 'cmd_dispatched' | 'result_received' | 'auth_failed';
+    error?: string | null;
+  }
+) {
   if (!docId) return;
   try {
     const db = getAdminDb();
     if (!db) return;
     const now = new Date().toISOString();
     const updateData: Record<string, unknown> = {
-      status: 'online',
+      status: pollMeta?.status === 'auth_failed' ? 'error' : 'online',
       lastSeenAt: now,
       updatedAt: now,
     };
+    if (pollMeta?.requestCode) {
+      updateData.lastPollAt = now;
+      updateData.lastPollRequestCode = pollMeta.requestCode;
+      updateData.lastPollStatus = pollMeta.status || 'ok';
+      updateData.lastPollError = pollMeta.error ?? null;
+    }
     if (clientIp && clientIp !== 'unknown') {
       updateData.ipAddress = clientIp;
     }
@@ -74,6 +89,121 @@ async function touchDeviceHeartbeat(docId: string, clientIp: string, punchIncrem
     }
     await db.collection('biometric_devices').doc(docId).update(updateData);
   } catch (_) {}
+}
+
+async function recordPollDiagnostic(params: {
+  branchId?: string;
+  devId: string;
+  requestCode: string;
+  status: 'ok' | 'cmd_dispatched' | 'result_received' | 'auth_failed' | 'unregistered_device';
+  httpCode: number;
+  reason?: string | null;
+  clientIp: string;
+}) {
+  if (!params.branchId) return;
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const now = new Date().toISOString();
+    await db
+      .collection('system_settings')
+      .doc(`biometric_poll_status_${params.branchId}`)
+      .set(
+        {
+          devId: params.devId || 'unknown',
+          requestCode: params.requestCode || 'unknown',
+          status: params.status,
+          httpCode: params.httpCode,
+          reason: params.reason ?? null,
+          clientIp: params.clientIp || 'unknown',
+          at: now,
+        },
+        { merge: true }
+      );
+  } catch (_) {}
+}
+
+async function handleReceiveCmdPoll(params: {
+  branchId: string;
+  deviceDocId: string;
+  devId: string;
+  transId: string;
+  deviceAliases: Set<string>;
+  clientIp: string;
+}): Promise<Response> {
+  const { branchId, deviceDocId, devId, transId, deviceAliases, clientIp } = params;
+  try {
+    const db = getAdminDb();
+    if (db && branchId && devId) {
+      const pendingSnap = await db
+        .collection('biometric_commands')
+        .where('branchId', '==', branchId)
+        .where('status', '==', 'pending')
+        .limit(100)
+        .get();
+
+      const pendingCmd = pendingSnap.docs
+        .map((d: any) => ({ docRef: d.ref, ...d.data() }))
+        .filter((c: any) => {
+          if (c.protocol !== 'fkweb') return false;
+          const cDev = String(c.devId || c.deviceId || '').trim().toLowerCase();
+          return Boolean(cDev && deviceAliases.has(cDev));
+        })
+        .sort((a: any, b: any) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))[0];
+
+      if (pendingCmd) {
+        const now = new Date().toISOString();
+        await pendingCmd.docRef.update({
+          status: 'running',
+          dispatchedAt: now,
+          updatedAt: now,
+        });
+        await touchDeviceHeartbeat(deviceDocId, clientIp, 0, {
+          requestCode: 'receive_cmd',
+          status: 'cmd_dispatched',
+          error: null,
+        });
+        await recordPollDiagnostic({
+          branchId,
+          devId,
+          requestCode: 'receive_cmd',
+          status: 'cmd_dispatched',
+          httpCode: 200,
+          reason: `Dispatched ${pendingCmd.cmdCode} (transId ${pendingCmd.transId || transId})`,
+          clientIp,
+        });
+        const bodyBuffer = encodeFkCommString(String(pendingCmd.cmdParam || ''));
+        return buildFkResponse({
+          responseCode: 'OK',
+          transId: String(pendingCmd.transId || transId || '1'),
+          cmdCode: String(pendingCmd.cmdCode),
+          bodyBuffer,
+        });
+      }
+    }
+  } catch (cmdErr: unknown) {
+    console.warn('[Realtime FK Server] Pending command lookup notice:', (cmdErr instanceof Error ? cmdErr.message : String(cmdErr)));
+  }
+
+  await touchDeviceHeartbeat(deviceDocId, clientIp, 0, {
+    requestCode: 'receive_cmd',
+    status: 'ok',
+    error: null,
+  });
+  await recordPollDiagnostic({
+    branchId,
+    devId,
+    requestCode: 'receive_cmd',
+    status: 'ok',
+    httpCode: 200,
+    reason: 'Device polled successfully (no pending commands).',
+    clientIp,
+  });
+  return buildFkResponse({
+    responseCode: 'OK',
+    transId,
+    cmdCode: 'OK',
+  });
 }
 
 export async function POST(req: Request) {
@@ -118,55 +248,41 @@ export async function POST(req: Request) {
         .filter(Boolean)
     );
     clientIp = auth.clientIp || clientIp;
-    if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) return fail(403, 'device_not_authorized');
+    if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) {
+      const reason = !resolved.docId
+        ? `Unregistered or inactive dev_id "${devId}".`
+        : !auth.authenticated
+          ? 'Missing or invalid branch API key (pass via ?apiKey=KEY, X-API-Key, or Authorization: Bearer KEY).'
+          : `Branch API key belongs to "${auth.branchId}" but device "${devId}" belongs to "${branchId}".`;
+      await recordPollDiagnostic({
+        branchId: resolved.branchId || auth.branchId || undefined,
+        devId,
+        requestCode: requestCode || 'unknown',
+        status: !resolved.docId ? 'unregistered_device' : 'auth_failed',
+        httpCode: 403,
+        reason,
+        clientIp,
+      });
+      if (resolved.docId) {
+        await touchDeviceHeartbeat(resolved.docId, clientIp, 0, {
+          requestCode: requestCode || 'unknown',
+          status: 'auth_failed',
+          error: reason,
+        });
+      }
+      return fail(403, 'device_not_authorized');
+    }
   } catch { return fail(503, 'registry_unavailable'); }
 
   // 2. Handle Machine Heartbeat / Command Polling: receive_cmd (SDK_Php_Mongo FIFO command queue)
   if (requestCode === 'receive_cmd') {
-    await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
-    try {
-      const db = getAdminDb();
-      if (db && branchId && devId) {
-        const pendingSnap = await db
-          .collection('biometric_commands')
-          .where('branchId', '==', branchId)
-          .where('status', '==', 'pending')
-          .limit(100)
-          .get();
-
-        const pendingCmd = pendingSnap.docs
-          .map((d: any) => ({ docRef: d.ref, ...d.data() }))
-          .filter((c: any) => {
-            if (c.protocol !== 'fkweb') return false;
-            const cDev = String(c.devId || c.deviceId || '').trim().toLowerCase();
-            return Boolean(cDev && deviceAliases.has(cDev));
-          })
-          .sort((a: any, b: any) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))[0];
-
-        if (pendingCmd) {
-          const now = new Date().toISOString();
-          await pendingCmd.docRef.update({
-            status: 'running',
-            dispatchedAt: now,
-            updatedAt: now,
-          });
-          const bodyBuffer = encodeFkCommString(String(pendingCmd.cmdParam || ''));
-          return buildFkResponse({
-            responseCode: 'OK',
-            transId: String(pendingCmd.transId || transId || '1'),
-            cmdCode: String(pendingCmd.cmdCode),
-            bodyBuffer,
-          });
-        }
-      }
-    } catch (cmdErr: unknown) {
-      console.warn('[Realtime FK Server] Pending command lookup notice:', (cmdErr instanceof Error ? cmdErr.message : String(cmdErr)));
-    }
-
-    return buildFkResponse({
-      responseCode: 'OK',
+    return handleReceiveCmdPoll({
+      branchId,
+      deviceDocId,
+      devId,
       transId,
-      cmdCode: 'OK',
+      deviceAliases,
+      clientIp,
     });
   }
 
@@ -477,15 +593,53 @@ export async function POST(req: Request) {
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const requestCode = url.searchParams.get('request_code') || req.headers.get('request_code');
-  const transId = url.searchParams.get('trans_id') || req.headers.get('trans_id') || '0';
+  const requestCode = (url.searchParams.get('request_code') || req.headers.get('request_code') || '').trim();
+  const devId = (url.searchParams.get('dev_id') || url.searchParams.get('device_id') || req.headers.get('dev_id') || '').trim();
+  const transId = (url.searchParams.get('trans_id') || req.headers.get('trans_id') || '0').trim();
 
   if (requestCode === 'receive_cmd') {
-    return buildFkResponse({
-      responseCode: 'OK',
-      transId,
-      cmdCode: 'OK',
-    });
+    const clientIp = getClientIp(req);
+    try {
+      const auth = await authenticateBiometricRequest(req);
+      const resolved = await resolveAuthorizedDevice(devId);
+      if (auth.authenticated && auth.branchId && resolved.branchId === auth.branchId) {
+        const deviceAliases = new Set(
+          [devId, resolved.docId, resolved.deviceId, resolved.serialNumber]
+            .map((s) => String(s || '').trim().toLowerCase())
+            .filter(Boolean)
+        );
+        return handleReceiveCmdPoll({
+          branchId: resolved.branchId,
+          deviceDocId: resolved.docId,
+          devId,
+          transId,
+          deviceAliases,
+          clientIp: auth.clientIp || clientIp,
+        });
+      }
+      if (resolved.branchId || auth.branchId) {
+        await recordPollDiagnostic({
+          branchId: resolved.branchId || auth.branchId || undefined,
+          devId,
+          requestCode: 'receive_cmd',
+          status: !resolved.docId ? 'unregistered_device' : 'auth_failed',
+          httpCode: 403,
+          reason: !resolved.docId
+            ? `Unregistered or inactive dev_id "${devId}".`
+            : 'GET receive_cmd missing or mismatched branch API key.',
+          clientIp,
+        });
+      }
+      return new Response(null, {
+        status: 403,
+        headers: { response_code: 'ERROR', trans_id: transId, cmd_code: 'ERROR', 'x-error-code': 'device_not_authorized', 'Cache-Control': 'no-store' },
+      });
+    } catch {
+      return new Response(null, {
+        status: 503,
+        headers: { response_code: 'ERROR', trans_id: transId, cmd_code: 'ERROR', 'x-error-code': 'registry_unavailable', 'Cache-Control': 'no-store' },
+      });
+    }
   }
 
   return NextResponse.json(

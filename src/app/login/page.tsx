@@ -89,7 +89,7 @@ export default function LoginLandingPage() {
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-800 dark:text-slate-300 font-bold leading-relaxed max-w-4xl">
-              Audit-segregated clearance gateways ensuring distinct, role-authorized access for auditors, branch operators, principals, educators, students, and executive secretariats across all society institutions.
+              Audit-segregated clearance gateways ensuring distinct, role-authorized access for auditors, institutional administrators, staff, and students across all society institutions.
             </p>
 
             {/* Verification & Security Highlights */}

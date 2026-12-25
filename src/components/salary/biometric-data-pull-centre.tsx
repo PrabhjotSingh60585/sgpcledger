@@ -11,6 +11,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -138,6 +139,30 @@ export function BiometricDataPullCentre({
   const [employeeFilter, setEmployeeFilter] = React.useState('');
 
   const [commands, setCommands] = React.useState<BiometricPullCommandRow[]>([]);
+  const [pollDiagnostics, setPollDiagnostics] = React.useState<{
+    lastPoll?: {
+      devId?: string;
+      requestCode?: string;
+      status?: string;
+      httpCode?: number;
+      reason?: string | null;
+      clientIp?: string;
+      at?: string;
+    } | null;
+    registeredDevices?: Array<{
+      id: string;
+      deviceId: string;
+      serialNumber: string;
+      name: string;
+      status: string;
+      lastSeenAt?: string | null;
+      lastPollAt?: string | null;
+      lastPollStatus?: string | null;
+      lastPollError?: string | null;
+    }>;
+    pollEndpoint?: string;
+  } | null>(null);
+  const [isClearingStale, setIsClearingStale] = React.useState(false);
   const [isLoadingDevices, setIsLoadingDevices] = React.useState(false);
   const [isLoadingCommands, setIsLoadingCommands] = React.useState(false);
   const [isQueuing, setIsQueuing] = React.useState(false);
@@ -204,6 +229,7 @@ export function BiometricDataPullCentre({
         const data = await res.json();
         if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
         setCommands(Array.isArray(data.commands) ? data.commands : []);
+        if (data.pollDiagnostics) setPollDiagnostics(data.pollDiagnostics);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Failed to load command status.');
       } finally {
@@ -223,6 +249,53 @@ export function BiometricDataPullCentre({
     }, 250);
     return () => clearTimeout(timer);
   }, [loadCommands]);
+
+  const handleDeleteCommand = async (id: string) => {
+    if (!currentBranchId || !currentUser) return;
+    try {
+      const token = await getToken(false);
+      const res = await fetch(
+        `/api/biometric/commands?branchId=${encodeURIComponent(currentBranchId)}&id=${encodeURIComponent(id)}`,
+        { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast({ title: 'Command Removed', description: 'Cleared command from queue.' });
+      await loadCommands();
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to delete command.',
+      });
+    }
+  };
+
+  const handleClearStale = async () => {
+    if (!currentBranchId || !currentUser) return;
+    setIsClearingStale(true);
+    try {
+      const token = await getToken(false);
+      const res = await fetch(
+        `/api/biometric/commands?branchId=${encodeURIComponent(currentBranchId)}&clearStale=1`,
+        { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+      toast({
+        title: 'Queue Cleaned',
+        description: `Removed ${Number(data.deleted || 0)} pending/timeout/error command(s).`,
+      });
+      await loadCommands();
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Cleanup Failed',
+        description: err instanceof Error ? err.message : 'Unable to clean stuck commands.',
+      });
+    } finally {
+      setIsClearingStale(false);
+    }
+  };
 
   const hasActiveCommands = React.useMemo(
     () => commands.some((c) => c.status === 'pending' || c.status === 'running'),
@@ -605,13 +678,63 @@ export function BiometricDataPullCentre({
         </Card>
       </div>
 
+      {/* Live FKWeb Poll Health Banner */}
+      {(() => {
+        const lastPoll = pollDiagnostics?.lastPoll;
+        const isPollError = lastPoll?.status === 'auth_failed' || lastPoll?.status === 'unregistered_device';
+        const hasPoll = Boolean(lastPoll?.at);
+        const ageSec = hasPoll ? Math.max(0, Math.round((Date.now() - Date.parse(lastPoll!.at!)) / 1000)) : null;
+        const tone = isPollError
+          ? 'border-rose-300 bg-rose-50 text-rose-950'
+          : hasPoll && ageSec !== null && ageSec < 300
+            ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+            : 'border-slate-200 bg-slate-50 text-slate-800';
+        return (
+          <div className={`rounded-xl border px-4 py-3 text-xs ${tone}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold">
+                {isPollError
+                  ? `Last Device Poll Rejected (HTTP ${lastPoll?.httpCode ?? 403})`
+                  : hasPoll
+                    ? `Last Device Poll: ${lastPoll?.devId || 'unknown'} (${ageSec !== null && ageSec < 120 ? `${ageSec}s ago` : new Date(lastPoll!.at!).toLocaleString()})`
+                    : 'No FKWeb Poll Received Yet for This Branch'}
+              </div>
+              <code className="rounded bg-white/70 px-2 py-0.5 font-mono text-[10px]">
+                {pollDiagnostics?.pollEndpoint || '/api/biometric/realtime-fkweb'}?request_code=receive_cmd
+              </code>
+            </div>
+            <p className="mt-1 text-[11px] opacity-90">
+              {lastPoll?.reason ||
+                'Physical terminals must point to this URL with their registered dev_id and branch API key (?apiKey=KEY or X-API-Key).'}
+            </p>
+          </div>
+        );
+      })()}
+
       <Card className="rounded-xl shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Command History &amp; Device Response Status</CardTitle>
-          <CardDescription className="text-xs">
-            Finalized or locked payroll periods are never altered by biometric pulls.
-            {hasActiveCommands ? ' Auto-refreshing every 8s while commands are pending/running.' : ''}
-          </CardDescription>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm">Command History &amp; Device Response Status</CardTitle>
+              <CardDescription className="text-xs">
+                Finalized or locked payroll periods are never altered by biometric pulls.
+                {hasActiveCommands ? ' Auto-refreshing every 8s while commands are pending/running.' : ''}
+              </CardDescription>
+            </div>
+            {commands.some((c) => c.status === 'pending' || c.status === 'timeout' || c.status === 'error') && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isClearingStale}
+                onClick={() => void handleClearStale()}
+                className="h-7 gap-1 px-2.5 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+              >
+                <Trash2 className="h-3 w-3" />
+                {isClearingStale ? 'Clearing…' : 'Clear Stuck / Failed'}
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {commands.length === 0 ? (
@@ -659,23 +782,37 @@ export function BiometricDataPullCentre({
                           {c.resultSummary || c.errorDetails || 'Waiting for device poll…'}
                         </TableCell>
                         <TableCell className="text-right">
-                          {canRetry && c.fromDate && c.toDate && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 gap-1 px-2 text-xs"
-                              disabled={isQueuing}
-                              onClick={() =>
-                                void queuePull(c.fromDate!, c.toDate!, c.employeeFilter || '', {
-                                  retryOf: c.id,
-                                  attemptCount: (c.attemptCount || 1) + 1,
-                                })
-                              }
-                            >
-                              <RotateCcw className="h-3 w-3" /> Retry
-                            </Button>
-                          )}
+                          <div className="flex items-center justify-end gap-1">
+                            {canRetry && c.fromDate && c.toDate && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-xs"
+                                disabled={isQueuing}
+                                onClick={() =>
+                                  void queuePull(c.fromDate!, c.toDate!, c.employeeFilter || '', {
+                                    retryOf: c.id,
+                                    attemptCount: (c.attemptCount || 1) + 1,
+                                  })
+                                }
+                              >
+                                <RotateCcw className="h-3 w-3" /> Retry
+                              </Button>
+                            )}
+                            {c.status !== 'done' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                onClick={() => void handleDeleteCommand(c.id)}
+                                title="Cancel / remove this command"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

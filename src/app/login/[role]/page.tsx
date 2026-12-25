@@ -2,7 +2,7 @@ import { RolePortalType } from '@/components/auth/login-constants';
 import { LoginForm } from '@/components/auth/login-form';
 import { redirect } from 'next/navigation';
 
-const validRoles: RolePortalType[] = ['executive', 'assistant-director', 'head-office', 'admin', 'branch', 'staff', 'student', 'super-admin'];
+const validRoles: RolePortalType[] = ['admin', 'branch', 'staff', 'student', 'super-admin'];
 
 export default async function RoleLoginPage({ params }: { params: Promise<{ role: string }> }) {
   const resolvedParams = await params;

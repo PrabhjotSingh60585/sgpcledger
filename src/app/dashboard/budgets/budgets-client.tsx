@@ -96,6 +96,7 @@ import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
 import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
+import { SgpcOfficialBudgetGrid } from '@/components/budgets/sgpc-official-budget-grid';
 import { InstitutionalBudgetControlCentre } from '@/components/budgets/institutional-budget-control-centre';
 import { FinanceDataIntegrationBanner } from '@/components/budgets/finance-data-integration-banner';
 import { OfficialBudgetProformaPreparation } from '@/components/budgets/official-budget-proforma-preparation';
@@ -166,7 +167,12 @@ export function BudgetsClient() {
   React.useEffect(() => {
     const tabParam = searchParams?.get('tab');
     if (tabParam) {
-      setActiveTab(tabParam);
+      if (tabParam === 'sgpc_grid' || tabParam === 'official_grid') {
+        setActiveTab('preparation');
+        setPrepSubTab('sgpc_grid');
+      } else {
+        setActiveTab(tabParam);
+      }
     }
   }, [searchParams]);
 
@@ -510,16 +516,18 @@ export function BudgetsClient() {
   };
 
   // Save changes to persistence
-  const handleSaveBudget = async () => {
+  const handleSaveBudget = async (overrideBudget?: BudgetDocument) => {
+    const targetBudget = overrideBudget || activeBudget;
     try {
       setIsSaving(true);
-      await saveBudgetDocument(activeBudget);
+      await saveBudgetDocument(targetBudget);
       toast({
         title: 'Budget Saved Successfully',
-        description: `Changes to ${activeBudget.budgetName} saved to cloud & local database.`
+        description: `Changes to ${targetBudget.budgetName} saved to cloud & local database.`
       });
     } catch (err: unknown) {
       toast({ title: 'Save Failed', description: (err instanceof Error ? err.message : String(err)), variant: 'destructive' });
+      throw err;
     } finally {
       setIsSaving(false);
     }
@@ -971,6 +979,19 @@ export function BudgetsClient() {
           <Button
             size="sm"
             onClick={() => {
+              setActiveTab('preparation');
+              setPrepSubTab('sgpc_grid');
+            }}
+            variant="outline"
+            className="text-xs h-9 bg-[#0056a3] hover:bg-[#004482] text-white border-blue-400 font-bold gap-1.5 shadow-sm"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            {isPunjabi ? 'ਅਧਿਕਾਰਤ SGPC ਗ੍ਰਿੱਡ (77)' : 'SGPC Official Grid'}
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => {
               setImportAsApproved(true);
               setIsImportOpen(true);
             }}
@@ -1038,7 +1059,7 @@ export function BudgetsClient() {
 
           {activeBudget.status === 'DRAFT' && (
             <>
-              <Button size="sm" onClick={handleSaveBudget} disabled={isSaving} className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white font-bold gap-1 rounded-xl">
+              <Button size="sm" onClick={() => handleSaveBudget()} disabled={isSaving} className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white font-bold gap-1 rounded-xl">
                 <Save className="w-3.5 h-3.5" />
                 {isSaving ? 'Saving...' : 'Save Draft'}
               </Button>
@@ -1145,6 +1166,7 @@ export function BudgetsClient() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100/80 dark:bg-slate-800/80 p-2 rounded-2xl border border-slate-200">
             <div className="flex flex-wrap gap-1.5">
               {[
+                { id: 'sgpc_grid', label: 'SGPC Official Grid (CreateGrid · 77)' },
                 { id: 'builder', label: 'Spreadsheet Budget Builder' },
                 { id: 'proforma', label: 'Official SGPC Ledger Proforma (Schedules A–D)' },
                 { id: 'finance_sync', label: 'Historical Data & Tally Snapshot' },
@@ -1166,6 +1188,16 @@ export function BudgetsClient() {
               ))}
             </div>
           </div>
+
+          {prepSubTab === 'sgpc_grid' && (
+            <SgpcOfficialBudgetGrid
+              budget={activeBudget}
+              onUpdateBudget={handleUpdateActiveBudget}
+              onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
+              isSaving={isSaving}
+              canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
+            />
+          )}
 
           {prepSubTab === 'builder' && (
             <div className="space-y-4">
@@ -1320,7 +1352,23 @@ export function BudgetsClient() {
         </TabsContent>
 
         {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW */}
-        <TabsContent value="preview" className="m-0">
+        <TabsContent value="preview" className="m-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-2.5">
+            <span className="text-xs font-bold text-blue-900 dark:text-blue-200">
+              Need the official 13-column Gurmukhi Print Full / Summary Report (matching budget.sgpcaccounts.com)?
+            </span>
+            <Button
+              size="sm"
+              className="h-8 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold gap-1.5"
+              onClick={() => {
+                setActiveTab('preparation');
+                setPrepSubTab('sgpc_grid');
+              }}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              Open Official SGPC Grid &amp; Reports
+            </Button>
+          </div>
           <BudgetReportView budget={activeBudget} />
         </TabsContent>
 

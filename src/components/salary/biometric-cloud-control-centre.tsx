@@ -506,11 +506,13 @@ export function BiometricCloudControlCentre({
         {/* 03. Data Synchronisation Centre */}
         <TabsContent value="sync" className="mt-0 space-y-3">
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950 space-y-1">
-            <p className="font-bold">Why does a command stay on &ldquo;pending — Waiting for device poll…&rdquo;?</p>
+            <p className="font-bold">FKWeb Device Poll Diagnostics</p>
             <p className="text-[11px] leading-relaxed">
-              Queued <code className="font-mono">GET_LOG_DATA</code> commands execute only when your physical terminal polls{' '}
-              <code className="font-mono">POST /api/biometric/realtime-fkweb</code> with <code className="font-mono">request_code=receive_cmd</code>, its registered <code className="font-mono">dev_id</code>, and the branch API key. If the device is offline or not pointing to this URL, switch to the{' '}
-              <button type="button" className="font-bold underline" onClick={() => setActiveTab('offline')}>Offline Upload</button> tab to import exported USB/CSV/Excel logs immediately.
+              Queued <code className="font-mono">GET_LOG_DATA</code> commands execute when your terminal polls{' '}
+              <code className="font-mono">GET/POST /api/biometric/realtime-fkweb</code> with{' '}
+              <code className="font-mono">request_code=receive_cmd</code>, its registered <code className="font-mono">dev_id</code>, and the branch API key (<code className="font-mono">?apiKey=KEY</code> or <code className="font-mono">X-API-Key</code>). Live poll status and stuck-command cleanup appear below. If the device is offline, use{' '}
+              <button type="button" className="font-bold underline" onClick={() => setActiveTab('offline')}>Offline Upload</button> or check{' '}
+              <button type="button" className="font-bold underline" onClick={() => setActiveTab('security')}>API Keys</button>.
             </p>
           </div>
           <BiometricDataPullCentre

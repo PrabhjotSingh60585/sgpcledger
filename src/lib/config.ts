@@ -20,7 +20,7 @@ export const defaultShortcutConfig: ShortcutConfigItem[] = [
     { key: '4', modifier: 'cmd_ctrl', path: '/dashboard/academic-planner', label: 'Academic Planner' },
     { key: '5', modifier: 'cmd_ctrl', path: '/dashboard/e-learning', label: 'E-Learning & Books' },
     { key: '6', modifier: 'cmd_ctrl', path: '/dashboard/batch-modules', label: 'Batch Module Creator' },
-    { key: '7', modifier: 'cmd_ctrl', path: '/dashboard/student-ranking', label: 'Student Ranking & Awards' },
+    { key: '7', modifier: 'cmd_ctrl', path: '/dashboard/academics?tab=performance', label: 'Academic Performance & Ranking' },
     { key: '8', modifier: 'cmd_ctrl', path: '/dashboard/id-cards', label: 'ID Cards & Passes' },
     { key: '9', modifier: 'cmd_ctrl', path: '/dashboard/bus-pass', label: 'Bus Pass' },
     { key: '0', modifier: 'cmd_ctrl', path: '/dashboard/certificates', label: 'Certificates' },
