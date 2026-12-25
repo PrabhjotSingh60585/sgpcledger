@@ -49,18 +49,28 @@ function isOriginAllowed(origin: string | null): boolean {
   return false;
 }
 
-export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxage=60, stale-while-revalidate=300'): Record<string, string> {
+export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxage=15, stale-while-revalidate=60'): Record<string, string> {
   const origin = req.headers.get('origin');
+  const envOrigins = (process.env.BASKPS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const headers: Record<string, string> = {
     'Cache-Control': cacheControl,
     Vary: 'Origin',
     'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept',
+    'Access-Control-Max-Age': '86400',
   };
-  if (origin && isOriginAllowed(origin)) {
-    headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    headers['Access-Control-Allow-Headers'] = 'Content-Type, Accept';
-    headers['Access-Control-Max-Age'] = '86400';
+  if (envOrigins.length > 0) {
+    if (origin && isOriginAllowed(origin)) {
+      headers['Access-Control-Allow-Origin'] = origin;
+    }
+  } else {
+    // Public read-only / rate-limited school API: allow BASKPS website domains out of the box
+    // until BASKPS_ALLOWED_ORIGINS is explicitly configured.
+    headers['Access-Control-Allow-Origin'] = origin || '*';
   }
   return headers;
 }
@@ -557,8 +567,11 @@ export async function calculatePublicFeeEstimate(
 export interface PublicNoticeItem {
   id: string;
   title: string;
+  titlePa: string | null;
   summary: string;
+  summaryPa: string | null;
   category: string;
+  important: boolean;
   attachmentUrl: string | null;
   publishedAt: string | null;
   expiresAt: string | null;
@@ -577,18 +590,26 @@ export async function getPublishedBaskpsNotices(limit = 20): Promise<{
 
   const data = snap.data() || {};
   const rawNotices: Array<Record<string, any>> = Array.isArray(data.notices) ? data.notices : [];
-  const nowIso = new Date().toISOString();
+  // Compare YYYY-MM-DD inclusively so a notice expiring today stays visible all day
+  const todayYmd = new Date().toISOString().slice(0, 10);
 
   const notices: PublicNoticeItem[] = rawNotices
     .filter((n) => n && n.published === true && n.title)
-    .filter((n) => !n.expiresAt || String(n.expiresAt) >= nowIso)
+    .filter((n) => {
+      if (!n.expiresAt) return true;
+      const exp = String(n.expiresAt).trim().slice(0, 10);
+      return !/^\d{4}-\d{2}-\d{2}$/.test(exp) || exp >= todayYmd;
+    })
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
     .slice(0, Math.max(1, Math.min(50, limit)))
     .map((n, idx) => ({
       id: cleanText(n.id || `notice-${idx + 1}`, 80),
       title: cleanText(n.title, 200),
+      titlePa: n.titlePa ? cleanText(n.titlePa, 200) : null,
       summary: cleanText(n.summary || n.body || '', 1000),
+      summaryPa: n.summaryPa ? cleanText(n.summaryPa, 1000) : null,
       category: cleanText(n.category || 'General', 60),
+      important: n.important === true,
       attachmentUrl: typeof n.attachmentUrl === 'string' && /^https?:\/\//i.test(n.attachmentUrl) ? cleanText(n.attachmentUrl, 400) : null,
       publishedAt: typeof n.publishedAt === 'string' ? n.publishedAt : null,
       expiresAt: typeof n.expiresAt === 'string' ? n.expiresAt : null,
