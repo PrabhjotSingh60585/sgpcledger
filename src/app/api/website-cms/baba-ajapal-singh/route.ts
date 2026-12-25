@@ -196,9 +196,14 @@ export async function PUT(req: Request) {
       ? existingSnap.data()!.history
       : [];
 
-    const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
+    // Website content is published immediately when a user submits it.
+    // Draft saves remain private; internal ERP approval workflows are not handled by this endpoint.
+    const requestedWorkflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
       ? body.workflowStatus
       : 'draft';
+    const workflowStatus: WorkflowStatus = requestedWorkflowStatus === 'pending_approval'
+      ? 'published'
+      : requestedWorkflowStatus;
 
     const transportMin = Math.max(0, Number(body?.transportMinMonthly || 0));
     const transportMax = Math.max(transportMin, Number(body?.transportMaxMonthly || 0));

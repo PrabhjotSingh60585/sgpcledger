@@ -402,8 +402,8 @@ export default function WebsiteCmsPage() {
           <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('draft', 'Saved Draft')} className="h-9 gap-1.5 text-xs font-bold">
             <Save className="w-3.5 h-3.5" /> Save Draft
           </Button>
-          <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('pending_approval', 'Submitted for Approval')} className="h-9 gap-1.5 text-xs font-bold border-amber-300 text-amber-800">
-            <Send className="w-3.5 h-3.5" /> Submit
+          <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('pending_approval', 'Submitted & Published Live')} className="h-9 gap-1.5 text-xs font-bold border-amber-300 text-amber-800">
+            <Send className="w-3.5 h-3.5" /> Submit &amp; Publish
           </Button>
           {canApprove && (
             <Button size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('published', 'Approved & Published Live')} className="h-9 gap-1.5 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold">
