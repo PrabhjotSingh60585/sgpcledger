@@ -1,0 +1,117 @@
+import { getAdminDb } from '@/lib/firebase-admin';
+import {
+  BASKPS_PRIMARY_BRANCH_ID,
+  BASKPS_SCHOOL_NAME,
+  BASKPS_SLUG,
+  checkRateLimit,
+  cleanText,
+  getRequestClientIp,
+  publicJson,
+  publicOptions,
+} from '@/lib/public-school-api';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function OPTIONS(req: Request) {
+  return publicOptions(req);
+}
+
+export async function POST(req: Request) {
+  const ip = getRequestClientIp(req);
+  const rl = checkRateLimit(`baskps_enq_${ip}`, 5, 10 * 60_000);
+  if (!rl.allowed) {
+    return publicJson(
+      req,
+      { success: false, error: 'Too many enquiries submitted. Please try again later.' },
+      429,
+      'no-store'
+    );
+  }
+
+  try {
+    const db = getAdminDb();
+    if (!db) {
+      return publicJson(req, { success: false, error: 'Enquiry service is temporarily unavailable.' }, 503, 'no-store');
+    }
+
+    const body = await req.json().catch(() => ({}));
+
+    // Honeypot anti-spam field: bots fill this hidden field; genuine visitors leave it empty.
+    if (cleanText(body?.website, 200)) {
+      return publicJson(req, { success: true, message: 'Enquiry received.' }, 200, 'no-store');
+    }
+
+    const studentName = cleanText(body?.studentName, 120);
+    const parentName = cleanText(body?.parentName, 120);
+    const phone = cleanText(body?.phone, 20).replace(/[^0-9+\-\s]/g, '');
+    const classApplyingFor = cleanText(body?.classApplyingFor || body?.class, 100);
+    const session = cleanText(body?.session, 32);
+    const email = cleanText(body?.email, 160).toLowerCase();
+    const city = cleanText(body?.city, 100);
+    const message = cleanText(body?.message, 1500);
+
+    if (
+      studentName.length < 2 ||
+      parentName.length < 2 ||
+      phone.replace(/\D/g, '').length < 10 ||
+      !classApplyingFor
+    ) {
+      return publicJson(
+        req,
+        {
+          success: false,
+          error: 'Please provide student name, parent name, a valid 10-digit phone number, and class applying for.',
+        },
+        400,
+        'no-store'
+      );
+    }
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return publicJson(req, { success: false, error: 'Please enter a valid email address.' }, 400, 'no-store');
+    }
+
+    const inquiryNo = `ENQ-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const now = new Date().toISOString();
+
+    // Branch identity is strictly pinned server-side — ignores any caller-supplied branchId.
+    const docRef = await db.collection('school_inquiries').add({
+      inquiryNo,
+      studentName,
+      parentName,
+      phone,
+      email,
+      institutionType: 'school',
+      schoolName: BASKPS_SCHOOL_NAME,
+      collegeName: '',
+      branchId: BASKPS_PRIMARY_BRANCH_ID,
+      schoolSlug: BASKPS_SLUG,
+      classApplyingFor,
+      session: session || null,
+      city,
+      message,
+      status: 'New',
+      source: 'BASKPS Public Website',
+      followUpStatus: 'Pending',
+      consentToContact: body?.consentToContact === true,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    return publicJson(
+      req,
+      {
+        success: true,
+        inquiryId: docRef.id,
+        inquiryNo,
+        message: 'Admission enquiry submitted successfully.',
+      },
+      201,
+      'no-store'
+    );
+  } catch (err) {
+    console.error('[Public API /baba-ajapal-singh/admission-enquiries]', err);
+    return publicJson(req, { success: false, error: 'Unable to submit admission enquiry right now.' }, 500, 'no-store');
+  }
+}

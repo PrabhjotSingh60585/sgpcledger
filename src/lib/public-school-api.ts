@@ -1,0 +1,464 @@
+import { NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { BABA_AJAPAL_ALIASES } from '@/lib/branch-alias-resolver';
+import { FISCAL_MONTHS } from '@/lib/fee-calculation';
+
+/**
+ * SGPC Ledger — Secure Public School API Helper (BASKPS)
+ *
+ * Security invariants:
+ * - Branch identity is strictly pinned server-side to BASKPS (never accepted from query/body).
+ * - Never reads or exposes private collections (`students`, `fee_discounts`, `student_receipts`,
+ *   `online_fee_payments`, `users`, etc.).
+ * - Never fabricates or hardcodes fee amounts or class lists when ERP records are missing.
+ */
+
+export const BASKPS_SLUG = 'baba-ajapal-singh';
+export const BASKPS_PRIMARY_BRANCH_ID = 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+export const BASKPS_SCHOOL_NAME = 'Baba Ajapal Singh Khalsa Public School, Nabha';
+export const BASKPS_PUBLIC_CONFIG_DOC = 'public_website_baskps';
+export const BASKPS_ALIAS_SET = new Set(BABA_AJAPAL_ALIASES.map((v) => v.toLowerCase()));
+
+export function matchesBaskpsBranch(record: Record<string, unknown> | undefined | null): boolean {
+  if (!record) return false;
+  const candidates = [record.branchId, record.branchCode, record.institutionId, record.userId];
+  return candidates.some((c) => c && BASKPS_ALIAS_SET.has(String(c).trim().toLowerCase()));
+}
+
+export function cleanText(value: unknown, max = 200): string {
+  return String(value ?? '').trim().slice(0, max);
+}
+
+// ---------------------------------------------------------------------------
+// CORS helper (explicit allow-list via BASKPS_ALLOWED_ORIGINS + safe defaults)
+// ---------------------------------------------------------------------------
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.sgpcledger.org',
+  'https://sgpcledger.org',
+];
+
+function isOriginAllowed(origin: string | null): boolean {
+  if (!origin) return false;
+  const envOrigins = (process.env.BASKPS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowList = new Set([...DEFAULT_ALLOWED_ORIGINS, ...envOrigins]);
+  if (allowList.has(origin)) return true;
+  if (/^http:\/\/localhost(:\d+)?$/.test(origin)) return true;
+  return false;
+}
+
+export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxage=60, stale-while-revalidate=300'): Record<string, string> {
+  const origin = req.headers.get('origin');
+  const headers: Record<string, string> = {
+    'Cache-Control': cacheControl,
+    Vary: 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (origin && isOriginAllowed(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Accept';
+    headers['Access-Control-Max-Age'] = '86400';
+  }
+  return headers;
+}
+
+export function publicJson(req: Request, data: unknown, status = 200, cacheControl?: string) {
+  return NextResponse.json(data, {
+    status,
+    headers: buildPublicHeaders(req, cacheControl ?? (status >= 400 ? 'no-store' : undefined)),
+  });
+}
+
+export function publicOptions(req: Request) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: buildPublicHeaders(req, 'no-store'),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Lightweight in-memory sliding-window rate limiter
+// ---------------------------------------------------------------------------
+const rateBuckets = new Map<string, number[]>();
+
+export function getRequestClientIp(req: Request): string {
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) return xff.split(',')[0].trim();
+  return req.headers.get('x-real-ip') || 'unknown';
+}
+
+export function checkRateLimit(bucketKey: string, limit: number, windowMs: number): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const recent = (rateBuckets.get(bucketKey) || []).filter((ts) => ts > cutoff);
+  if (recent.length >= limit) {
+    const retryAfterSec = Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000));
+    rateBuckets.set(bucketKey, recent);
+    return { allowed: false, retryAfterSec };
+  }
+  recent.push(now);
+  rateBuckets.set(bucketKey, recent);
+  if (rateBuckets.size > 5000) {
+    // Prevent unbounded memory growth on long-lived instances
+    for (const [k, arr] of rateBuckets.entries()) {
+      if (arr.every((ts) => ts <= cutoff)) rateBuckets.delete(k);
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Public Data Readers (explicit field allow-lists; ZERO private data)
+// ---------------------------------------------------------------------------
+export interface PublicSchoolProfile {
+  slug: string;
+  schoolName: string;
+  punjabiName: string | null;
+  city: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  affiliation: string | null;
+  currentSession: string | null;
+  admissionsOpen: boolean;
+  admissionSession: string | null;
+  transportPublished: boolean;
+  dataSource: 'erp';
+  updatedAt: string | null;
+}
+
+export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> {
+  const db = getAdminDb();
+  let config: Record<string, any> = {};
+  let branchData: Record<string, any> = {};
+
+  if (db) {
+    const [cfgSnap, branchSnap] = await Promise.all([
+      db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
+      db.collection('branches').doc(BASKPS_PRIMARY_BRANCH_ID).get(),
+    ]);
+    if (cfgSnap.exists) config = cfgSnap.data() || {};
+    if (branchSnap.exists) branchData = branchSnap.data() || {};
+  }
+
+  return {
+    slug: BASKPS_SLUG,
+    schoolName: cleanText(config.schoolName || branchData.schoolName || branchData.name || BASKPS_SCHOOL_NAME, 180),
+    punjabiName: config.punjabiName ? cleanText(config.punjabiName, 180) : null,
+    city: cleanText(config.city || branchData.city || 'Nabha', 100),
+    address: config.address || branchData.address ? cleanText(config.address || branchData.address, 300) : null,
+    phone: config.phone || branchData.phone ? cleanText(config.phone || branchData.phone, 40) : null,
+    email: config.email || branchData.contactEmail ? cleanText(config.email || branchData.contactEmail, 160) : null,
+    affiliation: config.affiliation ? cleanText(config.affiliation, 120) : null,
+    currentSession: config.currentSession ? cleanText(config.currentSession, 32) : null,
+    admissionsOpen: config.admissionsOpen === true,
+    admissionSession: config.admissionSession ? cleanText(config.admissionSession, 32) : null,
+    transportPublished: config.transportPublished === true,
+    dataSource: 'erp',
+    updatedAt: config.updatedAt || branchData.updatedAt || null,
+  };
+}
+
+export interface PublicClassItem {
+  id: string;
+  name: string;
+  section: string | null;
+  session: string | null;
+  admissionsOpen: boolean;
+}
+
+export async function getPublishedBaskpsClasses(requestedSession?: string | null): Promise<{
+  classes: PublicClassItem[];
+  dataAvailable: boolean;
+  session: string | null;
+  updatedAt: string | null;
+}> {
+  const db = getAdminDb();
+  if (!db) {
+    return { classes: [], dataAvailable: false, session: requestedSession || null, updatedAt: null };
+  }
+
+  const snap = await db.collection('classes').limit(200).get();
+  const sessionFilter = cleanText(requestedSession, 32).toLowerCase();
+  let latestUpdatedAt: string | null = null;
+
+  const classes: PublicClassItem[] = snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
+    .filter((c) => matchesBaskpsBranch(c) && c.isActive !== false && c.status !== 'inactive')
+    .filter((c) => {
+      if (!sessionFilter) return true;
+      const docSession = String(c.session || c.academicYear || '').trim().toLowerCase();
+      return !docSession || docSession === sessionFilter;
+    })
+    .map((c) => {
+      const upd = typeof c.updatedAt === 'string' ? c.updatedAt : null;
+      if (upd && (!latestUpdatedAt || upd > latestUpdatedAt)) latestUpdatedAt = upd;
+      return {
+        id: String(c.id),
+        name: cleanText(c.name || c.className || c.title || c.id, 80),
+        section: c.section ? cleanText(c.section, 20) : null,
+        session: c.session || c.academicYear ? cleanText(c.session || c.academicYear, 32) : null,
+        admissionsOpen: c.admissionsOpen !== false,
+      };
+    });
+
+  return {
+    classes,
+    dataAvailable: classes.length > 0,
+    session: requestedSession ? cleanText(requestedSession, 32) : null,
+    updatedAt: latestUpdatedAt,
+  };
+}
+
+export interface PublicFeeHeadEstimate {
+  name: string;
+  frequency: 'monthly' | 'annual' | 'one_time' | 'other';
+  amount: number;
+  annualEquivalent: number;
+}
+
+export interface PublicFeeEstimateResult {
+  slug: string;
+  session: string | null;
+  classRequested: string;
+  classMatched: string | null;
+  dataAvailable: boolean;
+  message: string | null;
+  heads: PublicFeeHeadEstimate[];
+  estimatedMonthlyTotal: number;
+  estimatedAnnualTotal: number;
+  transportFeePublished: boolean;
+  transportMonthlyRange: { min: number; max: number } | null;
+  updatedAt: string | null;
+}
+
+function normalizeClassToken(val: unknown): string {
+  return String(val ?? '')
+    .toLowerCase()
+    .replace(/\bclass\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+export async function calculatePublicFeeEstimate(
+  classQuery: string,
+  requestedSession?: string | null
+): Promise<PublicFeeEstimateResult> {
+  const cleanClass = cleanText(classQuery, 80);
+  const cleanSession = requestedSession ? cleanText(requestedSession, 32) : null;
+
+  const emptyResult = (message: string): PublicFeeEstimateResult => ({
+    slug: BASKPS_SLUG,
+    session: cleanSession,
+    classRequested: cleanClass,
+    classMatched: null,
+    dataAvailable: false,
+    message,
+    heads: [],
+    estimatedMonthlyTotal: 0,
+    estimatedAnnualTotal: 0,
+    transportFeePublished: false,
+    transportMonthlyRange: null,
+    updatedAt: null,
+  });
+
+  if (!cleanClass) {
+    return emptyResult('Query parameter "class" is required (e.g., ?class=VIII).');
+  }
+
+  const db = getAdminDb();
+  if (!db) {
+    return emptyResult('ERP fee service is temporarily unavailable.');
+  }
+
+  const targetToken = normalizeClassToken(cleanClass);
+
+  const [structSnap, classFeesSnap, cfgSnap] = await Promise.all([
+    db.collection('fee_structures').limit(250).get(),
+    db.collection('class_fees').limit(250).get(),
+    db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
+  ]);
+
+  const publicConfig = cfgSnap.exists ? cfgSnap.data() || {} : {};
+
+  // 1. Match approved class fee structure from `fee_structures` scoped strictly to BASKPS
+  const matchingStructures = structSnap.docs
+    .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
+    .filter((s) => matchesBaskpsBranch(s) && s.isActive !== false && s.status !== 'draft')
+    .filter((s) => {
+      if (cleanSession) {
+        const docSession = String(s.session || s.academicYear || '').trim().toLowerCase();
+        if (docSession && docSession !== cleanSession.toLowerCase()) return false;
+      }
+      const tokens = [s.classId, s.className, s.name].map(normalizeClassToken);
+      return tokens.includes(targetToken);
+    });
+
+  // 2. Fallback to `class_fees` scoped strictly to BASKPS
+  const matchingClassFees = classFeesSnap.docs
+    .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
+    .filter((cf) => matchesBaskpsBranch(cf))
+    .filter((cf) => {
+      const tokens = [cf.classId, cf.className, cf.name, cf.id].map(normalizeClassToken);
+      return tokens.includes(targetToken);
+    });
+
+  if (matchingStructures.length === 0 && matchingClassFees.length === 0) {
+    return emptyResult(
+      `No approved ERP fee structure is currently published for class "${cleanClass}"${cleanSession ? ` (session ${cleanSession})` : ''}.`
+    );
+  }
+
+  const heads: PublicFeeHeadEstimate[] = [];
+  let estimatedMonthlyTotal = 0;
+  let estimatedAnnualTotal = 0;
+  let classMatched: string | null = null;
+  let updatedAt: string | null = null;
+
+  if (matchingStructures.length > 0) {
+    const struct = matchingStructures[0];
+    classMatched = cleanText(struct.className || struct.name || cleanClass, 80);
+    updatedAt = typeof struct.updatedAt === 'string' ? struct.updatedAt : null;
+
+    const rawItems: Array<Record<string, any>> = Array.isArray(struct.feeHeads)
+      ? struct.feeHeads
+      : Array.isArray(struct.heads)
+      ? struct.heads
+      : Array.isArray(struct.components)
+      ? struct.components
+      : [];
+
+    for (const item of rawItems) {
+      const name = cleanText(item.name || item.headName || item.title || 'Fee Head', 120);
+      const amount = Number(item.amount ?? item.monthlyAmount ?? item.feeAmount ?? 0);
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+
+      const freqRaw = String(item.frequency || item.type || '').toLowerCase();
+      let frequency: PublicFeeHeadEstimate['frequency'] = 'other';
+      let annualEquivalent = amount;
+
+      if (freqRaw.includes('month')) {
+        frequency = 'monthly';
+        annualEquivalent = amount * FISCAL_MONTHS.length;
+        estimatedMonthlyTotal += amount;
+      } else if (freqRaw.includes('annual') || freqRaw.includes('year')) {
+        frequency = 'annual';
+        annualEquivalent = amount;
+      } else if (freqRaw.includes('admis') || freqRaw.includes('one')) {
+        frequency = 'one_time';
+        annualEquivalent = amount;
+      }
+
+      estimatedAnnualTotal += annualEquivalent;
+      heads.push({ name, frequency, amount, annualEquivalent });
+    }
+  } else if (matchingClassFees.length > 0) {
+    const cf = matchingClassFees[0];
+    classMatched = cleanText(cf.className || cf.name || cleanClass, 80);
+    updatedAt = typeof cf.updatedAt === 'string' ? cf.updatedAt : null;
+
+    const monthlyTuition = Number(cf.tuitionFee ?? cf.monthlyFee ?? 0);
+    const annualFee = Number(cf.annualFee ?? cf.annualCharges ?? 0);
+    const admissionFee = Number(cf.admissionFee ?? 0);
+
+    if (monthlyTuition > 0) {
+      heads.push({
+        name: 'Tuition Fee',
+        frequency: 'monthly',
+        amount: monthlyTuition,
+        annualEquivalent: monthlyTuition * FISCAL_MONTHS.length,
+      });
+      estimatedMonthlyTotal += monthlyTuition;
+      estimatedAnnualTotal += monthlyTuition * FISCAL_MONTHS.length;
+    }
+    if (annualFee > 0) {
+      heads.push({
+        name: 'Annual Charges',
+        frequency: 'annual',
+        amount: annualFee,
+        annualEquivalent: annualFee,
+      });
+      estimatedAnnualTotal += annualFee;
+    }
+    if (admissionFee > 0) {
+      heads.push({
+        name: 'Admission Fee',
+        frequency: 'one_time',
+        amount: admissionFee,
+        annualEquivalent: admissionFee,
+      });
+      estimatedAnnualTotal += admissionFee;
+    }
+  }
+
+  const transportPublished = publicConfig.transportPublished === true;
+  const minT = Number(publicConfig.transportMinMonthly ?? 0);
+  const maxT = Number(publicConfig.transportMaxMonthly ?? 0);
+  const transportMonthlyRange =
+    transportPublished && minT > 0 && maxT >= minT ? { min: minT, max: maxT } : null;
+
+  return {
+    slug: BASKPS_SLUG,
+    session: cleanSession,
+    classRequested: cleanClass,
+    classMatched,
+    dataAvailable: heads.length > 0,
+    message:
+      heads.length > 0
+        ? 'Indicative public estimate based on approved ERP fee structure. Individual concessions are not included.'
+        : 'Fee structure found but contains no positive published fee heads.',
+    heads,
+    estimatedMonthlyTotal,
+    estimatedAnnualTotal,
+    transportFeePublished: Boolean(transportMonthlyRange),
+    transportMonthlyRange,
+    updatedAt,
+  };
+}
+
+export interface PublicNoticeItem {
+  id: string;
+  title: string;
+  summary: string;
+  category: string;
+  publishedAt: string | null;
+  expiresAt: string | null;
+}
+
+export async function getPublishedBaskpsNotices(limit = 20): Promise<{
+  notices: PublicNoticeItem[];
+  dataAvailable: boolean;
+  updatedAt: string | null;
+}> {
+  const db = getAdminDb();
+  if (!db) return { notices: [], dataAvailable: false, updatedAt: null };
+
+  const snap = await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get();
+  if (!snap.exists) return { notices: [], dataAvailable: false, updatedAt: null };
+
+  const data = snap.data() || {};
+  const rawNotices: Array<Record<string, any>> = Array.isArray(data.notices) ? data.notices : [];
+  const nowIso = new Date().toISOString();
+
+  const notices: PublicNoticeItem[] = rawNotices
+    .filter((n) => n && n.published === true && n.title)
+    .filter((n) => !n.expiresAt || String(n.expiresAt) >= nowIso)
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
+    .slice(0, Math.max(1, Math.min(50, limit)))
+    .map((n, idx) => ({
+      id: cleanText(n.id || `notice-${idx + 1}`, 80),
+      title: cleanText(n.title, 200),
+      summary: cleanText(n.summary || n.body || '', 1000),
+      category: cleanText(n.category || 'General', 60),
+      publishedAt: typeof n.publishedAt === 'string' ? n.publishedAt : null,
+      expiresAt: typeof n.expiresAt === 'string' ? n.expiresAt : null,
+    }));
+
+  return {
+    notices,
+    dataAvailable: notices.length > 0,
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+  };
+}
