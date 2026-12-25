@@ -9,10 +9,10 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { fetchAllBudgets } from '@/lib/budget-storage';
+import { fetchAllBudgets, saveBudgetDocument } from '@/lib/budget-storage';
 import { BudgetDocument } from '@/types/budget-builder';
 import { SEED_SGPC_BUDGET } from '@/app/dashboard/budgets/seed-sgpc-budget';
-import { BudgetReportView } from '@/app/dashboard/budgets/budget-report-view';
+import { SgpcOfficialBudgetGrid } from '@/components/budgets/sgpc-official-budget-grid';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLanguage } from '@/context/language-context';
 
@@ -45,6 +45,14 @@ function BudgetSummaryReportContent() {
   const activeBudget = React.useMemo(() => {
     return budgets.find(b => b.budgetId === selectedBudgetId || b.id === selectedBudgetId) || budgets[0] || SEED_SGPC_BUDGET;
   }, [budgets, selectedBudgetId]);
+
+  const handleUpdateBudget = React.useCallback((updated: BudgetDocument) => {
+    setBudgets(prev => prev.map(b => (b.id === updated.id ? updated : b)));
+  }, []);
+
+  const handleSaveBudget = React.useCallback(async (override?: BudgetDocument) => {
+    await saveBudgetDocument(override || activeBudget);
+  }, [activeBudget]);
 
   if (loading) {
     return (
@@ -87,7 +95,7 @@ function BudgetSummaryReportContent() {
               </TabsTrigger>
               <TabsTrigger value="dynamic_summary" className="text-xs gap-1.5">
                 <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
-                {isPunjabi ? 'ਗਤੀਸ਼ੀਲ ਸਾਰਣੀ (੬੧ ਮੱਦਾਂ)' : 'Dynamic Summary (61 Heads)'}
+                {isPunjabi ? 'ਅਧਿਕਾਰਤ SGPC ਰਿਪੋਰਟਾਂ' : 'Official SGPC Reports'}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -114,7 +122,13 @@ function BudgetSummaryReportContent() {
       ) : activeReportTab === 'official_schedules' ? (
         <SgpcOfficialBudgetSchedule2026 />
       ) : (
-        <BudgetReportView budget={activeBudget} />
+        <SgpcOfficialBudgetGrid
+          budget={activeBudget}
+          onUpdateBudget={handleUpdateBudget}
+          onSaveBudget={handleSaveBudget}
+          initialView="print_summary"
+          isPreviewTab
+        />
       )}
     </div>
   );

@@ -92,8 +92,6 @@ import { generateDefaultBudgetHeadRows } from './budget-master-heads';
 import { createBlankBranchBudgetDocument } from '@/lib/budget-storage';
 import { cn } from '@/lib/utils';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
-import { BudgetBuilderGrid } from './budget-builder-grid';
-import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
 import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
 import { SgpcOfficialBudgetGrid } from '@/components/budgets/sgpc-official-budget-grid';
@@ -161,14 +159,13 @@ export function BudgetsClient() {
   const searchParams = useSearchParams();
   // Consolidated 7-Tab Navigation (defaulting to Overview, supporting URL deep links)
   const [activeTab, setActiveTab] = React.useState<string>('overview');
-  const [prepSubTab, setPrepSubTab] = React.useState<string>('builder');
-  const [previewMode, setPreviewMode] = React.useState<'official' | 'legacy'>('official');
+  const [prepSubTab, setPrepSubTab] = React.useState<string>('sgpc_grid');
   const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
 
   React.useEffect(() => {
     const tabParam = searchParams?.get('tab');
     if (tabParam) {
-      if (tabParam === 'sgpc_grid' || tabParam === 'official_grid') {
+      if (['sgpc_grid', 'official_grid', 'builder', '04_budget_builder'].includes(tabParam)) {
         setActiveTab('preparation');
         setPrepSubTab('sgpc_grid');
       } else {
@@ -1167,8 +1164,7 @@ export function BudgetsClient() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100/80 dark:bg-slate-800/80 p-2 rounded-2xl border border-slate-200">
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'sgpc_grid', label: 'SGPC Official Grid (CreateGrid · 77)' },
-                { id: 'builder', label: 'Spreadsheet Budget Builder' },
+                { id: 'sgpc_grid', label: 'SGPC Official Grid (Main Builder)' },
                 { id: 'proforma', label: 'Official SGPC Ledger Proforma (Schedules A–D)' },
                 { id: 'finance_sync', label: 'Historical Data & Tally Snapshot' },
                 { id: 'master_heads', label: 'Master Head Directory (77 Heads)' },
@@ -1191,16 +1187,6 @@ export function BudgetsClient() {
           </div>
 
           {prepSubTab === 'sgpc_grid' && (
-            <SgpcOfficialBudgetGrid
-              budget={activeBudget}
-              onUpdateBudget={handleUpdateActiveBudget}
-              onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
-              isSaving={isSaving}
-              canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
-            />
-          )}
-
-          {prepSubTab === 'builder' && (
             <div className="space-y-4">
               {/* Admin Year/Month Lock & Security Key Unlock Bar */}
               {(() => {
@@ -1313,15 +1299,12 @@ export function BudgetsClient() {
                   Budget row and column locking is disabled until this login has completed 2FA.
                 </div>
               )}
-              <BudgetBuilderGrid
+              <SgpcOfficialBudgetGrid
                 budget={activeBudget}
                 onUpdateBudget={handleUpdateActiveBudget}
-                onSave={handleSaveBudget}
-                onSendToAdmin={handleSaveAndSubmitToAdmin}
-                onFetchActuals={handleApplyFinanceActuals}
+                onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
                 isSaving={isSaving}
-                canManageLocks={canManageBudgetLocks}
-                lockAdminId={currentUser?.uid}
+                canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
               />
             </div>
           )}
@@ -1352,57 +1335,21 @@ export function BudgetsClient() {
           {prepSubTab === 'master_heads' && <BudgetMasterHeadDirectory />}
         </TabsContent>
 
-        {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW (UNIFIED WITH PREPARATION REPORTS) */}
+        {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW (SINGLE SOURCE: SGPC OFFICIAL GRID) */}
         <TabsContent value="preview" className="m-0 space-y-4">
-          <div className="print:hidden flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPreviewMode('official')}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
-                  previewMode === 'official'
-                    ? 'bg-[#0056a3] text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
-                )}
-              >
-                Official SGPC Reports (Full · Summary · Group)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewMode('legacy')}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
-                  previewMode === 'legacy'
-                    ? 'bg-amber-600 text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
-                )}
-              >
-                Classic Budget Report View
-              </button>
-            </div>
-            <span className="text-[11px] font-medium text-slate-500">
-              Synced live with Preparation → SGPC Official Grid
-            </span>
-          </div>
-
-          {previewMode === 'official' ? (
-            <SgpcOfficialBudgetGrid
-              budget={activeBudget}
-              onUpdateBudget={handleUpdateActiveBudget}
-              onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
-              isSaving={isSaving}
-              canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
-              initialView="print_full"
-              isPreviewTab
-              onEditInPreparation={() => {
-                setActiveTab('preparation');
-                setPrepSubTab('sgpc_grid');
-              }}
-            />
-          ) : (
-            <BudgetReportView budget={activeBudget} />
-          )}
+          <SgpcOfficialBudgetGrid
+            budget={activeBudget}
+            onUpdateBudget={handleUpdateActiveBudget}
+            onSaveBudget={(latestBudget) => handleSaveBudget(latestBudget)}
+            isSaving={isSaving}
+            canUnlockReadOnly={isCentralRole || currentUserRole === 'admin'}
+            initialView="print_full"
+            isPreviewTab
+            onEditInPreparation={() => {
+              setActiveTab('preparation');
+              setPrepSubTab('sgpc_grid');
+            }}
+          />
         </TabsContent>
 
         {/* TAB 4: APPROVED BUDGET REGISTER */}
