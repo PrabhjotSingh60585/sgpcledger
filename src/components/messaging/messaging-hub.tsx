@@ -139,8 +139,7 @@ export function MessagingHub() {
         recipientContact: contact,
         ...(channel === 'Email' && messageSubject.trim() ? { subject: messageSubject.trim() } : {}),
         message: messageBody.trim(),
-        status: 'Sent',
-        sentAt: new Date().toISOString(),
+        status: 'Pending',
         triggerType: 'Broadcast',
         createdAt: new Date().toISOString(),
       };
@@ -148,8 +147,8 @@ export function MessagingHub() {
       await setDoc(doc(db, 'communication_queue', id), queueItem);
 
       toast({
-        title: 'Broadcast Dispatched! 🚀',
-        description: `Successfully queued and delivered ${channel} broadcast to ${recipientAudience}.`,
+        title: 'Broadcast Queued (Not Delivered Yet)',
+        description: `Saved ${channel} broadcast for ${recipientAudience}. No live ${channel} provider dispatch ran from this screen—delivery status remains Pending.`,
       });
 
       setMessageBody('');
@@ -203,6 +202,15 @@ export function MessagingHub() {
 
   const handleSendBirthdayGreeting = async (name: string, phone: string, role: string) => {
     if (!db) return;
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      toast({
+        variant: 'destructive',
+        title: 'Missing Phone Number',
+        description: `No valid mobile number is registered for ${name}. Greeting was not queued.`,
+      });
+      return;
+    }
     try {
       const id = `bday-${Date.now()}`;
       const greeting = `Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh! Warmest birthday greetings to ${name} from the Management & Staff of SGPC. May Akal Purakh bless you with wisdom, health, and chardi kala!`;
@@ -212,16 +220,18 @@ export function MessagingHub() {
         branchId,
         channel: 'SMS',
         recipientType: role === 'Student' ? 'Student' : 'Staff',
-        recipientContact: phone || '9876543210',
+        recipientContact: cleanPhone,
         recipientName: name,
         message: greeting,
-        status: 'Sent',
-        sentAt: new Date().toISOString(),
+        status: 'Pending',
         triggerType: 'Birthday',
         createdAt: new Date().toISOString(),
       });
 
-      toast({ title: 'Birthday Wishes Sent! 🎂', description: `Dispatched SMS greeting to ${name}.` });
+      toast({
+        title: 'Birthday Greeting Queued',
+        description: `Saved SMS greeting for ${name} (Pending — live SMS provider not connected).`,
+      });
     } catch (e: unknown) {
       toast({ variant: 'destructive', title: 'Error', description: (e instanceof Error ? e.message : String(e)) });
     }

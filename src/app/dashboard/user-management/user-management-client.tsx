@@ -155,7 +155,7 @@ export function UserManagementClient() {
   }, [paramTab]);
 
   const db = useFirestore();
-  const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, bulkUpdate2FA, isSuperAdmin } = useData();
+  const { teamMembers, employees, students, branches, linkEmployeeToUser, isLoading, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, bulkUpdate2FA, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
@@ -707,15 +707,32 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
         });
 
         const isStudent = isStudentAccount(u);
+        const matchedStudent = isStudent
+          ? (students || []).find((st: any) => {
+              if (u.studentId && st.id === u.studentId) return true;
+              if (u.admissionNo && st.admissionNo && String(st.admissionNo).toLowerCase() === String(u.admissionNo).toLowerCase()) return true;
+              const uPhone = String(u.phone || '').replace(/\D/g, '').slice(-10);
+              const sPhone = String(st.phone || st.mobileNumber || '').replace(/\D/g, '').slice(-10);
+              if (uPhone.length === 10 && sPhone.length === 10 && uPhone === sPhone) return true;
+              return false;
+            })
+          : undefined;
         const isTeaching = !isStudent && isTeachingStaffDesignation(matchedEmployee?.designation || u.role);
+        const studentClassLabel = matchedStudent?.className || (u as any).className || (u as any).class || '';
         const category = isStudent
           ? 'Student Account'
           : (matchedEmployee?.staffCategory || matchedEmployee?.category || (isTeaching ? 'Teaching Staff' : 'Non-Teaching Staff'));
         const department = isStudent
-          ? 'Student Portal'
+          ? (studentClassLabel ? `Class: ${studentClassLabel}` : 'Student Portal')
           : (matchedEmployee?.department || (isTeaching ? 'Academics' : 'Administration'));
         const designation = isStudent
-          ? 'Student'
+          ? (matchedStudent?.admissionNo
+              ? `Adm #${matchedStudent.admissionNo}`
+              : matchedStudent?.rollNo
+                ? `Roll #${matchedStudent.rollNo}`
+                : matchedStudent?.fatherName
+                  ? `S/O ${matchedStudent.fatherName}`
+                  : 'Student')
           : (matchedEmployee?.designation || u.role || 'Staff Member');
         const employmentStatus = (matchedEmployee?.status as any) || 'Active';
 
@@ -726,11 +743,16 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           accountStatus = 'pending_first_login';
         }
 
-        const accountLinkingStatus: AccountLinkingStatus = matchedEmployee ? 'linked' : 'unlinked';
+        const accountLinkingStatus: AccountLinkingStatus = matchedEmployee || matchedStudent ? 'linked' : 'unlinked';
+        const rawEmailPrefix = String(u.email || '').trim() ? String(u.email).split('@')[0] : '';
+        const cleanEmailFallback =
+          rawEmailPrefix && !rawEmailPrefix.toLowerCase().startsWith('student-') ? rawEmailPrefix : '';
         const resolvedName =
+          String(matchedStudent?.name || '').trim() ||
           String(u.name || '').trim() ||
           String(matchedEmployee?.name || '').trim() ||
-          (String(u.email || '').trim() ? String(u.email).split('@')[0] : 'Staff Member');
+          cleanEmailFallback ||
+          (isStudent ? 'Student' : 'Staff Member');
 
         return {
           id: u.id,
@@ -762,7 +784,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
           isStudentAccount: isStudent,
         } as DirectoryUserRecord & { isStudentAccount?: boolean };
       });
-  }, [usersToDisplay, employees, verifiedDirectoryUserIds, currentUserProfile?.branchCode, isStudentAccount]);
+  }, [usersToDisplay, employees, students, verifiedDirectoryUserIds, currentUserProfile?.branchCode, isStudentAccount]);
 
   const directoryUserRecords: DirectoryUserRecord[] = React.useMemo(
     () => allMappedRecords.filter((r: any) => !r.isStudentAccount),

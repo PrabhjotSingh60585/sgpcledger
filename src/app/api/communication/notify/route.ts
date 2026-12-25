@@ -21,10 +21,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Valid recipient email required.' }, { status: 400 });
     }
 
-    let officialSender = activeCreds.fromEmail || activeCreds.user;
-    if (senderEmail && senderEmail.includes('@')) {
-       officialSender = senderEmail;
-    }
+    // Always derive official sender identity server-side (never allow client spoofing).
+    const officialSender = activeCreds.fromEmail || activeCreds.user;
+    const verifiedSenderName =
+      String(principal.profile?.name || principal.profile?.displayName || principal.authEmail || 'Authorised Officer').trim();
+    const esc = (s: unknown) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const safeSubject = esc(subject || 'Institutional Notice');
+    const safeContent = esc(content || '').replace(/\n/g, '<br/>');
+    const safeSenderName = esc(verifiedSenderName);
 
     let label = 'NEW COMMUNICATION';
     if (action === 'send_approval') label = 'APPROVAL GRANTED';
@@ -56,12 +65,12 @@ export async function POST(req: Request) {
       <p>An official communication has been routed to your office.</p>
       
       <div class="meta-box">
-        <strong>From:</strong> ${senderName} (${officialSender})<br/>
-        <strong>Subject:</strong> ${subject}
+        <strong>From:</strong> ${safeSenderName} (${esc(officialSender)})<br/>
+        <strong>Subject:</strong> ${safeSubject}
       </div>
 
       <div class="content-box">
-        ${content.replace(/\n/g, '<br/>')}
+        ${safeContent}
       </div>
 
       <p style="margin-top: 30px;">Please log into the <strong>SGPC Ledger - Communication Hub</strong> to review and process this letter.</p>
@@ -78,7 +87,7 @@ export async function POST(req: Request) {
       toEmail: cleanEmail,
       subject: emailSubject,
       html: htmlBody,
-      text: `From: ${senderName}\nSubject: ${subject}\n\n${content}`,
+      text: `From: ${verifiedSenderName}\nSubject: ${subject}\n\n${content}`,
       fromName: 'SGPC Ledger Hub',
       fromEmail: officialSender,
       accessToken: senderGmailAccessToken,
@@ -89,10 +98,24 @@ export async function POST(req: Request) {
     });
 
     if (!liveDispatchResult.success) {
-      console.warn("Communication API: Live SMTP Dispatch Warning:", liveDispatchResult.error);
+      console.warn('Communication API: Live SMTP Dispatch Failed:', liveDispatchResult.error);
+      return NextResponse.json(
+        {
+          success: false,
+          providerAccepted: false,
+          error: liveDispatchResult.error || 'SMTP provider failed to accept email.',
+        },
+        { status: 502 }
+      );
     }
 
-    return NextResponse.json({ success: true, message: 'Notification queued via SMTP.' });
+    return NextResponse.json({
+      success: true,
+      providerAccepted: true,
+      messageId: liveDispatchResult.messageId || null,
+      sender: officialSender,
+      message: 'Accepted by SMTP provider.',
+    });
 
   } catch (error: unknown) {
     console.error('Communication API error:', error);

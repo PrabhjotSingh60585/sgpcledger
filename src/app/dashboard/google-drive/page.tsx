@@ -1,17 +1,11 @@
-import { Metadata } from 'next';
-import { GoogleDriveHub } from '@/components/integrations/google-drive-hub';
-
-export const metadata: Metadata = {
-  title: 'Google Drive Storage | SGPC Ledger',
-  description: 'Store institutional PDFs, data exports and communication attachments in the connected Google Drive account.',
-};
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
-export default function GoogleDrivePage() {
-  return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-6 pb-12">
-      <GoogleDriveHub />
-    </div>
-  );
+/**
+ * Legacy redirect: Google Drive Storage is merged inside the unified
+ * Google Integration Suite (`/dashboard/google-integrations`).
+ */
+export default function GoogleDriveRedirectPage() {
+  redirect('/dashboard/google-integrations?tab=drive');
 }

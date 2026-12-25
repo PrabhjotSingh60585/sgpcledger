@@ -47,13 +47,13 @@ import { LiveClassroomSession } from '@/lib/types';
 import { firestore as db } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from 'firebase/firestore';
 
-const INITIAL_DEMO_SESSIONS: LiveClassroomSession[] = [];
+const EMPTY_SESSIONS: LiveClassroomSession[] = [];
 
 export function LiveZoomClassroomHub() {
   const { isPunjabi } = useLanguage();
   const { currentUserProfile, currentBranchId, employees, classFees } = useData();
 
-  const [sessions, setSessions] = useState<LiveClassroomSession[]>(INITIAL_DEMO_SESSIONS);
+  const [sessions, setSessions] = useState<LiveClassroomSession[]>(EMPTY_SESSIONS);
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'live' | 'scheduled' | 'completed'>('all');
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -77,10 +77,10 @@ export function LiveZoomClassroomHub() {
   const [customPassword, setCustomPassword] = useState('');
   const [customJoinUrl, setCustomJoinUrl] = useState('');
 
-  // Branch Zoom Settings
-  const [zoomAccountEmail, setZoomAccountEmail] = useState('education@sgpcledger.org');
-  const [defaultPmi, setDefaultPmi] = useState('9847291845');
-  const [autoRecord, setAutoRecord] = useState(true);
+  // Branch Meeting Settings (no hardcoded demo credentials or fake PMI)
+  const [zoomAccountEmail, setZoomAccountEmail] = useState('');
+  const [defaultPmi, setDefaultPmi] = useState('');
+  const [autoRecord, setAutoRecord] = useState(false);
 
   // Derived available classes respecting srNo sequence
   const availableClasses = useMemo(() => {
@@ -135,62 +135,57 @@ export function LiveZoomClassroomHub() {
     setTimeout(() => setCopiedId(null), 2500);
   };
 
-  // Schedule a new Live meeting (Google Meet, Zoom, or Teams)
+  // Schedule a new Live meeting (requires a genuine provider-created URL or Meeting ID — never fabricates links)
+  const [formError, setFormError] = useState<string>('');
   const handleScheduleMeeting = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!topic.trim()) return;
-
-    let meetingId = customMeetingId.trim();
-    let password = customPassword.trim();
-    let joinUrl = customJoinUrl.trim();
-    let startUrl = '';
-
-    if (platform === 'google_meet') {
-      if (!meetingId) {
-        // Generate standard Google Meet code xxx-yyyy-zzz
-        const p1 = Math.random().toString(36).substring(2, 5);
-        const p2 = Math.random().toString(36).substring(2, 6);
-        const p3 = Math.random().toString(36).substring(2, 5);
-        meetingId = `${p1}-${p2}-${p3}`;
-      }
-      if (!joinUrl) {
-        joinUrl = `https://meet.google.com/${meetingId}`;
-      }
-      startUrl = joinUrl;
-      if (!password) password = 'None (Direct Meet Access)';
-    } else if (platform === 'zoom') {
-      if (!meetingId) {
-        meetingId = String(Math.floor(8000000000 + Math.random() * 1999999999));
-      }
-      if (!password) {
-        password = 'SGPC' + Math.floor(1000 + Math.random() * 9000);
-      }
-      if (!joinUrl) {
-        joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
-      }
-      startUrl = `https://zoom.us/s/${meetingId}`;
-    } else {
-      // Teams or Custom Link
-      if (!meetingId) meetingId = 'LIVE-' + Math.floor(100000 + Math.random() * 900000);
-      if (!joinUrl) joinUrl = 'https://teams.microsoft.com';
-      startUrl = joinUrl;
+    setFormError('');
+    if (!topic.trim()) {
+      setFormError('Enter a class topic before scheduling.');
+      return;
+    }
+    if (!currentBranchId) {
+      setFormError('Select a valid institution branch before scheduling a live class.');
+      return;
     }
 
+    const meetingId = customMeetingId.trim();
+    const password = customPassword.trim();
+    let joinUrl = customJoinUrl.trim();
+
+    if (joinUrl && !/^https:\/\/\S+$/i.test(joinUrl)) {
+      setFormError('Meeting join URL must start with https:// (use the real link from Google Meet, Zoom, or Teams).');
+      return;
+    }
+
+    if (!joinUrl) {
+      if (platform === 'zoom' && meetingId && /^\d{8,12}$/.test(meetingId.replace(/\s+/g, ''))) {
+        const cleanId = meetingId.replace(/\s+/g, '');
+        joinUrl = `https://zoom.us/j/${cleanId}`;
+      } else {
+        setFormError(
+          `Paste the real ${platform === 'google_meet' ? 'Google Meet' : platform === 'zoom' ? 'Zoom' : 'meeting'} join URL created by your provider. EduLedger never fabricates meeting links.`
+        );
+        return;
+      }
+    }
+
+    const startUrl = joinUrl;
     const startDateTime = new Date(`${formDate}T${formTime}:00`).toISOString();
 
     const newSession: LiveClassroomSession = {
       id: `live-${Date.now()}`,
-      branchId: currentBranchId || 'baba_ajapal_singh',
+      branchId: currentBranchId,
       classId: formClass,
       section: formSection,
       subjectId: formSubject,
-      teacherId: currentUserProfile?.uid || 'teacher-host',
+      teacherId: currentUserProfile?.uid || '',
       teacherName: formTeacher || currentUserProfile?.name || 'Class Teacher',
       topic: topic.trim(),
       startTime: startDateTime,
       durationMinutes: parseInt(formDuration, 10) || 45,
-      zoomMeetingId: meetingId,
-      password,
+      zoomMeetingId: meetingId || 'Provided via URL',
+      password: password || 'None',
       joinUrl,
       startUrl,
       platform,
@@ -199,15 +194,17 @@ export function LiveZoomClassroomHub() {
       createdAt: new Date().toISOString()
     };
 
-    setSessions(prev => [newSession, ...prev]);
+    if (!db) {
+      setFormError('Database unavailable: live class could not be saved.');
+      return;
+    }
 
-    // Persist to Firestore if available
-    if (db && currentBranchId) {
-      try {
-        await setDoc(doc(db, 'live_classroom_sessions', newSession.id), newSession, { merge: true });
-      } catch (err) {
-        console.warn('Saved meeting locally, offline cloud sync queued:', err);
-      }
+    try {
+      await setDoc(doc(db, 'live_classroom_sessions', newSession.id), newSession, { merge: true });
+      setSessions(prev => [newSession, ...prev]);
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save live class session to Firestore.');
+      return;
     }
 
     // Reset Form
@@ -218,72 +215,43 @@ export function LiveZoomClassroomHub() {
     setIsScheduleOpen(false);
   };
 
-  // Quick Instant Meeting Launcher (Defaults to Google Meet or Zoom)
+  // Instant Launcher: opens provider's real meeting creation screen without storing fabricated IDs
   const handleStartInstantMeeting = async (selectedPlatform: 'google_meet' | 'zoom' = 'google_meet') => {
-    let meetingId = '';
-    let password = '';
-    let joinUrl = '';
-    let startUrl = '';
-
+    setFormError('');
     if (selectedPlatform === 'google_meet') {
-      const p1 = Math.random().toString(36).substring(2, 5);
-      const p2 = Math.random().toString(36).substring(2, 6);
-      const p3 = Math.random().toString(36).substring(2, 5);
-      meetingId = `${p1}-${p2}-${p3}`;
-      joinUrl = `https://meet.google.com/new`;
-      startUrl = `https://meet.google.com/new`;
-      password = 'None (Direct Meet Access)';
-    } else {
-      meetingId = defaultPmi || String(Math.floor(8000000000 + Math.random() * 1999999999));
-      password = 'SGPC' + Math.floor(1000 + Math.random() * 9000);
-      joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
-      startUrl = `https://zoom.us/s/${meetingId}`;
+      window.open('https://meet.google.com/new', '_blank', 'noopener,noreferrer');
+      return;
     }
-
-    const instantSession: LiveClassroomSession = {
-      id: `live-instant-${Date.now()}`,
-      branchId: currentBranchId || 'baba_ajapal_singh',
-      classId: 'Open Classroom',
-      section: 'All',
-      subjectId: 'General Assembly / Live Class',
-      teacherId: currentUserProfile?.uid || 'teacher-host',
-      teacherName: currentUserProfile?.name || 'Faculty Incharge',
-      topic: `${selectedPlatform === 'google_meet' ? 'Google Meet' : 'Zoom'} Instant Academic Broadcast & Doubt Clearing`,
-      startTime: new Date().toISOString(),
-      durationMinutes: 45,
-      zoomMeetingId: meetingId,
-      password,
-      joinUrl,
-      startUrl,
-      platform: selectedPlatform,
-      status: 'live',
-      attendeesCount: 1,
-      createdAt: new Date().toISOString()
-    };
-
-    setSessions(prev => [instantSession, ...prev]);
-    window.open(startUrl, '_blank', 'noopener,noreferrer');
+    const cleanPmi = defaultPmi.replace(/\D/g, '');
+    if (!cleanPmi) {
+      setIsSettingsOpen(true);
+      setFormError('Configure your real Zoom Personal Meeting ID (PMI) in Settings before launching Zoom.');
+      return;
+    }
+    window.open(`https://zoom.us/s/${cleanPmi}`, '_blank', 'noopener,noreferrer');
   };
 
-  // Change Session Status
+  // Change Session Status (persists to Firestore before updating UI state)
   const handleUpdateStatus = async (sessionId: string, newStatus: LiveClassroomSession['status']) => {
-    setSessions(prev =>
-      prev.map(s => (s.id === sessionId ? { ...s, status: newStatus } : s))
-    );
-    if (db) {
-      try {
-        await setDoc(doc(db, 'live_classroom_sessions', sessionId), { status: newStatus }, { merge: true });
-      } catch {}
+    if (!db) return;
+    try {
+      await setDoc(doc(db, 'live_classroom_sessions', sessionId), { status: newStatus }, { merge: true });
+      setSessions(prev =>
+        prev.map(s => (s.id === sessionId ? { ...s, status: newStatus } : s))
+      );
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update session status.');
     }
   };
 
-  // Delete Session
+  // Delete Session (persists to Firestore before updating UI state)
   const handleDeleteSession = async (sessionId: string) => {
-    setSessions(prev => prev.filter(s => s.id !== sessionId));
-    if (db) {
-      try {
-        await deleteDoc(doc(db, 'live_classroom_sessions', sessionId));
-      } catch {}
+    if (!db) return;
+    try {
+      await deleteDoc(doc(db, 'live_classroom_sessions', sessionId));
+      setSessions(prev => prev.filter(s => s.id !== sessionId));
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Failed to delete session.');
     }
   };
 
@@ -309,7 +277,7 @@ export function LiveZoomClassroomHub() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* Top Banner with Quick Actions */}
       <div className="rounded-3xl border border-sky-400/30 bg-gradient-to-r from-sky-950/40 via-slate-900 to-indigo-950/40 p-6 sm:p-8 shadow-xl text-white">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -374,33 +342,30 @@ export function LiveZoomClassroomHub() {
                       <button
                         type="button"
                         onClick={() => setPlatform('google_meet')}
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                          platform === 'google_meet'
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${platform === 'google_meet'
                             ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500'
                             : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
-                        }`}
+                          }`}
                       >
                         <span className="h-2 w-2 rounded-full bg-emerald-400" /> Google Meet
                       </button>
                       <button
                         type="button"
                         onClick={() => setPlatform('zoom')}
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                          platform === 'zoom'
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${platform === 'zoom'
                             ? 'bg-sky-950/80 border-sky-500 text-sky-300 ring-1 ring-sky-500'
                             : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
-                        }`}
+                          }`}
                       >
                         <span className="h-2 w-2 rounded-full bg-sky-400" /> Zoom
                       </button>
                       <button
                         type="button"
                         onClick={() => setPlatform('teams')}
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                          platform === 'teams'
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${platform === 'teams'
                             ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 ring-1 ring-indigo-500'
                             : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
-                        }`}
+                          }`}
                       >
                         <span className="h-2 w-2 rounded-full bg-indigo-400" /> MS Teams / Link
                       </button>
@@ -531,7 +496,9 @@ export function LiveZoomClassroomHub() {
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] text-slate-400">Direct Meeting / Join URL (Optional)</Label>
+                      <Label className="text-[11px] text-slate-400">
+                        Direct Meeting / Join URL ({platform === 'zoom' ? 'Required unless valid Zoom ID entered' : 'Required — paste real provider link'})
+                      </Label>
                       <Input
                         value={customJoinUrl}
                         onChange={e => setCustomJoinUrl(e.target.value)}
@@ -541,17 +508,23 @@ export function LiveZoomClassroomHub() {
                     </div>
                   </div>
 
+                  {formError && (
+                    <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-xs text-rose-200 flex items-start gap-2">
+                      <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
                   <DialogFooter className="pt-2">
                     <Button type="button" variant="ghost" onClick={() => setIsScheduleOpen(false)} className="text-slate-400">
                       Cancel
                     </Button>
                     <Button
                       type="submit"
-                      className={`font-bold text-white ${
-                        platform === 'google_meet'
+                      className={`font-bold text-white ${platform === 'google_meet'
                           ? 'bg-emerald-600 hover:bg-emerald-500'
                           : 'bg-sky-600 hover:bg-sky-500'
-                      }`}
+                        }`}
                     >
                       Confirm &amp; Schedule {platform === 'google_meet' ? 'Google Meet' : 'Zoom'} Class
                     </Button>
@@ -621,7 +594,7 @@ export function LiveZoomClassroomHub() {
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-card border border-border rounded-2xl p-4">
-        
+
         {/* Status Filter Badges */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
@@ -633,16 +606,14 @@ export function LiveZoomClassroomHub() {
             <button
               key={tab.id}
               onClick={() => setSelectedFilter(tab.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                selectedFilter === tab.id
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedFilter === tab.id
                   ? 'bg-sky-600 text-white shadow-md'
                   : 'bg-muted text-muted-foreground hover:bg-accent'
-              }`}
+                }`}
             >
               <span>{tab.label}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                selectedFilter === tab.id ? 'bg-white/20 text-white' : 'bg-background text-muted-foreground'
-              }`}>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedFilter === tab.id ? 'bg-white/20 text-white' : 'bg-background text-muted-foreground'
+                }`}>
                 {tab.count}
               </span>
             </button>
@@ -704,11 +675,10 @@ export function LiveZoomClassroomHub() {
             return (
               <Card
                 key={session.id}
-                className={`rounded-3xl border transition-all duration-200 overflow-hidden flex flex-col justify-between ${
-                  isLive
+                className={`rounded-3xl border transition-all duration-200 overflow-hidden flex flex-col justify-between ${isLive
                     ? 'border-emerald-500/50 bg-emerald-950/10 shadow-lg shadow-emerald-500/5'
                     : 'border-border bg-card hover:border-sky-400/40 shadow-sm'
-                }`}
+                  }`}
               >
                 <div>
                   {/* Card Header Top */}
@@ -727,11 +697,10 @@ export function LiveZoomClassroomHub() {
                       <div className="flex items-center gap-1.5">
                         <Badge
                           variant="outline"
-                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                            session.platform === 'google_meet'
+                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${session.platform === 'google_meet'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300'
                               : 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/50 dark:text-sky-300'
-                          }`}
+                            }`}
                         >
                           {session.platform === 'google_meet' ? 'Google Meet' : 'Zoom'}
                         </Badge>
@@ -758,7 +727,7 @@ export function LiveZoomClassroomHub() {
 
                   {/* Body Metadata */}
                   <CardContent className="p-5 space-y-3 text-xs">
-                    
+
                     {/* Faculty */}
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <GraduationCap className="h-4 w-4 text-sky-500 shrink-0" />
@@ -817,11 +786,10 @@ export function LiveZoomClassroomHub() {
                     >
                       <Button
                         size="sm"
-                        className={`w-full font-bold text-xs h-9 gap-1.5 shadow-md ${
-                          isLive
+                        className={`w-full font-bold text-xs h-9 gap-1.5 shadow-md ${isLive
                             ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
                             : 'bg-sky-600 hover:bg-sky-500 text-white shadow-sky-600/20'
-                        }`}
+                          }`}
                       >
                         {isLive ? (
                           <>

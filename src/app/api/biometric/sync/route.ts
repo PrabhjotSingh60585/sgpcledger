@@ -10,6 +10,7 @@ import {
   ingestBiometricPunches,
   BiometricSourceConnectionType,
 } from '@/lib/attendance-ingest';
+import { extractDeviceIdentity } from '@/lib/biometric-device-identity';
 import { recordBiometricWebhookDelivery } from '@/lib/biometric-webhook-log';
 
 export const dynamic = 'force-dynamic';
@@ -148,11 +149,39 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3. Delegate to centralized Attendance Ingestion Engine
+    // 3. Resolve optional verified envelope-level device identity (or single active branch device)
+    let envelopeDeviceNo: string | undefined;
+    if (body && typeof body === 'object' && !Array.isArray(body)) {
+      const envDevice = extractDeviceIdentity(body as Record<string, unknown>);
+      envelopeDeviceNo =
+        envDevice.serialNumber || envDevice.cloudDeviceId || envDevice.rawDeviceId || undefined;
+    }
+    if (!envelopeDeviceNo) {
+      try {
+        const devSnap = await db
+          .collection('biometric_devices')
+          .where('branchId', '==', branchId)
+          .limit(5)
+          .get();
+        const activeDevices = devSnap.docs
+          .map((d: any) => ({ id: d.id, ...(d.data() || {}) }))
+          .filter((d: any) => !d.status || String(d.status).toLowerCase() === 'active');
+        if (activeDevices.length === 1) {
+          const single = activeDevices[0];
+          const realId = String(single.serialNumber || single.cloudDeviceId || single.deviceId || '').trim();
+          if (realId) envelopeDeviceNo = realId;
+        }
+      } catch {
+        // Non-fatal: per-record device validation will still run strictly.
+      }
+    }
+
+    // 4. Delegate to centralized Attendance Ingestion Engine
     const result = await ingestBiometricPunches({
       branchId,
       punches: records,
       sourceConnectionType,
+      envelopeDeviceNo,
       db,
     });
 
@@ -173,6 +202,8 @@ export async function POST(req: Request) {
       total: result.total,
       recordKeys,
       sample,
+      invalidReasonCounts: result.invalidReasonCounts as Record<string, number> | undefined,
+      invalidDetails: result.invalidDetails,
     });
 
     return NextResponse.json({
@@ -185,6 +216,8 @@ export async function POST(req: Request) {
       branchId: result.branchId,
       affectedPeriods: result.affectedPeriods,
       authenticatedVia: auth.via,
+      invalidReasonCounts: result.invalidReasonCounts,
+      invalidDetails: result.invalidDetails,
     });
   } catch (error: unknown) {
     console.error('[Biometric Sync API Error]:', error);

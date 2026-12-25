@@ -63,8 +63,15 @@ export function extractDeviceIdentity(record: Record<string, unknown>): Extracte
       record.device_sn ??
       record.device_serial ??
       record.serialNumber ??
+      record.serialnumber ??
       record.SerialNo ??
-      record.serial_no
+      record.serial_no ??
+      record.DeviceSN ??
+      record.TerminalSN ??
+      record.terminal_sn ??
+      record.cloud_sn ??
+      record.SN ??
+      record.sn
   );
   const cloudDeviceId = cleanRealId(
     record.cloudDeviceId ?? record.cloud_device_id ?? record.CloudId ?? record.cloud_id
@@ -73,10 +80,16 @@ export function extractDeviceIdentity(record: Record<string, unknown>): Extracte
     record.devId ??
       record.dev_id ??
       record.deviceId ??
+      record.device_id ??
       record.DeviceId ??
       record.DevicesId ??
+      record.DeviceNo ??
+      record.device_no ??
       record.TerminalId ??
+      record.terminal_id ??
       record.MachineNo ??
+      record.machine_no ??
+      record.machine_id ??
       record.deviceNo ??
       serialNumber ??
       cloudDeviceId

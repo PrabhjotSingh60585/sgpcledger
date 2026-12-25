@@ -5,7 +5,7 @@
 [![Next.js 15](https://img.shields.io/badge/Next.js-15.5.29-black.svg)](https://nextjs.org)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org)
 
-**EduLedger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the ****.
+**EduLedger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP built for **schools, colleges, trusts, societies, and multi-branch educational networks**.
 
 The current application target is the responsive web app and PWA. Android and desktop packaging have been removed while those clients are redesigned.
 
@@ -23,20 +23,21 @@ The platform enforces the core principle:
 - Idempotency is enforced by unique deterministic keys; duplicate webhook deliveries or re-imports never generate duplicate journal postings.
 
 ### P0 — Accounting Period Locking
-- Financial periods can be locked by authorized central roles (Auditors, Central Admin, Secretary Education) via `POST /api/accounting/periods`.
+- Financial periods can be locked by authorized central roles (Admin / Auditor) via `POST /api/accounting/periods`.
 - Direct postings into closed periods are rejected server-side.
 - Corrections to closed periods require an audited adjustment voucher (`isAdjustment: true`) with an explicit audit reason of at least 8 characters.
 
 ### P1 — Unified Fee Calculation & Concession Engine
-- Unifies student fee calculations across the Parent Portal, Cash-Desk Fee Ledger, and SGPC 16-Column Audit Reports.
+- Unifies student fee calculations across the Student Portal, Cash-Desk Fee Ledger, and 16-Column Audit Reports.
 - Formula enforced across all modules:
   $$\text{Net Outstanding} = \text{Gross Dues} - \text{Approved Discounts} + \text{Effective Fines} - \text{Verified Paid}$$
 - Concessions (tuition percentages, fixed waivers, transport allowances) and fines are calculated mathematically rather than merely displayed as descriptive labels.
 
 ### P0 — Security & Multi-Tenant Branch Isolation
 - Strict server-enforced role-based access control (RBAC).
-- Operational roles (`Principal`, `Branch Manager`, `Staff`) are strictly restricted to their designated `branchId`.
-- Central roles (`Secretary Education`, `Auditor`, `Admin`, `Head Office`) receive institution-wide oversight without bypassing audit trails.
+- Streamlined 4-portal architecture: **Institutional / Branch**, **Admin / Auditor**, **Staff**, and **Student** (legacy Principal, Head Office, Assistant Director, and Secretary Education roles route cleanly to Branch or Admin).
+- Operational roles (`Branch`, `Staff`) are strictly restricted to their designated `branchId`.
+- Central `Admin` / `Auditor` roles receive institution-wide oversight without bypassing audit trails.
 - System Super Admin / Developer roles manage platform configuration but do not inherit operational approval authorities.
 
 ---

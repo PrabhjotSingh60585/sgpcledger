@@ -41,6 +41,9 @@ import {
   autoBuildMonthlyRouteTrips,
   autoBuildFuelSyncTrips,
   autoBuildMaintenanceSyncTrips,
+  buildRouteSnapshot,
+  buildGoogleMapsRouteUrl,
+  computePlannedVsActual,
   type JourneyPurpose,
   type VehicleLogbookEntry,
 } from '@/lib/transport/logbook-engine';
@@ -328,15 +331,54 @@ export function VehicleLogbookWorkspace({
     }
   }, [activeFormVehicle, entries, fuelLogs, routes]);
 
+  const activeFormRouteSnapshot = useMemo(() => {
+    if (!formRouteId) return null;
+    const route = routeMap.get(formRouteId);
+    if (!route) return null;
+    const v = vehicleMap.get(route.vehicleId || formVehicleId) || activeFormVehicle;
+    return buildRouteSnapshot({ route, vehicle: v, students });
+  }, [formRouteId, formVehicleId, routeMap, vehicleMap, activeFormVehicle, students]);
+
+  const activeRouteMapsUrl = useMemo(
+    () => buildGoogleMapsRouteUrl(activeFormRouteSnapshot),
+    [activeFormRouteSnapshot]
+  );
+
+  const liveDistanceComparison = useMemo(
+    () =>
+      computePlannedVsActual(
+        activeFormRouteSnapshot?.plannedDistanceKm,
+        Math.max(0, Number(closingOdometer) - Number(openingOdometer))
+      ),
+    [activeFormRouteSnapshot?.plannedDistanceKm, closingOdometer, openingOdometer]
+  );
+
   const handleSelectFormRoute = (rId: string) => {
     setFormRouteId(rId);
     const route = routeMap.get(rId);
     if (!route) return;
-    const estKm = Number(route.distanceKm ?? route.estimatedKm ?? 18);
-    setDestination(route.routeName || route.name || '');
-    if (route.morningDeparture) setDepartureTime(route.morningDeparture);
-    if (route.morningArrival) setArrivalTime(route.morningArrival);
-    setClosingOdometer(Number(openingOdometer) + estKm);
+    const assignedVehicle = route.vehicleId ? vehicleMap.get(route.vehicleId) : activeFormVehicle;
+    const snap = buildRouteSnapshot({ route, vehicle: assignedVehicle, students });
+    if (route.vehicleId && vehicleMap.has(route.vehicleId)) {
+      setFormVehicleId(route.vehicleId);
+    }
+    const nextOdo = assignedVehicle
+      ? getNextOpeningOdometer({
+          vehicleId: assignedVehicle.id,
+          entries,
+          vehicle: assignedVehicle,
+          fuelLogs,
+        })
+      : Number(openingOdometer);
+    const estKm = Number(snap?.plannedDistanceKm ?? route.distanceKm ?? route.estimatedKm ?? 18);
+
+    setDriverName(snap?.driverName || assignedVehicle?.driverName || driverName);
+    setStartLocation(snap?.source || 'School Campus');
+    setDestination(snap?.destination || route.routeName || route.name || '');
+    if (snap?.morningDeparture) setDepartureTime(snap.morningDeparture);
+    if (snap?.morningArrival) setArrivalTime(snap.morningArrival);
+    setOpeningOdometer(nextOdo);
+    setClosingOdometer(nextOdo + estKm);
   };
 
   const q = searchQuery.trim().toLowerCase();
@@ -536,6 +578,11 @@ export function VehicleLogbookWorkspace({
       return;
     }
 
+    const comparison = computePlannedVsActual(
+      activeFormRouteSnapshot?.plannedDistanceKm,
+      validation.distanceKm
+    );
+
     const newEntry: VehicleLogbookEntry = {
       id: `LOG-${Date.now()}`,
       serialNumber: `LOG-${date.slice(0, 4)}-${String(entries.length + 1).padStart(4, '0')}`,
@@ -549,6 +596,13 @@ export function VehicleLogbookWorkspace({
       startLocation,
       destination: destination.trim() || 'Route Destination',
       routeId: formRouteId || undefined,
+      routeVersion: activeFormRouteSnapshot?.routeVersion,
+      routeSnapshot: activeFormRouteSnapshot || undefined,
+      plannedDistanceKm: comparison.plannedDistanceKm ?? undefined,
+      distanceVarianceKm: comparison.varianceKm ?? undefined,
+      deviationPercent: comparison.deviationPercent ?? undefined,
+      deviationFlagged: comparison.flagged,
+      passengerCount: activeFormRouteSnapshot?.passengerCount,
       departureTime,
       arrivalTime,
       openingOdometer: Number(openingOdometer),
@@ -1177,6 +1231,61 @@ export function VehicleLogbookWorkspace({
                     </select>
                   </div>
                 </div>
+                {activeFormRouteSnapshot && (
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-sky-600 text-white text-[10px]">
+                          Route v{activeFormRouteSnapshot.routeVersion}: {activeFormRouteSnapshot.routeName}
+                        </Badge>
+                        <span className="font-semibold text-slate-700">
+                          {activeFormRouteSnapshot.source} → {activeFormRouteSnapshot.destination}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] bg-white">
+                          {activeFormRouteSnapshot.passengerCount} Allocated Student(s)
+                        </Badge>
+                        {activeFormRouteSnapshot.plannedDistanceKm !== undefined && (
+                          <Badge variant="outline" className="text-[10px] bg-white">
+                            Planned: {activeFormRouteSnapshot.plannedDistanceKm} km
+                          </Badge>
+                        )}
+                        {liveDistanceComparison.varianceKm !== null && (
+                          <Badge
+                            variant={liveDistanceComparison.flagged ? 'destructive' : 'secondary'}
+                            className="text-[10px]"
+                          >
+                            Actual vs Planned: {liveDistanceComparison.varianceKm > 0 ? '+' : ''}
+                            {liveDistanceComparison.varianceKm} km ({liveDistanceComparison.deviationPercent}%)
+                          </Badge>
+                        )}
+                      </div>
+                      {activeRouteMapsUrl && (
+                        <a
+                          href={activeRouteMapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-700 transition-colors"
+                        >
+                          Open Route in Google Maps ↗
+                        </a>
+                      )}
+                    </div>
+                    {activeFormRouteSnapshot.stops.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-700">
+                        <span className="font-bold text-slate-500">Stops ({activeFormRouteSnapshot.stops.length}):</span>
+                        {activeFormRouteSnapshot.stops.map((st, idx) => (
+                          <span key={idx} className="rounded bg-white border border-sky-200 px-1.5 py-0.5 font-medium">
+                            {idx + 1}. {st.name}
+                            {st.estimatedArrival ? ` (${st.estimatedArrival})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[10px] text-slate-500">
+                      Snapshot saved immutably with this journey. Map route shows planned road directions; actual distance is always recorded from vehicle odometer.
+                    </p>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
                   <div>
                     <Label className="text-[11px]">Date</Label>

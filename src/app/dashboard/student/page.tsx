@@ -69,6 +69,7 @@ export default function StudentParentPortalPage() {
   const [isSavingPortalPassword, setIsSavingPortalPassword] = useState(false);
   const [showPortalPasswordSetup, setShowPortalPasswordSetup] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [selectedClassFilter, setSelectedClassFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'academic'>('overview');
   const [activeService, setActiveService] = useState<'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'attendance' | 'learning' | 'academic' | null>(null);
@@ -464,35 +465,83 @@ export default function StudentParentPortalPage() {
               </div>
             </div>
 
-            {/* Quick Sibling Badges / Switcher */}
-            {myStudents.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2 bg-white/5 backdrop-blur-md p-2 rounded-2xl border border-white/10">
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 px-2 flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 text-blue-400" />
-                  Your Children ({myStudents.length}):
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {myStudents.map(s => {
-                    const isSelected = s.id === currentStudent?.id;
-                    return (
-                      <button
-                        key={s.id}
-                        onClick={() => setSelectedStudentId(s.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                          isSelected 
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/40 scale-105' 
-                            : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
-                        }`}
+            {/* Quick Sibling / Student Switcher with Class Filter & Duplicate-Name Disambiguation */}
+            {myStudents.length > 1 && (() => {
+              const getStudentClassName = (s: Student) =>
+                s.className || classFees.find(cf => cf.id === s.classId)?.name || 'Class not assigned';
+
+              const availableClasses = Array.from(new Set(myStudents.map(getStudentClassName))).sort();
+              const visibleStudents = selectedClassFilter === 'ALL'
+                ? myStudents
+                : myStudents.filter(s => getStudentClassName(s) === selectedClassFilter);
+
+              const nameCounts = new Map<string, number>();
+              for (const s of myStudents) {
+                const k = String(s.name || '').trim().toLowerCase();
+                if (k) nameCounts.set(k, (nameCounts.get(k) || 0) + 1);
+              }
+
+              const getDuplicateHint = (s: Student) => {
+                const isDup = (nameCounts.get(String(s.name || '').trim().toLowerCase()) || 0) > 1;
+                if (!isDup) return '';
+                if (s.fatherName) return `S/O ${s.fatherName}`;
+                if (s.rollNo) return `Roll #${s.rollNo}`;
+                if (s.admissionNo) return `Adm #${s.admissionNo}`;
+                const digits = String((s as any).phone || (s as any).mobileNumber || '').replace(/\D/g, '');
+                if (digits.length >= 4) return `••${digits.slice(-4)}`;
+                return '';
+              };
+
+              return (
+                <div className="flex flex-col gap-2 bg-white/5 backdrop-blur-md p-2.5 rounded-2xl border border-white/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-blue-400" />
+                      Students ({visibleStudents.length}{selectedClassFilter !== 'ALL' ? ` of ${myStudents.length}` : ''}):
+                    </span>
+                    {availableClasses.length > 1 && (
+                      <select
+                        value={selectedClassFilter}
+                        onChange={(e) => setSelectedClassFilter(e.target.value)}
+                        aria-label="Filter students by class"
+                        className="h-7 rounded-lg bg-slate-900/90 border border-white/20 px-2 text-[11px] font-bold text-white outline-none focus:border-blue-400"
                       >
-                        <User className="h-3 w-3" />
-                        <span>{s.name}</span>
-                        <span className="text-[9px] opacity-75">({s.className || classFees.find(cf => cf.id === s.classId)?.name || "Class not assigned"})</span>
-                      </button>
-                    );
-                  })}
+                        <option value="ALL">All Classes ({myStudents.length})</option>
+                        {availableClasses.map((cls) => (
+                          <option key={cls} value={cls}>{cls}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleStudents.map(s => {
+                      const isSelected = s.id === currentStudent?.id;
+                      const dupHint = getDuplicateHint(s);
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => setSelectedStudentId(s.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            isSelected
+                              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/40 scale-105'
+                              : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
+                          }`}
+                        >
+                          <User className="h-3 w-3 shrink-0" />
+                          <span>{s.name}</span>
+                          {dupHint && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">
+                              {dupHint}
+                            </span>
+                          )}
+                          <span className="text-[9px] opacity-75">({getStudentClassName(s)})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* Student Banner details */}

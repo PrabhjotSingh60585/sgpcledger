@@ -27,7 +27,12 @@ import { AiConfiguration } from '@/components/integrations/ai-configuration';
 import { VoiceClient } from '@/app/dashboard/voice/voice-client';
 import type { GatewayModelInfo } from '@/lib/ai/gateway-client';
 import type { GatewayPolicy } from '@/lib/ai/gateway-policy';
-import type { ErpAiFunctionDef } from '@/lib/ai/function-registry';
+import {
+  BYOK_PROVIDER_GUIDE,
+  WORKLOAD_ROUTING_PROFILES,
+  getFunctionExecutionClass,
+  type ErpAiFunctionDef,
+} from '@/lib/ai/function-registry';
 
 type HealthState = {
   firebaseSession: { ok: boolean; portal?: string; role?: string };
@@ -345,6 +350,42 @@ export default function AiConnectCentrePage() {
               )}
             </CardContent>
           </Card>
+
+          <Card className="rounded-xl shadow-sm border-amber-200/80">
+            <CardHeader>
+              <CardTitle className="text-base">Multi-Provider BYOK Setup (Vercel AI Gateway)</CardTitle>
+              <CardDescription>
+                SGPC Ledger never collects or stores raw provider keys in Firestore. Configure OpenAI, Anthropic, Google, DeepSeek, or Mistral keys directly in Vercel AI Gateway BYOK settings.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="rounded-lg border bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                <strong>Credential distinction:</strong> <code>AI_GATEWAY_API_KEY</code> / Vercel OIDC authenticates this app to Vercel AI Gateway. Provider BYOK spend is typically billed directly by the provider (separate from Gateway credits).
+              </div>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted text-muted-foreground uppercase text-[10px]">
+                    <tr>
+                      <th className="p-2">Provider</th>
+                      <th className="p-2">Gateway Prefix</th>
+                      <th className="p-2">Example Models</th>
+                      <th className="p-2">Billing Note</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {BYOK_PROVIDER_GUIDE.map((p) => (
+                      <tr key={p.provider}>
+                        <td className="p-2 font-semibold">{p.provider}</td>
+                        <td className="p-2 font-mono">{p.creatorPrefix}</td>
+                        <td className="p-2 text-muted-foreground">{p.examples}</td>
+                        <td className="p-2 text-muted-foreground">{p.billingNote}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="settings" className="space-y-4">
@@ -430,6 +471,38 @@ export default function AiConnectCentrePage() {
               )}
             </CardContent>
           </Card>
+          <Card className="rounded-xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Workload Routing &amp; Fallback Matrix</CardTitle>
+              <CardDescription>
+                Capability-based routing recommendations for Vercel AI Gateway.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted text-muted-foreground uppercase text-[10px]">
+                    <tr>
+                      <th className="p-2">Workload</th>
+                      <th className="p-2">Capability</th>
+                      <th className="p-2">Recommended Profile</th>
+                      <th className="p-2">Fallback Policy</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {WORKLOAD_ROUTING_PROFILES.map((row) => (
+                      <tr key={row.workload}>
+                        <td className="p-2 font-semibold">{row.workload}</td>
+                        <td className="p-2 font-mono">{row.capability}</td>
+                        <td className="p-2 text-muted-foreground">{row.recommendedModelProfile}</td>
+                        <td className="p-2 text-muted-foreground">{row.fallbackBehavior}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
           {payload?.canEditPolicy && <AiConfiguration />}
         </TabsContent>
 
@@ -440,17 +513,34 @@ export default function AiConnectCentrePage() {
                 No AI functions available for this portal.
               </p>
             ) : (
-              (payload?.functions || []).map((fn) => (
-                <Card key={fn.id} className="rounded-xl shadow-sm">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">{fn.name}</CardTitle>
-                    <CardDescription className="text-xs">{fn.module}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-xs text-muted-foreground">
-                    Route: <code className="font-mono">{fn.targetRoute}</code>
-                  </CardContent>
-                </Card>
-              ))
+              (payload?.functions || []).map((fn) => {
+                const execClass = getFunctionExecutionClass(fn);
+                return (
+                  <Card key={fn.id} className="rounded-xl shadow-sm">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-sm">{fn.name}</CardTitle>
+                        <Badge
+                          variant={execClass === 'READ' ? 'secondary' : 'outline'}
+                          className={`text-[10px] font-mono shrink-0 ${
+                            execClass === 'PREPARE'
+                              ? 'border-amber-400 text-amber-800 bg-amber-50'
+                              : execClass === 'EXECUTE'
+                                ? 'border-rose-400 text-rose-800 bg-rose-50'
+                                : ''
+                          }`}
+                        >
+                          {execClass}
+                        </Badge>
+                      </div>
+                      <CardDescription className="text-xs">{fn.module}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="text-xs text-muted-foreground">
+                      Route: <code className="font-mono">{fn.targetRoute}</code>
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </div>
         </TabsContent>

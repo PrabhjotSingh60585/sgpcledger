@@ -102,6 +102,8 @@ export function BiometricCloudControlCentre({
 }: BiometricCloudControlCentreProps) {
   const { currentUser } = useData();
   const [activeTab, setActiveTab] = React.useState<(typeof TABS)[number]['key']>('overview');
+  const [webhookStatus, setWebhookStatus] = React.useState<any | null>(null);
+  const [loadingWebhookStatus, setLoadingWebhookStatus] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [diagnostics, setDiagnostics] = React.useState<DiagnosticsPayload | null>(null);
   const [records, setRecords] = React.useState<BiometricLogRecord[]>([]);
@@ -126,6 +128,34 @@ export function BiometricCloudControlCentre({
     }
     return '';
   }, [currentUser]);
+
+  const loadWebhookStatus = React.useCallback(async () => {
+    if (!branchId) return;
+    setLoadingWebhookStatus(true);
+    try {
+      const headers: Record<string, string> = {};
+      const token = await getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(branchId)}`, {
+        headers,
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setWebhookStatus(json?.lastWebhook || json?.webhookStatus || null);
+      }
+    } catch {
+      // Non-fatal diagnostic read
+    } finally {
+      setLoadingWebhookStatus(false);
+    }
+  }, [branchId, getToken]);
+
+  React.useEffect(() => {
+    if (activeTab === 'logs' || activeTab === 'overview') {
+      loadWebhookStatus();
+    }
+  }, [activeTab, loadWebhookStatus]);
 
   const runDiagnostics = React.useCallback(async () => {
     if (!branchId) return;
@@ -793,8 +823,108 @@ export function BiometricCloudControlCentre({
           </Card>
         </TabsContent>
 
-        {/* 08. Sync Logs & Diagnostics */}
-        <TabsContent value="logs" className="mt-0">
+        {/* 08. Sync Logs & Exception Centre Diagnostics */}
+        <TabsContent value="logs" className="mt-0 space-y-4">
+          <Card className="rounded-2xl border-slate-200">
+            <CardHeader className="flex flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle className="text-base">Exception Centre &amp; Last API Delivery</CardTitle>
+                <CardDescription>
+                  HTTP 200 does not guarantee attendance was saved—always check Saved vs Invalid counts below.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={loadWebhookStatus}
+                disabled={loadingWebhookStatus}
+                className="h-8 text-xs font-bold shrink-0"
+              >
+                {loadingWebhookStatus ? 'Checking…' : 'Refresh Delivery'}
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {!webhookStatus ? (
+                <p className="text-xs text-muted-foreground">
+                  No cloud webhook delivery recorded for this branch yet.
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                    <div className="rounded-xl border bg-muted/40 p-2.5">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground">HTTP Status</span>
+                      <div className="font-black text-sm">{webhookStatus.httpStatus ?? '—'}</div>
+                    </div>
+                    <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-2.5">
+                      <span className="text-[10px] uppercase font-bold text-emerald-700">Saved</span>
+                      <div className="font-black text-sm text-emerald-900">{webhookStatus.saved ?? 0}</div>
+                    </div>
+                    <div className="rounded-xl border bg-slate-50 p-2.5">
+                      <span className="text-[10px] uppercase font-bold text-slate-600">Duplicates</span>
+                      <div className="font-black text-sm">{webhookStatus.duplicates ?? 0}</div>
+                    </div>
+                    <div className="rounded-xl border bg-rose-50 border-rose-200 p-2.5">
+                      <span className="text-[10px] uppercase font-bold text-rose-700">Invalid</span>
+                      <div className="font-black text-sm text-rose-900">{webhookStatus.invalid ?? 0}</div>
+                    </div>
+                    <div className="rounded-xl border bg-amber-50 border-amber-200 p-2.5">
+                      <span className="text-[10px] uppercase font-bold text-amber-700">Outcome</span>
+                      <div className="font-black text-xs truncate">{webhookStatus.reason || '—'}</div>
+                    </div>
+                  </div>
+
+                  {webhookStatus.invalidReasonCounts && Object.keys(webhookStatus.invalidReasonCounts).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.entries(webhookStatus.invalidReasonCounts).map(([code, count]) => (
+                        <Badge key={code} variant="destructive" className="text-[10px] font-mono">
+                          {code}: {String(count)}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+
+                  {Array.isArray(webhookStatus.invalidDetails) && webhookStatus.invalidDetails.length > 0 && (
+                    <div className="overflow-x-auto rounded-xl border">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-muted text-muted-foreground uppercase text-[10px]">
+                          <tr>
+                            <th className="p-2">#</th>
+                            <th className="p-2">Reason Code</th>
+                            <th className="p-2">Explanation</th>
+                            <th className="p-2">Received Keys</th>
+                            <th className="p-2">Sample</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {webhookStatus.invalidDetails.map((row: any, i: number) => (
+                            <tr key={i} className="align-top">
+                              <td className="p-2 font-mono">{row.index}</td>
+                              <td className="p-2 font-mono font-bold text-rose-700 whitespace-nowrap">{row.reasonCode}</td>
+                              <td className="p-2">{row.reason}</td>
+                              <td className="p-2 font-mono text-[10px] text-muted-foreground">
+                                {Array.isArray(row.receivedKeys) ? row.receivedKeys.join(', ') : '—'}
+                              </td>
+                              <td className="p-2 font-mono text-[10px] max-w-[260px] truncate">{row.sample}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="text-[11px] text-muted-foreground">
+                    Received at: <span className="font-mono">{webhookStatus.receivedAt || '—'}</span>
+                    {webhookStatus.via ? <> · Auth via <span className="font-mono">{webhookStatus.via}</span></> : null}
+                    {Array.isArray(webhookStatus.recordKeys) && webhookStatus.recordKeys.length > 0 ? (
+                      <> · Keys: <span className="font-mono">{webhookStatus.recordKeys.join(', ')}</span></>
+                    ) : null}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="text-base">Diagnostic Snapshot</CardTitle>

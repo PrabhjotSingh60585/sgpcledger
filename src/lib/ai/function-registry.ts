@@ -232,6 +232,51 @@ export const AI_FUNCTION_REGISTRY: ErpAiFunctionDef[] = [
   },
 ];
 
+export type AiExecutionClass = 'READ' | 'PREPARE' | 'EXECUTE';
+
+export interface WorkloadRoutingProfile {
+  workload: string;
+  capability: string;
+  recommendedModelProfile: string;
+  fallbackBehavior: string;
+}
+
+/** Central capability-based routing guidance for Vercel AI Gateway (Section 5). */
+export const WORKLOAD_ROUTING_PROFILES: readonly WorkloadRoutingProfile[] = [
+  { workload: 'Voice commands', capability: 'fast / low-latency', recommendedModelProfile: 'openai/gpt-4o-mini or google/gemini-2.5-flash', fallbackBehavior: 'Fail over to backup fast model; deterministic router offline' },
+  { workload: 'General assistant', capability: 'balanced / tool calling', recommendedModelProfile: 'Primary text model (policy-configured)', fallbackBehavior: 'Bounded retry then backup model' },
+  { workload: 'Financial analysis', capability: 'reasoning', recommendedModelProfile: 'Reasoning-capable model via Vercel BYOK', fallbackBehavior: 'Flag unavailable; never fabricate figures' },
+  { workload: 'Large documents', capability: 'long-context', recommendedModelProfile: 'Long-context model (e.g. Gemini 2.5)', fallbackBehavior: 'Chunk or ask for narrower scope' },
+  { workload: 'Image / bill OCR', capability: 'vision', recommendedModelProfile: 'Vision model (policy-configured)', fallbackBehavior: 'Manual entry required when unavailable' },
+  { workload: 'Structured reports', capability: 'structured output', recommendedModelProfile: 'JSON-mode capable model', fallbackBehavior: 'Fall back to deterministic report builder' },
+] as const;
+
+export interface ByokProviderGuide {
+  provider: string;
+  creatorPrefix: string;
+  examples: string;
+  billingNote: string;
+}
+
+/**
+ * BYOK guidance only — raw provider API keys are NEVER collected or stored in Firestore.
+ * Configure provider keys directly in Vercel AI Gateway BYOK settings.
+ */
+export const BYOK_PROVIDER_GUIDE: readonly ByokProviderGuide[] = [
+  { provider: 'OpenAI', creatorPrefix: 'openai/', examples: 'gpt-4o-mini, gpt-4o', billingNote: 'Direct OpenAI billing under BYOK' },
+  { provider: 'Anthropic', creatorPrefix: 'anthropic/', examples: 'claude-3.5 / claude-4 models', billingNote: 'Direct Anthropic billing under BYOK' },
+  { provider: 'Google', creatorPrefix: 'google/', examples: 'gemini-2.5-flash, gemini-2.5-pro', billingNote: 'Direct Google AI / Vertex billing under BYOK' },
+  { provider: 'DeepSeek', creatorPrefix: 'deepseek/', examples: 'deepseek reasoning models', billingNote: 'Provider-direct or Gateway credits' },
+  { provider: 'Mistral', creatorPrefix: 'mistral/', examples: 'mistral language models', billingNote: 'Provider-direct or Gateway credits' },
+] as const;
+
+/** Classifies every registered ERP function into READ, PREPARE, or EXECUTE policy tiers. */
+export function getFunctionExecutionClass(fn: Pick<ErpAiFunctionDef, 'readOnly' | 'requiresApprovalForWrite'>): AiExecutionClass {
+  if (fn.readOnly && !fn.requiresApprovalForWrite) return 'READ';
+  if (fn.readOnly && fn.requiresApprovalForWrite) return 'PREPARE';
+  return 'EXECUTE';
+}
+
 /** The registry is metadata, never authorization to execute or open a target route. */
 export function functionsForPortal(portal: string | null | undefined): ErpAiFunctionDef[] {
   if (!portal || portal === 'student') return [];

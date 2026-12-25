@@ -39,6 +39,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const targetBranch = String(branchId || 'central').trim();
+
     if (!to || !Array.isArray(to) || to.length === 0) {
       return NextResponse.json({ success: false, error: 'Recipient email "to" is required.' }, { status: 400 });
     }
@@ -64,35 +66,44 @@ export async function POST(request: NextRequest) {
       });
 
       if (smtpRes.success) {
-        return { success: true, messageId: smtpRes.messageId || `smtp-${Date.now()}` };
+        return {
+          success: true,
+          providerAccepted: true,
+          channel: 'smtp',
+          messageId: smtpRes.messageId || `smtp-${Date.now()}`,
+        };
       }
       throw new Error(smtpRes.error || 'Failed to dispatch email via Universal SGPC SMTP gateway.');
     };
 
     if (!connectionId) {
+      // Enforce branch authorization strictly before falling back to SMTP
+      await authorizeGmailBranch(request, targetBranch);
       try {
         const smtpResult = await sendViaSmtp();
         return NextResponse.json(smtpResult);
       } catch (smtpErr: unknown) {
-        return NextResponse.json({ success: false, error: (smtpErr instanceof Error ? smtpErr.message : String(smtpErr)) || 'No active Gmail connection found and SMTP dispatch failed.' }, { status: 400 });
+        return NextResponse.json(
+          { success: false, providerAccepted: false, error: (smtpErr instanceof Error ? smtpErr.message : String(smtpErr)) || 'No active Gmail connection found and SMTP dispatch failed.' },
+          { status: 502 }
+        );
       }
     }
 
     const connection = db ? await db.collection('gmail_connections').doc(connectionId).get() : null;
     if (!connection?.exists) {
+      await authorizeGmailBranch(request, targetBranch);
       try {
         const smtpResult = await sendViaSmtp();
         return NextResponse.json(smtpResult);
       } catch (smtpErr: unknown) {
-        return NextResponse.json({ success: false, error: 'Gmail connection not found and SMTP fallback failed.' }, { status: 404 });
+        return NextResponse.json({ success: false, providerAccepted: false, error: 'Gmail connection not found and SMTP fallback failed.' }, { status: 404 });
       }
     }
 
-    try {
-      await authorizeGmailBranch(request, String(connection.data()?.branchId || ''));
-    } catch (_authErr) {
-      // If branch auth check fails on Gmail connection, proceed if user is logged in or fallback to SMTP
-    }
+    // NEVER swallow branch authorization failures and NEVER bypass them via SMTP fallback!
+    const connectionBranchId = String(connection.data()?.branchId || targetBranch);
+    await authorizeGmailBranch(request, connectionBranchId);
 
     try {
       const result = await sendGmailMessage(connectionId, {
@@ -107,9 +118,9 @@ export async function POST(request: NextRequest) {
       });
 
       if (result.success) {
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, providerAccepted: true, channel: 'gmail' });
       }
-      // If sendGmailMessage returned an error, fallback to SMTP
+      // Provider delivery error (caller is ALREADY authorized above): retry via SMTP.
       const smtpResult = await sendViaSmtp();
       return NextResponse.json(smtpResult);
     } catch (_sendErr) {
@@ -117,8 +128,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(smtpResult);
     }
   } catch (err: unknown) {
-    console.error('[API /api/gmail/send POST] Error:', err);
-    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : String(err)) }, { status: 500 });
+    const msg = err instanceof Error ? err.message : String(err);
+    const status = (err as any)?.status || (/unauthoriz|forbidden|branch/i.test(msg) ? 403 : 500);
+    console.error('[API /api/gmail/send POST] Error:', msg);
+    return NextResponse.json({ success: false, providerAccepted: false, error: msg }, { status });
   }
 }
 

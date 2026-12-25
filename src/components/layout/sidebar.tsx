@@ -1016,8 +1016,11 @@ export function AppSidebar() {
       ]),
     }]),
     {
-      label: isPunjabi ? 'ਕਲਾਉਡ ਸਟੋਰੇਜ ਅਤੇ ਪੁਰਾਲੇਖ' : 'CLOUD STORAGE & ARCHIVE',
-      items: itemsFor(['/dashboard/google-integrations', '/dashboard/google-drive']),
+      label: isPunjabi ? 'ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਅਤੇ AI' : 'INTEGRATIONS & AI',
+      items: [
+        ...itemsFor(['/dashboard/google-integrations']),
+        { href: '/dashboard/ai-connect', label: isPunjabi ? 'ਏਆਈ ਕਨੈਕਟ ਸੈਂਟਰ' : 'AI Connect Centre', icon: Cpu, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-800' },
+      ],
     },
     {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
@@ -1027,10 +1030,9 @@ export function AppSidebar() {
       ],
     },
     {
-      label: isPunjabi ? 'ਸਹਾਇਤਾ ਅਤੇ AI' : 'SUPPORT & AI',
+      label: isPunjabi ? 'ਸਹਾਇਤਾ' : 'SUPPORT',
       items: [
         { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
-        { href: '/dashboard/ai-connect', label: isPunjabi ? 'ਏਆਈ ਕਨੈਕਟ ਸੈਂਟਰ' : 'AI Connect Centre', icon: Cpu, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-800' },
       ],
     },
   ].filter(group => group.items.length > 0);

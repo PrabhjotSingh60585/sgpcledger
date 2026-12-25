@@ -852,7 +852,7 @@ export function UserPermissionsSheet({
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div><span className="text-muted-foreground">Student name</span><p className="font-bold">{user.displayName || user.name || 'Not available'}</p></div>
-                  <div><span className="text-muted-foreground">Student ID</span><p className="font-bold">{(user as any).studentId || user.uid}</p></div>
+                  <div><span className="text-muted-foreground">Identity (Adm / Roll)</span><p className="font-bold">{(user as any).admissionNo || ((user as any).rollNo ? `Roll #${(user as any).rollNo}` : '') || ((user as any).fatherName ? `S/O ${(user as any).fatherName}` : (user as any).phone ? `•••${String((user as any).phone).slice(-4)}` : 'Not assigned')}</p></div>
                   <div><span className="text-muted-foreground">Class</span><p className="font-bold">{(user as any).className || (user as any).class || 'Not available'}</p></div>
                   <div><span className="text-muted-foreground">Branch</span><p className="font-bold">{user.branchId || user.branchCode || 'Not available'}</p></div>
                 </CardContent>

@@ -19,6 +19,14 @@ export type BiometricWebhookStatus = {
   total: number;
   recordKeys: string[];
   sample: string;
+  invalidReasonCounts?: Record<string, number>;
+  invalidDetails?: Array<{
+    index: number;
+    reasonCode: string;
+    reason: string;
+    receivedKeys: string[];
+    sample: string;
+  }>;
 };
 
 export async function recordBiometricWebhookDelivery(
@@ -44,6 +52,10 @@ export async function recordBiometricWebhookDelivery(
         total: status.total ?? 0,
         recordKeys: status.recordKeys || [],
         sample: status.sample || '',
+        invalidReasonCounts: status.invalidReasonCounts || {},
+        invalidDetails: Array.isArray(status.invalidDetails)
+          ? status.invalidDetails.slice(0, 25)
+          : [],
       },
       { merge: false }
     );

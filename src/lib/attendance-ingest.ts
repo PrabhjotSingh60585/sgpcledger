@@ -42,6 +42,23 @@ export interface NormalizedBiometricPunch {
   sourceConnectionType: BiometricSourceConnectionType;
 }
 
+export type PunchRejectionReasonCode =
+  | 'non_object_record'
+  | 'missing_employee_biometric_id'
+  | 'missing_date'
+  | 'invalid_date'
+  | 'missing_time'
+  | 'invalid_time'
+  | 'missing_device_identity';
+
+export interface InvalidPunchDiagnostic {
+  index: number;
+  reasonCode: PunchRejectionReasonCode;
+  reason: string;
+  receivedKeys: string[];
+  sample: string;
+}
+
 export interface IngestBiometricPunchesResult {
   success: boolean;
   saved: number;
@@ -51,17 +68,40 @@ export interface IngestBiometricPunchesResult {
   branchId: string;
   affectedPeriods: string[];
   message: string;
+  invalidReasonCounts?: Partial<Record<PunchRejectionReasonCode, number>>;
+  invalidDetails?: InvalidPunchDiagnostic[];
   error?: string;
 }
 
+export interface PunchDiagnosisResult {
+  ok: true;
+  punch: NormalizedBiometricPunch;
+}
+
+export interface PunchDiagnosisFailure {
+  ok: false;
+  reasonCode: PunchRejectionReasonCode;
+  reason: string;
+}
+
 /**
- * Normalizes an incoming raw punch record into a clean, validated NormalizedBiometricPunch.
+ * Diagnoses and normalizes a raw biometric punch with exact field-level rejection reasons.
+ * Optionally accepts a verified `envelopeDeviceNo` (from the outer request payload or the
+ * authenticated branch's single verified active device in `biometric_devices`).
+ * Never invents a fake placeholder device ID.
  */
-export function normalizeRawPunch(
+export function diagnoseRawPunch(
   record: any,
-  sourceConnectionType: BiometricSourceConnectionType = 'online_api'
-): NormalizedBiometricPunch | null {
-  if (!record || typeof record !== 'object') return null;
+  sourceConnectionType: BiometricSourceConnectionType = 'online_api',
+  envelopeDeviceNo?: string
+): PunchDiagnosisResult | PunchDiagnosisFailure {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    return {
+      ok: false,
+      reasonCode: 'non_object_record',
+      reason: 'Record must be a JSON object.',
+    };
+  }
 
   const empCode = String(
     record.biometricId ??
@@ -101,6 +141,14 @@ export function normalizeRawPunch(
     ''
   ).trim();
 
+  if (!empCode) {
+    return {
+      ok: false,
+      reasonCode: 'missing_employee_biometric_id',
+      reason: 'Missing employee biometric ID (checked emp_code, employee_id, user_id, pin, enroll_id, badge_number).',
+    };
+  }
+
   const staffName = String(
     record.EmployeeName ??
     record.Name ??
@@ -139,6 +187,7 @@ export function normalizeRawPunch(
     record.io_time ??
     record.punchTime ??
     record.punch_time ??
+    record.log_time ??
     ''
   ).trim();
 
@@ -148,17 +197,16 @@ export function normalizeRawPunch(
       if (!logDate && parts[0]) logDate = parts[0].trim();
       if (!logTime && parts[1]) logTime = parts[1].trim();
     } else if (rawDateTime.includes(' ')) {
-      const parts = rawDateTime.split(' ');
+      const parts = rawDateTime.split(/\s+/);
       if (!logDate && parts[0]) logDate = parts[0].trim();
-      if (!logTime && parts[1]) logTime = parts[1].trim();
+      if (!logTime && parts[1]) logTime = parts.slice(1).join(' ').trim();
     } else if (/^\d{14}$/.test(rawDateTime)) {
-      // 14-digit format: YYYYMMDDHHmmss
       logDate = `${rawDateTime.slice(0, 4)}-${rawDateTime.slice(4, 6)}-${rawDateTime.slice(6, 8)}`;
       logTime = `${rawDateTime.slice(8, 10)}:${rawDateTime.slice(10, 12)}:${rawDateTime.slice(12, 14)}`;
     }
   }
 
-  // Handle Unix epoch timestamps (seconds or milliseconds) in timestamp/punch_time
+  // Handle Unix epoch timestamps (seconds or milliseconds)
   if ((!logDate || !logTime) && /^\d{10,13}$/.test(rawDateTime)) {
     const ms = rawDateTime.length === 13 ? Number(rawDateTime) : Number(rawDateTime) * 1000;
     const ist = new Date(ms + 330 * 60 * 1000);
@@ -168,11 +216,36 @@ export function normalizeRawPunch(
     }
   }
 
+  if (!logDate) {
+    return {
+      ok: false,
+      reasonCode: 'missing_date',
+      reason: 'Missing punch date (checked log_date, punch_date, date, punch_datetime, timestamp).',
+    };
+  }
   const cleanDate = normalizePunchDate(logDate);
-  const cleanTime = normalizePunchTime(logTime);
+  if (!cleanDate) {
+    return {
+      ok: false,
+      reasonCode: 'invalid_date',
+      reason: `Invalid punch date format: "${logDate}". Expected YYYY-MM-DD, DD-MM-YYYY, or YYYYMMDD.`,
+    };
+  }
 
-  if (!empCode || !cleanDate || !cleanTime) {
-    return null;
+  if (!logTime) {
+    return {
+      ok: false,
+      reasonCode: 'missing_time',
+      reason: 'Missing punch time (checked log_time, punch_time, time, punch_datetime, timestamp).',
+    };
+  }
+  const cleanTime = normalizePunchTime(logTime);
+  if (!cleanTime) {
+    return {
+      ok: false,
+      reasonCode: 'invalid_time',
+      reason: `Invalid punch time format: "${logTime}". Expected HH:mm[:ss] (12h or 24h).`,
+    };
   }
 
   const directionRaw = String(
@@ -184,22 +257,41 @@ export function normalizeRawPunch(
     extractedDevice.serialNumber ||
     extractedDevice.cloudDeviceId ||
     extractedDevice.rawDeviceId ||
-    '';
+    String(envelopeDeviceNo || '').trim();
 
   if (!deviceNo) {
-    return null;
+    return {
+      ok: false,
+      reasonCode: 'missing_device_identity',
+      reason: 'Missing real device ID/serial number on record and no verified envelope/single branch device found.',
+    };
   }
 
   return {
-    biometricId: empCode,
-    staffName: staffName || undefined,
-    logDate: cleanDate,
-    logTime: cleanTime,
-    direction: normalizePunchType(directionRaw),
-    deviceNo,
-    rawRecord: record,
-    sourceConnectionType,
+    ok: true,
+    punch: {
+      biometricId: empCode,
+      staffName: staffName || undefined,
+      logDate: cleanDate,
+      logTime: cleanTime,
+      direction: normalizePunchType(directionRaw),
+      deviceNo,
+      rawRecord: record,
+      sourceConnectionType,
+    },
   };
+}
+
+/**
+ * Normalizes an incoming raw punch record into a clean, validated NormalizedBiometricPunch.
+ */
+export function normalizeRawPunch(
+  record: any,
+  sourceConnectionType: BiometricSourceConnectionType = 'online_api',
+  envelopeDeviceNo?: string
+): NormalizedBiometricPunch | null {
+  const diagnosed = diagnoseRawPunch(record, sourceConnectionType, envelopeDeviceNo);
+  return diagnosed.ok ? diagnosed.punch : null;
 }
 
 /**
@@ -214,9 +306,10 @@ export async function ingestBiometricPunches(params: {
   branchId: string;
   punches: any[];
   sourceConnectionType: BiometricSourceConnectionType;
+  envelopeDeviceNo?: string;
   db?: any;
 }): Promise<IngestBiometricPunchesResult> {
-  const { branchId, punches: rawPunches, sourceConnectionType } = params;
+  const { branchId, punches: rawPunches, sourceConnectionType, envelopeDeviceNo } = params;
 
   if (!branchId) {
     return {
@@ -232,20 +325,36 @@ export async function ingestBiometricPunches(params: {
     };
   }
 
-  // Parse and normalize punches
+  // Parse and normalize punches with field-level rejection diagnostics
   const validPunches: NormalizedBiometricPunch[] = [];
+  const invalidReasonCounts: Partial<Record<PunchRejectionReasonCode, number>> = {};
+  const invalidDetails: InvalidPunchDiagnostic[] = [];
   let invalidCount = 0;
 
-  for (const raw of rawPunches) {
-    const normalized = normalizeRawPunch(raw, sourceConnectionType);
-    if (normalized) {
-      validPunches.push(normalized);
+  for (let i = 0; i < rawPunches.length; i++) {
+    const raw = rawPunches[i];
+    const diagnosed = diagnoseRawPunch(raw, sourceConnectionType, envelopeDeviceNo);
+    if (diagnosed.ok) {
+      validPunches.push(diagnosed.punch);
     } else {
       invalidCount++;
+      invalidReasonCounts[diagnosed.reasonCode] = (invalidReasonCounts[diagnosed.reasonCode] || 0) + 1;
+      if (invalidDetails.length < 50) {
+        invalidDetails.push({
+          index: i,
+          reasonCode: diagnosed.reasonCode,
+          reason: diagnosed.reason,
+          receivedKeys: raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.keys(raw).slice(0, 30) : [],
+          sample: JSON.stringify(raw ?? null).slice(0, 400),
+        });
+      }
     }
   }
 
   if (validPunches.length === 0) {
+    const topReasons = Object.entries(invalidReasonCounts)
+      .map(([code, count]) => `${code}: ${count}`)
+      .join(', ');
     return {
       success: true,
       saved: 0,
@@ -254,7 +363,9 @@ export async function ingestBiometricPunches(params: {
       total: rawPunches.length,
       branchId,
       affectedPeriods: [],
-      message: `No valid punch records found in payload (${invalidCount} invalid skipped).`,
+      invalidReasonCounts,
+      invalidDetails,
+      message: `No valid punch records found in payload (${invalidCount} invalid skipped${topReasons ? ` — ${topReasons}` : ''}).`,
     };
   }
 

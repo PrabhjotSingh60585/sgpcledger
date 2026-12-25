@@ -13,6 +13,46 @@ export type JourneyPurpose =
   | 'Excursion'
   | 'Examination duty';
 
+export interface RouteStopSnapshot {
+  stopId?: string;
+  name: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  sequence: number;
+  estimatedArrival?: string;
+}
+
+export interface RouteSnapshot {
+  routeId: string;
+  routeName: string;
+  routeVersion: number;
+  source: string;
+  destination: string;
+  stops: RouteStopSnapshot[];
+  vehicleId?: string;
+  vehicleRegistration?: string;
+  driverId?: string;
+  driverName?: string;
+  driverContact?: string;
+  morningDeparture?: string;
+  morningArrival?: string;
+  afternoonDeparture?: string;
+  afternoonArrival?: string;
+  plannedDistanceKm?: number;
+  estimatedDurationMinutes?: number;
+  passengerCount: number;
+  capturedAt: string;
+}
+
+export interface PlannedVsActualSummary {
+  plannedDistanceKm: number | null;
+  actualDistanceKm: number;
+  varianceKm: number | null;
+  deviationPercent: number | null;
+  flagged: boolean;
+}
+
 export interface VehicleLogbookEntry {
   id: string;
   serialNumber: string; // e.g., LOG-2026-0001
@@ -27,6 +67,14 @@ export interface VehicleLogbookEntry {
   startLocation: string;
   destination: string;
   routeId?: string;
+  routeVersion?: number;
+  routeSnapshot?: RouteSnapshot;
+  plannedDistanceKm?: number;
+  distanceVarianceKm?: number;
+  deviationPercent?: number;
+  deviationFlagged?: boolean;
+  delayReason?: string;
+  deviationReason?: string;
   departureTime: string; // HH:mm
   arrivalTime: string; // HH:mm
   openingOdometer: number;
@@ -46,6 +94,143 @@ export interface VehicleLogbookEntry {
   adjustmentReason?: string;
   createdAt: string;
   createdBy: string;
+}
+
+/**
+ * Builds an immutable snapshot of a route, assigned vehicle, driver, ordered stops,
+ * and active student count so later route edits never alter historical logbook entries.
+ */
+export function buildRouteSnapshot(params: {
+  route: any;
+  vehicle?: any;
+  students?: any[];
+}): RouteSnapshot | null {
+  const { route, vehicle, students = [] } = params;
+  if (!route || !route.id) return null;
+
+  const rawStops = Array.isArray(route.stops) ? route.stops : [];
+  const stops: RouteStopSnapshot[] = rawStops
+    .map((st: any, idx: number) => {
+      if (typeof st === 'string') {
+        const name = st.trim();
+        return name ? { name, sequence: idx + 1 } : null;
+      }
+      if (st && typeof st === 'object') {
+        const name = String(st.name || st.stopName || st.title || '').trim();
+        if (!name) return null;
+        return {
+          stopId: st.stopId || st.id || undefined,
+          name,
+          address: st.address ? String(st.address).trim() : undefined,
+          latitude: Number.isFinite(Number(st.latitude ?? st.lat)) ? Number(st.latitude ?? st.lat) : undefined,
+          longitude: Number.isFinite(Number(st.longitude ?? st.lng)) ? Number(st.longitude ?? st.lng) : undefined,
+          sequence: Number.isFinite(Number(st.sequence)) ? Number(st.sequence) : idx + 1,
+          estimatedArrival: st.estimatedArrival || st.time || undefined,
+        };
+      }
+      return null;
+    })
+    .filter((s: RouteStopSnapshot | null): s is RouteStopSnapshot => Boolean(s))
+    .sort((a: RouteStopSnapshot, b: RouteStopSnapshot) => a.sequence - b.sequence);
+
+  const passengerCount = students.filter(
+    (s: any) => s && s.transportEnrolled !== false && s.transportRouteId === route.id
+  ).length;
+
+  const plannedRaw = Number(route.distanceKm ?? route.estimatedKm ?? route.plannedDistanceKm);
+  const plannedDistanceKm = Number.isFinite(plannedRaw) && plannedRaw > 0 ? plannedRaw : undefined;
+  const durRaw = Number(route.estimatedDurationMinutes ?? route.durationMinutes);
+
+  return {
+    routeId: String(route.id),
+    routeName: String(route.routeName || route.name || route.id),
+    routeVersion: Number.isFinite(Number(route.routeVersion)) ? Number(route.routeVersion) : 1,
+    source: String(route.source || route.startLocation || stops[0]?.name || 'School Campus'),
+    destination: String(
+      route.destination || route.endLocation || stops[stops.length - 1]?.name || route.routeName || route.name || 'Route Destination'
+    ),
+    stops,
+    vehicleId: vehicle?.id || route.vehicleId || undefined,
+    vehicleRegistration:
+      vehicle?.registrationNumber || vehicle?.vehicleNumber || vehicle?.name || undefined,
+    driverId: route.driverId || vehicle?.driverId || undefined,
+    driverName: route.driverName || vehicle?.driverName || undefined,
+    driverContact: route.driverPhone || route.driverContact || vehicle?.driverPhone || undefined,
+    morningDeparture: route.morningDeparture || undefined,
+    morningArrival: route.morningArrival || undefined,
+    afternoonDeparture: route.afternoonDeparture || undefined,
+    afternoonArrival: route.afternoonArrival || undefined,
+    plannedDistanceKm,
+    estimatedDurationMinutes: Number.isFinite(durRaw) && durRaw > 0 ? durRaw : undefined,
+    passengerCount,
+    capturedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Generates a real Google Maps multi-stop Directions URL from a route snapshot.
+ * Uses lat,lng when geocoded, otherwise stop names/addresses.
+ */
+export function buildGoogleMapsRouteUrl(snapshot: RouteSnapshot | null | undefined): string | null {
+  if (!snapshot) return null;
+  const fmtStop = (s: RouteStopSnapshot) =>
+    s.latitude !== undefined && s.longitude !== undefined
+      ? `${s.latitude},${s.longitude}`
+      : s.address
+        ? `${s.name}, ${s.address}`
+        : s.name;
+
+  const origin = snapshot.stops[0] ? fmtStop(snapshot.stops[0]) : snapshot.source;
+  const destination =
+    snapshot.stops.length > 1
+      ? fmtStop(snapshot.stops[snapshot.stops.length - 1])
+      : snapshot.destination;
+
+  if (!origin || !destination) return null;
+  const url = new URL('https://www.google.com/maps/dir/');
+  url.searchParams.set('api', '1');
+  url.searchParams.set('travelmode', 'driving');
+  url.searchParams.set('origin', origin);
+  url.searchParams.set('destination', destination);
+  if (snapshot.stops.length > 2) {
+    const waypoints = snapshot.stops.slice(1, -1).map(fmtStop).slice(0, 20);
+    if (waypoints.length > 0) url.searchParams.set('waypoints', waypoints.join('|'));
+  }
+  return url.toString();
+}
+
+/**
+ * Compares planned road distance with actual odometer distance and flags deviations.
+ */
+export function computePlannedVsActual(
+  plannedDistanceKm: number | null | undefined,
+  actualDistanceKm: number,
+  thresholdPercent = 15
+): PlannedVsActualSummary {
+  const safeActual = Number.isFinite(actualDistanceKm) ? Math.max(0, actualDistanceKm) : 0;
+  const safePlanned =
+    plannedDistanceKm !== null && plannedDistanceKm !== undefined && Number.isFinite(plannedDistanceKm) && plannedDistanceKm > 0
+      ? Number(plannedDistanceKm)
+      : null;
+
+  if (safePlanned === null) {
+    return {
+      plannedDistanceKm: null,
+      actualDistanceKm: safeActual,
+      varianceKm: null,
+      deviationPercent: null,
+      flagged: false,
+    };
+  }
+  const varianceKm = Number((safeActual - safePlanned).toFixed(2));
+  const deviationPercent = Number(((varianceKm / safePlanned) * 100).toFixed(1));
+  return {
+    plannedDistanceKm: safePlanned,
+    actualDistanceKm: safeActual,
+    varianceKm,
+    deviationPercent,
+    flagged: Math.abs(deviationPercent) > thresholdPercent,
+  };
 }
 
 export interface MonthlyLogbookClosing {

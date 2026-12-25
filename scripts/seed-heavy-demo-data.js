@@ -32,6 +32,19 @@ for (const file of ['.env.local', '.env']) {
   if (fs.existsSync(full)) dotenv.config({ path: full, override: false });
 }
 
+// Production safety guard: block accidental seeding of real institutional branches.
+if (process.argv.includes('--apply')) {
+  const targetArg = process.argv.find((a) => a.startsWith('--target=')) || '';
+  const targetVal = targetArg.split('=')[1] || 'demo';
+  const allowReal = process.argv.includes('--allow-real-branch');
+  if ((targetVal === 'all' || !/demo/i.test(targetVal)) && !allowReal) {
+    console.error(
+      `[BLOCKED] Refusing to seed demo data into non-demo target "${targetVal}". Only DEMO branches are permitted without --allow-real-branch.`
+    );
+    process.exit(1);
+  }
+}
+
 const { initializeApp, cert, getApps } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
