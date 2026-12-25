@@ -130,8 +130,43 @@ export interface PublicSchoolProfile {
   seo: {
     metaTitle: string | null;
     metaDescription: string | null;
+    keywords: string | null;
+    canonicalUrl: string | null;
     ogImageUrl: string | null;
+    allowIndexing: boolean;
   };
+  home: {
+    welcomeTitleEn: string | null;
+    welcomeTitlePa: string | null;
+    welcomeBodyEn: string | null;
+    welcomeBodyPa: string | null;
+    principalMessageEn: string | null;
+    principalMessagePa: string | null;
+    banners: Array<{
+      id: string;
+      headingEn: string;
+      headingPa: string;
+      descriptionEn: string;
+      imageUrl: string;
+      ctaLabel: string;
+      ctaHref: string;
+    }>;
+  };
+  sections: Array<{ id: string; label: string; visible: boolean }>;
+  navigation: Array<{ id: string; labelEn: string; labelPa: string; href: string }>;
+  footer: {
+    managementLine: string;
+    copyrightText: string;
+    developerCredit: string;
+  };
+  gallery: Array<{
+    id: string;
+    album: string;
+    captionEn: string;
+    captionPa: string;
+    imageUrl: string;
+    featured: boolean;
+  }>;
   calendarEvents: Array<{
     id: string;
     title: string;
@@ -193,8 +228,54 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     seo: {
       metaTitle: config.seo?.metaTitle ? cleanText(config.seo.metaTitle, 120) : null,
       metaDescription: config.seo?.metaDescription ? cleanText(config.seo.metaDescription, 260) : null,
+      keywords: config.seo?.keywords ? cleanText(config.seo.keywords, 260) : null,
+      canonicalUrl: config.seo?.canonicalUrl ? cleanText(config.seo.canonicalUrl, 240) : null,
       ogImageUrl: config.seo?.ogImageUrl ? cleanText(config.seo.ogImageUrl, 300) : null,
+      allowIndexing: config.seo?.allowIndexing !== false,
     },
+    home: {
+      welcomeTitleEn: config.home?.welcomeTitleEn ? cleanText(config.home.welcomeTitleEn, 160) : null,
+      welcomeTitlePa: config.home?.welcomeTitlePa ? cleanText(config.home.welcomeTitlePa, 160) : null,
+      welcomeBodyEn: config.home?.welcomeBodyEn ? cleanText(config.home.welcomeBodyEn, 1200) : null,
+      welcomeBodyPa: config.home?.welcomeBodyPa ? cleanText(config.home.welcomeBodyPa, 1200) : null,
+      principalMessageEn: config.home?.principalMessageEn ? cleanText(config.home.principalMessageEn, 1200) : null,
+      principalMessagePa: config.home?.principalMessagePa ? cleanText(config.home.principalMessagePa, 1200) : null,
+      banners: (Array.isArray(config.home?.banners) ? config.home.banners : [])
+        .filter((b: any) => b && b.active !== false)
+        .map((b: any, idx: number) => ({
+          id: cleanText(b.id || `banner-${idx + 1}`, 80),
+          headingEn: cleanText(b.headingEn || '', 160),
+          headingPa: cleanText(b.headingPa || '', 160),
+          descriptionEn: cleanText(b.descriptionEn || '', 400),
+          imageUrl: typeof b.imageUrl === 'string' && /^https?:\/\//i.test(b.imageUrl) ? cleanText(b.imageUrl, 400) : '',
+          ctaLabel: cleanText(b.ctaLabel || '', 60),
+          ctaHref: cleanText(b.ctaHref || '', 200),
+        })),
+    },
+    sections: Array.isArray(config.sections) ? config.sections : [],
+    navigation: (Array.isArray(config.navigation) ? config.navigation : [])
+      .filter((n: any) => n && n.visible !== false)
+      .map((n: any, idx: number) => ({
+        id: cleanText(n.id || `nav-${idx + 1}`, 40),
+        labelEn: cleanText(n.labelEn || '', 60),
+        labelPa: cleanText(n.labelPa || '', 60),
+        href: cleanText(n.href || '/', 200),
+      })),
+    footer: {
+      managementLine: cleanText(config.footer?.managementLine || 'SGPC Ledger Managed Institution', 200),
+      copyrightText: cleanText(config.footer?.copyrightText || `© ${BASKPS_SCHOOL_NAME}`, 200),
+      developerCredit: cleanText(config.footer?.developerCredit || 'Powered by SGPC Ledger', 120),
+    },
+    gallery: (Array.isArray(config.gallery) ? config.gallery : [])
+      .filter((g: any) => g && g.visible !== false && typeof g.imageUrl === 'string' && /^https?:\/\//i.test(g.imageUrl))
+      .map((g: any, idx: number) => ({
+        id: cleanText(g.id || `media-${idx + 1}`, 80),
+        album: cleanText(g.album || 'Campus', 80),
+        captionEn: cleanText(g.captionEn || '', 200),
+        captionPa: cleanText(g.captionPa || '', 200),
+        imageUrl: cleanText(g.imageUrl, 400),
+        featured: g.featured === true,
+      })),
     calendarEvents,
     dataSource: 'erp',
     updatedAt: config.updatedAt || branchData.updatedAt || null,
@@ -268,6 +349,8 @@ export interface PublicFeeEstimateResult {
   message: string | null;
   heads: PublicFeeHeadEstimate[];
   estimatedMonthlyTotal: number;
+  estimatedOneTimeTotal: number;
+  estimatedRecurringAnnualTotal: number;
   estimatedAnnualTotal: number;
   transportFeePublished: boolean;
   transportMonthlyRange: { min: number; max: number } | null;
@@ -297,6 +380,8 @@ export async function calculatePublicFeeEstimate(
     message,
     heads: [],
     estimatedMonthlyTotal: 0,
+    estimatedOneTimeTotal: 0,
+    estimatedRecurringAnnualTotal: 0,
     estimatedAnnualTotal: 0,
     transportFeePublished: false,
     transportMonthlyRange: null,
@@ -352,6 +437,8 @@ export async function calculatePublicFeeEstimate(
 
   const heads: PublicFeeHeadEstimate[] = [];
   let estimatedMonthlyTotal = 0;
+  let estimatedOneTimeTotal = 0;
+  let estimatedRecurringAnnualTotal = 0;
   let estimatedAnnualTotal = 0;
   let classMatched: string | null = null;
   let updatedAt: string | null = null;
@@ -382,12 +469,17 @@ export async function calculatePublicFeeEstimate(
         frequency = 'monthly';
         annualEquivalent = amount * FISCAL_MONTHS.length;
         estimatedMonthlyTotal += amount;
+        estimatedRecurringAnnualTotal += annualEquivalent;
       } else if (freqRaw.includes('annual') || freqRaw.includes('year')) {
         frequency = 'annual';
         annualEquivalent = amount;
+        estimatedRecurringAnnualTotal += amount;
       } else if (freqRaw.includes('admis') || freqRaw.includes('one')) {
         frequency = 'one_time';
         annualEquivalent = amount;
+        estimatedOneTimeTotal += amount;
+      } else {
+        estimatedRecurringAnnualTotal += amount;
       }
 
       estimatedAnnualTotal += annualEquivalent;
@@ -410,6 +502,7 @@ export async function calculatePublicFeeEstimate(
         annualEquivalent: monthlyTuition * FISCAL_MONTHS.length,
       });
       estimatedMonthlyTotal += monthlyTuition;
+      estimatedRecurringAnnualTotal += monthlyTuition * FISCAL_MONTHS.length;
       estimatedAnnualTotal += monthlyTuition * FISCAL_MONTHS.length;
     }
     if (annualFee > 0) {
@@ -419,6 +512,7 @@ export async function calculatePublicFeeEstimate(
         amount: annualFee,
         annualEquivalent: annualFee,
       });
+      estimatedRecurringAnnualTotal += annualFee;
       estimatedAnnualTotal += annualFee;
     }
     if (admissionFee > 0) {
@@ -428,6 +522,7 @@ export async function calculatePublicFeeEstimate(
         amount: admissionFee,
         annualEquivalent: admissionFee,
       });
+      estimatedOneTimeTotal += admissionFee;
       estimatedAnnualTotal += admissionFee;
     }
   }
@@ -450,6 +545,8 @@ export async function calculatePublicFeeEstimate(
         : 'Fee structure found but contains no positive published fee heads.',
     heads,
     estimatedMonthlyTotal,
+    estimatedOneTimeTotal,
+    estimatedRecurringAnnualTotal,
     estimatedAnnualTotal,
     transportFeePublished: Boolean(transportMonthlyRange),
     transportMonthlyRange,
@@ -462,6 +559,7 @@ export interface PublicNoticeItem {
   title: string;
   summary: string;
   category: string;
+  attachmentUrl: string | null;
   publishedAt: string | null;
   expiresAt: string | null;
 }
@@ -491,6 +589,7 @@ export async function getPublishedBaskpsNotices(limit = 20): Promise<{
       title: cleanText(n.title, 200),
       summary: cleanText(n.summary || n.body || '', 1000),
       category: cleanText(n.category || 'General', 60),
+      attachmentUrl: typeof n.attachmentUrl === 'string' && /^https?:\/\//i.test(n.attachmentUrl) ? cleanText(n.attachmentUrl, 400) : null,
       publishedAt: typeof n.publishedAt === 'string' ? n.publishedAt : null,
       expiresAt: typeof n.expiresAt === 'string' ? n.expiresAt : null,
     }));

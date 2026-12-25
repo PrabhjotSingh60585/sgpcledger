@@ -72,8 +72,48 @@ export async function POST(req: Request) {
       return publicJson(req, { success: false, error: 'Please enter a valid email address.' }, 400, 'no-store');
     }
 
+    const phoneDigits = phone.replace(/\D/g, '');
+    const nowMs = Date.now();
+    const cutoffIso = new Date(nowMs - 24 * 60 * 60_000).toISOString();
+
+    // Safe duplicate detection within 24 hours for the same branch, student, class & phone
+    const existingSnap = await db
+      .collection('school_inquiries')
+      .where('branchId', '==', BASKPS_PRIMARY_BRANCH_ID)
+      .limit(100)
+      .get();
+
+    const duplicateDoc = existingSnap.docs.find((d) => {
+      const data = d.data() || {};
+      if (String(data.createdAt || '') < cutoffIso) return false;
+      const dPhone = String(data.phone || '').replace(/\D/g, '');
+      const dStudent = String(data.studentName || '').trim().toLowerCase();
+      const dClass = String(data.classApplyingFor || '').trim().toLowerCase();
+      return (
+        dPhone === phoneDigits &&
+        dStudent === studentName.toLowerCase() &&
+        dClass === classApplyingFor.toLowerCase()
+      );
+    });
+
+    if (duplicateDoc) {
+      const dupData = duplicateDoc.data() || {};
+      return publicJson(
+        req,
+        {
+          success: true,
+          duplicate: true,
+          inquiryId: duplicateDoc.id,
+          inquiryNo: String(dupData.inquiryNo || ''),
+          message: 'An identical admission enquiry was already received within the last 24 hours.',
+        },
+        200,
+        'no-store'
+      );
+    }
+
     const inquiryNo = `ENQ-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const now = new Date().toISOString();
+    const now = new Date(nowMs).toISOString();
 
     // Branch identity is strictly pinned server-side — ignores any caller-supplied branchId.
     const docRef = await db.collection('school_inquiries').add({

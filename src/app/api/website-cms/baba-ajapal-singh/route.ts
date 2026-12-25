@@ -13,10 +13,24 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+type WorkflowStatus = 'draft' | 'pending_approval' | 'approved' | 'scheduled' | 'published' | 'returned';
+
+const ALLOWED_WORKFLOW_STATUSES = new Set<WorkflowStatus>([
+  'draft',
+  'pending_approval',
+  'approved',
+  'scheduled',
+  'published',
+  'returned',
+]);
+
 async function authorizeWebsitePublisher(req: Request) {
   const principal = await getRequestPrincipal(req);
   if (!principal) {
-    return { ok: false as const, response: NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 }) };
+    return {
+      ok: false as const,
+      response: NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 }),
+    };
   }
   const isCentral = principal.isSuperAdmin || principal.isAdmin;
   const userKeys = [
@@ -41,6 +55,29 @@ async function authorizeWebsitePublisher(req: Request) {
   return { ok: true as const, principal };
 }
 
+const DEFAULT_NAV_ITEMS = [
+  { id: 'nav-home', labelEn: 'Home', labelPa: 'ਮੁੱਖ ਪੰਨਾ', href: '/', visible: true },
+  { id: 'nav-about', labelEn: 'About', labelPa: 'ਸਾਡੇ ਬਾਰੇ', href: '#about', visible: true },
+  { id: 'nav-academics', labelEn: 'Academics', labelPa: 'ਵਿਦਿਅਕ', href: '#academics', visible: true },
+  { id: 'nav-admissions', labelEn: 'Admissions', labelPa: 'ਦਾਖਲੇ', href: '#admissions', visible: true },
+  { id: 'nav-fees', labelEn: 'Fee Estimator', labelPa: 'ਫੀਸ ਅੰਦਾਜ਼ਾ', href: '#fees', visible: true },
+  { id: 'nav-notices', labelEn: 'Notices', labelPa: 'ਸੂਚਨਾਵਾਂ', href: '#notices', visible: true },
+  { id: 'nav-gallery', labelEn: 'Gallery', labelPa: 'ਗੈਲਰੀ', href: '#gallery', visible: true },
+  { id: 'nav-contact', labelEn: 'Contact', labelPa: 'ਸੰਪਰਕ', href: '#contact', visible: true },
+];
+
+const DEFAULT_SECTIONS = [
+  { id: 'home', label: 'Home Hero & Banners', visible: true },
+  { id: 'about', label: 'About School', visible: true },
+  { id: 'academics', label: 'Academics & Classes', visible: true },
+  { id: 'admissions', label: 'Admissions', visible: true },
+  { id: 'fees', label: 'Fee Estimator', visible: true },
+  { id: 'campus', label: 'Campus & Facilities', visible: true },
+  { id: 'notices', label: 'Notices & Circulars', visible: true },
+  { id: 'gallery', label: 'Gallery & Media', visible: true },
+  { id: 'contact', label: 'Contact & Map', visible: true },
+];
+
 export async function GET(req: Request) {
   const auth = await authorizeWebsitePublisher(req);
   if (!auth.ok) return auth.response;
@@ -57,9 +94,16 @@ export async function GET(req: Request) {
     ]);
 
     const raw = cfgSnap.exists ? cfgSnap.data() || {} : {};
+    const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(raw.workflowStatus)
+      ? raw.workflowStatus
+      : 'published';
+
     const config = {
+      workflowStatus,
+      scheduledFor: raw.scheduledFor ? cleanText(raw.scheduledFor, 40) : null,
+      reviewNotes: cleanText(raw.reviewNotes || '', 500),
       schoolName: cleanText(raw.schoolName || BASKPS_SCHOOL_NAME, 180),
-      punjabiName: cleanText(raw.punjabiName || '', 180),
+      punjabiName: cleanText(raw.punjabiName || 'ਬਾਬਾ ਅਜਾਪਾਲ ਸਿੰਘ ਖ਼ਾਲਸਾ ਪਬਲਿਕ ਸਕੂਲ, ਨਾਭਾ', 180),
       city: cleanText(raw.city || 'Nabha', 100),
       address: cleanText(raw.address || '', 300),
       phone: cleanText(raw.phone || '', 40),
@@ -68,16 +112,40 @@ export async function GET(req: Request) {
       currentSession: cleanText(raw.currentSession || '2027-28', 32),
       admissionsOpen: raw.admissionsOpen === true,
       admissionSession: cleanText(raw.admissionSession || '2027-28', 32),
+      admissionInstructionsEn: cleanText(raw.admissionInstructionsEn || '', 1200),
+      admissionInstructionsPa: cleanText(raw.admissionInstructionsPa || '', 1200),
+      feeEstimatorVisible: raw.feeEstimatorVisible !== false,
       transportPublished: raw.transportPublished === true,
       transportMinMonthly: Number(raw.transportMinMonthly || 0),
       transportMaxMonthly: Number(raw.transportMaxMonthly || 0),
+      home: {
+        welcomeTitleEn: cleanText(raw.home?.welcomeTitleEn || '', 160),
+        welcomeTitlePa: cleanText(raw.home?.welcomeTitlePa || '', 160),
+        welcomeBodyEn: cleanText(raw.home?.welcomeBodyEn || '', 1200),
+        welcomeBodyPa: cleanText(raw.home?.welcomeBodyPa || '', 1200),
+        principalMessageEn: cleanText(raw.home?.principalMessageEn || '', 1200),
+        principalMessagePa: cleanText(raw.home?.principalMessagePa || '', 1200),
+        banners: Array.isArray(raw.home?.banners) ? raw.home.banners : [],
+      },
+      sections: Array.isArray(raw.sections) && raw.sections.length > 0 ? raw.sections : DEFAULT_SECTIONS,
+      navigation: Array.isArray(raw.navigation) && raw.navigation.length > 0 ? raw.navigation : DEFAULT_NAV_ITEMS,
+      footer: {
+        managementLine: cleanText(raw.footer?.managementLine || 'SGPC Ledger Managed Institution', 200),
+        copyrightText: cleanText(raw.footer?.copyrightText || '© Baba Ajapal Singh Khalsa Public School, Nabha', 200),
+        developerCredit: cleanText(raw.footer?.developerCredit || 'Powered by SGPC Ledger', 120),
+      },
       seo: {
         metaTitle: cleanText(raw.seo?.metaTitle || '', 120),
         metaDescription: cleanText(raw.seo?.metaDescription || '', 260),
+        keywords: cleanText(raw.seo?.keywords || '', 260),
+        canonicalUrl: cleanText(raw.seo?.canonicalUrl || '', 240),
         ogImageUrl: cleanText(raw.seo?.ogImageUrl || '', 300),
+        allowIndexing: raw.seo?.allowIndexing !== false,
       },
+      gallery: Array.isArray(raw.gallery) ? raw.gallery : [],
       notices: Array.isArray(raw.notices) ? raw.notices : [],
       calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
+      history: Array.isArray(raw.history) ? raw.history : [],
       updatedAt: raw.updatedAt || null,
       updatedBy: raw.updatedBy || null,
     };
@@ -87,7 +155,10 @@ export async function GET(req: Request) {
       totalEnquiries: inquiries.length,
       newEnquiries: inquiries.filter((i) => String(i.status || 'New') === 'New').length,
       publishedNotices: config.notices.filter((n: any) => n?.published === true).length,
+      draftNotices: config.notices.filter((n: any) => n?.published !== true).length,
       publishedEvents: config.calendarEvents.filter((e: any) => e?.published === true).length,
+      activeBanners: config.home.banners.filter((b: any) => b?.active !== false).length,
+      galleryCount: config.gallery.filter((g: any) => g?.visible !== false).length,
     };
 
     return NextResponse.json({
@@ -114,30 +185,97 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const rawNotices: Array<Record<string, any>> = Array.isArray(body?.notices) ? body.notices : [];
-    const rawEvents: Array<Record<string, any>> = Array.isArray(body?.calendarEvents) ? body.calendarEvents : [];
+    const docRef = db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC);
+    const existingSnap = await docRef.get();
+    const existingHistory: Array<Record<string, any>> = Array.isArray(existingSnap.data()?.history)
+      ? existingSnap.data()!.history
+      : [];
+
+    const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
+      ? body.workflowStatus
+      : 'draft';
 
     const transportMin = Math.max(0, Number(body?.transportMinMonthly || 0));
     const transportMax = Math.max(transportMin, Number(body?.transportMaxMonthly || 0));
 
-    const notices = rawNotices.slice(0, 100).map((n, idx) => ({
-      id: cleanText(n?.id || `notice-${Date.now()}-${idx}`, 80),
-      title: cleanText(n?.title, 200),
-      summary: cleanText(n?.summary, 1000),
-      category: cleanText(n?.category || 'General', 60),
-      published: n?.published === true,
-      publishedAt: n?.publishedAt ? cleanText(n.publishedAt, 40) : new Date().toISOString(),
-      expiresAt: n?.expiresAt ? cleanText(n.expiresAt, 40) : null,
-    })).filter((n) => n.title.length > 0);
+    const notices = (Array.isArray(body?.notices) ? body.notices : [])
+      .slice(0, 100)
+      .map((n: any, idx: number) => ({
+        id: cleanText(n?.id || `notice-${Date.now()}-${idx}`, 80),
+        title: cleanText(n?.title, 200),
+        titlePa: cleanText(n?.titlePa || '', 200),
+        summary: cleanText(n?.summary, 1000),
+        summaryPa: cleanText(n?.summaryPa || '', 1000),
+        category: cleanText(n?.category || 'General', 60),
+        attachmentUrl:
+          typeof n?.attachmentUrl === 'string' && /^https?:\/\//i.test(n.attachmentUrl)
+            ? cleanText(n.attachmentUrl, 400)
+            : null,
+        important: n?.important === true,
+        published: n?.published === true,
+        publishedAt: n?.publishedAt ? cleanText(n.publishedAt, 40) : new Date().toISOString(),
+        expiresAt: n?.expiresAt ? cleanText(n.expiresAt, 40) : null,
+      }))
+      .filter((n: any) => n.title.length > 0);
 
-    const calendarEvents = rawEvents.slice(0, 100).map((ev, idx) => ({
-      id: cleanText(ev?.id || `event-${Date.now()}-${idx}`, 80),
-      title: cleanText(ev?.title, 180),
-      date: cleanText(ev?.date, 32),
-      category: cleanText(ev?.category || 'Academic', 40),
-      description: cleanText(ev?.description, 500),
-      published: ev?.published === true,
-    })).filter((ev) => ev.title.length > 0 && ev.date.length > 0);
+    const calendarEvents = (Array.isArray(body?.calendarEvents) ? body.calendarEvents : [])
+      .slice(0, 100)
+      .map((ev: any, idx: number) => ({
+        id: cleanText(ev?.id || `event-${Date.now()}-${idx}`, 80),
+        title: cleanText(ev?.title, 180),
+        date: cleanText(ev?.date, 32),
+        category: cleanText(ev?.category || 'Academic', 40),
+        description: cleanText(ev?.description, 500),
+        published: ev?.published === true,
+      }))
+      .filter((ev: any) => ev.title.length > 0 && ev.date.length > 0);
+
+    const banners = (Array.isArray(body?.home?.banners) ? body.home.banners : [])
+      .slice(0, 12)
+      .map((b: any, idx: number) => ({
+        id: cleanText(b?.id || `banner-${Date.now()}-${idx}`, 80),
+        headingEn: cleanText(b?.headingEn, 160),
+        headingPa: cleanText(b?.headingPa || '', 160),
+        descriptionEn: cleanText(b?.descriptionEn || '', 400),
+        imageUrl: typeof b?.imageUrl === 'string' && /^https?:\/\//i.test(b.imageUrl) ? cleanText(b.imageUrl, 400) : '',
+        ctaLabel: cleanText(b?.ctaLabel || '', 60),
+        ctaHref: cleanText(b?.ctaHref || '', 200),
+        active: b?.active !== false,
+      }))
+      .filter((b: any) => b.headingEn.length > 0 || b.imageUrl.length > 0);
+
+    const gallery = (Array.isArray(body?.gallery) ? body.gallery : [])
+      .slice(0, 100)
+      .map((g: any, idx: number) => ({
+        id: cleanText(g?.id || `media-${Date.now()}-${idx}`, 80),
+        album: cleanText(g?.album || 'Campus', 80),
+        captionEn: cleanText(g?.captionEn || '', 200),
+        captionPa: cleanText(g?.captionPa || '', 200),
+        imageUrl: typeof g?.imageUrl === 'string' && /^https?:\/\//i.test(g.imageUrl) ? cleanText(g.imageUrl, 400) : '',
+        featured: g?.featured === true,
+        visible: g?.visible !== false,
+      }))
+      .filter((g: any) => g.imageUrl.length > 0);
+
+    const sections = (Array.isArray(body?.sections) && body.sections.length > 0 ? body.sections : DEFAULT_SECTIONS)
+      .slice(0, 20)
+      .map((s: any) => ({
+        id: cleanText(s?.id, 40),
+        label: cleanText(s?.label, 80),
+        visible: s?.visible !== false,
+      }))
+      .filter((s: any) => s.id.length > 0);
+
+    const navigation = (Array.isArray(body?.navigation) && body.navigation.length > 0 ? body.navigation : DEFAULT_NAV_ITEMS)
+      .slice(0, 16)
+      .map((n: any, idx: number) => ({
+        id: cleanText(n?.id || `nav-${idx}`, 40),
+        labelEn: cleanText(n?.labelEn, 60),
+        labelPa: cleanText(n?.labelPa || '', 60),
+        href: cleanText(n?.href || '/', 200),
+        visible: n?.visible !== false,
+      }))
+      .filter((n: any) => n.labelEn.length > 0);
 
     const now = new Date().toISOString();
     const updatedBy =
@@ -146,9 +284,22 @@ export async function PUT(req: Request) {
       auth.principal.authEmail ||
       auth.principal.uid;
 
+    const actionLabel = cleanText(body?.actionLabel || `Saved (${workflowStatus})`, 120);
+    const historyEntry = {
+      id: `hist-${Date.now()}`,
+      at: now,
+      by: updatedBy,
+      status: workflowStatus,
+      action: actionLabel,
+    };
+    const history = [historyEntry, ...existingHistory].slice(0, 50);
+
     const payload = {
       slug: BASKPS_SLUG,
       branchId: BASKPS_PRIMARY_BRANCH_ID,
+      workflowStatus,
+      scheduledFor: body?.scheduledFor ? cleanText(body.scheduledFor, 40) : null,
+      reviewNotes: cleanText(body?.reviewNotes || '', 500),
       schoolName: cleanText(body?.schoolName || BASKPS_SCHOOL_NAME, 180),
       punjabiName: cleanText(body?.punjabiName || '', 180),
       city: cleanText(body?.city || 'Nabha', 100),
@@ -159,21 +310,45 @@ export async function PUT(req: Request) {
       currentSession: cleanText(body?.currentSession || '2027-28', 32),
       admissionsOpen: body?.admissionsOpen === true,
       admissionSession: cleanText(body?.admissionSession || '2027-28', 32),
+      admissionInstructionsEn: cleanText(body?.admissionInstructionsEn || '', 1200),
+      admissionInstructionsPa: cleanText(body?.admissionInstructionsPa || '', 1200),
+      feeEstimatorVisible: body?.feeEstimatorVisible !== false,
       transportPublished: body?.transportPublished === true,
       transportMinMonthly: transportMin,
       transportMaxMonthly: transportMax,
+      home: {
+        welcomeTitleEn: cleanText(body?.home?.welcomeTitleEn || '', 160),
+        welcomeTitlePa: cleanText(body?.home?.welcomeTitlePa || '', 160),
+        welcomeBodyEn: cleanText(body?.home?.welcomeBodyEn || '', 1200),
+        welcomeBodyPa: cleanText(body?.home?.welcomeBodyPa || '', 1200),
+        principalMessageEn: cleanText(body?.home?.principalMessageEn || '', 1200),
+        principalMessagePa: cleanText(body?.home?.principalMessagePa || '', 1200),
+        banners,
+      },
+      sections,
+      navigation,
+      footer: {
+        managementLine: cleanText(body?.footer?.managementLine || 'SGPC Ledger Managed Institution', 200),
+        copyrightText: cleanText(body?.footer?.copyrightText || '© Baba Ajapal Singh Khalsa Public School, Nabha', 200),
+        developerCredit: cleanText(body?.footer?.developerCredit || 'Powered by SGPC Ledger', 120),
+      },
       seo: {
         metaTitle: cleanText(body?.seo?.metaTitle || '', 120),
         metaDescription: cleanText(body?.seo?.metaDescription || '', 260),
+        keywords: cleanText(body?.seo?.keywords || '', 260),
+        canonicalUrl: cleanText(body?.seo?.canonicalUrl || '', 240),
         ogImageUrl: cleanText(body?.seo?.ogImageUrl || '', 300),
+        allowIndexing: body?.seo?.allowIndexing !== false,
       },
+      gallery,
       notices,
       calendarEvents,
+      history,
       updatedAt: now,
       updatedBy,
     };
 
-    await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).set(payload, { merge: true });
+    await docRef.set(payload, { merge: true });
 
     return NextResponse.json({ success: true, config: payload });
   } catch (err) {
