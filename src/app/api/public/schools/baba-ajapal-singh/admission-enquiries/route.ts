@@ -46,9 +46,12 @@ export async function POST(req: Request) {
     const parentName = cleanText(body?.parentName, 120);
     const phone = cleanText(body?.phone, 20).replace(/[^0-9+\-\s]/g, '');
     const classApplyingFor = cleanText(body?.classApplyingFor || body?.class, 100);
-    const session = cleanText(body?.session, 32);
+    const session = cleanText(body?.session || body?.academicSession, 32);
     const email = cleanText(body?.email, 160).toLowerCase();
     const city = cleanText(body?.city, 100);
+    const dateOfBirth = cleanText(body?.dateOfBirth, 32);
+    const previousSchool = cleanText(body?.previousSchool, 160);
+    const transportRequirement = cleanText(body?.transportRequirement, 60);
     const message = cleanText(body?.message, 1500);
 
     if (
@@ -76,40 +79,45 @@ export async function POST(req: Request) {
     const nowMs = Date.now();
     const cutoffIso = new Date(nowMs - 24 * 60 * 60_000).toISOString();
 
-    // Safe duplicate detection within 24 hours for the same branch, student, class & phone
-    const existingSnap = await db
-      .collection('school_inquiries')
-      .where('branchId', '==', BASKPS_PRIMARY_BRANCH_ID)
-      .limit(100)
-      .get();
+    // Safe duplicate detection within 24 hours for the same branch, student, class & phone.
+    // Never block a genuine parent enquiry if the duplicate-check query transiently fails.
+    try {
+      const existingSnap = await db
+        .collection('school_inquiries')
+        .where('branchId', '==', BASKPS_PRIMARY_BRANCH_ID)
+        .limit(100)
+        .get();
 
-    const duplicateDoc = existingSnap.docs.find((d) => {
-      const data = d.data() || {};
-      if (String(data.createdAt || '') < cutoffIso) return false;
-      const dPhone = String(data.phone || '').replace(/\D/g, '');
-      const dStudent = String(data.studentName || '').trim().toLowerCase();
-      const dClass = String(data.classApplyingFor || '').trim().toLowerCase();
-      return (
-        dPhone === phoneDigits &&
-        dStudent === studentName.toLowerCase() &&
-        dClass === classApplyingFor.toLowerCase()
-      );
-    });
+      const duplicateDoc = existingSnap.docs.find((d) => {
+        const data = d.data() || {};
+        if (String(data.createdAt || '') < cutoffIso) return false;
+        const dPhone = String(data.phone || '').replace(/\D/g, '');
+        const dStudent = String(data.studentName || '').trim().toLowerCase();
+        const dClass = String(data.classApplyingFor || '').trim().toLowerCase();
+        return (
+          dPhone === phoneDigits &&
+          dStudent === studentName.toLowerCase() &&
+          dClass === classApplyingFor.toLowerCase()
+        );
+      });
 
-    if (duplicateDoc) {
-      const dupData = duplicateDoc.data() || {};
-      return publicJson(
-        req,
-        {
-          success: true,
-          duplicate: true,
-          inquiryId: duplicateDoc.id,
-          inquiryNo: String(dupData.inquiryNo || ''),
-          message: 'An identical admission enquiry was already received within the last 24 hours.',
-        },
-        200,
-        'no-store'
-      );
+      if (duplicateDoc) {
+        const dupData = duplicateDoc.data() || {};
+        return publicJson(
+          req,
+          {
+            success: true,
+            duplicate: true,
+            inquiryId: duplicateDoc.id,
+            inquiryNo: String(dupData.inquiryNo || ''),
+            message: 'An identical admission enquiry was already received within the last 24 hours.',
+          },
+          200,
+          'no-store'
+        );
+      }
+    } catch (dupErr) {
+      console.warn('[Public API /baba-ajapal-singh/admission-enquiries] duplicate check skipped:', dupErr);
     }
 
     const inquiryNo = `ENQ-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -129,6 +137,9 @@ export async function POST(req: Request) {
       schoolSlug: BASKPS_SLUG,
       classApplyingFor,
       session: session || null,
+      dateOfBirth: dateOfBirth || null,
+      previousSchool: previousSchool || null,
+      transportRequirement: transportRequirement || null,
       city,
       message,
       status: 'New',
@@ -151,7 +162,21 @@ export async function POST(req: Request) {
       'no-store'
     );
   } catch (err) {
-    console.error('[Public API /baba-ajapal-singh/admission-enquiries]', err);
-    return publicJson(req, { success: false, error: 'Unable to submit admission enquiry right now.' }, 500, 'no-store');
+    const rawCode =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    const safeCode = rawCode.replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 48) || undefined;
+    console.error('[Public API /baba-ajapal-singh/admission-enquiries]', safeCode || err);
+    return publicJson(
+      req,
+      {
+        success: false,
+        error: 'Unable to submit admission enquiry right now.',
+        ...(safeCode ? { errorCode: safeCode } : {}),
+      },
+      500,
+      'no-store'
+    );
   }
 }
