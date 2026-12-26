@@ -2,6 +2,17 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import {
+  ALLOWED_DISCOUNT_PERCENTS,
+  DEFAULT_CURTAIN_CONFIG,
+  DEFAULT_FEE_DISPLAY_CONFIG,
+  DEFAULT_STORY_CONFIG,
+  DESIGN_PRESETS,
+  clampNumber,
+  sanitizeHexOrRgba,
+  sanitizeHttpUrl,
+  type BaskpsDesignPresetId,
+} from '@/lib/baskps-cms-schema';
+import {
   BASKPS_ALIAS_SET,
   BASKPS_DEFAULT_WEBSITE_URL,
   BASKPS_PRIMARY_BRANCH_ID,
@@ -151,6 +162,12 @@ export async function GET(req: Request) {
       notices: Array.isArray(raw.notices) ? raw.notices : [],
       calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
       history: Array.isArray(raw.history) ? raw.history : [],
+      publishedVersion: Number(raw.publishedVersion || 1),
+      design: raw.design && typeof raw.design === 'object' ? { ...DESIGN_PRESETS.royal_glass.config, ...raw.design } : DESIGN_PRESETS.royal_glass.config,
+      curtain: raw.curtain && typeof raw.curtain === 'object' ? { ...DEFAULT_CURTAIN_CONFIG, ...raw.curtain } : DEFAULT_CURTAIN_CONFIG,
+      story: raw.story && typeof raw.story === 'object' ? { ...DEFAULT_STORY_CONFIG, ...raw.story } : DEFAULT_STORY_CONFIG,
+      classCards: Array.isArray(raw.classCards) ? raw.classCards : [],
+      feeDisplay: raw.feeDisplay && typeof raw.feeDisplay === 'object' ? { ...DEFAULT_FEE_DISPLAY_CONFIG, ...raw.feeDisplay } : DEFAULT_FEE_DISPLAY_CONFIG,
       updatedAt: raw.updatedAt || null,
       updatedBy: raw.updatedBy || null,
     };
@@ -192,9 +209,11 @@ export async function PUT(req: Request) {
     const body = await req.json().catch(() => ({}));
     const docRef = db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC);
     const existingSnap = await docRef.get();
-    const existingHistory: Array<Record<string, any>> = Array.isArray(existingSnap.data()?.history)
-      ? existingSnap.data()!.history
+    const existingData = existingSnap.data() || {};
+    const existingHistory: Array<Record<string, any>> = Array.isArray(existingData.history)
+      ? existingData.history
       : [];
+    const prevVersion = Number(existingData.publishedVersion || 0);
 
     const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
       ? body.workflowStatus
@@ -290,14 +309,95 @@ export async function PUT(req: Request) {
       auth.principal.uid;
 
     const actionLabel = cleanText(body?.actionLabel || `Saved (${workflowStatus})`, 120);
+    const nextVersion = workflowStatus === 'published' ? prevVersion + 1 : Math.max(1, prevVersion);
     const historyEntry = {
       id: `hist-${Date.now()}`,
       at: now,
       by: updatedBy,
       status: workflowStatus,
       action: actionLabel,
+      version: nextVersion,
     };
     const history = [historyEntry, ...existingHistory].slice(0, 50);
+
+    // Sanitize BASKPS 3.0 Visual Design Studio tokens (no arbitrary CSS/JS)
+    const rawPreset = String(body?.design?.preset || 'royal_glass') as BaskpsDesignPresetId;
+    const presetBase = DESIGN_PRESETS[rawPreset]?.config || DESIGN_PRESETS.royal_glass.config;
+    const design = {
+      preset: DESIGN_PRESETS[rawPreset] ? rawPreset : 'royal_glass',
+      themeMode: ['light', 'dark', 'auto'].includes(body?.design?.themeMode) ? body.design.themeMode : presetBase.themeMode,
+      glassOpacity: clampNumber(body?.design?.glassOpacity, 0.05, 0.95, presetBase.glassOpacity),
+      blurPx: clampNumber(body?.design?.blurPx, 0, 32, presetBase.blurPx),
+      cardRadiusPx: clampNumber(body?.design?.cardRadiusPx, 8, 32, presetBase.cardRadiusPx),
+      shadowDepth: ['soft', 'medium', 'deep'].includes(body?.design?.shadowDepth) ? body.design.shadowDepth : presetBase.shadowDepth,
+      accentColor: sanitizeHexOrRgba(body?.design?.accentColor, presetBase.accentColor),
+      borderColor: sanitizeHexOrRgba(body?.design?.borderColor, presetBase.borderColor),
+      respectReducedMotion: body?.design?.respectReducedMotion !== false,
+    };
+
+    const curtain = {
+      enabled: body?.curtain?.enabled !== false,
+      durationMs: clampNumber(body?.curtain?.durationMs, 600, 5000, DEFAULT_CURTAIN_CONFIG.durationMs),
+      oncePerSession: body?.curtain?.oncePerSession !== false,
+      allowSkip: body?.curtain?.allowSkip !== false,
+      welcomeTextEn: cleanText(body?.curtain?.welcomeTextEn || DEFAULT_CURTAIN_CONFIG.welcomeTextEn, 160),
+      welcomeTextPa: cleanText(body?.curtain?.welcomeTextPa || DEFAULT_CURTAIN_CONFIG.welcomeTextPa, 160),
+      logoUrl: sanitizeHttpUrl(body?.curtain?.logoUrl),
+    };
+
+    const rawScenes = Array.isArray(body?.story?.scenes) ? body.story.scenes : DEFAULT_STORY_CONFIG.scenes;
+    const story = {
+      enabled: body?.story?.enabled !== false,
+      titleEn: cleanText(body?.story?.titleEn || DEFAULT_STORY_CONFIG.titleEn, 120),
+      titlePa: cleanText(body?.story?.titlePa || DEFAULT_STORY_CONFIG.titlePa, 120),
+      videoUrl: sanitizeHttpUrl(body?.story?.videoUrl),
+      posterUrl: sanitizeHttpUrl(body?.story?.posterUrl),
+      scrollDurationVh: clampNumber(body?.story?.scrollDurationVh, 200, 800, DEFAULT_STORY_CONFIG.scrollDurationVh),
+      scrollSyncVideo: body?.story?.scrollSyncVideo !== false,
+      mutedAutoplay: body?.story?.mutedAutoplay !== false,
+      loopVideo: body?.story?.loopVideo !== false,
+      scenes: rawScenes.slice(0, 10).map((s: any, idx: number) => ({
+        id: cleanText(s?.id || `scene-${idx + 1}`, 40),
+        ghostNumeral: cleanText(s?.ghostNumeral || String(idx + 1).padStart(2, '0'), 6),
+        titleEn: cleanText(s?.titleEn || '', 80),
+        titlePa: cleanText(s?.titlePa || '', 80),
+        descriptionEn: cleanText(s?.descriptionEn || '', 300),
+        descriptionPa: cleanText(s?.descriptionPa || '', 300),
+        bgColor: sanitizeHexOrRgba(s?.bgColor, '#0b192c'),
+        imageUrl: sanitizeHttpUrl(s?.imageUrl),
+        mobileImageUrl: sanitizeHttpUrl(s?.mobileImageUrl),
+        videoUrl: sanitizeHttpUrl(s?.videoUrl),
+        textPosition: ['left', 'center', 'right'].includes(s?.textPosition) ? s.textPosition : 'left',
+        active: s?.active !== false,
+      })),
+    };
+
+    const classCards = (Array.isArray(body?.classCards) ? body.classCards : []).slice(0, 20).map((c: any, idx: number) => ({
+      id: cleanText(c?.id || `class-card-${idx + 1}`, 50),
+      classCode: cleanText(c?.classCode || '', 30),
+      stage: cleanText(c?.stage || 'School', 40),
+      titleEn: cleanText(c?.titleEn || '', 80),
+      titlePa: cleanText(c?.titlePa || '', 80),
+      descriptionEn: cleanText(c?.descriptionEn || '', 300),
+      descriptionPa: cleanText(c?.descriptionPa || '', 300),
+      imageUrl: sanitizeHttpUrl(c?.imageUrl),
+      linkToFeeEstimator: c?.linkToFeeEstimator !== false,
+      visible: c?.visible !== false,
+    })).filter((c: any) => c.classCode.length > 0 || c.titleEn.length > 0);
+
+    const rawDiscounts: number[] = Array.isArray(body?.feeDisplay?.enabledDiscountPercents)
+      ? body.feeDisplay.enabledDiscountPercents.map(Number)
+      : [...DEFAULT_FEE_DISPLAY_CONFIG.enabledDiscountPercents];
+    const allowedSet = new Set<number>(ALLOWED_DISCOUNT_PERCENTS);
+    const feeDisplay = {
+      showFeeEstimator: body?.feeDisplay?.showFeeEstimator !== false,
+      showTransportRange: body?.feeDisplay?.showTransportRange !== false,
+      enabledDiscountPercents: Array.from(new Set(rawDiscounts.filter((n) => allowedSet.has(n)))).sort((a, b) => a - b),
+      discountNoteEn: cleanText(body?.feeDisplay?.discountNoteEn || DEFAULT_FEE_DISPLAY_CONFIG.discountNoteEn, 400),
+      discountNotePa: cleanText(body?.feeDisplay?.discountNotePa || DEFAULT_FEE_DISPLAY_CONFIG.discountNotePa, 400),
+      disclaimerEn: cleanText(body?.feeDisplay?.disclaimerEn || DEFAULT_FEE_DISPLAY_CONFIG.disclaimerEn, 300),
+      disclaimerPa: cleanText(body?.feeDisplay?.disclaimerPa || DEFAULT_FEE_DISPLAY_CONFIG.disclaimerPa, 300),
+    };
 
     const payload = {
       slug: BASKPS_SLUG,
@@ -356,6 +456,12 @@ export async function PUT(req: Request) {
       gallery,
       notices,
       calendarEvents,
+      design,
+      curtain,
+      story,
+      classCards,
+      feeDisplay,
+      publishedVersion: nextVersion,
       history,
       updatedAt: now,
       updatedBy,
@@ -363,9 +469,81 @@ export async function PUT(req: Request) {
 
     await docRef.set(payload, { merge: true });
 
+    // Store immutable snapshot when publishing so admins can roll back cleanly
+    if (workflowStatus === 'published') {
+      await db
+        .collection('system_settings')
+        .doc(`${BASKPS_PUBLIC_CONFIG_DOC}_ver_${nextVersion}`)
+        .set({ ...payload, snapshotVersion: nextVersion, snapshotAt: now })
+        .catch(() => {});
+    }
+
     return NextResponse.json({ success: true, config: payload });
   } catch (err) {
     console.error('[PUT /api/website-cms/baba-ajapal-singh]', err);
     return NextResponse.json({ success: false, error: 'Failed to save website publication config.' }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  const auth = await authorizeWebsitePublisher(req);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const db = getAdminDb();
+    if (!db) return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
+
+    const body = await req.json().catch(() => ({}));
+    if (body?.action === 'rollback') {
+      const targetVersion = Number(body?.version);
+      if (!Number.isFinite(targetVersion) || targetVersion < 1) {
+        return NextResponse.json({ success: false, error: 'Valid version number is required.' }, { status: 400 });
+      }
+      const snap = await db
+        .collection('system_settings')
+        .doc(`${BASKPS_PUBLIC_CONFIG_DOC}_ver_${targetVersion}`)
+        .get();
+      if (!snap.exists) {
+        return NextResponse.json({ success: false, error: `Snapshot v${targetVersion} not found.` }, { status: 404 });
+      }
+      const restored = snap.data() || {};
+      const now = new Date().toISOString();
+      const restoredBy =
+        auth.principal.profile?.displayName ||
+        auth.principal.profile?.name ||
+        auth.principal.authEmail ||
+        auth.principal.uid;
+
+      const mainRef = db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC);
+      const current = (await mainRef.get()).data() || {};
+      const existingHistory: Array<Record<string, any>> = Array.isArray(current.history) ? current.history : [];
+      const nextHistory = [
+        {
+          id: `hist-${Date.now()}`,
+          at: now,
+          by: restoredBy,
+          status: 'published',
+          action: `Rolled back to v${targetVersion}`,
+          version: targetVersion,
+        },
+        ...existingHistory,
+      ].slice(0, 50);
+
+      const finalPayload = {
+        ...restored,
+        publishedVersion: targetVersion,
+        workflowStatus: 'published',
+        history: nextHistory,
+        updatedAt: now,
+        updatedBy: restoredBy,
+      };
+      await mainRef.set(finalPayload, { merge: true });
+      return NextResponse.json({ success: true, config: finalPayload });
+    }
+
+    return NextResponse.json({ success: false, error: 'Unsupported action.' }, { status: 400 });
+  } catch (err) {
+    console.error('[POST /api/website-cms/baba-ajapal-singh]', err);
+    return NextResponse.json({ success: false, error: 'Action failed.' }, { status: 500 });
   }
 }

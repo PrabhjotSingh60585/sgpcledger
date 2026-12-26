@@ -1,4 +1,15 @@
 import { NextResponse } from 'next/server';
+import {
+  DEFAULT_CURTAIN_CONFIG,
+  DEFAULT_FEE_DISPLAY_CONFIG,
+  DEFAULT_STORY_CONFIG,
+  DESIGN_PRESETS,
+  type BaskpsClassCardConfig,
+  type BaskpsCurtainConfig,
+  type BaskpsDesignConfig,
+  type BaskpsFeeDisplayConfig,
+  type BaskpsStoryConfig,
+} from '@/lib/baskps-cms-schema';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { BABA_AJAPAL_ALIASES } from '@/lib/branch-alias-resolver';
 import { FISCAL_MONTHS } from '@/lib/fee-calculation';
@@ -187,6 +198,12 @@ export interface PublicSchoolProfile {
     category: string;
     description: string;
   }>;
+  design: BaskpsDesignConfig;
+  curtain: BaskpsCurtainConfig;
+  story: BaskpsStoryConfig;
+  classCards: BaskpsClassCardConfig[];
+  feeDisplay: BaskpsFeeDisplayConfig;
+  publishedVersion: number;
   dataSource: 'erp';
   updatedAt: string | null;
 }
@@ -290,6 +307,12 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
         featured: g.featured === true,
       })),
     calendarEvents,
+    design: config.design && typeof config.design === 'object' ? { ...DESIGN_PRESETS.royal_glass.config, ...config.design } : DESIGN_PRESETS.royal_glass.config,
+    curtain: config.curtain && typeof config.curtain === 'object' ? { ...DEFAULT_CURTAIN_CONFIG, ...config.curtain } : DEFAULT_CURTAIN_CONFIG,
+    story: config.story && typeof config.story === 'object' ? { ...DEFAULT_STORY_CONFIG, ...config.story } : DEFAULT_STORY_CONFIG,
+    classCards: (Array.isArray(config.classCards) ? config.classCards : []).filter((c: any) => c && c.visible !== false),
+    feeDisplay: config.feeDisplay && typeof config.feeDisplay === 'object' ? { ...DEFAULT_FEE_DISPLAY_CONFIG, ...config.feeDisplay } : DEFAULT_FEE_DISPLAY_CONFIG,
+    publishedVersion: Number(config.publishedVersion || 1),
     dataSource: 'erp',
     updatedAt: config.updatedAt || branchData.updatedAt || null,
   };

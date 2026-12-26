@@ -33,9 +33,30 @@ import {
   Clock,
   AlertTriangle,
   History,
+  Palette,
+  Film,
+  GraduationCap,
+  RotateCcw,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
+import {
+  DEFAULT_CURTAIN_CONFIG,
+  DEFAULT_FEE_DISPLAY_CONFIG,
+  DEFAULT_STORY_CONFIG,
+  DESIGN_PRESETS,
+  type BaskpsClassCardConfig,
+  type BaskpsCurtainConfig,
+  type BaskpsDesignConfig,
+  type BaskpsFeeDisplayConfig,
+  type BaskpsStoryConfig,
+} from '@/lib/baskps-cms-schema';
+import {
+  CinematicStoryStudioPanel,
+  ClassRailAndFeeDisplayPanel,
+  RoyalCurtainPanel,
+  VisualDesignStudioPanel,
+} from '@/components/website-cms/baskps-30-studios';
 
 type WorkflowStatus = 'draft' | 'pending_approval' | 'approved' | 'scheduled' | 'published' | 'returned';
 
@@ -103,6 +124,7 @@ interface HistoryEntry {
   by: string;
   status: string;
   action: string;
+  version?: number;
 }
 
 interface WebsiteConfig {
@@ -154,6 +176,12 @@ interface WebsiteConfig {
   gallery: GalleryItem[];
   notices: NoticeItem[];
   calendarEvents: CalendarEventItem[];
+  publishedVersion: number;
+  design: BaskpsDesignConfig;
+  curtain: BaskpsCurtainConfig;
+  story: BaskpsStoryConfig;
+  classCards: BaskpsClassCardConfig[];
+  feeDisplay: BaskpsFeeDisplayConfig;
   history: HistoryEntry[];
   updatedAt: string | null;
   updatedBy: string | null;
@@ -201,6 +229,12 @@ const DEFAULT_CONFIG: WebsiteConfig = {
   gallery: [],
   notices: [],
   calendarEvents: [],
+  publishedVersion: 1,
+  design: DESIGN_PRESETS.royal_glass.config,
+  curtain: DEFAULT_CURTAIN_CONFIG,
+  story: DEFAULT_STORY_CONFIG,
+  classCards: [],
+  feeDisplay: DEFAULT_FEE_DISPLAY_CONFIG,
   history: [],
   updatedAt: null,
   updatedBy: null,
@@ -344,6 +378,31 @@ export default function WebsiteCmsPage() {
     }
   };
 
+  const handleRollback = async (version: number) => {
+    if (!currentUser) return;
+    setSaving(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'rollback', version }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+      setConfig({ ...DEFAULT_CONFIG, ...(data.config || {}) });
+      toast({ title: `Rolled back to v${version}`, description: 'Live website configuration restored cleanly.' });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Rollback Failed',
+        description: err instanceof Error ? err.message : 'Unable to restore version.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const copyUrl = (path: string) => {
     const url = typeof window !== 'undefined' ? `${window.location.origin}${path}` : path;
     void navigator.clipboard.writeText(url);
@@ -432,7 +491,10 @@ export default function WebsiteCmsPage() {
       <Tabs defaultValue="dashboard" className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
           <TabsTrigger value="dashboard" className="text-xs font-bold gap-1"><LayoutDashboard className="w-3.5 h-3.5" /> Dashboard</TabsTrigger>
-          <TabsTrigger value="home" className="text-xs font-bold gap-1"><Home className="w-3.5 h-3.5" /> Home &amp; Sections</TabsTrigger>
+          <TabsTrigger value="design" className="text-xs font-bold gap-1"><Palette className="w-3.5 h-3.5" /> Design Studio</TabsTrigger>
+          <TabsTrigger value="story" className="text-xs font-bold gap-1"><Film className="w-3.5 h-3.5" /> Story Studio</TabsTrigger>
+          <TabsTrigger value="classes_fees" className="text-xs font-bold gap-1"><GraduationCap className="w-3.5 h-3.5" /> Class Rail &amp; Fees</TabsTrigger>
+          <TabsTrigger value="home" className="text-xs font-bold gap-1"><Home className="w-3.5 h-3.5" /> Home &amp; Curtain</TabsTrigger>
           <TabsTrigger value="profile" className="text-xs font-bold">Admissions &amp; Profile</TabsTrigger>
           <TabsTrigger value="notices" className="text-xs font-bold gap-1"><Megaphone className="w-3.5 h-3.5" /> Notices ({config.notices.length})</TabsTrigger>
           <TabsTrigger value="gallery" className="text-xs font-bold gap-1"><ImageIcon className="w-3.5 h-3.5" /> Gallery ({config.gallery.length})</TabsTrigger>
@@ -559,7 +621,20 @@ export default function WebsiteCmsPage() {
                       <div className="font-bold">{h.action}</div>
                       <div className="text-[10px] text-muted-foreground">{h.by} · {new Date(h.at).toLocaleString()}</div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] capitalize">{h.status.replace('_', ' ')}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      {h.version && h.status === 'published' && canApprove && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={saving}
+                          onClick={() => void handleRollback(h.version!)}
+                          className="h-6 px-2 text-[10px] gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" /> v{h.version}
+                        </Button>
+                      )}
+                      <Badge variant="outline" className="text-[10px] capitalize">{h.status.replace('_', ' ')}</Badge>
+                    </div>
                   </div>
                 ))
               )}
@@ -568,8 +643,36 @@ export default function WebsiteCmsPage() {
           </div>
         </TabsContent>
 
+        {/* BASKPS 3.0 STUDIOS */}
+        <TabsContent value="design">
+          <VisualDesignStudioPanel
+            design={config.design}
+            onChange={(design) => setConfig((prev) => ({ ...prev, design }))}
+          />
+        </TabsContent>
+
+        <TabsContent value="story">
+          <CinematicStoryStudioPanel
+            story={config.story}
+            onChange={(story) => setConfig((prev) => ({ ...prev, story }))}
+          />
+        </TabsContent>
+
+        <TabsContent value="classes_fees">
+          <ClassRailAndFeeDisplayPanel
+            classCards={config.classCards}
+            feeDisplay={config.feeDisplay}
+            onChangeClasses={(classCards) => setConfig((prev) => ({ ...prev, classCards }))}
+            onChangeFeeDisplay={(feeDisplay) => setConfig((prev) => ({ ...prev, feeDisplay }))}
+          />
+        </TabsContent>
+
         {/* TAB 2: HOME & SECTIONS */}
         <TabsContent value="home" className="space-y-4">
+          <RoyalCurtainPanel
+            curtain={config.curtain}
+            onChange={(curtain) => setConfig((prev) => ({ ...prev, curtain }))}
+          />
           <Card className="rounded-2xl">
             <CardHeader><CardTitle className="text-base">Welcome &amp; Principal Message (EN / Punjabi)</CardTitle></CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2">
