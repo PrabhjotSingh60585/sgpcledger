@@ -66,7 +66,6 @@ export async function POST(req: Request) {
         tx.set(paymentRef, {
           status: 'verified',
           providerPaymentId,
-          providerSignature: signature,
           receiptNo,
           verifiedAt: now,
           updatedAt: now,
