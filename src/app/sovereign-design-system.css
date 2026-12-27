@@ -1,0 +1,201 @@
+/*
+ * SGPC Ledger — Unified Global Sovereign Design System
+ * Applies consistently across EVERY route:
+ *   Public Pages · Portal Selection & Auth · Desktop Launcher · All 9 Portals · All 80+ ERP Modules
+ *
+ * Principles:
+ *   - Pure visual layer — ZERO changes to APIs, Firestore, Auth, RBAC, Routes, or Accounting Math.
+ *   - Cinematic 3D depth reserved for storytelling/portal screens; lighter motion on daily ERP screens.
+ *   - Strict tabular-nums for financial accuracy, @media print safety, and prefers-reduced-motion compliance.
+ */
+
+:root {
+  /* Core Brand Palette */
+  --sgpc-ink: #061321;
+  --sgpc-navy: #0b2842;
+  --sgpc-charcoal: #0f172a;
+  --sgpc-gold: #d4a843;
+  --sgpc-gold-light: #f5d98b;
+  --sgpc-gold-muted: rgba(212, 168, 67, 0.34);
+  --sgpc-ivory: #f4f0e7;
+  --sgpc-steel: #9ab0bf;
+  --sgpc-live: #27c489;
+
+  /* Unified Surface & Elevation Tokens */
+  --sgpc-glass-bg: rgba(255, 255, 255, 0.84);
+  --sgpc-glass-border: rgba(212, 168, 67, 0.24);
+  --sgpc-shadow-soft: 0 8px 24px -10px rgba(6, 19, 33, 0.14);
+  --sgpc-shadow-hover: 0 14px 32px -12px rgba(6, 19, 33, 0.22), 0 0 0 1px rgba(212, 168, 67, 0.32);
+
+  /* Motion Timing Tokens */
+  --sgpc-dur-fast: 140ms;
+  --sgpc-dur-mid: 240ms;
+  --sgpc-dur-slow: 420ms;
+  --sgpc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --sgpc-glass-bg: rgba(11, 25, 44, 0.78);
+  --sgpc-glass-border: rgba(212, 168, 67, 0.28);
+  --sgpc-shadow-soft: 0 10px 30px -12px rgba(0, 0, 0, 0.45);
+  --sgpc-shadow-hover: 0 18px 40px -14px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(212, 168, 67, 0.42);
+}
+
+/* Unified Typography & Smooth Rendering */
+html {
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+}
+
+/* Sovereign Selection Highlight */
+::selection {
+  background: rgba(212, 168, 67, 0.28);
+  color: inherit;
+}
+
+/* Global Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(154, 176, 191, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 168, 67, 0.6);
+}
+
+/* Unified Subtle Card & Panel Depth (Public + Login + ERP) */
+.rounded-2xl,
+.rounded-3xl {
+  transition: border-color var(--sgpc-dur-mid) var(--sgpc-ease),
+    box-shadow var(--sgpc-dur-mid) var(--sgpc-ease);
+}
+
+/* Unified Button Tactile Feedback & Accessibility Ring */
+button,
+[role='button'],
+a {
+  transition: color var(--sgpc-dur-fast) ease,
+    background-color var(--sgpc-dur-fast) ease,
+    border-color var(--sgpc-dur-fast) ease,
+    box-shadow var(--sgpc-dur-fast) ease,
+    opacity var(--sgpc-dur-fast) ease;
+}
+
+button:active:not(:disabled),
+[role='button']:active:not([aria-disabled='true']) {
+  transform: scale(0.985);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='tab']:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--sgpc-gold);
+  outline-offset: 2px;
+}
+
+/* Unified Form Control Focus Halo (Search, Vouchers, Login, Filters) */
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+  border-color: rgba(212, 168, 67, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(212, 168, 67, 0.14);
+}
+
+/* Global Financial Table Accuracy & Subtle Row Polish */
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  letter-spacing: 0.02em;
+}
+
+tbody tr {
+  transition: background-color var(--sgpc-dur-fast) ease;
+}
+
+/* Global Modals, Dialogs, Popovers & Dropdown Menus */
+@keyframes sgpc-pop-in {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+[role='dialog'],
+[role='menu'],
+[role='listbox'],
+[data-radix-popper-content-wrapper] > div {
+  animation: sgpc-pop-in var(--sgpc-dur-fast) var(--sgpc-ease) both;
+}
+
+/* Unified Recharts Styling Polish (Zero Data Alteration) */
+.recharts-cartesian-grid line {
+  stroke-opacity: 0.25;
+}
+
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  border-radius: 12px !important;
+  border-color: var(--sgpc-glass-border) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: var(--sgpc-shadow-soft) !important;
+}
+
+/* Unified Loading Toast / Notification Crispness */
+[data-sonner-toast],
+[role='status'] {
+  transition: opacity var(--sgpc-dur-mid) var(--sgpc-ease),
+    transform var(--sgpc-dur-mid) var(--sgpc-ease);
+}
+
+/* Print Safety — Receipts, Vouchers, Salary Slips, Budget Schedules & PDFs */
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Strict Reduced-Motion Accessibility Across Entire Website */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active,
+  [role='button']:active {
+    transform: none !important;
+  }
+}

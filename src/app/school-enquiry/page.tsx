@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Suspense, useMemo } from 'react';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import { useSearchParams } from 'next/navigation';
 import { 
   ArrowLeft, 
@@ -465,15 +466,20 @@ export default function SchoolEnquiryPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100 flex items-center justify-center">
-          <div className="flex items-center gap-3 text-amber-300">
+        <main className="min-h-screen bg-gradient-to-br from-[#061321] via-[#0b2842] to-[#061321] px-4 py-10 text-slate-100 flex items-center justify-center">
+          <div className="flex items-center gap-3 text-[#f5d98b]">
             <Loader2 className="h-6 w-6 animate-spin" />
             <span className="text-sm font-bold">Loading admission enquiry desk...</span>
           </div>
         </main>
       }
     >
-      <SchoolEnquiryForm />
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+      </div>
+      <div className="relative z-10">
+        <SchoolEnquiryForm />
+      </div>
     </Suspense>
   );
 }

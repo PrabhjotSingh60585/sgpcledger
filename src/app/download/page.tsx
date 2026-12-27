@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import {
   Check,
   Copy,
@@ -51,8 +52,11 @@ export default function DownloadDesktopPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#172B45]">
-      <header className="border-b bg-[#0A1D37] text-white">
+    <div className="min-h-screen bg-gradient-to-br from-[#F5F7FA] via-white to-amber-50/30 dark:from-[#061321] dark:via-[#0b2842] dark:to-[#061321] text-[#172B45] dark:text-slate-100 relative overflow-hidden">
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+      </div>
+      <header className="relative z-10 border-b border-[#d4a843]/25 bg-[#061321]/95 backdrop-blur-md text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link href="/" className="flex items-center gap-3">
             <img src="/sgpc-desktop-logo.svg" alt="SGPC Ledger" className="h-9 w-9 rounded-lg" />

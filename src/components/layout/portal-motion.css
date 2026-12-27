@@ -1,8 +1,8 @@
 /*
- * SGPC Ledger — Sovereign Portal Shell & Dashboard Polish (All ERP Portals)
- * Tokens matched to cinematic-homepage.css (--ink, --navy, --gold, --ivory).
- * Preserves all existing sidebar menus, role permissions, routes,
- * accounting math, vouchers, and offline Electron desktop behavior.
+ * SGPC Ledger — Sovereign Internal Slide & Portal Design Layer (ALL 80+ /dashboard/** Modules)
+ * Automatically applies via src/app/dashboard/layout.tsx to:
+ *   Admin · Super Admin · Executive · Branch · Principal · Staff · Student Portals
+ * Zero feature deletion · Zero permission/auth/2FA changes · Zero accounting/voucher logic changes.
  */
 
 :root {
@@ -36,29 +36,40 @@
   }
 }
 
-/* Frosted glass header harmony */
+@keyframes sgpc-dialog-in {
+  from {
+    opacity: 0.01;
+    transform: scale(0.985) translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+/* 1. Frosted Glass Header Harmony */
 [data-sidebar='inset'] > header {
   backdrop-filter: blur(12px);
   transition: background-color 200ms ease, border-color 200ms ease;
 }
 
-/* Smooth portal entrance for main workspace content */
+/* 2. Smooth Workspace Entrance for Every /dashboard/** Slide */
 [data-sidebar='inset'] > main {
-  animation: sgpc-portal-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sgpc-portal-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Staggered entrance for top-level KPI / branch / approval cards */
+/* 3. Staggered KPI, Branch, Approval & Module Card Entrances */
 [data-sidebar='inset'] > main .grid > .rounded-xl,
 [data-sidebar='inset'] > main .grid > .rounded-2xl {
-  animation: sgpc-card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sgpc-card-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-[data-sidebar='inset'] > main .grid > :nth-child(2) { animation-delay: 25ms; }
-[data-sidebar='inset'] > main .grid > :nth-child(3) { animation-delay: 50ms; }
-[data-sidebar='inset'] > main .grid > :nth-child(4) { animation-delay: 75ms; }
-[data-sidebar='inset'] > main .grid > :nth-child(5) { animation-delay: 100ms; }
-[data-sidebar='inset'] > main .grid > :nth-child(6) { animation-delay: 125ms; }
+[data-sidebar='inset'] > main .grid > :nth-child(2) { animation-delay: 22ms; }
+[data-sidebar='inset'] > main .grid > :nth-child(3) { animation-delay: 44ms; }
+[data-sidebar='inset'] > main .grid > :nth-child(4) { animation-delay: 66ms; }
+[data-sidebar='inset'] > main .grid > :nth-child(5) { animation-delay: 88ms; }
+[data-sidebar='inset'] > main .grid > :nth-child(6) { animation-delay: 110ms; }
 
-/* Sovereign active-menu indicator, icon lift & expandable group transitions */
+/* 4. Sovereign Gold Active Sidebar Indicator, Icon Lift & Sub-menu Reveal */
 [data-sidebar='menu-button'] {
   position: relative;
   transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
@@ -74,11 +85,6 @@
 
 [data-sidebar='menu-button']:hover svg {
   transform: scale(1.07);
-}
-
-[data-sidebar='menu-button']:focus-visible {
-  outline: 2px solid var(--sgpc-gold);
-  outline-offset: -1px;
 }
 
 [data-sidebar='menu-button'][data-active='true']::before {
@@ -97,7 +103,32 @@
   animation: sgpc-portal-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Zero-layout-shift accounting table row highlight & crisp numeric alignment */
+/* 5. Tabs — Smooth Active Sovereign Indicator Across Every Slide */
+[data-sidebar='inset'] [role='tab'] {
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+[data-sidebar='inset'] [role='tab'][data-state='active'] {
+  box-shadow: 0 1px 2px rgba(6, 19, 33, 0.08), inset 0 -2px 0 var(--sgpc-gold);
+}
+
+/* 6. Dialogs & Slide-Over Panels */
+[role='dialog'] {
+  animation: sgpc-dialog-in 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 7. Unified Gold Accessibility Focus Ring Across Forms, Vouchers & Controls */
+[data-sidebar='menu-button']:focus-visible,
+[data-sidebar='inset'] button:focus-visible,
+[data-sidebar='inset'] a:focus-visible,
+[data-sidebar='inset'] input:focus-visible,
+[data-sidebar='inset'] select:focus-visible,
+[data-sidebar='inset'] textarea:focus-visible {
+  outline: 2px solid var(--sgpc-gold);
+  outline-offset: 1px;
+}
+
+/* 8. Accounting & Financial Tables — Zero Layout Shift + Tabular Numerals */
 [data-sidebar='inset'] table td,
 [data-sidebar='inset'] table th {
   font-variant-numeric: tabular-nums;
@@ -107,16 +138,42 @@
   transition: background-color 120ms ease;
 }
 
-/* Subtle card border/shadow transition & progressive chart entrance */
+/* 9. Subtle Card Hover Whisper & Smooth Charts / Progress Bars */
 [data-sidebar='inset'] .rounded-xl,
 [data-sidebar='inset'] .rounded-2xl {
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-[data-sidebar='inset'] .recharts-wrapper {
-  animation: sgpc-portal-fade-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+[data-sidebar='inset'] .rounded-xl:hover,
+[data-sidebar='inset'] .rounded-2xl:hover {
+  border-color: rgba(212, 168, 67, 0.35);
 }
 
+[data-sidebar='inset'] .recharts-wrapper {
+  animation: sgpc-portal-fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-sidebar='inset'] [role='progressbar'] > div {
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), width 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 10. Print Safety — Pixel-perfect Receipts, Vouchers, Salary Slips & Budget Schedules */
+@media print {
+  [data-sidebar='inset'] > header,
+  [data-sidebar='inset'] > main,
+  [data-sidebar='inset'] .rounded-xl,
+  [data-sidebar='inset'] .rounded-2xl,
+  [data-sidebar='inset'] .recharts-wrapper,
+  [role='dialog'] {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* 11. Strict Reduced-Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   [data-sidebar='inset'] > main,
   [data-sidebar='inset'] > main .grid > .rounded-xl,
@@ -124,10 +181,13 @@
   [data-sidebar='menu-button'],
   [data-sidebar='menu-button'] svg,
   [data-sidebar='menu-sub'],
+  [data-sidebar='inset'] [role='tab'],
   [data-sidebar='inset'] tbody tr,
   [data-sidebar='inset'] .rounded-xl,
   [data-sidebar='inset'] .rounded-2xl,
-  [data-sidebar='inset'] .recharts-wrapper {
+  [data-sidebar='inset'] .recharts-wrapper,
+  [data-sidebar='inset'] [role='progressbar'] > div,
+  [role='dialog'] {
     animation: none !important;
     transition: none !important;
     transform: none !important;

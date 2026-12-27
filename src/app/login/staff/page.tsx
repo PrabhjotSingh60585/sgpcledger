@@ -22,6 +22,7 @@ import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib
 import { ensureLocalStorageQuota } from '@/lib/storage-safety';
 import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 
 export default function StaffLoginPage() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -786,6 +787,10 @@ export default function StaffLoginPage() {
     <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #020c05 0%, #051209 30%, #091f10 60%, #030a05 100%)' }}>
 
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
       {/* Animated grid — emerald tinted */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b981_1px,transparent_1px),linear-gradient(to_bottom,#10b981_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.035] pointer-events-none" />
 

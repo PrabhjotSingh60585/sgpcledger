@@ -4,18 +4,18 @@ import React, { useEffect, useState } from 'react';
 import './homepage-motion.css';
 
 /**
- * Non-destructive 3D cinematic motion enhancer mounted inside the preserved SGPC Ledger homepage.
- * Adds:
- * - GPU-accelerated top sovereign-gold scroll progress bar
- * - Pure-CSS 3D orbital gold rings & floating micro-particles (fades out cleanly below the hero)
- * - Lightweight IntersectionObserver section reveals + staggered grid card indices
- * - Pointer-responsive depth CSS vars (--sgpc-px / --sgpc-py)
- * - Keyboard ArrowLeft/ArrowRight navigation support for slider/tab groups
+ * Design Concept A: Non-destructive 3D cinematic motion enhancer for SGPC Ledger homepage.
+ * Renders:
+ * - Sovereign-gold scroll progress bar
+ * - 3-axis 3D golden gyroscope rings + perspective grid + floating glass ledger slabs
+ * - 22 ambient gold micro-particles (fades out cleanly past the hero fold)
+ * - IntersectionObserver section reveals + staggered grid card reveals
+ * - Keyboard ArrowLeft/ArrowRight navigation support
  * - Strict prefers-reduced-motion opt-out
  */
 export function HomepageMotionEnhancer() {
   const [progress, setProgress] = useState(0);
-  const [heroOpacity, setHeroOpacity] = useState(0.55);
+  const [heroOpacity, setHeroOpacity] = useState(0.62);
 
   useEffect(() => {
     const prefersReduced =
@@ -30,9 +30,10 @@ export function HomepageMotionEnhancer() {
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      setProgress(Math.min(1, Math.max(0, window.scrollY / scrollable)));
-      // Fade orbital 3D rings cleanly as user scrolls past the hero fold
-      const fade = Math.max(0, 0.55 - (window.scrollY / Math.max(1, window.innerHeight)) * 0.55);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
+      setProgress(ratio);
+      document.documentElement.style.setProperty('--sgpc-scroll', Math.min(1, window.scrollY / Math.max(1, window.innerHeight)).toFixed(3));
+      const fade = Math.max(0, 0.62 - (window.scrollY / Math.max(1, window.innerHeight)) * 0.62);
       setHeroOpacity(Number(fade.toFixed(3)));
     };
 
@@ -119,9 +120,13 @@ export function HomepageMotionEnhancer() {
         style={{ '--sgpc-hero-opacity': String(heroOpacity) } as React.CSSProperties}
         aria-hidden="true"
       >
+        <div className="sgpc-3d-grid" />
         <div className="sgpc-orbit-ring" />
         <div className="sgpc-orbit-ring is-outer" />
-        {Array.from({ length: 14 }, (_, i) => (
+        <div className="sgpc-orbit-ring is-tilt" />
+        <div className="sgpc-3d-slab is-left"><i /><i /><i /><i /></div>
+        <div className="sgpc-3d-slab is-right"><i /><i /><i /><i /></div>
+        {Array.from({ length: 22 }, (_, i) => (
           <span key={i} className="sgpc-particle" style={{ '--i': i } as React.CSSProperties} />
         ))}
       </div>

@@ -26,6 +26,7 @@ import { Logo } from '@/components/icons/logo';
 import { cn } from '@/lib/utils';
 import { CURRENT_APP_VERSION } from '@/lib/desktop-release-manifest';
 import { ROLE_PORTAL_DETAILS, type RolePortalType } from '@/components/auth/login-constants';
+import './portal-gallery.css';
 
 export default function LoginLandingPage() {
   // Keep the public portal selector in the approved institutional hierarchy.
@@ -45,8 +46,9 @@ export default function LoginLandingPage() {
         <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-amber-500/10 blur-[100px] rounded-full mix-blend-screen" />
         <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/10 blur-[100px] rounded-full mix-blend-screen" />
 
-        {/* Subtle grid pattern */}
+        {/* Subtle grid pattern + additive 3D orbital ring */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#00000005_1px,transparent_1px),linear-gradient(to_bottom,#00000005_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:48px_48px] pointer-events-none" />
+        <div className="sgpc-login-3d-ring" aria-hidden="true" />
       </div>
 
       {/* Top Institutional Header Navbar (Consistent with Homepage) */}
@@ -116,7 +118,7 @@ export default function LoginLandingPage() {
               const Icon = portal.icon;
               return (
                 <Link key={roleKey} href={`/login/${roleKey}`} className="group">
-                  <div className="h-full p-7 rounded-3xl bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-xl hover:shadow-2xl border border-slate-200/90 dark:border-white/10 hover:border-amber-400 dark:hover:border-amber-400/60 transition-all duration-300 flex flex-col justify-between group-hover:-translate-y-1 relative overflow-hidden">
+                  <div className="sgpc-portal-card-3d h-full p-7 rounded-3xl bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-xl hover:shadow-2xl border border-slate-200/90 dark:border-white/10 hover:border-amber-400 dark:hover:border-amber-400/60 transition-all duration-300 flex flex-col justify-between group-hover:-translate-y-1 relative overflow-hidden">
                     <div className="space-y-4 relative z-10">
                       <div className="flex items-center justify-between">
                         <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shadow-md", portal.badgeColor)}>
