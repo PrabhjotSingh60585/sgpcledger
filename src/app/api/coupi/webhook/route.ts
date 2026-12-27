@@ -3,6 +3,7 @@ import { getCoupiCredentials, verifyCoupiWebhookSignature } from '@/lib/coupi-se
 import { getAdminDb } from '@/lib/firebase-admin';
 import { canAllowUnsignedCoupiWebhook } from '@/lib/payments/payment-security';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
+import { BASKPS_PRIMARY_BRANCH_ID } from '@/lib/public-school-api';
 
 export const dynamic = 'force-dynamic';
 
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
         String(registration.inquiryId || '') !== inquiryId ||
         String(registration.orderId || '') !== String(orderId || '') ||
         String(registration.branchId || '') !== String(metadata.branchId || '') ||
-        String(registration.branchId || '') !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+        String(registration.branchId || '') !== BASKPS_PRIMARY_BRANCH_ID ||
         String(currency || 'INR').toUpperCase() !== 'INR' ||
         !Number.isSafeInteger(expectedAmountPaise) ||
         expectedAmountPaise <= 0 ||
