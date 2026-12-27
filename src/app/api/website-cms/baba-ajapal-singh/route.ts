@@ -47,7 +47,7 @@ async function authorizeWebsitePublisher(req: Request) {
   // Keep server-side permissions aligned with the CMS controls. Branch staff may
   // edit and submit content, but only central administrators may publish/approve
   // or roll back a live website version.
-  const isCentral = principal.isSuperAdmin || principal.isAdmin || principal.isDeveloper === true;
+  const isCentral = principal.isSuperAdmin || principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(principal.role);
   const userKeys = [
     principal.uid,
     principal.authEmail,
@@ -223,7 +223,7 @@ export async function PUT(req: Request) {
       : 'draft';
 
     const isCentralPublisher =
-      auth.principal.isSuperAdmin || auth.principal.isAdmin || auth.principal.isDeveloper === true;
+      auth.principal.isSuperAdmin || auth.principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(auth.principal.role);
     if (!isCentralPublisher && ['approved', 'scheduled', 'published', 'returned'].includes(workflowStatus)) {
       return NextResponse.json(
         { success: false, error: 'Only central administrators can approve, schedule, publish, or return website content.' },
@@ -507,7 +507,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const isCentralPublisher =
-      auth.principal.isSuperAdmin || auth.principal.isAdmin || auth.principal.isDeveloper === true;
+      auth.principal.isSuperAdmin || auth.principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(auth.principal.role);
     if (body?.action === 'rollback' && !isCentralPublisher) {
       return NextResponse.json(
         { success: false, error: 'Only central administrators can roll back a published website version.' },
