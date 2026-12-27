@@ -53,6 +53,13 @@ export async function getBaskpsPublishedConfig(
   if (!currentSnap.exists) return {};
   const current = currentSnap.data() || {};
   const status = String(current.workflowStatus || 'published').trim().toLowerCase();
+  if (status === 'withdrawn') {
+    return {
+      __withdrawn: true,
+      workflowStatus: 'withdrawn',
+      publishedVersion: Math.max(0, Math.floor(Number(current.publishedVersion || 0))),
+    };
+  }
   if (status === 'published') return current;
 
   const version = Math.max(0, Math.floor(Number(current.publishedVersion || 0)));
@@ -223,6 +230,7 @@ export interface PublicSchoolProfile {
   classCards: BaskpsClassCardConfig[];
   feeDisplay: BaskpsFeeDisplayConfig;
   publishedVersion: number;
+  withdrawn?: boolean;
   dataSource: 'erp';
   updatedAt: string | null;
 }
@@ -239,6 +247,40 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     ]);
     config = publishedConfig;
     if (branchSnap.exists) branchData = branchSnap.data() || {};
+  }
+
+  if (config.__withdrawn === true) {
+    return {
+      slug: BASKPS_SLUG,
+      schoolName: cleanText(branchData.schoolName || branchData.name || BASKPS_SCHOOL_NAME, 180),
+      punjabiName: null,
+      city: cleanText(branchData.city || 'Nabha', 100),
+      address: null,
+      phone: null,
+      email: null,
+      affiliation: null,
+      currentSession: '2027-28',
+      admissionsOpen: false,
+      admissionSession: '2027-28',
+      transportPublished: false,
+      transportMonthlyRange: null,
+      seo: { metaTitle: null, metaDescription: null, keywords: null, canonicalUrl: null, ogImageUrl: null, allowIndexing: false },
+      home: { welcomeTitleEn: null, welcomeTitlePa: null, welcomeBodyEn: null, welcomeBodyPa: null, principalMessageEn: null, principalMessagePa: null, banners: [] },
+      navigation: [],
+      sections: [],
+      footer: { managementLine: 'SGPC Ledger Managed Institution', copyrightText: `© ${BASKPS_SCHOOL_NAME}`, developerCredit: 'Powered by SGPC Ledger' },
+      gallery: [],
+      calendarEvents: [],
+      design: DESIGN_PRESETS.royal_glass.config,
+      curtain: DEFAULT_CURTAIN_CONFIG,
+      story: DEFAULT_STORY_CONFIG,
+      classCards: [],
+      feeDisplay: DEFAULT_FEE_DISPLAY_CONFIG,
+      publishedVersion: Number(config.publishedVersion || 0),
+      withdrawn: true,
+      dataSource: 'erp',
+      updatedAt: null,
+    };
   }
 
   const transportPublished = config.transportPublished === true;
