@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { BASKPS_PRIMARY_BRANCH_ID, BASKPS_PUBLIC_CONFIG_DOC } from '@/lib/public-school-api';
+import { BASKPS_PRIMARY_BRANCH_ID, BASKPS_PUBLIC_CONFIG_DOC, checkRateLimit, getRequestClientIp, publicOptions, publicJson } from '@/lib/public-school-api';
 import { getRazorpayCredentials, createRazorpayOrder } from '@/lib/razorpay-server';
 import { getCoupiCredentials, createCoupiPaymentSession } from '@/lib/coupi-server';
 
@@ -14,7 +15,7 @@ function clean(value: unknown, max = 160) {
   return String(value ?? '').trim().slice(0, max);
 }
 
-async function selectGateway(db: FirebaseFirestore.Firestore) {
+async function selectGateway(db: Firestore) {
   const [razorpay, coupi, selectionSnap] = await Promise.all([
     getRazorpayCredentials(BASKPS_PRIMARY_BRANCH_ID),
     getCoupiCredentials(BASKPS_PRIMARY_BRANCH_ID),
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
         amountInPaise,
         branchId: BASKPS_PRIMARY_BRANCH_ID,
         customer: { fullName: clean(inquiry.parentName || inquiry.studentName, 120), phoneNumber: clean(inquiry.phone, 24), email: clean(inquiry.email, 160) },
-        metadata: { purpose: 'baskps_admission_registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
+        returnUrl: 'https://baskps.vercel.app/?admissionPayment=return',\n        metadata: { purpose: 'baskps_admission_registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
         idempotencyKey: `baskps-reg-${paymentRef.id}`,
       });
       providerOrderId = session.orderId;
