@@ -134,7 +134,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'BASKPS registration payment details do not match the recorded order.' }, { status: 409 });
       }
       const now = new Date().toISOString();
-      const receiptNo = `BASKPS-REG-${String(utr || paymentId || '').slice(-8).toUpperCase()}`;
+      const receiptNo = `BASKPS-REG-${registrationDoc.id.slice(-8).toUpperCase()}`;
       await db.runTransaction(async (tx) => {
         const current = await tx.get(registrationDoc.ref);
         const currentData = current.data() || {};
