@@ -2,6 +2,7 @@
 
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { HomepageMotionEnhancer } from '@/components/home/motion-enhancer';
+import { PortalDirectoryStrip } from '@/components/home/portal-directory-strip';
 
 import React, { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
@@ -1758,6 +1759,7 @@ export default function HomePage() {
 
         </div>
       </footer>
+      <PortalDirectoryStrip />
       <HomepageMotionEnhancer />
       <SpeedInsights />
 
