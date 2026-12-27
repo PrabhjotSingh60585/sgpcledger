@@ -44,7 +44,10 @@ async function authorizeWebsitePublisher(req: Request) {
       response: NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 }),
     };
   }
-  const isCentral = principal.isSuperAdmin || principal.isAdmin;
+  // Keep server-side permissions aligned with the CMS controls. Branch staff may
+  // edit and submit content, but only central administrators may publish/approve
+  // or roll back a live website version.
+  const isCentral = principal.isSuperAdmin || principal.isAdmin || principal.isDeveloper === true;
   const userKeys = [
     principal.uid,
     principal.authEmail,
@@ -218,6 +221,15 @@ export async function PUT(req: Request) {
     const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
       ? body.workflowStatus
       : 'draft';
+
+    const isCentralPublisher =
+      auth.principal.isSuperAdmin || auth.principal.isAdmin || auth.principal.isDeveloper === true;
+    if (!isCentralPublisher && ['approved', 'scheduled', 'published', 'returned'].includes(workflowStatus)) {
+      return NextResponse.json(
+        { success: false, error: 'Only central administrators can approve, schedule, publish, or return website content.' },
+        { status: 403 }
+      );
+    }
 
     const transportMin = Math.max(0, Number(body?.transportMinMonthly || 0));
     const transportMax = Math.max(transportMin, Number(body?.transportMaxMonthly || 0));
@@ -494,6 +506,14 @@ export async function POST(req: Request) {
     if (!db) return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
 
     const body = await req.json().catch(() => ({}));
+    const isCentralPublisher =
+      auth.principal.isSuperAdmin || auth.principal.isAdmin || auth.principal.isDeveloper === true;
+    if (body?.action === 'rollback' && !isCentralPublisher) {
+      return NextResponse.json(
+        { success: false, error: 'Only central administrators can roll back a published website version.' },
+        { status: 403 }
+      );
+    }
     if (body?.action === 'rollback') {
       const targetVersion = Number(body?.version);
       if (!Number.isFinite(targetVersion) || targetVersion < 1) {
