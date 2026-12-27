@@ -57,7 +57,8 @@
     "test:cash-custody": "node --test scripts/cash-in-hand-policy.test.js",
     "test:payroll-attendance": "node --test scripts/attendance-payroll-calculation.test.mjs",
     "test:release-validation": "node --test scripts/all-phases-foundation.test.mjs scripts/phases-5-6-7-v5.test.js scripts/payroll-foundation.test.mjs scripts/attendance-payroll-calculation.test.mjs",
-    "audit:release-validation": "node scripts/release-validation-audit.mjs"
+    "audit:release-validation": "node scripts/release-validation-audit.mjs",
+    "test:baskps-admission-payments": "node --test scripts/baskps-admission-registration-payments.test.js"
   },
   "dependencies": {
     "@corbe30/fortune-excel": "2.3.5",

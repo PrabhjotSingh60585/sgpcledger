@@ -3,6 +3,7 @@ import { getCoupiCredentials, verifyCoupiWebhookSignature } from '@/lib/coupi-se
 import { getAdminDb } from '@/lib/firebase-admin';
 import { canAllowUnsignedCoupiWebhook } from '@/lib/payments/payment-security';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
+import { BASKPS_PRIMARY_BRANCH_ID } from '@/lib/public-school-api';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,6 +107,62 @@ export async function POST(request: Request) {
 
     // 6. Record receipt and update ledger upon authoritative SUCCESS event
     const normalizedEvent = (event || eventType || '').toUpperCase();
+    if (normalizedEvent === 'SUCCESS' && metadata?.purpose === 'baskps_admission_registration') {
+      const inquiryId = String(metadata.inquiryId || '').trim();
+      const registrationSnap = await db.collection('admission_registration_payments')
+        .where('providerPaymentId', '==', String(paymentId || '')).limit(1).get();
+      const registrationDoc = !registrationSnap.empty ? registrationSnap.docs[0] : null;
+      if (!registrationDoc) {
+        return NextResponse.json({ success: false, error: 'No matching BASKPS registration payment attempt was found.' }, { status: 409 });
+      }
+      const registration = registrationDoc.data() || {};
+      const expectedAmountPaise = Number(registration.amountPaise);
+      const receivedAmountPaise = amountPaise !== undefined && amountPaise !== null
+        ? Number(amountPaise)
+        : Number.isFinite(Number(amount)) ? Math.round(Number(amount) * 100) : NaN;
+      if (
+        registration.purpose !== 'baskps_admission_registration' ||
+        String(registration.inquiryId || '') !== inquiryId ||
+        String(registration.orderId || '') !== String(orderId || '') ||
+        String(registration.branchId || '') !== String(metadata.branchId || '') ||
+        String(registration.branchId || '') !== BASKPS_PRIMARY_BRANCH_ID ||
+        String(currency || 'INR').toUpperCase() !== 'INR' ||
+        !Number.isSafeInteger(expectedAmountPaise) ||
+        expectedAmountPaise <= 0 ||
+        receivedAmountPaise !== expectedAmountPaise
+      ) {
+        return NextResponse.json({ success: false, error: 'BASKPS registration payment details do not match the recorded order.' }, { status: 409 });
+      }
+      const now = new Date().toISOString();
+      const receiptNo = `BASKPS-REG-${registrationDoc.id.slice(-8).toUpperCase()}`;
+      await db.runTransaction(async (tx) => {
+        const current = await tx.get(registrationDoc.ref);
+        const currentData = current.data() || {};
+        if (!current.exists || Number(currentData.amountPaise) !== expectedAmountPaise ||
+            String(currentData.orderId || '') !== String(orderId || '') ||
+            ['failed', 'expired', 'cancelled', 'refunded'].includes(String(currentData.status || '').toLowerCase())) {
+          throw new Error('BASKPS registration payment changed during webhook verification.');
+        }
+        if (currentData.status !== 'verified') {
+          tx.set(registrationDoc.ref, {
+            status: 'verified',
+            providerPaymentId: String(paymentId),
+            utrNumber: String(utr || paymentId || ''),
+            receiptNo,
+            verifiedAt: now,
+            updatedAt: now,
+          }, { merge: true });
+        }
+        if (deliveryId) {
+          tx.set(db.collection('coupi_webhook_deliveries').doc(deliveryId), {
+            deliveryId, processed: true, paymentId, orderId,
+            purpose: 'baskps_admission_registration', processedAt: now,
+          }, { merge: true });
+        }
+      });
+      return NextResponse.json({ success: true, message: 'BASKPS admission registration payment verified.', receiptNo });
+    }
+
     if (normalizedEvent === 'SUCCESS') {
       // Robust UTR extraction across all bank / observation / webhook payload formats
       const verifiedUtr = String(
