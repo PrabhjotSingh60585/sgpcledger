@@ -1,6 +1,6 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
-  BASKPS_PUBLIC_CONFIG_DOC,
+  getBaskpsPublishedConfig,
   matchesBaskpsBranch,
   cleanText,
   checkRateLimit,
@@ -29,8 +29,7 @@ export async function GET(req: Request) {
       return publicJson(req, { success: false, published: false, routes: [], error: 'Transport service is temporarily unavailable.' }, 503, 'no-store');
     }
 
-    const configSnap = await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get();
-    const config = configSnap.exists ? configSnap.data() || {} : {};
+    const config = await getBaskpsPublishedConfig(db);
     // The CMS publication switch is the public visibility gate for all route details.
     if (config.transportPublished !== true) {
       return publicJson(req, { success: true, published: false, routes: [], updatedAt: config.updatedAt || null });
