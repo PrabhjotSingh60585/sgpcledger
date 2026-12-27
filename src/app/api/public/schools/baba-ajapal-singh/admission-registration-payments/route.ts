@@ -54,7 +54,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const inquiryId = clean(body?.inquiryId, 160);
-    const phone = clean(body?.phone, 24).replace(/\\D/g, '');
+    const phone = clean(body?.phone, 24).replace(/\D/g, '');
     if (!inquiryId || phone.length < 10) {
       return publicJson(req, { success: false, error: 'A valid enquiry reference and registered phone number are required.' }, 400, 'no-store');
     }
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     const inquirySnap = await db.collection('school_inquiries').doc(inquiryId).get();
     if (!inquirySnap.exists) return publicJson(req, { success: false, error: 'Admission enquiry not found.' }, 404, 'no-store');
     const inquiry = inquirySnap.data() || {};
-    const storedPhone = String(inquiry.phone || '').replace(/\\D/g, '');
+    const storedPhone = String(inquiry.phone || '').replace(/\D/g, '');
     if (String(inquiry.branchId || '') !== BASKPS_PRIMARY_BRANCH_ID || storedPhone !== phone) {
       return publicJson(req, { success: false, error: 'Enquiry reference or phone verification did not match.' }, 403, 'no-store');
     }
