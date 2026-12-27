@@ -115,7 +115,7 @@ export async function POST(req: Request) {
           phoneNumber: clean(inquiry.phone, 24),
           email: clean(inquiry.email, 160),
         },
-        returnUrl: 'https://baskps.vercel.app/?admissionPayment=return',
+        returnUrl: `https://baskps.vercel.app/?admissionPayment=return&paymentId=${paymentRef.id}`,
         metadata: { purpose: 'baskps_admission_registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
         idempotencyKey: `baskps-reg-${paymentRef.id}`,
       });
