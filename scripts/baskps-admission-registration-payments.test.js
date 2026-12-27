@@ -15,6 +15,11 @@ test('BASKPS registration payment initiation is tied to the pinned branch and pu
   assert.match(source, /createRazorpayOrder/);
   assert.match(source, /createCoupiPaymentSession/);
   assert.match(source, /checkRateLimit/);
+  assert.match(source, /razorpayExplicitlyEnabled/);
+  assert.match(source, /coupiExplicitlyEnabled/);
+  assert.match(source, /return available\[0\]/);
+  assert.match(source, /pending\.gateway === 'razorpay'/);
+  assert.match(source, /providerPaymentId\.startsWith\('cpi_'\)/);
 });
 
 test('Razorpay registration verification requires a captured provider payment and exact order amount', () => {
@@ -24,6 +29,7 @@ test('Razorpay registration verification requires a captured provider payment an
   assert.match(source, /verification\.amountPaise !== Number\(payment\.amountPaise\)/);
   assert.match(source, /BASKPS_PRIMARY_BRANCH_ID/);
   assert.match(source, /runTransaction/);
+  assert.doesNotMatch(source, /providerSignature: signature/);
 });
 
 test('COUPI registration webhook path checks signed event metadata and amount correlation', () => {
@@ -32,6 +38,7 @@ test('COUPI registration webhook path checks signed event metadata and amount co
   assert.match(source, /baskps_admission_registration/);
   assert.match(source, /receivedAmountPaise !== expectedAmountPaise/);
   assert.match(source, /coupi_webhook_deliveries/);
+  assert.match(source, /BASKPS_PRIMARY_BRANCH_ID/);
 });
 
 test('public status endpoint exposes only status, receipt and amount', () => {
