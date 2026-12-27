@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getAdminSlide } from '@/lib/admin-slides';
+import { SlideSceneStage } from '@/components/layout/slide-scene-stage';
 import { cn } from '@/lib/utils';
 
 interface SlideTabBarProps {
@@ -80,6 +81,11 @@ export function SlideTabBar({ visible = true }: SlideTabBarProps) {
     return null;
   }
 
+  const activeTabTitle =
+    slide.tabs.find((tab, idx) => isTabActive(tab.href, idx))?.titleEn ||
+    slide.tabs[0]?.titleEn ||
+    slide.titleEn;
+
   return (
     <div className="no-print border-b border-border/70 bg-background/85 backdrop-blur-md">
       <div className="flex flex-col gap-1.5 px-4 pt-2 pb-1.5 md:px-6">
@@ -123,6 +129,11 @@ export function SlideTabBar({ visible = true }: SlideTabBarProps) {
           })}
         </nav>
       </div>
+      <SlideSceneStage
+        slideId={slide.id}
+        slideTitleEn={slide.titleEn}
+        activeTabTitle={activeTabTitle}
+      />
     </div>
   );
 }
