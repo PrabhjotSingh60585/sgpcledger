@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     const now = new Date().toISOString();
     let checkoutUrl = '';
     let keyId = '';
-    let providerOrderId = orderId;
+    let providerOrderId = orderId;\n    let providerPaymentId = '';
 
     if (gateway === 'razorpay') {
       const order = await createRazorpayOrder({
