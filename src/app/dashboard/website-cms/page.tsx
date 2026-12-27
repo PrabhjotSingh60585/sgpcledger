@@ -73,7 +73,7 @@ import {
   VisualDesignStudioPanel,
 } from '@/components/website-cms/baskps-30-studios';
 
-type WorkflowStatus = 'draft' | 'pending_approval' | 'approved' | 'scheduled' | 'published' | 'returned';
+type WorkflowStatus = 'draft' | 'scheduled' | 'published' | 'withdrawn';
 
 interface BannerItem {
   id: string;
@@ -265,12 +265,10 @@ const PUBLIC_ENDPOINTS = [
 ];
 
 const WORKFLOW_BADGE: Record<WorkflowStatus, { label: string; className: string }> = {
-  draft: { label: 'Draft', className: 'bg-slate-200 text-slate-900' },
-  pending_approval: { label: 'Pending Approval', className: 'bg-amber-100 text-amber-900 border border-amber-300' },
-  approved: { label: 'Approved', className: 'bg-sky-100 text-sky-900 border border-sky-300' },
+  draft: { label: 'Private Draft', className: 'bg-slate-200 text-slate-900' },
   scheduled: { label: 'Scheduled', className: 'bg-violet-100 text-violet-900 border border-violet-300' },
   published: { label: 'Published Live', className: 'bg-emerald-100 text-emerald-900 border border-emerald-300' },
-  returned: { label: 'Returned for Correction', className: 'bg-rose-100 text-rose-900 border border-rose-300' },
+  withdrawn: { label: 'Withdrawn', className: 'bg-rose-100 text-rose-900 border border-rose-300' },
 };
 
 function moveItem<T>(list: T[], index: number, delta: number): T[] {
@@ -420,6 +418,31 @@ export default function WebsiteCmsPage() {
     }
   };
 
+  const handleWithdraw = async () => {
+    if (!currentUser) return;
+    setSaving(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'withdraw' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+      setConfig({ ...DEFAULT_CONFIG, ...(data.config || {}) });
+      toast({ title: 'Withdrawn from Public Website', description: 'You can restore or submit again anytime.' });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Withdraw Failed',
+        description: err instanceof Error ? err.message : 'Unable to withdraw website content.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleRollback = async (version: number) => {
     if (!currentUser) return;
     setSaving(true);
@@ -515,17 +538,15 @@ export default function WebsiteCmsPage() {
           <Button variant="outline" size="sm" onClick={() => void loadConfig()} className="h-9 gap-1.5 text-xs font-bold">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </Button>
-          <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('draft', 'Saved Draft')} className="h-9 gap-1.5 text-xs font-bold">
+          <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('draft', 'Saved Private Draft')} className="h-9 gap-1.5 text-xs font-bold">
             <Save className="w-3.5 h-3.5" /> Save Draft
           </Button>
-          <Button variant="outline" size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('pending_approval', 'Submitted for Approval')} className="h-9 gap-1.5 text-xs font-bold border-amber-300 text-amber-800">
-            <Send className="w-3.5 h-3.5" /> Submit
+          <Button variant="outline" size="sm" disabled={saving || Boolean(error) || config.workflowStatus === 'withdrawn'} onClick={() => void handleWithdraw()} className="h-9 gap-1.5 text-xs font-bold border-rose-300 text-rose-800">
+            <AlertTriangle className="w-3.5 h-3.5" /> Withdraw
           </Button>
-          {canApprove && (
-            <Button size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('published', 'Approved & Published Live')} className="h-9 gap-1.5 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold">
-              <ShieldCheck className="w-3.5 h-3.5" /> {saving ? 'Publishing…' : 'Publish Live'}
-            </Button>
-          )}
+          <Button size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('published', 'Submitted & Published Live')} className="h-9 gap-1.5 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold">
+            <Send className="w-3.5 h-3.5" /> {saving ? 'Publishing…' : 'Submit & Publish'}
+          </Button>
         </div>
       </div>
 
@@ -647,8 +668,8 @@ export default function WebsiteCmsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
           <Card className="rounded-2xl">
             <CardHeader>
-              <CardTitle className="text-base">Publication Workflow Controls</CardTitle>
-              <CardDescription className="text-xs">Draft → Pending Approval → Approved → Scheduled → Published Live</CardDescription>
+              <CardTitle className="text-base">Publication Controls (Direct Submit-to-Publish)</CardTitle>
+              <CardDescription className="text-xs">Save Draft (private) · Submit &amp; Publish (live immediately, no approval needed) · Withdraw</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
@@ -665,11 +686,9 @@ export default function WebsiteCmsPage() {
                     <Clock className="w-3.5 h-3.5" /> Mark Scheduled
                   </Button>
                 )}
-                {canApprove && (
-                  <Button size="sm" variant="outline" onClick={() => void saveWithWorkflow('returned', 'Returned for Correction')} className="text-xs gap-1.5 border-rose-300 text-rose-700">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Return for Correction
-                  </Button>
-                )}
+                <Button size="sm" variant="outline" onClick={() => void handleWithdraw()} disabled={saving} className="text-xs gap-1.5 border-rose-300 text-rose-700">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Withdraw from Public Site
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -690,7 +709,7 @@ export default function WebsiteCmsPage() {
                       <div className="text-[10px] text-muted-foreground">{h.by} · {new Date(h.at).toLocaleString()}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {h.version && h.status === 'published' && canApprove && (
+                      {h.version && h.status === 'published' && (
                         <Button
                           size="sm"
                           variant="ghost"

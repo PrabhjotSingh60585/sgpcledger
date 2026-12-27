@@ -25,15 +25,13 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-type WorkflowStatus = 'draft' | 'pending_approval' | 'approved' | 'scheduled' | 'published' | 'returned';
+type WorkflowStatus = 'draft' | 'scheduled' | 'published' | 'withdrawn';
 
 const ALLOWED_WORKFLOW_STATUSES = new Set<WorkflowStatus>([
   'draft',
-  'pending_approval',
-  'approved',
   'scheduled',
   'published',
-  'returned',
+  'withdrawn',
 ]);
 
 async function authorizeWebsitePublisher(req: Request) {
@@ -44,9 +42,9 @@ async function authorizeWebsitePublisher(req: Request) {
       response: NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 }),
     };
   }
-  // Keep server-side permissions aligned with the CMS controls. Branch staff may
-  // edit and submit content, but only central administrators may publish/approve
-  // or roll back a live website version.
+  // Direct Submit-to-Publish: authorized BASKPS branch staff and central admins
+  // can save drafts, submit directly to live, withdraw, or restore website versions.
+  // Internal ERP approval workflows are completely unaffected.
   const isCentral = principal.isSuperAdmin || principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(principal.role);
   const userKeys = [
     principal.uid,
@@ -218,18 +216,15 @@ export async function PUT(req: Request) {
       : [];
     const prevVersion = Number(existingData.publishedVersion || 0);
 
-    const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(body?.workflowStatus)
-      ? body.workflowStatus
-      : 'draft';
-
-    const isCentralPublisher =
-      auth.principal.isSuperAdmin || auth.principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(auth.principal.role);
-    if (!isCentralPublisher && ['approved', 'scheduled', 'published', 'returned'].includes(workflowStatus)) {
-      return NextResponse.json(
-        { success: false, error: 'Only central administrators can approve, schedule, publish, or return website content.' },
-        { status: 403 }
-      );
-    }
+    // Direct Submit-to-Publish: no approval gate required.
+    // Normalize any legacy 'pending_approval' / 'approved' client payloads to 'published'.
+    const requestedStatus = String(body?.workflowStatus || 'draft');
+    const workflowStatus: WorkflowStatus =
+      requestedStatus === 'pending_approval' || requestedStatus === 'approved'
+        ? 'published'
+        : ALLOWED_WORKFLOW_STATUSES.has(requestedStatus as WorkflowStatus)
+          ? (requestedStatus as WorkflowStatus)
+          : 'draft';
 
     const transportMin = Math.max(0, Number(body?.transportMinMonthly || 0));
     const transportMax = Math.max(transportMin, Number(body?.transportMaxMonthly || 0));
@@ -320,7 +315,15 @@ export async function PUT(req: Request) {
       auth.principal.authEmail ||
       auth.principal.uid;
 
-    const actionLabel = cleanText(body?.actionLabel || `Saved (${workflowStatus})`, 120);
+    const actionLabel = cleanText(
+      body?.actionLabel ||
+        (workflowStatus === 'published'
+          ? 'Submitted & Published Live'
+          : workflowStatus === 'withdrawn'
+            ? 'Withdrawn from Public Website'
+            : `Saved (${workflowStatus})`),
+      120
+    );
     const nextVersion = workflowStatus === 'published' ? prevVersion + 1 : Math.max(1, prevVersion);
     const historyEntry = {
       id: `hist-${Date.now()}`,
@@ -479,18 +482,25 @@ export async function PUT(req: Request) {
       updatedBy,
     };
 
-    await docRef.set(payload, { merge: true });
-
-    // Store immutable snapshot when publishing so admins can roll back cleanly
+    // Atomic publication: never silently swallow snapshot write errors.
+    // When publishing, write both the immutable version snapshot and main config
+    // in one Firestore batch so the last known good live version stays safe on failure.
+    const batch = db.batch();
+    batch.set(docRef, payload, { merge: true });
     if (workflowStatus === 'published') {
-      await db
+      const snapshotRef = db
         .collection('system_settings')
-        .doc(`${BASKPS_PUBLIC_CONFIG_DOC}_ver_${nextVersion}`)
-        .set({ ...payload, snapshotVersion: nextVersion, snapshotAt: now })
-        .catch(() => {});
+        .doc(`${BASKPS_PUBLIC_CONFIG_DOC}_ver_${nextVersion}`);
+      batch.set(snapshotRef, { ...payload, snapshotVersion: nextVersion, snapshotAt: now });
     }
+    await batch.commit();
 
-    return NextResponse.json({ success: true, config: payload });
+    return NextResponse.json({
+      success: true,
+      publicationId: historyEntry.id,
+      publishedVersion: nextVersion,
+      config: payload,
+    });
   } catch (err) {
     console.error('[PUT /api/website-cms/baba-ajapal-singh]', err);
     return NextResponse.json({ success: false, error: 'Failed to save website publication config.' }, { status: 500 });
@@ -506,13 +516,36 @@ export async function POST(req: Request) {
     if (!db) return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
 
     const body = await req.json().catch(() => ({}));
-    const isCentralPublisher =
-      auth.principal.isSuperAdmin || auth.principal.isAdmin || ['developer', 'superadmin', 'super-admin'].includes(auth.principal.role);
-    if (body?.action === 'rollback' && !isCentralPublisher) {
-      return NextResponse.json(
-        { success: false, error: 'Only central administrators can roll back a published website version.' },
-        { status: 403 }
-      );
+    if (body?.action === 'withdraw') {
+      const now = new Date().toISOString();
+      const withdrawnBy =
+        auth.principal.profile?.displayName ||
+        auth.principal.profile?.name ||
+        auth.principal.authEmail ||
+        auth.principal.uid;
+      const mainRef = db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC);
+      const current = (await mainRef.get()).data() || {};
+      const existingHistory: Array<Record<string, any>> = Array.isArray(current.history) ? current.history : [];
+      const nextHistory = [
+        {
+          id: `hist-${Date.now()}`,
+          at: now,
+          by: withdrawnBy,
+          status: 'withdrawn',
+          action: 'Withdrawn from Public Website',
+          version: Number(current.publishedVersion || 1),
+        },
+        ...existingHistory,
+      ].slice(0, 50);
+      const finalPayload = {
+        ...current,
+        workflowStatus: 'withdrawn',
+        history: nextHistory,
+        updatedAt: now,
+        updatedBy: withdrawnBy,
+      };
+      await mainRef.set(finalPayload, { merge: true });
+      return NextResponse.json({ success: true, config: finalPayload });
     }
     if (body?.action === 'rollback') {
       const targetVersion = Number(body?.version);
