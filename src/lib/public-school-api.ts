@@ -40,6 +40,28 @@ export function cleanText(value: unknown, max = 200): string {
   return String(value ?? '').trim().slice(0, max);
 }
 
+/**
+ * Public readers must never expose the mutable CMS working copy. When editors
+ * have saved a draft or submitted changes, serve the last immutable published
+ * snapshot instead. Legacy documents without workflowStatus remain readable.
+ */
+export async function getBaskpsPublishedConfig(
+  db = getAdminDb()
+): Promise<Record<string, any>> {
+  if (!db) return {};
+  const currentSnap = await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get();
+  if (!currentSnap.exists) return {};
+  const current = currentSnap.data() || {};
+  const status = String(current.workflowStatus || 'published').trim().toLowerCase();
+  if (status === 'published') return current;
+
+  const version = Math.max(0, Math.floor(Number(current.publishedVersion || 0)));
+  if (version < 1) return {};
+  const snapshot = await db.collection('system_settings')
+    .doc(`${BASKPS_PUBLIC_CONFIG_DOC}_ver_${version}`).get();
+  return snapshot.exists ? (snapshot.data() || {}) : {};
+}
+
 // ---------------------------------------------------------------------------
 // CORS helper (explicit allow-list via BASKPS_ALLOWED_ORIGINS + safe defaults)
 // ---------------------------------------------------------------------------
@@ -77,14 +99,11 @@ export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxag
     'Access-Control-Allow-Headers': 'Content-Type, Accept',
     'Access-Control-Max-Age': '86400',
   };
-  if (envOrigins.length > 0) {
-    if (origin && isOriginAllowed(origin)) {
-      headers['Access-Control-Allow-Origin'] = origin;
-    }
-  } else if (origin && isOriginAllowed(origin)) {
+  // Never reflect an untrusted Origin. Requests without an Origin header do
+  // not need CORS permission; browsers enforce the allow-list for cross-origin
+  // requests. The default website origins remain allowed by isOriginAllowed().
+  if (origin && isOriginAllowed(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
-  } else {
-    headers['Access-Control-Allow-Origin'] = origin || BASKPS_DEFAULT_WEBSITE_URL;
   }
   return headers;
 }
@@ -214,11 +233,11 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
   let branchData: Record<string, any> = {};
 
   if (db) {
-    const [cfgSnap, branchSnap] = await Promise.all([
-      db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
+    const [publishedConfig, branchSnap] = await Promise.all([
+      getBaskpsPublishedConfig(db),
       db.collection('branches').doc(BASKPS_PRIMARY_BRANCH_ID).get(),
     ]);
-    if (cfgSnap.exists) config = cfgSnap.data() || {};
+    config = publishedConfig;
     if (branchSnap.exists) branchData = branchSnap.data() || {};
   }
 
@@ -393,6 +412,20 @@ export interface PublicFeeEstimateResult {
   updatedAt: string | null;
 }
 
+function isPubliclyApprovedFeeRecord(record: Record<string, any>): boolean {
+  const statusValue = record.approvalStatus ?? record.workflowStatus ?? record.status;
+  const status = String(statusValue ?? '').trim().toLowerCase();
+  if (['draft', 'pending', 'submitted', 'rejected', 'cancelled', 'inactive', 'archived'].includes(status)) return false;
+  if (status) return ['approved', 'published', 'active'].includes(status);
+  return record.isApproved === true || record.approved === true || record.isPublished === true || record.published === true;
+}
+
+function matchesRequestedFeeSession(record: Record<string, any>, requestedSession: string | null): boolean {
+  if (!requestedSession) return true;
+  const recordSession = String(record.session || record.academicSession || record.academicYear || '').trim().toLowerCase();
+  return recordSession === requestedSession.toLowerCase();
+}
+
 function normalizeClassToken(val: unknown): string {
   return String(val ?? '')
     .toLowerCase()
@@ -435,35 +468,33 @@ export async function calculatePublicFeeEstimate(
 
   const targetToken = normalizeClassToken(cleanClass);
 
-  const [structSnap, classFeesSnap, cfgSnap] = await Promise.all([
+  const [structSnap, classFeesSnap, publicConfig] = await Promise.all([
     db.collection('fee_structures').limit(250).get(),
     db.collection('class_fees').limit(250).get(),
-    db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
+    getBaskpsPublishedConfig(db),
   ]);
-
-  const publicConfig = cfgSnap.exists ? cfgSnap.data() || {} : {};
 
   // 1. Match approved class fee structure from `fee_structures` scoped strictly to BASKPS
   const matchingStructures = structSnap.docs
     .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
-    .filter((s) => matchesBaskpsBranch(s) && s.isActive !== false && s.status !== 'draft')
+    .filter((s) => matchesBaskpsBranch(s) && isPubliclyApprovedFeeRecord(s))
     .filter((s) => {
-      if (cleanSession) {
-        const docSession = String(s.session || s.academicYear || '').trim().toLowerCase();
-        if (docSession && docSession !== cleanSession.toLowerCase()) return false;
-      }
+      if (!matchesRequestedFeeSession(s, cleanSession)) return false;
       const tokens = [s.classId, s.className, s.name].map(normalizeClassToken);
       return tokens.includes(targetToken);
-    });
+    })
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
 
   // 2. Fallback to `class_fees` scoped strictly to BASKPS
   const matchingClassFees = classFeesSnap.docs
     .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
-    .filter((cf) => matchesBaskpsBranch(cf))
+    .filter((cf) => matchesBaskpsBranch(cf) && isPubliclyApprovedFeeRecord(cf))
     .filter((cf) => {
+      if (!matchesRequestedFeeSession(cf, cleanSession)) return false;
       const tokens = [cf.classId, cf.className, cf.name, cf.id].map(normalizeClassToken);
       return tokens.includes(targetToken);
-    });
+    })
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
 
   if (matchingStructures.length === 0 && matchingClassFees.length === 0) {
     return emptyResult(
@@ -611,10 +642,8 @@ export async function getPublishedBaskpsNotices(limit = 20): Promise<{
   const db = getAdminDb();
   if (!db) return { notices: [], dataAvailable: false, updatedAt: null };
 
-  const snap = await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get();
-  if (!snap.exists) return { notices: [], dataAvailable: false, updatedAt: null };
-
-  const data = snap.data() || {};
+  const data = await getBaskpsPublishedConfig(db);
+  if (Object.keys(data).length === 0) return { notices: [], dataAvailable: false, updatedAt: null };
   const rawNotices: Array<Record<string, any>> = Array.isArray(data.notices) ? data.notices : [];
   // Compare YYYY-MM-DD inclusively so a notice expiring today stays visible all day
   const todayYmd = new Date().toISOString().slice(0, 10);
