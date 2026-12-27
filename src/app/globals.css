@@ -732,3 +732,117 @@ html[data-desktop-reduced-motion="1"] *::after {
 [data-portal-login="true"] .text-white\/15 {
   color: #94a3b8 !important;
 }
+
+
+/* SGPC Ledger public homepage — coordinated cinematic motion layer */
+.sgpc-cinematic-home {
+  --sgpc-motion-ease: cubic-bezier(.2,.72,.2,1);
+  position: relative;
+  isolation: isolate;
+}
+.sgpc-cinematic-home .sgpc-scroll-progress {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 100;
+  width: 100%;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #b7791f, #f4d58b, #d69e36);
+  box-shadow: 0 0 14px rgb(214 158 54 / 35%);
+  pointer-events: none;
+}
+.sgpc-cinematic-home #overview {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.sgpc-cinematic-home #overview::before,
+.sgpc-cinematic-home #overview::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: .22;
+  transition: transform 700ms var(--sgpc-motion-ease);
+}
+.sgpc-cinematic-home #overview::before {
+  width: clamp(14rem, 34vw, 34rem);
+  height: clamp(14rem, 34vw, 34rem);
+  top: -12%;
+  right: -7%;
+  background: radial-gradient(circle, #e0a83f 0%, #b7791f 35%, transparent 72%);
+  transform: translate3d(calc(var(--sgpc-pointer-x, 0) * 1px), calc(var(--sgpc-pointer-y, 0) * 1px), 0);
+}
+.sgpc-cinematic-home #overview::after {
+  width: clamp(12rem, 26vw, 27rem);
+  height: clamp(12rem, 26vw, 27rem);
+  bottom: -18%;
+  left: -8%;
+  background: radial-gradient(circle, #315b78 0%, #163a52 42%, transparent 72%);
+}
+.sgpc-cinematic-home .sgpc-motion-item {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  filter: blur(3px);
+  transition:
+    opacity 760ms var(--sgpc-motion-ease),
+    transform 860ms var(--sgpc-motion-ease),
+    filter 760ms var(--sgpc-motion-ease);
+  transition-delay: calc(min(var(--sgpc-item-order, 0), 7) * 55ms);
+  will-change: opacity, transform;
+}
+.sgpc-cinematic-home .sgpc-motion-item.sgpc-in-view {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  filter: blur(0);
+}
+.sgpc-cinematic-home .sgpc-motion-section {
+  scroll-margin-top: 6rem;
+}
+.sgpc-cinematic-home #overview h1 {
+  text-wrap: balance;
+  text-shadow: 0 8px 36px rgb(0 0 0 / 12%);
+}
+.sgpc-cinematic-home a,
+.sgpc-cinematic-home button {
+  -webkit-tap-highlight-color: transparent;
+}
+.sgpc-cinematic-home .grid > * {
+  transition:
+    transform 420ms var(--sgpc-motion-ease),
+    box-shadow 420ms var(--sgpc-motion-ease),
+    border-color 320ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sgpc-cinematic-home .grid > *:hover {
+    transform: translateY(-5px);
+  }
+}
+@media (max-width: 767px) {
+  .sgpc-cinematic-home .sgpc-scroll-progress { height: 2px; }
+  .sgpc-cinematic-home .sgpc-motion-item {
+    transform: translate3d(0, 14px, 0);
+    filter: none;
+    transition-duration: 560ms;
+  }
+  .sgpc-cinematic-home #overview::before,
+  .sgpc-cinematic-home #overview::after { filter: blur(48px); opacity: .16; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-cinematic-home *,
+  .sgpc-cinematic-home *::before,
+  .sgpc-cinematic-home *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .sgpc-cinematic-home .sgpc-motion-item {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

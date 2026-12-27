@@ -1,6 +1,7 @@
 'use client';
 
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { HomepageMotion } from '@/components/home/homepage-motion';
 
 import React, { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
@@ -159,7 +160,8 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#00171f] text-slate-900 dark:text-slate-100 flex flex-col selection:bg-amber-500 selection:text-slate-950 font-sans font-bold antialiased overflow-x-hidden">
+    <div className="sgpc-cinematic-home min-h-screen bg-[#f8fafc] dark:bg-[#00171f] text-slate-900 dark:text-slate-100 flex flex-col selection:bg-amber-500 selection:text-slate-950 font-sans font-bold antialiased overflow-x-hidden">
+      <HomepageMotion />
       
       {/* Background Decorative Gradients & Grid */}
       <div className="fixed inset-0 pointer-events-none z-0">
