@@ -39,6 +39,7 @@ test('COUPI registration webhook path checks signed event metadata and amount co
   assert.match(source, /receivedAmountPaise !== expectedAmountPaise/);
   assert.match(source, /coupi_webhook_deliveries/);
   assert.match(source, /BASKPS_PRIMARY_BRANCH_ID/);
+  assert.match(source, /registrationDoc\.id\.slice/);
 });
 
 test('public status endpoint exposes only status, receipt and amount', () => {
@@ -46,6 +47,9 @@ test('public status endpoint exposes only status, receipt and amount', () => {
   assert.match(source, /admission_registration_payments/);
   assert.match(source, /status: String\(data\.status/);
   assert.doesNotMatch(source, /studentName|parentName|phone:/);
+  assert.match(source, /getCoupiPaymentStatus/);
+  assert.match(source, /providerStatus === 'SUCCESS'/);
+  assert.match(source, /providerAmountPaise === Number\(data\.amountPaise\)/);
 });
 
 test('BASKPS client starts checkout only after a successful enquiry and verifies Razorpay result', () => {
