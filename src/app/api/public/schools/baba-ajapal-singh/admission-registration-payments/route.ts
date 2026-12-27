@@ -130,7 +130,7 @@ export async function POST(req: Request) {
     } else {
       const session = await createCoupiPaymentSession({
         orderId: merchantOrderId,
-        amountInPaise,
+        amountInPaise: amountPaise,
         branchId: BASKPS_PRIMARY_BRANCH_ID,
         customer: {
           fullName: clean(inquiry.parentName || inquiry.studentName, 120),
