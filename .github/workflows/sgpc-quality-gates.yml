@@ -35,3 +35,5 @@ jobs:
         run: npm run test:rbac
       - name: Accounting integration regression tests
         run: npm run test:accounting
+      - name: BASKPS admission registration payment regression tests
+        run: npm run test:baskps-admission-payments
