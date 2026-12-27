@@ -1,7 +1,6 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
   BASKPS_PUBLIC_CONFIG_DOC,
-  BASKPS_PRIMARY_BRANCH_ID,
   matchesBaskpsBranch,
   cleanText,
   checkRateLimit,
@@ -77,7 +76,6 @@ export async function GET(req: Request) {
       routes,
       monthlyRange,
       updatedAt: config.updatedAt || null,
-      branchId: BASKPS_PRIMARY_BRANCH_ID,
     });
   } catch (err) {
     console.error('[Public API /baba-ajapal-singh/transport-routes]', err);
