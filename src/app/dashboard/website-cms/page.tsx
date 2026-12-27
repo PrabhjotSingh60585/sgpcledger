@@ -40,6 +40,8 @@ import {
   FileText,
   Bell,
   Sparkles,
+  Monitor,
+  Award,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
@@ -55,6 +57,8 @@ import { NotificationCentrePanel } from '@/components/website-cms/notification-c
 import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
 import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
 import { AiAssistantPanel } from '@/components/website-cms/ai-assistant-panel';
+import { LivePreviewStudio } from '@/components/website-cms/live-preview-studio';
+import { SchoolContentPanel } from '@/components/website-cms/school-content-panel';
 import {
   DEFAULT_CURTAIN_CONFIG,
   DEFAULT_FEE_DISPLAY_CONFIG,
@@ -569,6 +573,7 @@ export default function WebsiteCmsPage() {
       <Tabs defaultValue="dashboard" className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
           <TabsTrigger value="dashboard" className="text-xs font-bold gap-1"><LayoutDashboard className="w-3.5 h-3.5" /> Dashboard</TabsTrigger>
+          <TabsTrigger value="preview" className="text-xs font-bold gap-1"><Monitor className="w-3.5 h-3.5" /> Live Preview</TabsTrigger>
           <TabsTrigger value="design" className="text-xs font-bold gap-1"><Palette className="w-3.5 h-3.5" /> Design Studio</TabsTrigger>
           <TabsTrigger value="story" className="text-xs font-bold gap-1"><Film className="w-3.5 h-3.5" /> Story Studio</TabsTrigger>
           <TabsTrigger value="classes_fees" className="text-xs font-bold gap-1"><GraduationCap className="w-3.5 h-3.5" /> Class Rail &amp; Fees</TabsTrigger>
@@ -579,11 +584,28 @@ export default function WebsiteCmsPage() {
           <TabsTrigger value="navigation" className="text-xs font-bold gap-1"><Navigation className="w-3.5 h-3.5" /> Header &amp; Footer</TabsTrigger>
           <TabsTrigger value="calendar" className="text-xs font-bold gap-1"><CalendarDays className="w-3.5 h-3.5" /> Calendar ({config.calendarEvents.length})</TabsTrigger>
           <TabsTrigger value="pages" className="text-xs font-bold gap-1"><FileText className="w-3.5 h-3.5" /> Pages</TabsTrigger>
+          <TabsTrigger value="highlights" className="text-xs font-bold gap-1"><Award className="w-3.5 h-3.5" /> FAQ &amp; Milestones</TabsTrigger>
           <TabsTrigger value="comms" className="text-xs font-bold gap-1"><Bell className="w-3.5 h-3.5" /> Comms</TabsTrigger>
           <TabsTrigger value="intelligence" className="text-xs font-bold gap-1"><Sparkles className="w-3.5 h-3.5" /> Intelligence &amp; AI</TabsTrigger>
           <TabsTrigger value="seo" className="text-xs font-bold gap-1"><Search className="w-3.5 h-3.5" /> SEO &amp; EN/PA</TabsTrigger>
           <TabsTrigger value="api" className="text-xs font-bold gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> QA &amp; Live API</TabsTrigger>
         </TabsList>
+
+        {/* TAB: LIVE PREVIEW STUDIO */}
+        <TabsContent value="preview" className="space-y-4">
+          <LivePreviewStudio
+            websiteUrl={config.websiteUrl}
+            workflowStatus={config.workflowStatus}
+            publishedVersion={config.publishedVersion}
+            seoPassed={seoChecks.filter((c) => c.ok).length}
+            seoTotal={seoChecks.length}
+            publishedNotices={config.notices.filter((n) => n.published).length}
+            activeBanners={config.home.banners.filter((b) => b.active).length}
+            visibleGallery={config.gallery.filter((g) => g.visible).length}
+            saving={saving}
+            onPublish={() => void saveWithWorkflow('published', 'Submitted & Published Live from Preview')}
+          />
+        </TabsContent>
 
         {/* TAB 1: DASHBOARD & WORKFLOW HISTORY */}
         <TabsContent value="dashboard" className="space-y-4">
@@ -1054,6 +1076,14 @@ export default function WebsiteCmsPage() {
         {/* TAB: DYNAMIC PAGES */}
         <TabsContent value="pages" className="space-y-4">
           <DynamicPagesPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+        </TabsContent>
+
+        {/* TAB: FAQ, TIMELINE & ACHIEVEMENTS */}
+        <TabsContent value="highlights" className="space-y-4">
+          <SchoolContentPanel
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
           />
