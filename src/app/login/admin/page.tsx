@@ -23,6 +23,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ensureLocalStorageQuota } from '@/lib/storage-safety';
 import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -217,6 +218,10 @@ export default function AdminLoginPage() {
     <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #03040f 0%, #070b24 30%, #0d1240 60%, #060814 100%)' }}>
 
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
       {/* Animated grid — indigo tinted */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#6366f1_1px,transparent_1px),linear-gradient(to_bottom,#6366f1_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.04] pointer-events-none" />
 

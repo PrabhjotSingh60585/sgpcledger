@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -14,8 +15,12 @@ import { ShieldAlert, ArrowLeft, Building2, KeyRound } from 'lucide-react';
 
 export default function SignupPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="mx-auto w-full max-w-md border-none shadow-2xl rounded-[2.5rem] bg-card overflow-hidden">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#061321] via-[#0b2842] to-[#061321] p-4 relative overflow-hidden">
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
+      <Card className="sgpc-auth-glass-card relative z-10 mx-auto w-full max-w-md border border-[#d4a843]/30 shadow-2xl rounded-[2.5rem] bg-card/95 overflow-hidden">
         <CardHeader className="text-center space-y-3 pt-8 pb-4">
           <div className="mx-auto w-full flex justify-center">
             <Logo className="w-auto shadow-md" />

@@ -1,0 +1,137 @@
+/*
+ * SGPC Ledger — Phases 2-5: Anti-Gravity Financial Ecosystem & Governance Story
+ * Exclusively for SGPC Ledger. Pure-CSS/SVG GPU-accelerated — ZERO fake numbers,
+ * ZERO scroll-trapping, strictly honours prefers-reduced-motion.
+ */
+
+.sgpc-ag-section {
+  position: relative;
+  z-index: 10;
+  background: radial-gradient(circle at 50% 35%, #0d3050 0%, #07192b 45%, #050f1a 100%);
+  color: #f4f0e7;
+  border-top: 1px solid rgba(212, 168, 67, 0.25);
+  border-bottom: 1px solid rgba(212, 168, 67, 0.2);
+  overflow: hidden;
+}
+
+.sgpc-ag-orbit-wrap {
+  position: relative;
+  width: min(760px, 100%);
+  aspect-ratio: 16 / 10;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  perspective: 1100px;
+}
+
+@keyframes sgpc-ag-core-glow {
+  0%, 100% { box-shadow: 0 0 0 10px rgba(212, 168, 67, 0.08), 0 0 42px rgba(212, 168, 67, 0.28); }
+  50% { box-shadow: 0 0 0 18px rgba(212, 168, 67, 0.04), 0 0 64px rgba(212, 168, 67, 0.44); }
+}
+
+.sgpc-ag-core {
+  position: relative;
+  z-index: 3;
+  width: 132px;
+  height: 132px;
+  border-radius: 9999px;
+  border: 1px solid rgba(245, 217, 139, 0.72);
+  background: linear-gradient(145deg, rgba(16, 44, 66, 0.92), rgba(6, 19, 33, 0.95));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  animation: sgpc-ag-core-glow 4.5s ease-in-out infinite;
+}
+
+@keyframes sgpc-ag-node-float {
+  0%, 100% { transform: translate(-50%, -50%) translate3d(0, 0, 0); }
+  50% { transform: translate(-50%, -50%) translate3d(0, -7px, 8px); }
+}
+
+.sgpc-ag-node {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 168, 67, 0.34);
+  background: rgba(11, 40, 66, 0.72);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: sgpc-ag-node-float calc(4.6s + var(--d, 0) * 0.3s) ease-in-out infinite;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.sgpc-ag-node:hover,
+.sgpc-ag-node.is-active {
+  border-color: rgba(245, 217, 139, 0.9);
+  background: rgba(212, 168, 67, 0.22);
+  color: #f5d98b;
+  box-shadow: 0 0 24px rgba(212, 168, 67, 0.3);
+}
+
+@keyframes sgpc-ag-path-flow {
+  to { stroke-dashoffset: -24; }
+}
+
+.sgpc-ag-lines path {
+  stroke-dasharray: 5 7;
+  animation: sgpc-ag-path-flow 2.8s linear infinite;
+}
+
+/* Mobile fallback stacks nodes cleanly without overlap */
+@media (max-width: 720px) {
+  .sgpc-ag-orbit-wrap {
+    aspect-ratio: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 0;
+  }
+  .sgpc-ag-lines {
+    display: none;
+  }
+  .sgpc-ag-core {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    padding: 14px 18px;
+    border-radius: 16px;
+    margin-bottom: 6px;
+  }
+  .sgpc-ag-node {
+    position: static;
+    transform: none !important;
+    animation: none !important;
+  }
+}
+
+.sgpc-ag-wf-card {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.sgpc-ag-wf-card:hover {
+  transform: perspective(900px) translate3d(0, -4px, 6px);
+  border-color: rgba(212, 168, 67, 0.55);
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-ag-core,
+  .sgpc-ag-node,
+  .sgpc-ag-lines path,
+  .sgpc-ag-wf-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

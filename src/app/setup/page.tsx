@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { Loader2, ShieldCheck, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import '@/app/login/portal-gallery.css';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function SetupPage() {
@@ -62,8 +63,12 @@ export default function SetupPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c] p-4">
-      <Card className="w-full max-w-md shadow-2xl border-indigo-900 bg-slate-900 text-white">
+    <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-[#061321] via-[#0b2842] to-[#061321] p-4 relative overflow-hidden">
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
+      <Card className="sgpc-auth-glass-card relative z-10 w-full max-w-md shadow-2xl border-[#d4a843]/30 bg-[#0b2842]/85 text-white">
         <CardHeader className="space-y-3 pb-6 flex flex-col items-center">
           <Logo />
           <div className="text-center">

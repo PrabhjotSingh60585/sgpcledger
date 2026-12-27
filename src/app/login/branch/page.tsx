@@ -25,6 +25,7 @@ import type { UserProfile } from '@/lib/types';
 import { ensureLocalStorageQuota } from '@/lib/storage-safety';
 import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import { cn } from '@/lib/utils';
 
 export default function BranchLoginPage() {
@@ -259,6 +260,10 @@ export default function BranchLoginPage() {
     <div data-portal-login="true" className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-x-hidden overflow-y-auto"
       style={{ background: 'linear-gradient(135deg, #020b18 0%, #071428 30%, #0a1f3e 60%, #071020 100%)' }}>
 
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
       {/* Animated grid */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#d97706_1px,transparent_1px),linear-gradient(to_bottom,#d97706_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.04] pointer-events-none" />
 

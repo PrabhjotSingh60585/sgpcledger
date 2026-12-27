@@ -53,3 +53,38 @@
     transform: none !important;
   }
 }
+
+/* Unified Sovereign 2.0 Auth Page Layer (Batch C — all 9 auth routes) */
+.sgpc-auth-orbital-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sgpc-auth-orbital-stage .sgpc-login-3d-ring {
+  top: 50%;
+  opacity: 0.65;
+}
+
+.sgpc-auth-orbital-stage .sgpc-login-3d-ring.is-secondary {
+  width: min(560px, 80vw);
+  height: min(560px, 80vw);
+  border-style: dashed;
+  border-color: rgba(212, 168, 67, 0.16);
+  animation-direction: reverse;
+  animation-duration: 28s;
+}
+
+.sgpc-auth-glass-card {
+  backdrop-filter: blur(18px);
+  box-shadow: 0 28px 60px -20px rgba(6, 19, 33, 0.45), 0 0 0 1px rgba(212, 168, 67, 0.24);
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-auth-orbital-stage {
+    display: none !important;
+  }
+}

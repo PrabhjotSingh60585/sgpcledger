@@ -2,6 +2,7 @@
 
 import React, { Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import { useRouter, useSearchParams } from 'next/navigation';
 import jsQR from 'jsqr';
 import { 
@@ -708,12 +709,17 @@ export default function FeePortalLookupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-50 dark:bg-[#00171f] flex items-center justify-center text-amber-500">
+        <div className="min-h-screen bg-gradient-to-br from-[#061321] via-[#0b2842] to-[#061321] flex items-center justify-center text-[#f5d98b]">
           <Loader2 className="h-8 w-8 animate-spin" />
         </div>
       }
     >
-      <FeePortalLookupContent />
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+      </div>
+      <div className="relative z-10">
+        <FeePortalLookupContent />
+      </div>
     </Suspense>
   );
 }

@@ -48,6 +48,7 @@ import { LanguageSwitcherTabs } from '@/components/layout/language-switcher';
 import { useLanguage } from '@/context/language-context';
 import { getActiveOfflineSession } from '@/lib/offline-auth';
 import { cn } from '@/lib/utils';
+import '@/app/login/portal-gallery.css';
 
 interface LauncherPortalDef {
   index: number;
@@ -265,11 +266,13 @@ export function DesktopPortalLauncher() {
       )}
       style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >
-      {/* Subtle Navy & Gold Ambient Layer */}
+      {/* Subtle Navy & Gold Ambient Layer + 3D Orbital Gold Rings */}
       {!isLightTheme && (
-        <div className="fixed inset-0 pointer-events-none z-0">
+        <div className="sgpc-auth-orbital-stage" aria-hidden="true">
           <div className="absolute -top-36 -left-36 w-[30rem] h-[30rem] rounded-full bg-[#D4A843]/10 blur-[120px]" />
           <div className="absolute -bottom-36 -right-36 w-[30rem] h-[30rem] rounded-full bg-sky-500/10 blur-[120px]" />
+          <div className="sgpc-login-3d-ring" />
+          <div className="sgpc-login-3d-ring is-secondary" />
         </div>
       )}
 

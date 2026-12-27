@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 
 type StudentSummary = { name: string; className: string; fatherName: string; admissionNo: string };
 
@@ -102,13 +103,17 @@ export default function StudentLoginPage() {
   if (loading) return <div className="flex min-h-screen items-center justify-center bg-slate-950"><div className="flex flex-col items-center gap-4"><Logo /><p className="text-blue-400 text-sm animate-pulse">Verifying session...</p></div></div>;
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50 px-3 py-6 sm:p-6">
-      <div className="w-full max-w-[560px]">
+    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50 dark:from-[#061321] dark:via-[#0b2842] dark:to-[#061321] px-3 py-6 sm:p-6 relative overflow-hidden">
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+        <div className="sgpc-login-3d-ring is-secondary" />
+      </div>
+      <div className="w-full max-w-[560px] relative z-10">
         <div className="mb-5 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <Link href="/login"><Logo size="sm" /></Link>
           <Link href="/login" className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">← Back to Login · All Portals</Link>
         </div>
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/70">
+        <div className="sgpc-auth-glass-card overflow-hidden rounded-3xl border border-slate-200 bg-white/95 dark:bg-[#0b2842]/85 shadow-xl shadow-slate-200/70">
           <div className="h-1 bg-gradient-to-r from-blue-700 via-sky-400 to-blue-500" />
           <div className="p-5 sm:p-8">
             <div className="mb-7 flex flex-col items-center gap-3 text-center">

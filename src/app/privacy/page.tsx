@@ -1,5 +1,6 @@
 import * as React from 'react';
 import Link from 'next/link';
+import '@/app/login/portal-gallery.css';
 import { ShieldCheck, Lock, Mail, Building2, ArrowLeft } from 'lucide-react';
 
 export const metadata = {
@@ -9,8 +10,11 @@ export const metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6 lg:px-8 dark:bg-slate-950">
-      <div className="max-w-4xl mx-auto bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 p-8 sm:p-12 space-y-8">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-amber-50/40 dark:from-[#061321] dark:via-[#0b2842] dark:to-[#061321] py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="sgpc-auth-orbital-stage" aria-hidden="true">
+        <div className="sgpc-login-3d-ring" />
+      </div>
+      <div className="sgpc-auth-glass-card relative z-10 max-w-4xl mx-auto bg-white/95 dark:bg-[#0b2842]/80 rounded-3xl shadow-sm border border-[#d4a843]/25 p-8 sm:p-12 space-y-8">
         
         {/* Header */}
         <div className="border-b border-slate-200 dark:border-slate-800 pb-6 flex items-center justify-between flex-wrap gap-4">
