@@ -19,14 +19,30 @@ function clean(value: unknown, max = 160): string {
 }
 
 async function selectGateway(db: Firestore): Promise<'razorpay' | 'coupi'> {
-  const [razorpay, coupi, selectionSnap] = await Promise.all([
+  const [razorpay, coupi, selectionSnap, razorpaySettingsSnap, coupiSettingsSnap] = await Promise.all([
     getRazorpayCredentials(BASKPS_PRIMARY_BRANCH_ID),
     getCoupiCredentials(BASKPS_PRIMARY_BRANCH_ID),
     db.collection('system_settings').doc('baskps_admission_payment_config').get(),
+    db.collection('system_settings').doc('razorpay_config').get(),
+    db.collection('system_settings').doc('coupi_config').get(),
   ]);
+  const razorpaySettings = razorpaySettingsSnap.data() || {};
+  const coupiSettings = coupiSettingsSnap.data() || {};
+  const razorpayBranch = razorpaySettings.branches?.[BASKPS_PRIMARY_BRANCH_ID];
+  const coupiBranch = coupiSettings.branches?.[BASKPS_PRIMARY_BRANCH_ID];
+  const razorpayExplicitlyEnabled = razorpayBranch
+    ? Boolean(razorpayBranch.keyId && razorpayBranch.enabled !== false)
+    : Boolean((razorpaySettings.keyId && razorpaySettings.enabled !== false) ||
+      (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET));
+  const coupiExplicitlyEnabled = coupiBranch
+    ? coupiBranch.enabled === true && Boolean(coupiBranch.merchantId || coupiSettings.merchantId) &&
+      Boolean(coupiBranch.apiUrl || coupiSettings.apiUrl || process.env.COUPI_API_URL)
+    : coupiSettings.enabled === true && Boolean(coupiSettings.merchantId) &&
+      Boolean(coupiSettings.apiUrl || process.env.COUPI_API_URL) ||
+      (process.env.COUPI_ENABLED === 'true' && Boolean(process.env.COUPI_MERCHANT_ID && process.env.COUPI_API_URL));
   const available = [
-    ...(razorpay.enabled && razorpay.keyId && razorpay.keySecret ? ['razorpay'] : []),
-    ...(coupi.enabled && coupi.apiUrl && coupi.merchantId ? ['coupi'] : []),
+    ...(razorpayExplicitlyEnabled && razorpay.enabled && razorpay.keyId && razorpay.keySecret ? ['razorpay'] : []),
+    ...(coupiExplicitlyEnabled && coupi.enabled && coupi.apiUrl && coupi.merchantId ? ['coupi'] : []),
   ];
   const preferred = clean(selectionSnap.data()?.gateway, 20).toLowerCase();
   if (preferred && preferred !== 'auto') {
@@ -34,8 +50,11 @@ async function selectGateway(db: Firestore): Promise<'razorpay' | 'coupi'> {
     return preferred as 'razorpay' | 'coupi';
   }
   if (available.length === 1) return available[0] as 'razorpay' | 'coupi';
-  if (available.length === 0) throw new Error('No enabled SGPC Ledger payment gateway is configured for the BASKPS branch.');
-  throw new Error('Both gateways are enabled. Select the preferred admission gateway in SGPC Ledger before accepting registration payments.');
+  if (available.length === 0) throw new Error('No explicitly enabled SGPC Ledger payment gateway is configured for the BASKPS branch.');
+  // Automatic priority when both branch gateways are enabled: Razorpay first,
+  // then COUPI. A valid explicit preference in baskps_admission_payment_config
+  // overrides this default without exposing credentials to the public website.
+  return available[0] as 'razorpay' | 'coupi';
 }
 
 export async function OPTIONS(req: Request) {
@@ -78,11 +97,14 @@ export async function POST(req: Request) {
       .where('inquiryId', '==', inquiryId).where('status', '==', 'pending').limit(1).get();
     if (!existing.empty) {
       const pending = existing.docs[0].data();
-      if (Number(pending.amountPaise) === amountPaise && pending.checkoutUrl) {
+      if (Number(pending.amountPaise) === amountPaise &&
+          ((pending.gateway === 'razorpay' && pending.orderId && pending.keyId) ||
+           (pending.gateway === 'coupi' && pending.checkoutUrl))) {
         return publicJson(req, {
           success: true, paymentId: existing.docs[0].id, gateway: pending.gateway,
-          amount: fee, amountPaise, checkoutUrl: pending.checkoutUrl,
+          amount: fee, amountPaise, checkoutUrl: pending.checkoutUrl || null,
           orderId: pending.orderId || null, keyId: pending.keyId || null,
+          currency: 'INR',
         }, 200, 'no-store');
       }
     }
@@ -122,8 +144,11 @@ export async function POST(req: Request) {
       providerOrderId = session.orderId;
       providerPaymentId = clean(session.paymentId, 160);
       checkoutUrl = session.checkoutUrl || '';
-      if (!providerPaymentId || !checkoutUrl) {
-        return publicJson(req, { success: false, error: 'COUPI did not return a valid registration checkout session.' }, 502, 'no-store');
+      if (!providerPaymentId || !checkoutUrl || providerPaymentId.startsWith('cpi_')) {
+        return publicJson(req, {
+          success: false,
+          error: 'COUPI did not return a provider-hosted registration checkout session. The generic fee fallback is disabled for admission registration.',
+        }, 502, 'no-store');
       }
     }
 
