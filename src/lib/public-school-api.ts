@@ -393,6 +393,20 @@ export interface PublicFeeEstimateResult {
   updatedAt: string | null;
 }
 
+function isPubliclyApprovedFeeRecord(record: Record<string, any>): boolean {
+  const statusValue = record.approvalStatus ?? record.workflowStatus ?? record.status;
+  const status = String(statusValue ?? '').trim().toLowerCase();
+  if (['draft', 'pending', 'submitted', 'rejected', 'cancelled', 'inactive', 'archived'].includes(status)) return false;
+  if (status) return ['approved', 'published', 'active'].includes(status);
+  return record.isApproved === true || record.approved === true || record.isPublished === true || record.published === true;
+}
+
+function matchesRequestedFeeSession(record: Record<string, any>, requestedSession: string | null): boolean {
+  if (!requestedSession) return true;
+  const recordSession = String(record.session || record.academicSession || record.academicYear || '').trim().toLowerCase();
+  return recordSession === requestedSession.toLowerCase();
+}
+
 function normalizeClassToken(val: unknown): string {
   return String(val ?? '')
     .toLowerCase()
@@ -446,12 +460,9 @@ export async function calculatePublicFeeEstimate(
   // 1. Match approved class fee structure from `fee_structures` scoped strictly to BASKPS
   const matchingStructures = structSnap.docs
     .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
-    .filter((s) => matchesBaskpsBranch(s) && s.isActive !== false && s.status !== 'draft')
+    .filter((s) => matchesBaskpsBranch(s) && isPubliclyApprovedFeeRecord(s))
     .filter((s) => {
-      if (cleanSession) {
-        const docSession = String(s.session || s.academicYear || '').trim().toLowerCase();
-        if (docSession && docSession !== cleanSession.toLowerCase()) return false;
-      }
+      if (!matchesRequestedFeeSession(s, cleanSession)) return false;
       const tokens = [s.classId, s.className, s.name].map(normalizeClassToken);
       return tokens.includes(targetToken);
     });
@@ -459,8 +470,9 @@ export async function calculatePublicFeeEstimate(
   // 2. Fallback to `class_fees` scoped strictly to BASKPS
   const matchingClassFees = classFeesSnap.docs
     .map((d) => ({ id: d.id, ...(d.data() || {}) } as Record<string, any>))
-    .filter((cf) => matchesBaskpsBranch(cf))
+    .filter((cf) => matchesBaskpsBranch(cf) && isPubliclyApprovedFeeRecord(cf))
     .filter((cf) => {
+      if (!matchesRequestedFeeSession(cf, cleanSession)) return false;
       const tokens = [cf.classId, cf.className, cf.name, cf.id].map(normalizeClassToken);
       return tokens.includes(targetToken);
     });
