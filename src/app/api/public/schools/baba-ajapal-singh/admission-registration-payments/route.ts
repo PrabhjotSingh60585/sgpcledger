@@ -120,7 +120,7 @@ export async function POST(req: Request) {
 
     if (gateway === 'razorpay') {
       const order = await createRazorpayOrder({
-        amountInPaise,
+        amountInPaise: amountPaise,
         receiptId: merchantOrderId,
         branchId: BASKPS_PRIMARY_BRANCH_ID,
         notes: { purpose: 'BASKPS admission registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
