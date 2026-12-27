@@ -1,21 +1,24 @@
-import { NextResponse } from 'next/server';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { BASKPS_PRIMARY_BRANCH_ID, BASKPS_PUBLIC_CONFIG_DOC, checkRateLimit, getRequestClientIp, publicOptions, publicJson, getBaskpsPublishedConfig } from '@/lib/public-school-api';
-import { getRazorpayCredentials, createRazorpayOrder } from '@/lib/razorpay-server';
-import { getCoupiCredentials, createCoupiPaymentSession } from '@/lib/coupi-server';
+import {
+  BASKPS_PRIMARY_BRANCH_ID,
+  checkRateLimit,
+  getBaskpsPublishedConfig,
+  getRequestClientIp,
+  publicJson,
+  publicOptions,
+} from '@/lib/public-school-api';
+import { createCoupiPaymentSession, getCoupiCredentials } from '@/lib/coupi-server';
+import { createRazorpayOrder, getRazorpayCredentials } from '@/lib/razorpay-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const json = (body: unknown, status = 200) =>
-  NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-
-function clean(value: unknown, max = 160) {
+function clean(value: unknown, max = 160): string {
   return String(value ?? '').trim().slice(0, max);
 }
 
-async function selectGateway(db: Firestore) {
+async function selectGateway(db: Firestore): Promise<'razorpay' | 'coupi'> {
   const [razorpay, coupi, selectionSnap] = await Promise.all([
     getRazorpayCredentials(BASKPS_PRIMARY_BRANCH_ID),
     getCoupiCredentials(BASKPS_PRIMARY_BRANCH_ID),
@@ -32,56 +35,71 @@ async function selectGateway(db: Firestore) {
   }
   if (available.length === 1) return available[0] as 'razorpay' | 'coupi';
   if (available.length === 0) throw new Error('No enabled SGPC Ledger payment gateway is configured for the BASKPS branch.');
-  throw new Error('Both payment gateways are enabled. Select the preferred BASKPS admission gateway in SGPC Ledger admission payment settings.');
+  throw new Error('Both gateways are enabled. Select the preferred admission gateway in SGPC Ledger before accepting registration payments.');
+}
+
+export async function OPTIONS(req: Request) {
+  return publicOptions(req);
 }
 
 export async function POST(req: Request) {
+  const rate = checkRateLimit(`baskps_reg_pay_${getRequestClientIp(req)}`, 5, 10 * 60_000);
+  if (!rate.allowed) {
+    return publicJson(req, { success: false, error: 'Too many payment attempts. Please try again later.' }, 429, 'no-store');
+  }
+
   try {
     const db = getAdminDb();
-    if (!db) return json(req, { success: false, error: 'Admission payment service is temporarily unavailable.' }, 503);
-    const body = await req.json().catch(() => ({}));
-    const inquiryId = clean(body.inquiryId, 160);
-    const phone = clean(body.phone, 24).replace(/\\D/g, '');
-    if (!inquiryId || phone.length < 10) return json({ success: false, error: 'A valid enquiry reference and registered phone number are required.' }, 400);
+    if (!db) return publicJson(req, { success: false, error: 'Admission payment service is temporarily unavailable.' }, 503, 'no-store');
 
-    const inquiryRef = db.collection('school_inquiries').doc(inquiryId);
-    const inquirySnap = await inquiryRef.get();
-    if (!inquirySnap.exists) return json({ success: false, error: 'Admission enquiry not found.' }, 404);
+    const body = await req.json().catch(() => ({}));
+    const inquiryId = clean(body?.inquiryId, 160);
+    const phone = clean(body?.phone, 24).replace(/\\D/g, '');
+    if (!inquiryId || phone.length < 10) {
+      return publicJson(req, { success: false, error: 'A valid enquiry reference and registered phone number are required.' }, 400, 'no-store');
+    }
+
+    const inquirySnap = await db.collection('school_inquiries').doc(inquiryId).get();
+    if (!inquirySnap.exists) return publicJson(req, { success: false, error: 'Admission enquiry not found.' }, 404, 'no-store');
     const inquiry = inquirySnap.data() || {};
     const storedPhone = String(inquiry.phone || '').replace(/\\D/g, '');
     if (String(inquiry.branchId || '') !== BASKPS_PRIMARY_BRANCH_ID || storedPhone !== phone) {
-      return json({ success: false, error: 'Enquiry reference or phone verification did not match.' }, 403);
+      return publicJson(req, { success: false, error: 'Enquiry reference or phone verification did not match.' }, 403, 'no-store');
     }
 
-    const publicConfigSnap = await db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get();
-    const publicConfig = publicConfigSnap.data() || {};
+    const publicConfig = await getBaskpsPublishedConfig(db);
     const fee = Number(publicConfig.admissionRegistrationFee);
     const amountPaise = Math.round(fee * 100);
-    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise > 10000000) {
-      return json({ success: false, error: 'Admission registration fee has not been configured by the school. Please contact the office.' }, 409);
+    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise > 10_000_000) {
+      return publicJson(req, { success: false, error: 'Admission registration fee has not been configured by the school. Please contact the office.' }, 409, 'no-store');
     }
 
     const existing = await db.collection('admission_registration_payments')
       .where('inquiryId', '==', inquiryId).where('status', '==', 'pending').limit(1).get();
     if (!existing.empty) {
-      const p = existing.docs[0].data();
-      if (Number(p.amountPaise) === amountPaise && p.checkoutUrl) {
-        return json({ success: true, paymentId: existing.docs[0].id, gateway: p.gateway, amount: fee, amountPaise, checkoutUrl: p.checkoutUrl, orderId: p.orderId || null, keyId: p.keyId || null });
+      const pending = existing.docs[0].data();
+      if (Number(pending.amountPaise) === amountPaise && pending.checkoutUrl) {
+        return publicJson(req, {
+          success: true, paymentId: existing.docs[0].id, gateway: pending.gateway,
+          amount: fee, amountPaise, checkoutUrl: pending.checkoutUrl,
+          orderId: pending.orderId || null, keyId: pending.keyId || null,
+        }, 200, 'no-store');
       }
     }
 
     const gateway = await selectGateway(db);
     const paymentRef = db.collection('admission_registration_payments').doc();
-    const orderId = `BASKPS-REG-${paymentRef.id}`;
+    const merchantOrderId = `BASKPS-REG-${paymentRef.id}`;
     const now = new Date().toISOString();
     let checkoutUrl = '';
     let keyId = '';
-    let providerOrderId = orderId;\n    let providerPaymentId = '';
+    let providerOrderId = merchantOrderId;
+    let providerPaymentId = '';
 
     if (gateway === 'razorpay') {
       const order = await createRazorpayOrder({
         amountInPaise,
-        receiptId: orderId,
+        receiptId: merchantOrderId,
         branchId: BASKPS_PRIMARY_BRANCH_ID,
         notes: { purpose: 'BASKPS admission registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
       });
@@ -89,15 +107,24 @@ export async function POST(req: Request) {
       keyId = order.keyId;
     } else {
       const session = await createCoupiPaymentSession({
-        orderId,
+        orderId: merchantOrderId,
         amountInPaise,
         branchId: BASKPS_PRIMARY_BRANCH_ID,
-        customer: { fullName: clean(inquiry.parentName || inquiry.studentName, 120), phoneNumber: clean(inquiry.phone, 24), email: clean(inquiry.email, 160) },
-        returnUrl: 'https://baskps.vercel.app/?admissionPayment=return',\n        metadata: { purpose: 'baskps_admission_registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
+        customer: {
+          fullName: clean(inquiry.parentName || inquiry.studentName, 120),
+          phoneNumber: clean(inquiry.phone, 24),
+          email: clean(inquiry.email, 160),
+        },
+        returnUrl: 'https://baskps.vercel.app/?admissionPayment=return',
+        metadata: { purpose: 'baskps_admission_registration', inquiryId, branchId: BASKPS_PRIMARY_BRANCH_ID },
         idempotencyKey: `baskps-reg-${paymentRef.id}`,
       });
       providerOrderId = session.orderId;
+      providerPaymentId = clean(session.paymentId, 160);
       checkoutUrl = session.checkoutUrl || '';
+      if (!providerPaymentId || !checkoutUrl) {
+        return publicJson(req, { success: false, error: 'COUPI did not return a valid registration checkout session.' }, 502, 'no-store');
+      }
     }
 
     await paymentRef.set({
@@ -114,6 +141,7 @@ export async function POST(req: Request) {
       currency: 'INR',
       gateway,
       orderId: providerOrderId,
+      providerPaymentId: providerPaymentId || null,
       keyId: keyId || null,
       checkoutUrl: checkoutUrl || null,
       status: 'pending',
@@ -121,9 +149,13 @@ export async function POST(req: Request) {
       updatedAt: now,
     });
 
-    return json({ success: true, paymentId: paymentRef.id, gateway, amount: fee, amountPaise, currency: 'INR', orderId: providerOrderId, keyId: keyId || null, checkoutUrl: checkoutUrl || null });
+    return publicJson(req, {
+      success: true, paymentId: paymentRef.id, gateway, amount: fee,
+      amountPaise, currency: 'INR', orderId: providerOrderId,
+      keyId: keyId || null, checkoutUrl: checkoutUrl || null,
+    }, 201, 'no-store');
   } catch (error) {
     console.error('[BASKPS admission registration payment]', error);
-    return json({ success: false, error: error instanceof Error ? error.message : 'Unable to start registration payment.' }, 503);
+    return publicJson(req, { success: false, error: error instanceof Error ? error.message : 'Unable to start registration payment.' }, 503, 'no-store');
   }
 }
