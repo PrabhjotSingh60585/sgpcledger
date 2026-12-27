@@ -75,10 +75,6 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 function isOriginAllowed(origin: string | null): boolean {
   if (!origin) return false;
-  const envOrigins = (process.env.BASKPS_ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
   const allowList = new Set([...DEFAULT_ALLOWED_ORIGINS, ...envOrigins]);
   if (allowList.has(origin)) return true;
   if (/^http:\/\/localhost(:\d+)?$/.test(origin)) return true;
