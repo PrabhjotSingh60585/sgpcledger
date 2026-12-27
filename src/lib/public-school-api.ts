@@ -77,14 +77,11 @@ export function buildPublicHeaders(req: Request, cacheControl = 'public, s-maxag
     'Access-Control-Allow-Headers': 'Content-Type, Accept',
     'Access-Control-Max-Age': '86400',
   };
-  if (envOrigins.length > 0) {
-    if (origin && isOriginAllowed(origin)) {
-      headers['Access-Control-Allow-Origin'] = origin;
-    }
-  } else if (origin && isOriginAllowed(origin)) {
+  // Never reflect an untrusted Origin. Requests without an Origin header do
+  // not need CORS permission; browsers enforce the allow-list for cross-origin
+  // requests. The default website origins remain allowed by isOriginAllowed().
+  if (origin && isOriginAllowed(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
-  } else {
-    headers['Access-Control-Allow-Origin'] = origin || BASKPS_DEFAULT_WEBSITE_URL;
   }
   return headers;
 }
