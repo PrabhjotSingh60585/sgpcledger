@@ -465,7 +465,8 @@ export async function calculatePublicFeeEstimate(
       if (!matchesRequestedFeeSession(s, cleanSession)) return false;
       const tokens = [s.classId, s.className, s.name].map(normalizeClassToken);
       return tokens.includes(targetToken);
-    });
+    })
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
 
   // 2. Fallback to `class_fees` scoped strictly to BASKPS
   const matchingClassFees = classFeesSnap.docs
@@ -475,7 +476,8 @@ export async function calculatePublicFeeEstimate(
       if (!matchesRequestedFeeSession(cf, cleanSession)) return false;
       const tokens = [cf.classId, cf.className, cf.name, cf.id].map(normalizeClassToken);
       return tokens.includes(targetToken);
-    });
+    })
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
 
   if (matchingStructures.length === 0 && matchingClassFees.length === 0) {
     return emptyResult(
