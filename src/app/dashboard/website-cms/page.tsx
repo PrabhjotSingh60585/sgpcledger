@@ -37,9 +37,24 @@ import {
   Film,
   GraduationCap,
   RotateCcw,
+  FileText,
+  Bell,
+  Sparkles,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
+import { AdmissionIntelligencePanel } from '@/components/website-cms/admission-intelligence-panel';
+import { EnquiryCrmPanel } from '@/components/website-cms/enquiry-crm-panel';
+import { EmergencyControlsPanel } from '@/components/website-cms/emergency-controls-panel';
+import { MediaLibraryPanel } from '@/components/website-cms/media-library-panel';
+import { CampaignCentrePanel } from '@/components/website-cms/campaign-centre-panel';
+import { AuditLogsPanel } from '@/components/website-cms/audit-logs-panel';
+import { DynamicPagesPanel } from '@/components/website-cms/dynamic-pages-panel';
+import { WebsiteQaPanel } from '@/components/website-cms/website-qa-panel';
+import { NotificationCentrePanel } from '@/components/website-cms/notification-centre-panel';
+import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
+import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
+import { AiAssistantPanel } from '@/components/website-cms/ai-assistant-panel';
 import {
   DEFAULT_CURTAIN_CONFIG,
   DEFAULT_FEE_DISPLAY_CONFIG,
@@ -319,6 +334,33 @@ export default function WebsiteCmsPage() {
   const [newNavHref, setNewNavHref] = React.useState('');
 
   const [testResult, setTestResult] = React.useState('');
+  const [authorizedSchools, setAuthorizedSchools] = React.useState<Array<{ slug: string; schoolName: string }>>([
+    { slug: 'baba-ajapal-singh', schoolName: 'Baba Ajapal Singh Khalsa Public School, Nabha' },
+  ]);
+  const [activeSchoolSlug, setActiveSchoolSlug] = React.useState('baba-ajapal-singh');
+
+  const getAuthToken = React.useCallback(async () => (currentUser ? currentUser.getIdToken() : null), [currentUser]);
+
+  React.useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const res = await fetch('/api/website-cms/schools', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const data = await res.json();
+        if (!cancelled && res.ok && data?.success && Array.isArray(data.schools) && data.schools.length > 0) {
+          setAuthorizedSchools(data.schools.map((s: { slug: string; schoolName: string }) => ({ slug: s.slug, schoolName: s.schoolName })));
+        }
+      } catch {
+        // non-blocking fallback to default tenant
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUser]);
 
   const loadConfig = React.useCallback(async () => {
     if (!currentUser) return;
@@ -445,10 +487,25 @@ export default function WebsiteCmsPage() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Globe className="w-5 h-5 text-[#0056a3]" />
-            <h1 className="text-xl font-black tracking-tight">BASKPS Website Management Centre</h1>
+            <h1 className="text-xl font-black tracking-tight">Website Management Centre</h1>
             <Badge className={badge.className}>{badge.label}</Badge>
             <Badge variant="outline" className="text-[10px]">EN / ਪੰ (No Hindi)</Badge>
           </div>
+          {authorizedSchools.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Label htmlFor="cms-school-select" className="text-[11px] font-bold text-muted-foreground">Active School:</Label>
+              <select
+                id="cms-school-select"
+                value={activeSchoolSlug}
+                onChange={(e) => setActiveSchoolSlug(e.target.value)}
+                className="h-8 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold shadow-sm"
+              >
+                {authorizedSchools.map((s) => (
+                  <option key={s.slug} value={s.slug}>{s.schoolName}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
             Manage content, pages, notices, gallery, navigation, SEO, and publication workflow directly from SGPC Ledger.
             {config.updatedAt && ` Last updated: ${new Date(config.updatedAt).toLocaleString()}${config.updatedBy ? ` by ${config.updatedBy}` : ''}.`}
@@ -500,12 +557,23 @@ export default function WebsiteCmsPage() {
           <TabsTrigger value="gallery" className="text-xs font-bold gap-1"><ImageIcon className="w-3.5 h-3.5" /> Gallery ({config.gallery.length})</TabsTrigger>
           <TabsTrigger value="navigation" className="text-xs font-bold gap-1"><Navigation className="w-3.5 h-3.5" /> Header &amp; Footer</TabsTrigger>
           <TabsTrigger value="calendar" className="text-xs font-bold gap-1"><CalendarDays className="w-3.5 h-3.5" /> Calendar ({config.calendarEvents.length})</TabsTrigger>
+          <TabsTrigger value="pages" className="text-xs font-bold gap-1"><FileText className="w-3.5 h-3.5" /> Pages</TabsTrigger>
+          <TabsTrigger value="comms" className="text-xs font-bold gap-1"><Bell className="w-3.5 h-3.5" /> Comms</TabsTrigger>
+          <TabsTrigger value="intelligence" className="text-xs font-bold gap-1"><Sparkles className="w-3.5 h-3.5" /> Intelligence &amp; AI</TabsTrigger>
           <TabsTrigger value="seo" className="text-xs font-bold gap-1"><Search className="w-3.5 h-3.5" /> SEO &amp; EN/PA</TabsTrigger>
-          <TabsTrigger value="api" className="text-xs font-bold gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Live API</TabsTrigger>
+          <TabsTrigger value="api" className="text-xs font-bold gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> QA &amp; Live API</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: DASHBOARD & WORKFLOW HISTORY */}
         <TabsContent value="dashboard" className="space-y-4">
+          <EmergencyControlsPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+          <AuditLogsPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <Card className="rounded-2xl border-sky-200 dark:border-sky-900">
             <CardHeader>
               <CardTitle className="text-base flex items-center justify-between flex-wrap gap-2">
@@ -658,7 +726,15 @@ export default function WebsiteCmsPage() {
           />
         </TabsContent>
 
-        <TabsContent value="classes_fees">
+        <TabsContent value="classes_fees" className="space-y-4">
+          <AdmissionIntelligencePanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+          <EnquiryCrmPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <ClassRailAndFeeDisplayPanel
             classCards={config.classCards}
             feeDisplay={config.feeDisplay}
@@ -669,6 +745,10 @@ export default function WebsiteCmsPage() {
 
         {/* TAB 2: HOME & SECTIONS */}
         <TabsContent value="home" className="space-y-4">
+          <CampaignCentrePanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <RoyalCurtainPanel
             curtain={config.curtain}
             onChange={(curtain) => setConfig((prev) => ({ ...prev, curtain }))}
@@ -827,6 +907,10 @@ export default function WebsiteCmsPage() {
 
         {/* TAB 5: GALLERY */}
         <TabsContent value="gallery" className="space-y-4">
+          <MediaLibraryPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <Card className="rounded-2xl">
             <CardHeader><CardTitle className="text-base">Add Gallery Photograph</CardTitle></CardHeader>
             <CardContent className="grid gap-2 sm:grid-cols-5">
@@ -948,6 +1032,38 @@ export default function WebsiteCmsPage() {
           </Card>
         </TabsContent>
 
+        {/* TAB: DYNAMIC PAGES */}
+        <TabsContent value="pages" className="space-y-4">
+          <DynamicPagesPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+        </TabsContent>
+
+        {/* TAB: COMMUNICATION & NOTIFICATION CENTRE */}
+        <TabsContent value="comms" className="space-y-4">
+          <NotificationCentrePanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+        </TabsContent>
+
+        {/* TAB: INTELLIGENCE, AUTOMATION & AI */}
+        <TabsContent value="intelligence" className="space-y-4">
+          <AiAssistantPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+          <AnalyticsFunnelPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+          <AutomationCentrePanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
+        </TabsContent>
+
         {/* TAB 8: SEO & EN/PA CHECKLIST */}
         <TabsContent value="seo" className="grid gap-4 lg:grid-cols-2">
           <Card className="rounded-2xl">
@@ -977,8 +1093,12 @@ export default function WebsiteCmsPage() {
           </Card>
         </TabsContent>
 
-        {/* TAB 9: LIVE API */}
-        <TabsContent value="api">
+        {/* TAB 9: QA & LIVE API */}
+        <TabsContent value="api" className="space-y-4">
+          <WebsiteQaPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <Card className="rounded-2xl">
             <CardHeader><CardTitle className="text-base">Connected BASKPS Public API Endpoints</CardTitle></CardHeader>
             <CardContent className="space-y-2">
