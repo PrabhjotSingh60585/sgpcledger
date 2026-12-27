@@ -59,6 +59,7 @@ import { AutomationCentrePanel } from '@/components/website-cms/automation-centr
 import { AiAssistantPanel } from '@/components/website-cms/ai-assistant-panel';
 import { LivePreviewStudio } from '@/components/website-cms/live-preview-studio';
 import { SchoolContentPanel } from '@/components/website-cms/school-content-panel';
+import { NextSessionRatesPanel } from '@/components/website-cms/next-session-rates-panel';
 import {
   DEFAULT_CURTAIN_CONFIG,
   DEFAULT_FEE_DISPLAY_CONFIG,
@@ -341,18 +342,56 @@ export default function WebsiteCmsPage() {
   ]);
   const [activeSchoolSlug, setActiveSchoolSlug] = React.useState('baba-ajapal-singh');
 
-  const getAuthToken = React.useCallback(async () => (currentUser ? currentUser.getIdToken() : null), [currentUser]);
+  const getAuthToken = React.useCallback(
+    async (forceRefresh = false): Promise<string | null> => {
+      try {
+        if (currentUser && typeof currentUser.getIdToken === 'function') {
+          return await currentUser.getIdToken(forceRefresh);
+        }
+        const { getAuth } = await import('firebase/auth');
+        const liveUser = getAuth().currentUser;
+        if (liveUser && typeof liveUser.getIdToken === 'function') {
+          return await liveUser.getIdToken(forceRefresh);
+        }
+      } catch {
+        // fall through to null
+      }
+      return null;
+    },
+    [currentUser]
+  );
+
+  const fetchWithCmsAuth = React.useCallback(
+    async (url: string, init: RequestInit = {}) => {
+      let token = await getAuthToken(false);
+      if (!token) {
+        token = await getAuthToken(true);
+      }
+      if (!token) {
+        throw new Error('Your session could not be verified. Please sign in again.');
+      }
+      const makeHeaders = (t: string) => ({
+        ...(init.headers || {}),
+        Authorization: `Bearer ${t}`,
+      });
+      let res = await fetch(url, { ...init, headers: makeHeaders(token), cache: 'no-store' });
+      if (res.status === 401) {
+        const refreshed = await getAuthToken(true);
+        if (refreshed && refreshed !== token) {
+          res = await fetch(url, { ...init, headers: makeHeaders(refreshed), cache: 'no-store' });
+        }
+      }
+      return res;
+    },
+    [getAuthToken]
+  );
 
   React.useEffect(() => {
     if (!currentUser) return;
     let cancelled = false;
     (async () => {
       try {
-        const token = await currentUser.getIdToken();
-        const res = await fetch('/api/website-cms/schools', {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        });
+        const res = await fetchWithCmsAuth('/api/website-cms/schools');
         const data = await res.json();
         if (!cancelled && res.ok && data?.success && Array.isArray(data.schools) && data.schools.length > 0) {
           setAuthorizedSchools(data.schools.map((s: { slug: string; schoolName: string }) => ({ slug: s.slug, schoolName: s.schoolName })));
@@ -362,18 +401,17 @@ export default function WebsiteCmsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [currentUser]);
+  }, [currentUser, fetchWithCmsAuth]);
 
   const loadConfig = React.useCallback(async () => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-      });
+      const res = await fetchWithCmsAuth('/api/website-cms/baba-ajapal-singh');
       const data = await res.json();
       if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
       setConfig({ ...DEFAULT_CONFIG, ...(data.config || {}) });
@@ -383,7 +421,7 @@ export default function WebsiteCmsPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentUser]);
+  }, [currentUser, fetchWithCmsAuth]);
 
   React.useEffect(() => {
     void loadConfig();
@@ -393,15 +431,14 @@ export default function WebsiteCmsPage() {
     if (!currentUser) return;
     setSaving(true);
     try {
-      const token = await currentUser.getIdToken();
       const payload = {
         ...config,
         workflowStatus: nextStatus ?? config.workflowStatus,
         actionLabel: actionLabel ?? `Saved (${nextStatus ?? config.workflowStatus})`,
       };
-      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
+      const res = await fetchWithCmsAuth('/api/website-cms/baba-ajapal-singh', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -426,10 +463,9 @@ export default function WebsiteCmsPage() {
     if (!currentUser) return;
     setSaving(true);
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
+      const res = await fetchWithCmsAuth('/api/website-cms/baba-ajapal-singh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'withdraw' }),
       });
       const data = await res.json();
@@ -451,10 +487,9 @@ export default function WebsiteCmsPage() {
     if (!currentUser) return;
     setSaving(true);
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/website-cms/baba-ajapal-singh', {
+      const res = await fetchWithCmsAuth('/api/website-cms/baba-ajapal-singh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'rollback', version }),
       });
       const data = await res.json();
@@ -768,6 +803,10 @@ export default function WebsiteCmsPage() {
         </TabsContent>
 
         <TabsContent value="classes_fees" className="space-y-4">
+          <NextSessionRatesPanel
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <AdmissionIntelligencePanel
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
