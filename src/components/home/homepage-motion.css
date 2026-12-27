@@ -1,0 +1,148 @@
+/*
+ * Non-destructive motion layer for the preserved SGPC Ledger main homepage.
+ * Keeps 100% of existing sections, sliders, images, links and layout intact.
+ * Respects prefers-reduced-motion strictly.
+ */
+
+.sgpc-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  transform-origin: 0% 50%;
+  background: linear-gradient(90deg, #0056a3 0%, #c89b3c 55%, #0ea5e9 100%);
+  z-index: 9999;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Subtle section reveal — never hides content permanently */
+section[id] {
+  transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sgpc-motion-ready section[id]:not(.sgpc-in-view) {
+  opacity: 0.92;
+  transform: translate3d(0, 14px, 0);
+}
+
+.sgpc-motion-ready section[id].sgpc-in-view {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Staggered card reveals for preserved grid sections once in view */
+@keyframes sgpc-card-rise {
+  from {
+    opacity: 0.85;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sgpc-motion-ready section[id].sgpc-in-view [data-sgpc-stagger='true'] {
+  animation: sgpc-card-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--sgpc-i, 0) * 35ms);
+}
+
+/* Pointer-responsive subtle radial depth on hero (#overview) */
+#overview {
+  --sgpc-px: 0;
+  --sgpc-py: 0;
+  position: relative;
+}
+
+#overview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    680px circle at calc(50% + var(--sgpc-px, 0) * 18%) calc(35% + var(--sgpc-py, 0) * 14%),
+    rgba(200, 155, 60, 0.12),
+    rgba(0, 86, 163, 0.07) 42%,
+    transparent 70%
+  );
+  transition: opacity 300ms ease;
+  z-index: -1;
+}
+
+/* Accounting Engine 9-stage subtle flow pulse */
+@keyframes sgpc-stage-sheen {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+#accounting-engine.sgpc-in-view .border-amber-500,
+#accounting-engine.sgpc-in-view [aria-current='step'],
+#communication-hub.sgpc-in-view .rounded-xl,
+#communication-hub.sgpc-in-view .rounded-2xl {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+#accounting-engine.sgpc-in-view .h-1,
+#budget-norms.sgpc-in-view .h-2 {
+  background-size: 200% 100%;
+  animation: sgpc-stage-sheen 6s linear infinite;
+}
+
+/* Refined 3D perspective card/button transitions across modules, directory, academic & portals */
+#portals a,
+#module-directory a,
+#modules button,
+#academic a,
+#communication-hub a {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+  will-change: transform;
+}
+
+#portals a:hover,
+#module-directory a:hover,
+#academic a:hover {
+  transform: perspective(900px) translate3d(0, -3px, 6px);
+}
+
+#portals a:focus-visible,
+#module-directory a:focus-visible,
+#modules button:focus-visible,
+#academic a:focus-visible,
+#communication-hub a:focus-visible {
+  outline: 2px solid #c89b3c;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-scroll-progress {
+    display: none !important;
+  }
+
+  section[id],
+  .sgpc-motion-ready section[id]:not(.sgpc-in-view),
+  .sgpc-motion-ready section[id].sgpc-in-view,
+  .sgpc-motion-ready section[id].sgpc-in-view [data-sgpc-stagger='true'],
+  #accounting-engine.sgpc-in-view .h-1,
+  #budget-norms.sgpc-in-view .h-2,
+  #portals a,
+  #module-directory a,
+  #modules button,
+  #academic a,
+  #communication-hub a {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  #overview::before {
+    display: none !important;
+  }
+}

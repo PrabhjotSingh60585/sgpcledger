@@ -39,6 +39,7 @@ import { initServerAccountingSync } from '@/lib/server-accounting-sync';
 import { setCachePrincipal } from '@/firebase/firestore/cache-identity';
 import { DesktopAppShell } from '@/components/desktop/desktop-app-shell';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import '@/components/layout/portal-motion.css';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
