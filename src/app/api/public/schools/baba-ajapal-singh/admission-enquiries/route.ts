@@ -35,6 +35,18 @@ export async function POST(req: Request) {
       return publicJson(req, { success: false, error: 'Enquiry service is temporarily unavailable.' }, 503, 'no-store');
     }
 
+    // Honor central admin emergency pause toggle (fail soft if config doc is absent).
+    try {
+      const ctrlSnap = await db.collection('website_emergency_controls').doc(BASKPS_PRIMARY_BRANCH_ID).get();
+      if (ctrlSnap.exists && ctrlSnap.data()?.enquiriesPaused === true) {
+        const msg = cleanText(ctrlSnap.data()?.maintenanceMessageEn, 300) ||
+          'Online admission enquiries are temporarily paused by the school administration.';
+        return publicJson(req, { success: false, paused: true, error: msg }, 503, 'no-store');
+      }
+    } catch {
+      // fail soft so a missing/transient read never blocks genuine parents
+    }
+
     const body = await req.json().catch(() => ({}));
 
     // Honeypot anti-spam field: bots fill this hidden field; genuine visitors leave it empty.
@@ -53,6 +65,9 @@ export async function POST(req: Request) {
     const previousSchool = cleanText(body?.previousSchool, 160);
     const transportRequirement = cleanText(body?.transportRequirement, 60);
     const message = cleanText(body?.message, 1500);
+    const utmSource = cleanText(body?.utmSource || body?.utm_source, 80);
+    const utmMedium = cleanText(body?.utmMedium || body?.utm_medium, 80);
+    const utmCampaign = cleanText(body?.utmCampaign || body?.utm_campaign, 120);
 
     if (
       studentName.length < 2 ||
@@ -143,6 +158,13 @@ export async function POST(req: Request) {
       city,
       message,
       status: 'New',
+      crmStage: 'new_enquiry',
+      assignedToUid: null,
+      nextFollowUpAt: null,
+      communicationLog: [],
+      utmSource: utmSource || null,
+      utmMedium: utmMedium || null,
+      utmCampaign: utmCampaign || null,
       source: 'BASKPS Public Website',
       followUpStatus: 'Pending',
       consentToContact: body?.consentToContact === true,
