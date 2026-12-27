@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { BASKPS_PRIMARY_BRANCH_ID, BASKPS_PUBLIC_CONFIG_DOC, checkRateLimit, getRequestClientIp, publicOptions, publicJson } from '@/lib/public-school-api';
+import { BASKPS_PRIMARY_BRANCH_ID, BASKPS_PUBLIC_CONFIG_DOC, checkRateLimit, getRequestClientIp, publicOptions, publicJson, getBaskpsPublishedConfig } from '@/lib/public-school-api';
 import { getRazorpayCredentials, createRazorpayOrder } from '@/lib/razorpay-server';
 import { getCoupiCredentials, createCoupiPaymentSession } from '@/lib/coupi-server';
 
@@ -38,7 +38,7 @@ async function selectGateway(db: Firestore) {
 export async function POST(req: Request) {
   try {
     const db = getAdminDb();
-    if (!db) return json({ success: false, error: 'Admission payment service is temporarily unavailable.' }, 503);
+    if (!db) return json(req, { success: false, error: 'Admission payment service is temporarily unavailable.' }, 503);
     const body = await req.json().catch(() => ({}));
     const inquiryId = clean(body.inquiryId, 160);
     const phone = clean(body.phone, 24).replace(/\\D/g, '');
