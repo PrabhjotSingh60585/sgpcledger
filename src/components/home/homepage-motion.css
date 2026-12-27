@@ -1,8 +1,19 @@
 /*
- * Non-destructive motion layer for the preserved SGPC Ledger main homepage.
- * Keeps 100% of existing sections, sliders, images, links and layout intact.
- * Respects prefers-reduced-motion strictly.
+ * SGPC Ledger — Sovereign 3D Cinematic Motion Layer
+ * Tokens matched to cinematic-homepage.css (--ink, --navy, --gold, --ivory).
+ * Keeps 100% of existing origin/main homepage sections, sliders, images, and links intact.
+ * Strictly honours prefers-reduced-motion.
  */
+
+:root {
+  --sgpc-ink: #061321;
+  --sgpc-navy: #0b2842;
+  --sgpc-gold: #d4a843;
+  --sgpc-gold-light: #f5d98b;
+  --sgpc-ivory: #f4f0e7;
+  --sgpc-steel: #9ab0bf;
+  --sgpc-live: #27c489;
+}
 
 .sgpc-scroll-progress {
   position: fixed;
@@ -11,10 +22,81 @@
   right: 0;
   height: 3px;
   transform-origin: 0% 50%;
-  background: linear-gradient(90deg, #0056a3 0%, #c89b3c 55%, #0ea5e9 100%);
+  background: linear-gradient(90deg, var(--sgpc-navy) 0%, var(--sgpc-gold) 50%, var(--sgpc-gold-light) 100%);
+  box-shadow: 0 0 12px rgba(212, 168, 67, 0.45);
   z-index: 9999;
   pointer-events: none;
   will-change: transform;
+}
+
+/* Pure-CSS 3D Orbital Gold Stage behind hero (#overview) — pointer-events: none */
+.sgpc-hero-3d-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  opacity: var(--sgpc-hero-opacity, 0.55);
+  transition: opacity 400ms ease;
+}
+
+@keyframes sgpc-orbit-spin {
+  from { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(0deg); }
+  to { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes sgpc-orbit-spin-reverse {
+  from { transform: translate(-50%, -50%) rotateX(64deg) rotateZ(360deg); }
+  to { transform: translate(-50%, -50%) rotateX(64deg) rotateZ(0deg); }
+}
+
+.sgpc-orbit-ring {
+  position: absolute;
+  left: calc(50% + var(--sgpc-px, 0) * -14px);
+  top: calc(36% + var(--sgpc-py, 0) * -10px);
+  width: min(620px, 86vw);
+  height: min(620px, 86vw);
+  border-radius: 9999px;
+  border: 1px solid rgba(212, 168, 67, 0.28);
+  box-shadow: 0 0 40px rgba(212, 168, 67, 0.08);
+  animation: sgpc-orbit-spin 26s linear infinite;
+  will-change: transform;
+}
+
+.sgpc-orbit-ring.is-outer {
+  width: min(860px, 118vw);
+  height: min(860px, 118vw);
+  border-color: rgba(212, 168, 67, 0.16);
+  animation: sgpc-orbit-spin-reverse 38s linear infinite;
+}
+
+.sgpc-orbit-ring::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--sgpc-gold-light);
+  box-shadow: 0 0 16px 4px rgba(212, 168, 67, 0.7);
+}
+
+/* Floating gold micro-particles */
+@keyframes sgpc-particle-drift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0.18; }
+  100% { transform: translate3d(0, -24px, 0); opacity: 0.55; }
+}
+
+.sgpc-particle {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: var(--sgpc-gold-light);
+  left: calc((var(--i) * 19 + 7) % 100 * 1%);
+  top: calc((var(--i) * 23 + 11) % 72 * 1%);
+  animation: sgpc-particle-drift calc(5s + var(--i) * 0.4s) ease-in-out infinite alternate;
 }
 
 /* Subtle section reveal — never hides content permanently */
@@ -63,10 +145,10 @@ section[id] {
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    680px circle at calc(50% + var(--sgpc-px, 0) * 18%) calc(35% + var(--sgpc-py, 0) * 14%),
-    rgba(200, 155, 60, 0.12),
-    rgba(0, 86, 163, 0.07) 42%,
-    transparent 70%
+    700px circle at calc(50% + var(--sgpc-px, 0) * 18%) calc(35% + var(--sgpc-py, 0) * 14%),
+    rgba(212, 168, 67, 0.14),
+    rgba(11, 40, 66, 0.08) 44%,
+    transparent 72%
   );
   transition: opacity 300ms ease;
   z-index: -1;
@@ -76,15 +158,6 @@ section[id] {
 @keyframes sgpc-stage-sheen {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-#accounting-engine.sgpc-in-view .border-amber-500,
-#accounting-engine.sgpc-in-view [aria-current='step'],
-#communication-hub.sgpc-in-view .rounded-xl,
-#communication-hub.sgpc-in-view .rounded-2xl {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease;
 }
 
 #accounting-engine.sgpc-in-view .h-1,
@@ -109,6 +182,8 @@ section[id] {
 #module-directory a:hover,
 #academic a:hover {
   transform: perspective(900px) translate3d(0, -3px, 6px);
+  box-shadow: 0 14px 28px -12px rgba(6, 19, 33, 0.25);
+  border-color: rgba(212, 168, 67, 0.55);
 }
 
 #portals a:focus-visible,
@@ -116,12 +191,13 @@ section[id] {
 #modules button:focus-visible,
 #academic a:focus-visible,
 #communication-hub a:focus-visible {
-  outline: 2px solid #c89b3c;
+  outline: 2px solid var(--sgpc-gold);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sgpc-scroll-progress {
+  .sgpc-scroll-progress,
+  .sgpc-hero-3d-layer {
     display: none !important;
   }
 

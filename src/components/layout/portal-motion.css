@@ -1,8 +1,18 @@
 /*
- * Lightweight, zero-layout-shift Portal Shell & Dashboard polish.
+ * SGPC Ledger — Sovereign Portal Shell & Dashboard Polish (All ERP Portals)
+ * Tokens matched to cinematic-homepage.css (--ink, --navy, --gold, --ivory).
  * Preserves all existing sidebar menus, role permissions, routes,
- * accounting tables, vouchers, and offline Electron desktop behavior.
+ * accounting math, vouchers, and offline Electron desktop behavior.
  */
+
+:root {
+  --sgpc-ink: #061321;
+  --sgpc-navy: #0b2842;
+  --sgpc-gold: #d4a843;
+  --sgpc-gold-light: #f5d98b;
+  --sgpc-ivory: #f4f0e7;
+  --sgpc-live: #27c489;
+}
 
 @keyframes sgpc-portal-fade-up {
   from {
@@ -26,6 +36,12 @@
   }
 }
 
+/* Frosted glass header harmony */
+[data-sidebar='inset'] > header {
+  backdrop-filter: blur(12px);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
 /* Smooth portal entrance for main workspace content */
 [data-sidebar='inset'] > main {
   animation: sgpc-portal-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -42,7 +58,7 @@
 [data-sidebar='inset'] > main .grid > :nth-child(5) { animation-delay: 100ms; }
 [data-sidebar='inset'] > main .grid > :nth-child(6) { animation-delay: 125ms; }
 
-/* Smooth active-menu indicator, icon lift & expandable group transitions */
+/* Sovereign active-menu indicator, icon lift & expandable group transitions */
 [data-sidebar='menu-button'] {
   position: relative;
   transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
@@ -61,7 +77,7 @@
 }
 
 [data-sidebar='menu-button']:focus-visible {
-  outline: 2px solid #c89b3c;
+  outline: 2px solid var(--sgpc-gold);
   outline-offset: -1px;
 }
 
@@ -69,18 +85,24 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 20%;
-  bottom: 20%;
+  top: 18%;
+  bottom: 18%;
   width: 3px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, #0056a3 0%, #c89b3c 100%);
+  background: linear-gradient(180deg, var(--sgpc-gold) 0%, var(--sgpc-gold-light) 100%);
+  box-shadow: 0 0 8px rgba(212, 168, 67, 0.45);
 }
 
 [data-sidebar='menu-sub'] {
   animation: sgpc-portal-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Lightweight table row highlight (zero layout shift) */
+/* Zero-layout-shift accounting table row highlight & crisp numeric alignment */
+[data-sidebar='inset'] table td,
+[data-sidebar='inset'] table th {
+  font-variant-numeric: tabular-nums;
+}
+
 [data-sidebar='inset'] tbody tr {
   transition: background-color 120ms ease;
 }
