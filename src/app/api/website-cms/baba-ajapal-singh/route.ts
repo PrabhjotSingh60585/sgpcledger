@@ -101,10 +101,26 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
     }
 
-    const [cfgSnap, inqSnap] = await Promise.all([
+    const [cfgResult, inqResult] = await Promise.allSettled([
       db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
       db.collection('school_inquiries').where('branchId', '==', BASKPS_PRIMARY_BRANCH_ID).limit(200).get(),
     ]);
+
+    if (cfgResult.status === 'rejected') {
+      throw cfgResult.reason;
+    }
+    const cfgSnap = cfgResult.value;
+    let inquiries: Array<Record<string, any>> = [];
+    let inquiryWarning: string | null = null;
+    if (inqResult.status === 'fulfilled') {
+      inquiries = inqResult.value.docs.map((d) => d.data() || {});
+    } else {
+      inquiryWarning =
+        inqResult.reason instanceof Error
+          ? inqResult.reason.message
+          : 'Could not load enquiry counts.';
+      console.warn('[GET /api/website-cms/baba-ajapal-singh] Inquiries read skipped:', inqResult.reason);
+    }
 
     const raw = cfgSnap.exists ? cfgSnap.data() || {} : {};
     const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(raw.workflowStatus)
@@ -164,7 +180,7 @@ export async function GET(req: Request) {
       calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
       history: Array.isArray(raw.history) ? raw.history : [],
       publishedVersion: Number(raw.publishedVersion || 1),
-      design: raw.design && typeof raw.design === 'object' ? { ...DESIGN_PRESETS.royal_glass.config, ...raw.design } : DESIGN_PRESETS.royal_glass.config,
+      design: raw.design && typeof raw.design === 'object' ? { ...(DESIGN_PRESETS?.royal_glass?.config || {}), ...raw.design } : (DESIGN_PRESETS?.royal_glass?.config || {}),
       curtain: raw.curtain && typeof raw.curtain === 'object' ? { ...DEFAULT_CURTAIN_CONFIG, ...raw.curtain } : DEFAULT_CURTAIN_CONFIG,
       story: raw.story && typeof raw.story === 'object' ? { ...DEFAULT_STORY_CONFIG, ...raw.story } : DEFAULT_STORY_CONFIG,
       classCards: Array.isArray(raw.classCards) ? raw.classCards : [],
@@ -173,7 +189,6 @@ export async function GET(req: Request) {
       updatedBy: raw.updatedBy || null,
     };
 
-    const inquiries = inqSnap.docs.map((d) => d.data() || {});
     const stats = {
       totalEnquiries: inquiries.length,
       newEnquiries: inquiries.filter((i) => String(i.status || 'New') === 'New').length,
@@ -190,10 +205,21 @@ export async function GET(req: Request) {
       branchId: BASKPS_PRIMARY_BRANCH_ID,
       config,
       stats,
+      ...(inquiryWarning ? { warning: inquiryWarning } : {}),
     });
   } catch (err) {
     console.error('[GET /api/website-cms/baba-ajapal-singh]', err);
-    return NextResponse.json({ success: false, error: 'Failed to load website publication config.' }, { status: 500 });
+    const message = err instanceof Error ? err.message : String(err || 'Unknown error');
+    const isQuota = /resource_exhausted|quota exceeded|too many requests/i.test(message);
+    return NextResponse.json(
+      {
+        success: false,
+        error: isQuota
+          ? 'Firebase quota temporarily exhausted while loading website publication config. Retry in a moment.'
+          : `Failed to load website publication config: ${message}`,
+      },
+      { status: isQuota ? 503 : 500 }
+    );
   }
 }
 
