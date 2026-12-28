@@ -6,6 +6,29 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { buildPublicHeaders } from '@/lib/public-school-api';
+
+function buildStudentAccessCorsHeaders(request: Request, cacheControl = 'no-store, max-age=0'): Record<string, string> {
+  const base = buildPublicHeaders(request, cacheControl);
+  return {
+    ...base,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-BASKPS-Branch',
+  };
+}
+
+export async function OPTIONS(request: Request) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: buildStudentAccessCorsHeaders(request, 'no-store'),
+  });
+}
+
+function withCors(request: Request, response: NextResponse) {
+  const headers = buildStudentAccessCorsHeaders(request, response.headers.get('Cache-Control') || 'no-store, max-age=0');
+  Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));
+  return response;
+}
 
 function cleanCode(value: unknown) {
   return String(value || '').trim().toUpperCase();
@@ -82,6 +105,11 @@ async function authenticateStaff(request: Request, db: any, adminAuth: any) {
 }
 
 export async function POST(request: Request) {
+  const response = await handlePost(request);
+  return withCors(request, response);
+}
+
+async function handlePost(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
     const db = getAdminDb();
