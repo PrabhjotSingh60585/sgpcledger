@@ -6,6 +6,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { buildStudentPortalCorsHeaders } from '@/lib/public-school-api';
 
 function cleanCode(value: unknown) {
   return String(value || '').trim().toUpperCase();
@@ -81,7 +82,14 @@ async function authenticateStaff(request: Request, db: any, adminAuth: any) {
   return { decoded, profile };
 }
 
-export async function POST(request: Request) {
+export async function OPTIONS(request: Request) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: buildStudentPortalCorsHeaders(request),
+  });
+}
+
+async function handlePost(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
     const db = getAdminDb();
@@ -782,4 +790,13 @@ export async function POST(request: Request) {
     console.error('[student-access]', error);
     return NextResponse.json({ error: 'Unable to complete student portal verification. Please try again.' }, { status: 500 });
   }
+}
+
+export async function POST(request: Request) {
+  const response = await handlePost(request);
+  const corsHeaders = buildStudentPortalCorsHeaders(request);
+  for (const [key, value] of Object.entries(corsHeaders)) {
+    response.headers.set(key, value);
+  }
+  return response;
 }

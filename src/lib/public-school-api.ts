@@ -129,6 +129,27 @@ export function publicOptions(req: Request) {
   });
 }
 
+/**
+ * Strict CORS headers for authenticated Student/Parent Portal cross-origin calls
+ * (e.g. https://baskps.vercel.app/portal.html -> /api/auth/student-access).
+ * Reuses `isOriginAllowed()` — never reflects untrusted origins and never uses `*`.
+ */
+export function buildStudentPortalCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin');
+  const headers: Record<string, string> = {
+    'Cache-Control': 'no-store, max-age=0',
+    Vary: 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept',
+    'Access-Control-Max-Age': '86400',
+  };
+  if (origin && isOriginAllowed(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
 // ---------------------------------------------------------------------------
 // Lightweight in-memory sliding-window rate limiter
 // ---------------------------------------------------------------------------
