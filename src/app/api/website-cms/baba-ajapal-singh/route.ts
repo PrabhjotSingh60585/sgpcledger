@@ -21,6 +21,12 @@ import {
   BASKPS_SLUG,
   cleanText,
 } from '@/lib/public-school-api';
+import {
+  getSupabaseWebsiteStatus,
+  isSupabaseWebsiteConfigured,
+  readSupabaseWebsiteConfig,
+  upsertSupabaseWebsiteConfig,
+} from '@/lib/supabase/website-publication-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -101,17 +107,37 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
     }
 
+    let raw: Record<string, any> = {};
+    let storageBackend: 'supabase' | 'firestore' = 'firestore';
+    let inquiries: Array<Record<string, any>> = [];
+    let inquiryWarning: string | null = null;
+
+    const supabaseStatus = getSupabaseWebsiteStatus();
+    if (supabaseStatus.configured) {
+      const sbRes = await readSupabaseWebsiteConfig(BASKPS_SLUG);
+      if (sbRes.ok && sbRes.row?.config && Object.keys(sbRes.row.config).length > 0) {
+        raw = sbRes.row.config;
+        storageBackend = 'supabase';
+      } else if (!sbRes.ok && sbRes.error) {
+        console.warn('[GET /api/website-cms/baba-ajapal-singh] Supabase read fallback:', sbRes.error);
+      }
+    }
+
     const [cfgResult, inqResult] = await Promise.allSettled([
-      db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
+      storageBackend === 'supabase'
+        ? Promise.resolve(null)
+        : db.collection('system_settings').doc(BASKPS_PUBLIC_CONFIG_DOC).get(),
       db.collection('school_inquiries').where('branchId', '==', BASKPS_PRIMARY_BRANCH_ID).limit(200).get(),
     ]);
 
-    if (cfgResult.status === 'rejected') {
-      throw cfgResult.reason;
+    if (storageBackend !== 'supabase') {
+      if (cfgResult.status === 'rejected') {
+        throw cfgResult.reason;
+      }
+      const cfgSnap = cfgResult.value;
+      raw = cfgSnap && cfgSnap.exists ? cfgSnap.data() || {} : {};
     }
-    const cfgSnap = cfgResult.value;
-    let inquiries: Array<Record<string, any>> = [];
-    let inquiryWarning: string | null = null;
+
     if (inqResult.status === 'fulfilled') {
       inquiries = inqResult.value.docs.map((d) => d.data() || {});
     } else {
@@ -121,8 +147,6 @@ export async function GET(req: Request) {
           : 'Could not load enquiry counts.';
       console.warn('[GET /api/website-cms/baba-ajapal-singh] Inquiries read skipped:', inqResult.reason);
     }
-
-    const raw = cfgSnap.exists ? cfgSnap.data() || {} : {};
     const workflowStatus: WorkflowStatus = ALLOWED_WORKFLOW_STATUSES.has(raw.workflowStatus)
       ? raw.workflowStatus
       : 'published';
@@ -203,6 +227,8 @@ export async function GET(req: Request) {
       success: true,
       slug: BASKPS_SLUG,
       branchId: BASKPS_PRIMARY_BRANCH_ID,
+      storageBackend,
+      supabase: supabaseStatus,
       config,
       stats,
       ...(inquiryWarning ? { warning: inquiryWarning } : {}),
@@ -521,11 +547,25 @@ export async function PUT(req: Request) {
     }
     await batch.commit();
 
+    let supabaseSync: { ok: boolean; error?: string } | null = null;
+    if (isSupabaseWebsiteConfigured()) {
+      supabaseSync = await upsertSupabaseWebsiteConfig({
+        slug: BASKPS_SLUG,
+        branchId: BASKPS_PRIMARY_BRANCH_ID,
+        workflowStatus,
+        publishedVersion: nextVersion,
+        config: payload,
+        updatedBy,
+        updatedAt: now,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       publicationId: historyEntry.id,
       publishedVersion: nextVersion,
       config: payload,
+      ...(supabaseSync ? { supabaseSync } : {}),
     });
   } catch (err) {
     console.error('[PUT /api/website-cms/baba-ajapal-singh]', err);
@@ -571,6 +611,17 @@ export async function POST(req: Request) {
         updatedBy: withdrawnBy,
       };
       await mainRef.set(finalPayload, { merge: true });
+      if (isSupabaseWebsiteConfigured()) {
+        await upsertSupabaseWebsiteConfig({
+          slug: BASKPS_SLUG,
+          branchId: BASKPS_PRIMARY_BRANCH_ID,
+          workflowStatus: 'withdrawn',
+          publishedVersion: Number(current.publishedVersion || 1),
+          config: finalPayload,
+          updatedBy: withdrawnBy,
+          updatedAt: now,
+        });
+      }
       return NextResponse.json({ success: true, config: finalPayload });
     }
     if (body?.action === 'rollback') {
@@ -617,6 +668,17 @@ export async function POST(req: Request) {
         updatedBy: restoredBy,
       };
       await mainRef.set(finalPayload, { merge: true });
+      if (isSupabaseWebsiteConfigured()) {
+        await upsertSupabaseWebsiteConfig({
+          slug: BASKPS_SLUG,
+          branchId: BASKPS_PRIMARY_BRANCH_ID,
+          workflowStatus: 'published',
+          publishedVersion: targetVersion,
+          config: finalPayload,
+          updatedBy: restoredBy,
+          updatedAt: now,
+        });
+      }
       return NextResponse.json({ success: true, config: finalPayload });
     }
 
