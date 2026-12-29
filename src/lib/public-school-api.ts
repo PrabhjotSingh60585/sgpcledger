@@ -248,6 +248,22 @@ export interface PublicSchoolProfile {
   design: BaskpsDesignConfig;
   curtain: BaskpsCurtainConfig;
   story: BaskpsStoryConfig;
+  storyChapters: Array<{
+    id: string;
+    eyebrowEn: string;
+    eyebrowPa?: string;
+    shortLabel?: string;
+    shortLabelPa?: string;
+    titleEn: string;
+    titlePa?: string;
+    descriptionEn?: string;
+    descriptionPa?: string;
+    ctaLabelEn?: string;
+    ctaLabelPa?: string;
+    ctaHref?: string;
+    imageUrl?: string;
+    enabled?: boolean;
+  }>;
   classCards: BaskpsClassCardConfig[];
   feeDisplay: BaskpsFeeDisplayConfig;
   publishedVersion: number;
@@ -295,6 +311,7 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
       design: DESIGN_PRESETS.royal_glass.config,
       curtain: DEFAULT_CURTAIN_CONFIG,
       story: DEFAULT_STORY_CONFIG,
+      storyChapters: [],
       classCards: [],
       feeDisplay: DEFAULT_FEE_DISPLAY_CONFIG,
       publishedVersion: Number(config.publishedVersion || 0),
@@ -392,6 +409,24 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     design: config.design && typeof config.design === 'object' ? { ...DESIGN_PRESETS.royal_glass.config, ...config.design } : DESIGN_PRESETS.royal_glass.config,
     curtain: config.curtain && typeof config.curtain === 'object' ? { ...DEFAULT_CURTAIN_CONFIG, ...config.curtain } : DEFAULT_CURTAIN_CONFIG,
     story: config.story && typeof config.story === 'object' ? { ...DEFAULT_STORY_CONFIG, ...config.story } : DEFAULT_STORY_CONFIG,
+    storyChapters: (Array.isArray(config.storyChapters) ? config.storyChapters : [])
+      .filter((c: any) => c && c.enabled !== false && (c.titleEn || c.title))
+      .map((c: any, idx: number) => ({
+        id: cleanText(c.id || `chapter-${idx + 1}`, 60),
+        eyebrowEn: cleanText(c.eyebrowEn || c.eyebrow || `Chapter ${String(idx + 1).padStart(2, '0')}`, 80),
+        eyebrowPa: cleanText(c.eyebrowPa || '', 80) || undefined,
+        shortLabel: cleanText(c.shortLabel || '', 28) || undefined,
+        shortLabelPa: cleanText(c.shortLabelPa || '', 28) || undefined,
+        titleEn: cleanText(c.titleEn || c.title || '', 160),
+        titlePa: cleanText(c.titlePa || '', 160) || undefined,
+        descriptionEn: cleanText(c.descriptionEn || c.description || '', 420) || undefined,
+        descriptionPa: cleanText(c.descriptionPa || '', 420) || undefined,
+        ctaLabelEn: cleanText(c.ctaLabelEn || c.ctaLabel || 'Explore →', 60),
+        ctaLabelPa: cleanText(c.ctaLabelPa || '', 60) || undefined,
+        ctaHref: cleanText(c.ctaHref || '/admissions', 240),
+        imageUrl: cleanText(c.imageUrl || c.image || '', 400) || undefined,
+        enabled: c.enabled !== false,
+      })),
     classCards: (Array.isArray(config.classCards) ? config.classCards : []).filter((c: any) => c && c.visible !== false),
     feeDisplay: config.feeDisplay && typeof config.feeDisplay === 'object' ? { ...DEFAULT_FEE_DISPLAY_CONFIG, ...config.feeDisplay } : DEFAULT_FEE_DISPLAY_CONFIG,
     publishedVersion: Number(config.publishedVersion || 1),
