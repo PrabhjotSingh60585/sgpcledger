@@ -264,6 +264,28 @@ export interface PublicSchoolProfile {
     imageUrl?: string;
     enabled?: boolean;
   }>;
+  homeSections: Array<{
+    id: string;
+    order: number;
+    visible: boolean;
+    background: 'light' | 'ivory-alt' | 'emerald' | 'obsidian' | 'cinema';
+    animation: 'fade-up' | 'reveal-left' | 'reveal-right' | 'zoom-soft' | 'none';
+    headingEn?: string;
+    headingPa?: string;
+    descriptionEn?: string;
+    descriptionPa?: string;
+    media?: {
+      type: 'image' | 'video';
+      ratio: string;
+      desktopUrl: string;
+      mobileUrl: string;
+      posterUrl: string;
+      focalPoint: string;
+      fit: 'cover' | 'contain';
+      approved: boolean;
+    };
+  }>;
+  motionLevel: 'full' | 'reduced' | 'off';
   classCards: BaskpsClassCardConfig[];
   feeDisplay: BaskpsFeeDisplayConfig;
   publishedVersion: number;
@@ -312,6 +334,8 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
       curtain: DEFAULT_CURTAIN_CONFIG,
       story: DEFAULT_STORY_CONFIG,
       storyChapters: [],
+      homeSections: [],
+      motionLevel: 'full',
       classCards: [],
       feeDisplay: DEFAULT_FEE_DISPLAY_CONFIG,
       publishedVersion: Number(config.publishedVersion || 0),
@@ -427,6 +451,43 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
         imageUrl: cleanText(c.imageUrl || c.image || '', 400) || undefined,
         enabled: c.enabled !== false,
       })),
+    homeSections: (Array.isArray(config.homeSections) ? config.homeSections : [])
+      .filter((s: any) => s && typeof s.id === 'string' && s.id.trim())
+      .slice(0, 30)
+      .map((s: any, idx: number) => {
+        const ALLOWED_BG = new Set(['light', 'ivory-alt', 'emerald', 'obsidian', 'cinema']);
+        const ALLOWED_ANIM = new Set(['fade-up', 'reveal-left', 'reveal-right', 'zoom-soft', 'none']);
+        const bg = ALLOWED_BG.has(String(s.background)) ? s.background : 'light';
+        const anim = ALLOWED_ANIM.has(String(s.animation)) ? s.animation : 'fade-up';
+        const m = s.media && typeof s.media === 'object' ? s.media : null;
+        const isApproved = Boolean(m && m.approved === true);
+        const safeHttps = (v: unknown) =>
+          typeof v === 'string' && /^https:\/\//i.test(v.trim()) ? cleanText(v, 400) : '';
+        return {
+          id: cleanText(s.id, 60),
+          order: Math.max(1, Math.min(50, Number(s.order || idx + 1))),
+          visible: s.visible !== false,
+          background: bg as 'light' | 'ivory-alt' | 'emerald' | 'obsidian' | 'cinema',
+          animation: anim as 'fade-up' | 'reveal-left' | 'reveal-right' | 'zoom-soft' | 'none',
+          headingEn: s.headingEn ? cleanText(s.headingEn, 180) : undefined,
+          headingPa: s.headingPa ? cleanText(s.headingPa, 180) : undefined,
+          descriptionEn: s.descriptionEn ? cleanText(s.descriptionEn, 600) : undefined,
+          descriptionPa: s.descriptionPa ? cleanText(s.descriptionPa, 600) : undefined,
+          media: m
+            ? {
+                type: m.type === 'video' ? ('video' as const) : ('image' as const),
+                ratio: cleanText(m.ratio || 'card', 24),
+                desktopUrl: isApproved ? safeHttps(m.desktopUrl) : '',
+                mobileUrl: isApproved ? safeHttps(m.mobileUrl) : '',
+                posterUrl: isApproved ? safeHttps(m.posterUrl) : '',
+                focalPoint: cleanText(m.focalPoint || 'center center', 32),
+                fit: m.fit === 'contain' ? ('contain' as const) : ('cover' as const),
+                approved: isApproved,
+              }
+            : undefined,
+        };
+      }),
+    motionLevel: (config.motionLevel === 'off' || config.motionLevel === 'reduced' ? config.motionLevel : 'full') as 'full' | 'reduced' | 'off',
     classCards: (Array.isArray(config.classCards) ? config.classCards : []).filter((c: any) => c && c.visible !== false),
     feeDisplay: config.feeDisplay && typeof config.feeDisplay === 'object' ? { ...DEFAULT_FEE_DISPLAY_CONFIG, ...config.feeDisplay } : DEFAULT_FEE_DISPLAY_CONFIG,
     publishedVersion: Number(config.publishedVersion || 1),
