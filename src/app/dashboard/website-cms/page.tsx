@@ -291,6 +291,7 @@ export default function WebsiteCmsPage() {
   const canApprove = ['admin', 'superadmin', 'super-admin', 'developer'].includes(String(currentUserRole || '').toLowerCase());
 
   const [config, setConfig] = React.useState<WebsiteConfig>(DEFAULT_CONFIG);
+  const [activeTab, setActiveTab] = React.useState<string>('dashboard');
   const [stats, setStats] = React.useState({
     totalEnquiries: 0,
     newEnquiries: 0,
@@ -542,16 +543,67 @@ export default function WebsiteCmsPage() {
     );
   }
 
+  const cmsNavGroups = [
+    {
+      label: 'Website Control Centre',
+      items: [
+        { value: 'dashboard', label: 'Overview & Health', icon: LayoutDashboard },
+      ],
+    },
+    {
+      label: 'Website Designer',
+      items: [
+        { value: 'preview', label: 'Live Preview Studio', icon: Monitor },
+        { value: 'design', label: 'Visual Theme Designer', icon: Palette },
+        { value: 'story', label: 'Homepage & Scenes', icon: Film },
+        { value: 'home', label: 'Home & Curtain', icon: Home },
+        { value: 'navigation', label: 'Header & Footer', icon: Navigation },
+      ],
+    },
+    {
+      label: 'Content Management',
+      items: [
+        { value: 'pages', label: 'All Pages', icon: FileText },
+        { value: 'profile', label: 'Admissions & Profile', icon: Globe },
+        { value: 'classes_fees', label: 'Class Rail & Fees', icon: GraduationCap },
+        { value: 'highlights', label: 'FAQ & Milestones', icon: Award },
+      ],
+    },
+    {
+      label: 'Media Studio',
+      items: [
+        { value: 'gallery', label: 'Media Library', icon: ImageIcon, count: config.gallery.length },
+      ],
+    },
+    {
+      label: 'Publication Centre',
+      items: [
+        { value: 'notices', label: 'Notices & Circulars', icon: Megaphone, count: config.notices.length },
+        { value: 'calendar', label: 'Events Calendar', icon: CalendarDays, count: config.calendarEvents.length },
+        { value: 'comms', label: 'Comms & Alerts', icon: Bell },
+      ],
+    },
+    {
+      label: 'SEO & Administration',
+      items: [
+        { value: 'seo', label: 'SEO & EN/PA', icon: Search },
+        { value: 'intelligence', label: 'Intelligence & AI', icon: Sparkles },
+        { value: 'api', label: 'QA, Live API & Logs', icon: CheckCircle2 },
+      ],
+    },
+  ];
+
   return (
-    <div className="space-y-5 max-w-7xl mx-auto">
+    <div className="space-y-5 max-w-[1440px] mx-auto">
       {/* Header & Publication Workflow Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border bg-white dark:bg-slate-900 p-5 shadow-sm">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Globe className="w-5 h-5 text-[#0056a3]" />
-            <h1 className="text-xl font-black tracking-tight">Website Management Centre</h1>
+            <h1 className="text-xl font-black tracking-tight">Website Control &amp; Content Studio</h1>
             <Badge className={badge.className}>{badge.label}</Badge>
-            <Badge variant="outline" className="text-[10px]">EN / ਪੰ (No Hindi)</Badge>
+            <Badge variant="outline" className="text-[10px]">v{config.publishedVersion}</Badge>
+            <Badge variant="outline" className="text-[10px]">EN / ਪੰ</Badge>
           </div>
           {authorizedSchools.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -569,11 +621,18 @@ export default function WebsiteCmsPage() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Manage content, pages, notices, gallery, navigation, SEO, and publication workflow directly from SGPC Ledger.
+            Direct SGPC Ledger → BASKPS Website 2.0 publishing (Save Draft stays private · Submit &amp; Publish goes live immediately · Withdraw unpublishes).
             {config.updatedAt && ` Last updated: ${new Date(config.updatedAt).toLocaleString()}${config.updatedBy ? ` by ${config.updatedBy}` : ''}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {config.websiteUrl && (
+            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs font-bold">
+              <a href={config.websiteUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="w-3.5 h-3.5" /> Open Live Site
+              </a>
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => void loadConfig()} className="h-9 gap-1.5 text-xs font-bold">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </Button>
@@ -584,7 +643,7 @@ export default function WebsiteCmsPage() {
             <AlertTriangle className="w-3.5 h-3.5" /> Withdraw
           </Button>
           <Button size="sm" disabled={saving || Boolean(error)} onClick={() => void saveWithWorkflow('published', 'Submitted & Published Live')} className="h-9 gap-1.5 bg-[#0056a3] hover:bg-[#004482] text-white text-xs font-bold">
-            <Send className="w-3.5 h-3.5" /> {saving ? 'Publishing…' : 'Submit & Publish'}
+            <Send className="w-3.5 h-3.5" /> {saving ? 'Publishing…' : 'Publish Live'}
           </Button>
         </div>
       </div>
@@ -596,35 +655,70 @@ export default function WebsiteCmsPage() {
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">Enquiries</CardDescription><CardTitle className="text-xl">{stats.totalEnquiries}</CardTitle></CardHeader></Card>
         <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">New Pending</CardDescription><CardTitle className="text-xl text-amber-600">{stats.newEnquiries}</CardTitle></CardHeader></Card>
         <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">Published Notices</CardDescription><CardTitle className="text-xl text-emerald-700">{config.notices.filter((n) => n.published).length}</CardTitle></CardHeader></Card>
         <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">Active Banners</CardDescription><CardTitle className="text-xl text-sky-700">{config.home.banners.filter((b) => b.active).length}</CardTitle></CardHeader></Card>
-        <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">Gallery Items</CardDescription><CardTitle className="text-xl text-indigo-700">{config.gallery.filter((g) => g.visible).length}</CardTitle></CardHeader></Card>
-        <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">SEO Score</CardDescription><CardTitle className="text-xl">{seoChecks.filter((c) => c.ok).length}/{seoChecks.length}</CardTitle></CardHeader></Card>
+        <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">Media Assets</CardDescription><CardTitle className="text-xl text-indigo-700">{config.gallery.filter((g) => g.visible).length}</CardTitle></CardHeader></Card>
+        <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">SEO Readiness</CardDescription><CardTitle className="text-xl">{seoChecks.filter((c) => c.ok).length}/{seoChecks.length}</CardTitle></CardHeader></Card>
       </div>
 
-      <Tabs defaultValue="dashboard" className="space-y-4">
-        <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-          <TabsTrigger value="dashboard" className="text-xs font-bold gap-1"><LayoutDashboard className="w-3.5 h-3.5" /> Dashboard</TabsTrigger>
-          <TabsTrigger value="preview" className="text-xs font-bold gap-1"><Monitor className="w-3.5 h-3.5" /> Live Preview</TabsTrigger>
-          <TabsTrigger value="design" className="text-xs font-bold gap-1"><Palette className="w-3.5 h-3.5" /> Design Studio</TabsTrigger>
-          <TabsTrigger value="story" className="text-xs font-bold gap-1"><Film className="w-3.5 h-3.5" /> Story Studio</TabsTrigger>
-          <TabsTrigger value="classes_fees" className="text-xs font-bold gap-1"><GraduationCap className="w-3.5 h-3.5" /> Class Rail &amp; Fees</TabsTrigger>
-          <TabsTrigger value="home" className="text-xs font-bold gap-1"><Home className="w-3.5 h-3.5" /> Home &amp; Curtain</TabsTrigger>
-          <TabsTrigger value="profile" className="text-xs font-bold">Admissions &amp; Profile</TabsTrigger>
-          <TabsTrigger value="notices" className="text-xs font-bold gap-1"><Megaphone className="w-3.5 h-3.5" /> Notices ({config.notices.length})</TabsTrigger>
-          <TabsTrigger value="gallery" className="text-xs font-bold gap-1"><ImageIcon className="w-3.5 h-3.5" /> Gallery ({config.gallery.length})</TabsTrigger>
-          <TabsTrigger value="navigation" className="text-xs font-bold gap-1"><Navigation className="w-3.5 h-3.5" /> Header &amp; Footer</TabsTrigger>
-          <TabsTrigger value="calendar" className="text-xs font-bold gap-1"><CalendarDays className="w-3.5 h-3.5" /> Calendar ({config.calendarEvents.length})</TabsTrigger>
-          <TabsTrigger value="pages" className="text-xs font-bold gap-1"><FileText className="w-3.5 h-3.5" /> Pages</TabsTrigger>
-          <TabsTrigger value="highlights" className="text-xs font-bold gap-1"><Award className="w-3.5 h-3.5" /> FAQ &amp; Milestones</TabsTrigger>
-          <TabsTrigger value="comms" className="text-xs font-bold gap-1"><Bell className="w-3.5 h-3.5" /> Comms</TabsTrigger>
-          <TabsTrigger value="intelligence" className="text-xs font-bold gap-1"><Sparkles className="w-3.5 h-3.5" /> Intelligence &amp; AI</TabsTrigger>
-          <TabsTrigger value="seo" className="text-xs font-bold gap-1"><Search className="w-3.5 h-3.5" /> SEO &amp; EN/PA</TabsTrigger>
-          <TabsTrigger value="api" className="text-xs font-bold gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> QA &amp; Live API</TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)] items-start">
+        {/* 6-Area Enterprise CMS Sidebar */}
+        <aside className="rounded-2xl border bg-white dark:bg-slate-900 p-3 shadow-sm lg:sticky lg:top-4 space-y-4">
+          <div className="px-2 pt-1 pb-2 border-b">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Quick Actions</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('preview')}>Preview</Button>
+              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('story')}>Scenes</Button>
+              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('pages')}>Pages</Button>
+              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('gallery')}>Media</Button>
+            </div>
+          </div>
+
+          <nav aria-label="Website CMS sections" className="space-y-3.5 max-h-[65vh] overflow-y-auto pr-0.5">
+            {cmsNavGroups.map((group) => (
+              <div key={group.label} className="space-y-1">
+                <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {group.label}
+                </p>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.value;
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => setActiveTab(item.value)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                          isActive
+                            ? 'bg-[#0056a3] text-white shadow-sm'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {typeof item.count === 'number' && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground'}`}>
+                            {item.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Main CMS Workspace Column */}
+        <div className="min-w-0 space-y-4">
 
         {/* TAB: LIVE PREVIEW STUDIO */}
         <TabsContent value="preview" className="space-y-4">
@@ -1206,6 +1300,7 @@ export default function WebsiteCmsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        </div>
       </Tabs>
     </div>
   );
