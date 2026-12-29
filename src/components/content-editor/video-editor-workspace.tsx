@@ -1,0 +1,1247 @@
+'use client';
+
+import * as React from 'react';
+import {
+  Copy,
+  Download,
+  Film,
+  Image as ImageIcon,
+  Layers,
+  Mic,
+  MicOff,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Save,
+  Scissors,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  Trash2,
+  Type,
+  Undo2,
+  Upload,
+  Volume2,
+  X,
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+} from 'lucide-react';
+import { ModulePublishButton } from '@/components/website-cms/publish-to-website-button';
+import {
+  deleteMediaBlob,
+  getLocalMediaUsageBytes,
+  getMediaBlob,
+  saveMediaBlob,
+} from '@/lib/video-editor-idb';
+
+export type TrackKind = 'video' | 'text' | 'audio';
+export type AspectPreset = '16:9' | '9:16' | '1:1' | '4:5';
+
+export interface TimelineClip {
+  id: string;
+  track: TrackKind;
+  name: string;
+  mediaType: 'video' | 'image' | 'audio' | 'text';
+  src?: string;
+  mediaKey?: string; // IndexedDB blob key for persistent offline reload recovery
+  start: number;     // seconds on timeline
+  duration: number;  // seconds on timeline
+  trimIn: number;    // source start offset (seconds)
+  speed: number;     // 0.5 .. 2.0
+  volume: number;    // 0 .. 1
+  opacity: number;   // 0.1 .. 1
+  scale: number;     // 0.5 .. 2.0
+  exposure: number;  // 50 .. 150 (%)
+  contrast: number;  // 50 .. 150 (%)
+  saturation: number;// 0 .. 200 (%)
+  warmth: number;    // 0 .. 100 (sepia %)
+  transition: 'none' | 'fade';
+  chromaKey?: boolean;
+  chromaTolerance?: number; // 20 .. 120
+  text?: string;
+  textSize?: number;
+  textPos?: 'top' | 'center' | 'bottom';
+  textColor?: string;
+}
+
+export interface EditorProjectState {
+  id: string;
+  name: string;
+  aspect: AspectPreset;
+  clips: TimelineClip[];
+  updatedAt: string;
+}
+
+export interface ExportRecord {
+  id: string;
+  projectName: string;
+  aspect: AspectPreset;
+  durationSec: number;
+  sizeBytes: number;
+  at: string;
+  format: string;
+}
+
+const ASPECT_DIMS: Record<AspectPreset, { w: number; h: number; label: string }> = {
+  '16:9': { w: 1280, h: 720, label: 'YouTube / Website (16:9)' },
+  '9:16': { w: 720, h: 1280, label: 'Reels / Shorts (9:16)' },
+  '1:1': { w: 1080, h: 1080, label: 'Square Post (1:1)' },
+  '4:5': { w: 864, h: 1080, label: 'Portrait Post (4:5)' },
+};
+
+const EXPORTS_KEY = 'sgpc_video_editor_exports_v1';
+
+function uid(prefix = 'clip') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function fmtTime(sec: number): string {
+  const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
+  const m = Math.floor(s / 60);
+  const r = Math.floor(s % 60);
+  const ds = Math.floor((s - Math.floor(s)) * 10);
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}.${ds}`;
+}
+
+function readExports(): ExportRecord[] {
+  try {
+    const raw = localStorage.getItem(EXPORTS_KEY);
+    return raw ? (JSON.parse(raw) as ExportRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+interface Props {
+  projectId: string;
+  projectName: string;
+  watermarkText: string;
+  watermarkOpacity: number;
+  onProjectSaved?: (summary: { id: string; updatedAt: string }) => void;
+}
+
+export function VideoEditorWorkspace({
+  projectId,
+  projectName,
+  watermarkText,
+  watermarkOpacity,
+  onProjectSaved,
+}: Props) {
+  const storageKey = `sgpc_ve_project_${projectId}`;
+  const [name, setName] = React.useState(projectName);
+  const [aspect, setAspect] = React.useState<AspectPreset>('16:9');
+  const [clips, setClips] = React.useState<TimelineClip[]>([]);
+  const [history, setHistory] = React.useState<TimelineClip[][]>([]);
+  const [future, setFuture] = React.useState<TimelineClip[][]>([]);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [playhead, setPlayhead] = React.useState(0);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [zoom, setZoom] = React.useState(48); // px per second
+  const [leftTab, setLeftTab] = React.useState<'media' | 'titles' | 'fx' | 'templates' | 'brand'>('media');
+  const [recording, setRecording] = React.useState(false);
+  const micRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const chromaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const [showWatermark, setShowWatermark] = React.useState(true);
+  const [statusMsg, setStatusMsg] = React.useState('');
+  const [exportsLog, setExportsLog] = React.useState<ExportRecord[]>([]);
+  const [exporting, setExporting] = React.useState(false);
+  const [exportProgress, setExportProgress] = React.useState(0);
+  const [localUsageBytes, setLocalUsageBytes] = React.useState(0);
+
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const mediaElsRef = React.useRef<Map<string, HTMLVideoElement | HTMLImageElement | HTMLAudioElement>>(new Map());
+  const rafRef = React.useRef<number | null>(null);
+  const lastFrameRef = React.useRef<number>(0);
+  const recorderRef = React.useRef<MediaRecorder | null>(null);
+  const exportCancelledRef = React.useRef(false);
+
+  // Load saved project timeline + rehydrate real media blobs from IndexedDB
+  React.useEffect(() => {
+    setName(projectName);
+    setExportsLog(readExports());
+    void getLocalMediaUsageBytes().then(setLocalUsageBytes);
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as EditorProjectState;
+        const loadedClips = Array.isArray(parsed.clips) ? parsed.clips : [];
+        setClips(loadedClips);
+        if (parsed.aspect && parsed.aspect in ASPECT_DIMS) setAspect(parsed.aspect);
+        if (parsed.name) setName(parsed.name);
+        // Rehydrate real local media blobs from IndexedDB so clips stay playable after refresh!
+        loadedClips.forEach((c) => {
+          if (!c.mediaKey || c.mediaType === 'text') return;
+          void getMediaBlob(c.mediaKey)
+            .then((entry) => {
+              if (!entry || !entry.blob) return;
+              const freshUrl = URL.createObjectURL(entry.blob);
+              if (c.mediaType === 'video') {
+                const el = document.createElement('video');
+                el.src = freshUrl;
+                el.muted = true;
+                el.playsInline = true;
+                el.preload = 'metadata';
+                mediaElsRef.current.set(c.id, el);
+              } else if (c.mediaType === 'image') {
+                const img = new Image();
+                img.src = freshUrl;
+                mediaElsRef.current.set(c.id, img);
+              } else if (c.mediaType === 'audio') {
+                const aud = document.createElement('audio');
+                aud.src = freshUrl;
+                aud.preload = 'metadata';
+                mediaElsRef.current.set(c.id, aud);
+              }
+              setClips((curr) => curr.map((item) => (item.id === c.id ? { ...item, src: freshUrl } : item)));
+            })
+            .catch(() => { /* ignore missing blob */ });
+        });
+      } else {
+        // Seed one clean editable intro title clip so users immediately see the timeline working
+        setClips([
+          {
+            id: uid('title'),
+            track: 'text',
+            name: 'School Title Card',
+            mediaType: 'text',
+            start: 0,
+            duration: 5,
+            trimIn: 0,
+            speed: 1,
+            volume: 1,
+            opacity: 1,
+            scale: 1,
+            exposure: 100,
+            contrast: 100,
+            saturation: 100,
+            warmth: 0,
+            transition: 'fade',
+            text: projectName || 'Baba Ajapal Singh Khalsa Public School',
+            textSize: 48,
+            textPos: 'center',
+            textColor: '#f6e7bd',
+          },
+        ]);
+      }
+    } catch {
+      setClips([]);
+    }
+  }, [storageKey, projectName]);
+
+  // Autosave timeline (object URLs are session-scoped; strip blob URLs safely when saving metadata)
+  React.useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const updatedAt = new Date().toISOString();
+        const serializable: EditorProjectState = {
+          id: projectId,
+          name,
+          aspect,
+          clips,
+          updatedAt,
+        };
+        localStorage.setItem(storageKey, JSON.stringify(serializable));
+        onProjectSaved?.({ id: projectId, updatedAt });
+      } catch {
+        // ignore quota errors
+      }
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [projectId, name, aspect, clips, storageKey, onProjectSaved]);
+
+  const totalDuration = React.useMemo(() => {
+    const maxEnd = clips.reduce((acc, c) => Math.max(acc, c.start + c.duration), 0);
+    return Math.max(5, Number(maxEnd.toFixed(2)));
+  }, [clips]);
+
+  const selectedClip = React.useMemo(
+    () => clips.find((c) => c.id === selectedId) || null,
+    [clips, selectedId]
+  );
+
+  function commitClips(next: TimelineClip[]) {
+    setHistory((h) => [...h.slice(-24), clips]);
+    setFuture([]);
+    setClips(next);
+  }
+
+  function undo() {
+    if (!history.length) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setFuture((f) => [clips, ...f.slice(0, 24)]);
+    setClips(prev);
+  }
+
+  function redo() {
+    if (!future.length) return;
+    const nxt = future[0];
+    setFuture((f) => f.slice(1));
+    setHistory((h) => [...h.slice(-24), clips]);
+    setClips(nxt);
+  }
+
+  function updateSelected(patch: Partial<TimelineClip>) {
+    if (!selectedId) return;
+    setClips((curr) => curr.map((c) => (c.id === selectedId ? { ...c, ...patch } : c)));
+  }
+
+  function handleImportFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const additions: TimelineClip[] = [];
+    let videoEnd = clips.filter((c) => c.track === 'video').reduce((a, c) => Math.max(a, c.start + c.duration), 0);
+    let audioEnd = clips.filter((c) => c.track === 'audio').reduce((a, c) => Math.max(a, c.start + c.duration), 0);
+
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const mediaKey = `${projectId}::${file.name}::${file.size}::${file.lastModified}`;
+      void saveMediaBlob(mediaKey, file, file.name)
+        .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
+        .catch(() => { /* non-blocking if storage quota full */ });
+      if (file.type.startsWith('video/')) {
+        const el = document.createElement('video');
+        el.src = url;
+        el.muted = true;
+        el.playsInline = true;
+        el.preload = 'metadata';
+        const cid = uid('vid');
+        mediaElsRef.current.set(cid, el);
+        const clip: TimelineClip = {
+          id: cid,
+          track: 'video',
+          name: file.name,
+          mediaType: 'video',
+          src: url,
+          mediaKey,
+          start: videoEnd,
+          duration: 6,
+          trimIn: 0,
+          speed: 1,
+          volume: 1,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'fade',
+        };
+        el.onloadedmetadata = () => {
+          if (Number.isFinite(el.duration) && el.duration > 0.5) {
+            setClips((curr) => curr.map((c) => (c.id === cid ? { ...c, duration: Number(el.duration.toFixed(2)) } : c)));
+          }
+        };
+        additions.push(clip);
+        videoEnd += 6;
+      } else if (file.type.startsWith('image/')) {
+        const img = new Image();
+        img.src = url;
+        const cid = uid('img');
+        mediaElsRef.current.set(cid, img);
+        additions.push({
+          id: cid,
+          track: 'video',
+          name: file.name,
+          mediaType: 'image',
+          src: url,
+          mediaKey,
+          start: videoEnd,
+          duration: 4,
+          trimIn: 0,
+          speed: 1,
+          volume: 0,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'fade',
+        });
+        videoEnd += 4;
+      } else if (file.type.startsWith('audio/')) {
+        const aud = document.createElement('audio');
+        aud.src = url;
+        aud.preload = 'metadata';
+        const cid = uid('aud');
+        mediaElsRef.current.set(cid, aud);
+        const clip: TimelineClip = {
+          id: cid,
+          track: 'audio',
+          name: file.name,
+          mediaType: 'audio',
+          src: url,
+          mediaKey,
+          start: audioEnd,
+          duration: 8,
+          trimIn: 0,
+          speed: 1,
+          volume: 0.8,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'none',
+        };
+        aud.onloadedmetadata = () => {
+          if (Number.isFinite(aud.duration) && aud.duration > 0.5) {
+            setClips((curr) => curr.map((c) => (c.id === cid ? { ...c, duration: Number(aud.duration.toFixed(2)) } : c)));
+          }
+        };
+        additions.push(clip);
+        audioEnd += 8;
+      }
+    }
+
+    if (additions.length) {
+      commitClips([...clips, ...additions]);
+      setSelectedId(additions[0].id);
+      setStatusMsg(`Imported ${additions.length} local file(s) onto the timeline (instant playback, zero upload delay).`);
+    }
+    e.target.value = '';
+  }
+
+  function addTitlePreset(label: string, text: string, pos: 'top' | 'center' | 'bottom', size = 44) {
+    const start = Number(playhead.toFixed(2));
+    const clip: TimelineClip = {
+      id: uid('txt'),
+      track: 'text',
+      name: label,
+      mediaType: 'text',
+      start,
+      duration: 4,
+      trimIn: 0,
+      speed: 1,
+      volume: 0,
+      opacity: 1,
+      scale: 1,
+      exposure: 100,
+      contrast: 100,
+      saturation: 100,
+      warmth: 0,
+      transition: 'fade',
+      text,
+      textSize: size,
+      textPos: pos,
+      textColor: '#f6e7bd',
+    };
+    commitClips([...clips, clip]);
+    setSelectedId(clip.id);
+    setStatusMsg(`Added "${label}" at ${fmtTime(start)}.`);
+  }
+
+  function splitAtPlayhead() {
+    if (!selectedClip) return;
+    if (playhead <= selectedClip.start + 0.25 || playhead >= selectedClip.start + selectedClip.duration - 0.25) {
+      setStatusMsg('Move the playhead inside the selected clip to split it.');
+      return;
+    }
+    const leftDur = Number((playhead - selectedClip.start).toFixed(2));
+    const rightDur = Number((selectedClip.duration - leftDur).toFixed(2));
+    const rightId = uid(selectedClip.mediaType);
+    const origEl = mediaElsRef.current.get(selectedClip.id);
+    if (origEl && selectedClip.src) {
+      if (selectedClip.mediaType === 'video') {
+        const clone = document.createElement('video');
+        clone.src = selectedClip.src;
+        clone.muted = true;
+        clone.playsInline = true;
+        mediaElsRef.current.set(rightId, clone);
+      } else if (selectedClip.mediaType === 'image') {
+        const clone = new Image();
+        clone.src = selectedClip.src;
+        mediaElsRef.current.set(rightId, clone);
+      } else if (selectedClip.mediaType === 'audio') {
+        const clone = document.createElement('audio');
+        clone.src = selectedClip.src;
+        mediaElsRef.current.set(rightId, clone);
+      }
+    }
+    const leftClip: TimelineClip = { ...selectedClip, duration: leftDur };
+    const rightClip: TimelineClip = {
+      ...selectedClip,
+      id: rightId,
+      name: `${selectedClip.name} (pt 2)`,
+      start: playhead,
+      duration: rightDur,
+      trimIn: Number((selectedClip.trimIn + leftDur * selectedClip.speed).toFixed(2)),
+    };
+    commitClips(clips.flatMap((c) => (c.id === selectedClip.id ? [leftClip, rightClip] : [c])));
+    setSelectedId(rightId);
+    setStatusMsg(`Split clip at ${fmtTime(playhead)}.`);
+  }
+
+  function duplicateSelected() {
+    if (!selectedClip) return;
+    const copyId = uid(selectedClip.mediaType);
+    const origEl = mediaElsRef.current.get(selectedClip.id);
+    if (origEl && selectedClip.src) {
+      if (selectedClip.mediaType === 'video') {
+        const c = document.createElement('video'); c.src = selectedClip.src; c.muted = true; c.playsInline = true;
+        mediaElsRef.current.set(copyId, c);
+      } else if (selectedClip.mediaType === 'image') {
+        const c = new Image(); c.src = selectedClip.src;
+        mediaElsRef.current.set(copyId, c);
+      } else if (selectedClip.mediaType === 'audio') {
+        const c = document.createElement('audio'); c.src = selectedClip.src;
+        mediaElsRef.current.set(copyId, c);
+      }
+    }
+    const clone: TimelineClip = {
+      ...selectedClip,
+      id: copyId,
+      name: `${selectedClip.name} (copy)`,
+      start: Number((selectedClip.start + selectedClip.duration).toFixed(2)),
+    };
+    commitClips([...clips, clone]);
+    setSelectedId(copyId);
+  }
+
+  function deleteSelected() {
+    if (!selectedId) return;
+    const victim = clips.find((c) => c.id === selectedId);
+    const remaining = clips.filter((c) => c.id !== selectedId);
+    if (victim?.mediaKey && !remaining.some((c) => c.mediaKey === victim.mediaKey)) {
+      void deleteMediaBlob(victim.mediaKey).then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes)).catch(() => {});
+    }
+    commitClips(remaining);
+    setSelectedId(null);
+  }
+
+  function nudgeSelected(deltaSec: number) {
+    if (!selectedClip) return;
+    commitClips(
+      clips.map((c) =>
+        c.id === selectedClip.id ? { ...c, start: Math.max(0, Number((c.start + deltaSec).toFixed(2))) } : c
+      )
+    );
+  }
+
+  // Real browser microphone Voice-Over recorder -> saves to IndexedDB & drops on Audio track
+  async function toggleVoiceOver() {
+    if (recording && micRecorderRef.current) {
+      micRecorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setStatusMsg('Microphone recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      micRecorderRef.current = rec;
+      const chunks: BlobPart[] = [];
+      const startedAt = Number(playhead.toFixed(2));
+      rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        const fname = `VoiceOver_${new Date().toISOString().slice(11, 19).replace(/:/g, '-')}.webm`;
+        const mediaKey = `${projectId}::${fname}::${blob.size}`;
+        const cid = uid('vo');
+        const aud = document.createElement('audio');
+        aud.src = url;
+        aud.preload = 'metadata';
+        mediaElsRef.current.set(cid, aud);
+        void saveMediaBlob(mediaKey, blob, fname)
+          .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
+          .catch(() => {});
+        const clip: TimelineClip = {
+          id: cid,
+          track: 'audio',
+          name: fname,
+          mediaType: 'audio',
+          src: url,
+          mediaKey,
+          start: startedAt,
+          duration: 5,
+          trimIn: 0,
+          speed: 1,
+          volume: 1,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'fade',
+        };
+        aud.onloadedmetadata = () => {
+          if (Number.isFinite(aud.duration) && aud.duration > 0.3) {
+            setClips((curr) => curr.map((c) => (c.id === cid ? { ...c, duration: Number(aud.duration.toFixed(2)) } : c)));
+          }
+        };
+        commitClips([...clips, clip]);
+        setSelectedId(cid);
+        setStatusMsg(`Recorded voice-over "${fname}" and saved to local IndexedDB.`);
+      };
+      rec.start();
+      setRecording(true);
+      setStatusMsg('Recording voice-over… Click "Stop Recording" when finished.');
+    } catch (err: any) {
+      setStatusMsg(`Microphone access denied: ${err?.message || 'Permission required'}`);
+    }
+  }
+
+  function applyTemplate(preset: 'promo' | 'admissions' | 'event') {
+    const mkText = (label: string, text: string, start: number, duration: number, pos: 'top' | 'center' | 'bottom', size: number): TimelineClip => ({
+      id: uid('tpl'),
+      track: 'text',
+      name: label,
+      mediaType: 'text',
+      start,
+      duration,
+      trimIn: 0,
+      speed: 1,
+      volume: 0,
+      opacity: 1,
+      scale: 1,
+      exposure: 100,
+      contrast: 100,
+      saturation: 100,
+      warmth: 0,
+      transition: 'fade',
+      text,
+      textSize: size,
+      textPos: pos,
+      textColor: '#f6e7bd',
+    });
+
+    if (preset === 'admissions') {
+      setAspect('9:16');
+      commitClips([
+        mkText('Opening Hook', 'Admissions Open 2027–28', 0, 4, 'center', 54),
+        mkText('Wing Highlights', 'Nursery to Class VIII · English & Punjabi', 4, 4, 'center', 38),
+        mkText('Call To Action', 'Enquire Today · baskps.vercel.app', 8, 4, 'bottom', 36),
+      ]);
+      setStatusMsg('Loaded Admissions Campaign Reel (9:16) template.');
+    } else if (preset === 'event') {
+      setAspect('16:9');
+      commitClips([
+        mkText('Event Intro', 'School Event Highlights', 0, 4, 'center', 54),
+        mkText('Subtitle', 'Celebrating Talent, Discipline & Chardi Kala', 4, 4, 'bottom', 34),
+        mkText('Outro', 'Baba Ajapal Singh Khalsa Public School, Nabha', 8, 4, 'center', 42),
+      ]);
+      setStatusMsg('Loaded Event Highlight (16:9) template.');
+    } else {
+      setAspect('16:9');
+      commitClips([
+        mkText('Heritage Intro', 'Baba Ajapal Singh Khalsa Public School', 0, 4, 'center', 50),
+        mkText('Gurmukhi Motto', 'ਅਖਰੀ ਲਿਖਣੁ ਬੋਲਣੁ ਬਾਣਿ', 4, 4, 'center', 48),
+        mkText('Location Lower Third', 'S.G.P.C., Sri Amritsar Sahib · Nabha', 8, 4, 'bottom', 36),
+      ]);
+      setStatusMsg('Loaded School Promo Film (16:9) template.');
+    }
+    setPlayhead(0);
+  }
+
+  // Render single composited frame to HTML5 Canvas
+  const renderFrame = React.useCallback((t: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const { w, h } = ASPECT_DIMS[aspect];
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    // Royal Heritage navy backdrop
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#07142b');
+    grad.addColorStop(0.55, '#0e2650');
+    grad.addColorStop(1, '#040b18');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle antique gold frame hairline
+    ctx.strokeStyle = 'rgba(230, 201, 127, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+
+    // Draw active video/image clips
+    const activeVisuals = clips.filter((c) => c.track === 'video' && t >= c.start && t <= c.start + c.duration);
+    for (const c of activeVisuals) {
+      const el = mediaElsRef.current.get(c.id);
+      if (!el) continue;
+      let fadeAlpha = 1;
+      if (c.transition === 'fade') {
+        const local = t - c.start;
+        if (local < 0.45) fadeAlpha = Math.max(0, local / 0.45);
+        else if (local > c.duration - 0.45) fadeAlpha = Math.max(0, (c.duration - local) / 0.45);
+      }
+
+      if (c.mediaType === 'video' && el instanceof HTMLVideoElement) {
+        const want = Math.max(0, c.trimIn + (t - c.start) * c.speed);
+        if (Math.abs(el.currentTime - want) > 0.14) {
+          try { el.currentTime = want; } catch { /* ignore */ }
+        }
+        if (el.readyState >= 2) {
+          ctx.save();
+          ctx.globalAlpha = c.opacity * fadeAlpha;
+          ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
+          const iw = el.videoWidth || w;
+          const ih = el.videoHeight || h;
+          const fit = Math.max(w / iw, h / ih) * c.scale;
+          const dw = iw * fit;
+          const dh = ih * fit;
+          if (c.chromaKey) {
+            if (!chromaCanvasRef.current) chromaCanvasRef.current = document.createElement('canvas');
+            const oc = chromaCanvasRef.current;
+            const sw = Math.max(1, Math.round(dw));
+            const sh = Math.max(1, Math.round(dh));
+            oc.width = sw;
+            oc.height = sh;
+            const octx = oc.getContext('2d', { willReadFrequently: true });
+            if (octx) {
+              octx.drawImage(el, 0, 0, sw, sh);
+              const imgData = octx.getImageData(0, 0, sw, sh);
+              const d = imgData.data;
+              const tol = c.chromaTolerance ?? 55;
+              for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                if (g > 85 && g - Math.max(r, b) > tol) d[i + 3] = 0;
+              }
+              octx.putImageData(imgData, 0, 0);
+              ctx.drawImage(oc, (w - dw) / 2, (h - dh) / 2);
+            }
+          } else {
+            ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          }
+          ctx.restore();
+        }
+      } else if (c.mediaType === 'image' && el instanceof HTMLImageElement && el.complete && el.naturalWidth) {
+        ctx.save();
+        ctx.globalAlpha = c.opacity * fadeAlpha;
+        ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
+        const iw = el.naturalWidth;
+        const ih = el.naturalHeight;
+        const fit = Math.max(w / iw, h / ih) * c.scale;
+        const dw = iw * fit;
+        const dh = ih * fit;
+        ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+    }
+
+    // Draw active text & subtitle clips
+    const activeTexts = clips.filter((c) => c.track === 'text' && t >= c.start && t <= c.start + c.duration);
+    for (const c of activeTexts) {
+      let fadeAlpha = 1;
+      if (c.transition === 'fade') {
+        const local = t - c.start;
+        if (local < 0.35) fadeAlpha = Math.max(0, local / 0.35);
+        else if (local > c.duration - 0.35) fadeAlpha = Math.max(0, (c.duration - local) / 0.35);
+      }
+      ctx.save();
+      ctx.globalAlpha = c.opacity * fadeAlpha;
+      const fontSize = Math.round((c.textSize || 44) * (w / 1280));
+      ctx.font = `700 ${Math.max(18, fontSize)}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const y = c.textPos === 'top' ? h * 0.16 : c.textPos === 'bottom' ? h * 0.84 : h * 0.5;
+      const label = (c.text || '').trim();
+      if (label) {
+        const tw = Math.min(w * 0.88, ctx.measureText(label).width + 44);
+        ctx.fillStyle = 'rgba(4, 11, 24, 0.62)';
+        ctx.fillRect((w - tw) / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
+        ctx.strokeStyle = 'rgba(230, 201, 127, 0.52)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect((w - tw) / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
+        ctx.fillStyle = c.textColor || '#f6e7bd';
+        ctx.fillText(label, w / 2, y, w * 0.84);
+      }
+      ctx.restore();
+    }
+
+    // Sync audio playback lightly
+    if (isPlaying || exporting) {
+      for (const c of clips) {
+        if (c.track !== 'audio') continue;
+        const el = mediaElsRef.current.get(c.id);
+        if (!(el instanceof HTMLAudioElement)) continue;
+        el.volume = Math.max(0, Math.min(1, c.volume));
+        if (t >= c.start && t <= c.start + c.duration) {
+          if (el.paused) el.play().catch(() => {});
+        } else if (!el.paused) {
+          el.pause();
+        }
+      }
+    }
+
+    // Protected SGPC Ledger Watermark Overlay
+    if (showWatermark && watermarkText.trim()) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, Math.min(1, watermarkOpacity / 100));
+      ctx.font = `700 ${Math.round(w * 0.017)}px system-ui, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      const pad = 28;
+      const txt = watermarkText.trim();
+      const mw = ctx.measureText(txt).width + 24;
+      ctx.fillStyle = 'rgba(4, 11, 24, 0.55)';
+      ctx.fillRect(w - pad - mw, h - pad - 34, mw, 32);
+      ctx.fillStyle = '#f6e7bd';
+      ctx.fillText(txt, w - pad - 12, h - pad - 10);
+      ctx.restore();
+    }
+  }, [aspect, clips, exporting, isPlaying, showWatermark, watermarkOpacity, watermarkText]);
+
+  // Keyboard shortcuts: Space (play/pause), S (split), Delete (remove), Ctrl/Cmd+Z (undo/redo)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); setIsPlaying((v) => !v); }
+      else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) { splitAtPlayhead(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) { deleteSelected(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); redo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // Redraw whenever playhead / clips / watermark change
+  React.useEffect(() => {
+    renderFrame(playhead);
+  }, [playhead, renderFrame]);
+
+  // Playback loop
+  React.useEffect(() => {
+    if (!isPlaying) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      mediaElsRef.current.forEach((el) => {
+        if (el instanceof HTMLAudioElement) el.pause();
+      });
+      return;
+    }
+    lastFrameRef.current = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
+      lastFrameRef.current = now;
+      setPlayhead((p) => {
+        const next = p + dt;
+        if (next >= totalDuration) {
+          setIsPlaying(false);
+          return totalDuration;
+        }
+        return next;
+      });
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isPlaying, totalDuration]);
+
+  // Real browser-side WebM export via canvas.captureStream() + MediaRecorder
+  async function handleExportWebM() {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof MediaRecorder === 'undefined') {
+      setStatusMsg('Your browser does not support MediaRecorder WebM export.');
+      return;
+    }
+    exportCancelledRef.current = false;
+    setIsPlaying(false);
+    setExporting(true);
+    setExportProgress(0);
+    setStatusMsg('Rendering video with Canvas + MediaRecorder…');
+
+    try {
+      const stream = canvas.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+      recorderRef.current = recorder;
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const done = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+      });
+
+      recorder.start(100);
+      const fps = 30;
+      const totalFrames = Math.max(1, Math.ceil(totalDuration * fps));
+      for (let f = 0; f <= totalFrames; f++) {
+        if (exportCancelledRef.current) break;
+        const t = Math.min(totalDuration, f / fps);
+        renderFrame(t);
+        setExportProgress(Math.round((f / totalFrames) * 100));
+        await new Promise((r) => setTimeout(r, 1000 / fps));
+      }
+      recorder.stop();
+      const blob = await done;
+
+      if (exportCancelledRef.current) {
+        setStatusMsg('Export cancelled.');
+      } else {
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = `${name.replace(/[^a-z0-9-_]+/gi, '_') || 'sgpc-video'}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+
+        const rec: ExportRecord = {
+          id: uid('exp'),
+          projectName: name,
+          aspect,
+          durationSec: totalDuration,
+          sizeBytes: blob.size,
+          at: new Date().toISOString(),
+          format: 'WebM (30 FPS)',
+        };
+        const updated = [rec, ...exportsLog].slice(0, 20);
+        setExportsLog(updated);
+        try { localStorage.setItem(EXPORTS_KEY, JSON.stringify(updated)); } catch { /* ignore */ }
+        setStatusMsg(`Exported ${(blob.size / 1048576).toFixed(2)} MB WebM video successfully!`);
+      }
+    } catch (err: any) {
+      setStatusMsg(`Export failed: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setExporting(false);
+      recorderRef.current = null;
+    }
+  }
+
+  const timelineWidth = Math.max(760, Math.ceil((totalDuration + 2) * zoom));
+  const tracks: Array<{ key: TrackKind; label: string; color: string }> = [
+    { key: 'video', label: 'Video / Image', color: 'bg-sky-600/85 border-sky-300/60' },
+    { key: 'text', label: 'Titles / Subtitles', color: 'bg-amber-600/85 border-amber-300/60' },
+    { key: 'audio', label: 'Audio / Music', color: 'bg-emerald-600/85 border-emerald-300/60' },
+  ];
+
+  return (
+    <div className="rounded-2xl border border-slate-800 bg-[#0b1220] text-slate-100 shadow-2xl overflow-hidden flex flex-col">
+      {/* Top Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#0f172a] px-4 py-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Film className="w-4 h-4 text-amber-400 shrink-0" />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="Project name"
+            className="bg-transparent text-sm font-bold text-white outline-none border border-transparent focus:border-slate-700 rounded px-1.5 py-0.5 truncate max-w-[240px]"
+          />
+          <select
+            value={aspect}
+            onChange={(e) => setAspect(e.target.value as AspectPreset)}
+            className="h-8 rounded-lg border border-slate-700 bg-slate-900 px-2 text-xs font-semibold text-slate-200"
+          >
+            {(Object.keys(ASPECT_DIMS) as AspectPreset[]).map((k) => (
+              <option key={k} value={k}>{ASPECT_DIMS[k].label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" onClick={undo} disabled={!history.length} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-40" title="Undo"><Undo2 className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={redo} disabled={!future.length} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-40" title="Redo"><Redo2 className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={() => setStatusMsg('Project autosaved in browser workspace.')} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700 px-2.5 text-xs font-semibold hover:bg-slate-800"><Save className="w-3.5 h-3.5" /> Save</button>
+          {exporting ? (
+            <button type="button" onClick={() => { exportCancelledRef.current = true; }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">
+              <X className="w-3.5 h-3.5" /> Cancel ({exportProgress}%)
+            </button>
+          ) : (
+            <button type="button" onClick={() => void handleExportWebM()} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500 px-3 text-xs font-bold text-slate-950 hover:bg-amber-400">
+              <Download className="w-3.5 h-3.5" /> Export WebM
+            </button>
+          )}
+          <ModulePublishButton
+            module="gallery"
+            label="Direct Publish"
+            initialTitleEn={name}
+            initialSummaryEn="Edited and exported directly from SGPC Ledger Video Editor Studio."
+          />
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div className="flex items-center justify-between gap-2 bg-slate-900/90 border-b border-slate-800 px-4 py-1.5 text-[11px] text-amber-200">
+          <span>{statusMsg}</span>
+          <button type="button" onClick={() => setStatusMsg('')} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
+
+      {/* Middle 3-Column Studio Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_270px] border-b border-slate-800 min-h-[420px]">
+        {/* Left Panel: Media, Titles, FX, Brand */}
+        <aside className="border-b lg:border-b-0 lg:border-r border-slate-800 bg-[#0d1526] p-3 flex flex-col gap-3">
+          <div className="grid grid-cols-5 gap-1 rounded-lg bg-slate-900 p-1 text-[9px] font-bold">
+            {[
+              { id: 'media', label: 'Media', icon: Upload },
+              { id: 'titles', label: 'Titles', icon: Type },
+              { id: 'fx', label: 'FX', icon: Sparkles },
+              { id: 'templates', label: 'Tmpl', icon: Layers },
+              { id: 'brand', label: 'Brand', icon: BadgeCheck },
+            ].map((t) => (
+              <button key={t.id} type="button" onClick={() => setLeftTab(t.id as typeof leftTab)} className={`flex flex-col items-center gap-0.5 rounded py-1.5 ${leftTab === t.id ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+                <t.icon className="w-3.5 h-3.5" /> {t.label}
+              </button>
+            ))}
+          </div>
+
+          {leftTab === 'media' && (
+            <div className="space-y-2.5">
+              <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-4 text-center cursor-pointer hover:border-amber-400/70">
+                <Upload className="w-5 h-5 text-amber-400" />
+                <span className="text-xs font-bold">Import Video / Photo / Audio</span>
+                <span className="text-[10px] text-slate-400">Saved persistently in IndexedDB (offline)</span>
+                <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={handleImportFiles} />
+              </label>
+              <button
+                type="button"
+                onClick={() => void toggleVoiceOver()}
+                className={`w-full inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-bold transition-colors ${recording ? 'border-rose-500 bg-rose-600 text-white animate-pulse' : 'border-emerald-700/70 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/70'}`}
+              >
+                {recording ? <><MicOff className="w-3.5 h-3.5" /> Stop Recording</> : <><Mic className="w-3.5 h-3.5" /> Record Voice-Over</>}
+              </button>
+              <div className="text-[10px] text-slate-400 flex items-center justify-between px-1">
+                <span>Local storage used:</span>
+                <span className="font-mono text-amber-300">{(localUsageBytes / 1048576).toFixed(1)} MB</span>
+              </div>
+              <div className="space-y-1.5 max-h-[250px] overflow-y-auto">
+                {clips.filter((c) => c.mediaType !== 'text').map((c) => (
+                  <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} className={`w-full flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs ${selectedId === c.id ? 'border-amber-400 bg-slate-800' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/70'}`}>
+                    {c.mediaType === 'video' ? <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" /> : c.mediaType === 'audio' ? <Music className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <ImageIcon className="w-3.5 h-3.5 text-indigo-400 shrink-0" />}
+                    <span className="truncate flex-1">{c.name}</span>
+                    <span className="text-[10px] text-slate-400">{c.duration.toFixed(1)}s</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {leftTab === 'titles' && (
+            <div className="space-y-2">
+              <button type="button" onClick={() => addTitlePreset('Main Title', 'Baba Ajapal Singh Khalsa Public School', 'center', 50)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Center Title Card</button>
+              <button type="button" onClick={() => addTitlePreset('Lower Third', 'S.G.P.C., Sri Amritsar Sahib · Nabha', 'bottom', 34)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Lower Third Banner</button>
+              <button type="button" onClick={() => addTitlePreset('Gurmukhi Title', 'ਬਾਬਾ ਅਜਾਪਾਲ ਸਿੰਘ ਖ਼ਾਲਸਾ ਪਬਲਿਕ ਸਕੂਲ', 'center', 44)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Punjabi (Gurmukhi) Title</button>
+              <button type="button" onClick={() => addTitlePreset('Subtitle', 'Enter caption text here…', 'bottom', 28)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Subtitle / Caption</button>
+            </div>
+          )}
+
+          {leftTab === 'fx' && (
+            <div className="space-y-2 text-xs">
+              <p className="text-[11px] text-slate-400">Apply a colour preset to the selected clip:</p>
+              {[
+                { label: 'Natural', exposure: 100, contrast: 100, saturation: 100, warmth: 0 },
+                { label: 'Cinematic Warm', exposure: 102, contrast: 112, saturation: 110, warmth: 18 },
+                { label: 'Golden Heritage', exposure: 106, contrast: 108, saturation: 95, warmth: 32 },
+                { label: 'Crisp Bright', exposure: 112, contrast: 114, saturation: 115, warmth: 0 },
+                { label: 'Classic B&W', exposure: 104, contrast: 118, saturation: 0, warmth: 0 },
+              ].map((p) => (
+                <button key={p.label} type="button" disabled={!selectedClip} onClick={() => updateSelected({ exposure: p.exposure, contrast: p.contrast, saturation: p.saturation, warmth: p.warmth })} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left font-semibold hover:border-amber-400 disabled:opacity-40">
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {leftTab === 'templates' && (
+            <div className="space-y-2 text-xs">
+              <p className="text-[11px] text-slate-400">Load a ready-made school template onto the timeline:</p>
+              <button type="button" onClick={() => applyTemplate('promo')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">School Promo Film (16:9)</div>
+                <div className="text-[10px] text-slate-400">Heritage intro + Gurmukhi motto + SGPC lower third</div>
+              </button>
+              <button type="button" onClick={() => applyTemplate('admissions')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">Admissions Reel (9:16)</div>
+                <div className="text-[10px] text-slate-400">Vertical Instagram/Shorts campaign with CTA</div>
+              </button>
+              <button type="button" onClick={() => applyTemplate('event')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">Event Highlight (16:9)</div>
+                <div className="text-[10px] text-slate-400">Intro + subtitle + closing school card</div>
+              </button>
+            </div>
+          )}
+
+          {leftTab === 'brand' && (
+            <div className="space-y-3 text-xs">
+              <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 p-2.5">
+                <span className="font-semibold">Show SGPC Ledger Watermark</span>
+                <input type="checkbox" checked={showWatermark} onChange={(e) => setShowWatermark(e.target.checked)} className="accent-amber-400" />
+              </label>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-[11px] text-slate-300 space-y-1">
+                <p className="font-bold text-amber-300">Active Watermark Preset</p>
+                <p>{watermarkText || 'Powered by SGPC Ledger'}</p>
+                <p className="text-slate-400">Opacity: {watermarkOpacity}% (configure in Brand Studio)</p>
+              </div>
+              {exportsLog.length > 0 && (
+                <div className="space-y-1 pt-2 border-t border-slate-800">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Exports</p>
+                  {exportsLog.slice(0, 4).map((ex) => (
+                    <div key={ex.id} className="rounded border border-slate-800 bg-slate-900/50 px-2 py-1.5 text-[10px]">
+                      <div className="font-bold truncate">{ex.projectName}</div>
+                      <div className="text-slate-400">{ex.aspect} · {(ex.sizeBytes / 1048576).toFixed(2)} MB</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </aside>
+
+        {/* Center Monitor Preview */}
+        <div className="flex flex-col items-center justify-center bg-[#060a14] p-4 gap-3">
+          <div className="w-full max-w-[680px] flex items-center justify-center rounded-xl border border-slate-800 bg-black overflow-hidden shadow-inner">
+            <canvas
+              ref={canvasRef}
+              className="max-h-[340px] w-auto max-w-full object-contain block"
+            />
+          </div>
+          <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-[#0f172a] px-4 py-1.5">
+            <button type="button" onClick={() => { setIsPlaying(false); setPlayhead(0); }} className="p-1 hover:text-amber-400" aria-label="Restart"><RotateCcw className="w-3.5 h-3.5" /></button>
+            <button type="button" onClick={() => setPlayhead((p) => Math.max(0, p - 1))} className="p-1 hover:text-amber-400" aria-label="Back 1 second"><SkipBack className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setIsPlaying((v) => !v)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400" aria-label={isPlaying ? 'Pause' : 'Play'}>
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+            </button>
+            <button type="button" onClick={() => setPlayhead((p) => Math.min(totalDuration, p + 1))} className="p-1 hover:text-amber-400" aria-label="Forward 1 second"><SkipForward className="w-4 h-4" /></button>
+            <span className="ml-2 font-mono text-xs text-amber-300">{fmtTime(playhead)} / {fmtTime(totalDuration)}</span>
+          </div>
+        </div>
+
+        {/* Right Panel: Properties Inspector */}
+        <aside className="border-t lg:border-t-0 lg:border-l border-slate-800 bg-[#0d1526] p-3 space-y-3 max-h-[420px] overflow-y-auto text-xs">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Inspector</p>
+          {!selectedClip ? (
+            <p className="text-slate-500 py-8 text-center">Select any clip on the timeline to edit timing, colour grading, audio, or text.</p>
+          ) : (
+            <div className="space-y-3">
+              <div className="font-bold text-amber-300 truncate">{selectedClip.name}</div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1"><span className="text-[10px] text-slate-400">Start (s)</span><input type="number" step="0.1" min="0" value={selectedClip.start} onChange={(e) => updateSelected({ start: Math.max(0, Number(e.target.value) || 0) })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2" /></label>
+                <label className="space-y-1"><span className="text-[10px] text-slate-400">Duration (s)</span><input type="number" step="0.1" min="0.5" value={selectedClip.duration} onChange={(e) => updateSelected({ duration: Math.max(0.5, Number(e.target.value) || 1) })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2" /></label>
+              </div>
+              {selectedClip.track === 'text' && (
+                <>
+                  <label className="block space-y-1"><span className="text-[10px] text-slate-400">Text (EN / ਪੰਜਾਬੀ)</span><textarea rows={2} value={selectedClip.text || ''} onChange={(e) => updateSelected({ text: e.target.value })} className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5" /></label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1"><span className="text-[10px] text-slate-400">Position</span><select value={selectedClip.textPos || 'center'} onChange={(e) => updateSelected({ textPos: e.target.value as 'top' | 'center' | 'bottom' })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2"><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label>
+                    <label className="space-y-1"><span className="text-[10px] text-slate-400">Size (px)</span><input type="number" min="18" max="96" value={selectedClip.textSize || 44} onChange={(e) => updateSelected({ textSize: Number(e.target.value) || 44 })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2" /></label>
+                  </div>
+                </>
+              )}
+              {selectedClip.track === 'video' && (
+                <>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Scale</span><span>{Math.round(selectedClip.scale * 100)}%</span></span><input type="range" min="0.5" max="2" step="0.05" value={selectedClip.scale} onChange={(e) => updateSelected({ scale: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Exposure</span><span>{selectedClip.exposure}%</span></span><input type="range" min="50" max="150" value={selectedClip.exposure} onChange={(e) => updateSelected({ exposure: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Contrast</span><span>{selectedClip.contrast}%</span></span><input type="range" min="50" max="150" value={selectedClip.contrast} onChange={(e) => updateSelected({ contrast: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Saturation</span><span>{selectedClip.saturation}%</span></span><input type="range" min="0" max="200" value={selectedClip.saturation} onChange={(e) => updateSelected({ saturation: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Warmth</span><span>{selectedClip.warmth}%</span></span><input type="range" min="0" max="100" value={selectedClip.warmth} onChange={(e) => updateSelected({ warmth: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  {selectedClip.mediaType === 'video' && (
+                    <>
+                      <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Speed</span><span>{selectedClip.speed}x</span></span><input type="range" min="0.5" max="2" step="0.25" value={selectedClip.speed} onChange={(e) => updateSelected({ speed: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                      <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2 space-y-1.5">
+                        <label className="flex items-center justify-between text-[10px] font-bold text-emerald-300">
+                          <span>Chroma Key (Green Screen)</span>
+                          <input type="checkbox" checked={Boolean(selectedClip.chromaKey)} onChange={(e) => updateSelected({ chromaKey: e.target.checked })} className="accent-emerald-400" />
+                        </label>
+                        {selectedClip.chromaKey && (
+                          <label className="block space-y-0.5"><span className="flex justify-between text-[10px] text-slate-400"><span>Tolerance</span><span>{selectedClip.chromaTolerance ?? 55}</span></span><input type="range" min="20" max="120" value={selectedClip.chromaTolerance ?? 55} onChange={(e) => updateSelected({ chromaTolerance: Number(e.target.value) })} className="w-full accent-emerald-400" /></label>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+              {selectedClip.track === 'audio' && (
+                <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span className="inline-flex items-center gap-1"><Volume2 className="w-3 h-3" /> Volume</span><span>{Math.round(selectedClip.volume * 100)}%</span></span><input type="range" min="0" max="1" step="0.05" value={selectedClip.volume} onChange={(e) => updateSelected({ volume: Number(e.target.value) })} className="w-full accent-emerald-400" /></label>
+              )}
+              <label className="block space-y-1"><span className="text-[10px] text-slate-400">Transition</span><select value={selectedClip.transition} onChange={(e) => updateSelected({ transition: e.target.value as 'none' | 'fade' })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2"><option value="fade">Fade In / Out</option><option value="none">None (Cut)</option></select></label>
+              <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Opacity</span><span>{Math.round(selectedClip.opacity * 100)}%</span></span><input type="range" min="0.1" max="1" step="0.05" value={selectedClip.opacity} onChange={(e) => updateSelected({ opacity: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Bottom Multi-Track Timeline */}
+      <div className="bg-[#080d18] p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" disabled={!selectedClip} onClick={splitAtPlayhead} className="inline-flex h-7 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 font-semibold hover:border-amber-400 disabled:opacity-40"><Scissors className="w-3 h-3" /> Split</button>
+            <button type="button" disabled={!selectedClip} onClick={() => nudgeSelected(-0.5)} className="inline-flex h-7 items-center rounded border border-slate-700 bg-slate-900 px-2 hover:border-amber-400 disabled:opacity-40" title="Nudge left"><ArrowLeft className="w-3 h-3" /></button>
+            <button type="button" disabled={!selectedClip} onClick={() => nudgeSelected(0.5)} className="inline-flex h-7 items-center rounded border border-slate-700 bg-slate-900 px-2 hover:border-amber-400 disabled:opacity-40" title="Nudge right"><ArrowRight className="w-3 h-3" /></button>
+            <button type="button" disabled={!selectedClip} onClick={duplicateSelected} className="inline-flex h-7 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 font-semibold hover:border-amber-400 disabled:opacity-40"><Copy className="w-3 h-3" /> Duplicate</button>
+            <button type="button" disabled={!selectedClip} onClick={deleteSelected} className="inline-flex h-7 items-center gap-1 rounded border border-rose-800 bg-rose-950/60 px-2.5 font-semibold text-rose-300 hover:bg-rose-900/70 disabled:opacity-40"><Trash2 className="w-3 h-3" /> Delete</button>
+          </div>
+          <label className="flex items-center gap-2 text-[11px] text-slate-400">
+            Zoom
+            <input type="range" min="24" max="120" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-amber-400" />
+          </label>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#050811]">
+          <div className="relative" style={{ width: `${timelineWidth + 132}px` }}>
+            {/* Time Ruler */}
+            <div
+              className="flex items-center border-b border-slate-800 h-7 cursor-pointer select-none"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = e.clientX - rect.left - 132;
+                if (x >= 0) setPlayhead(Math.max(0, Math.min(totalDuration, Number((x / zoom).toFixed(2)))));
+              }}
+            >
+              <div className="w-[132px] shrink-0 border-r border-slate-800 px-2 text-[10px] font-bold uppercase text-slate-500">Timecode</div>
+              <div className="relative flex-1 h-full">
+                {Array.from({ length: Math.ceil(totalDuration) + 2 }).map((_, sec) => (
+                  <div key={sec} className="absolute top-0 bottom-0 border-l border-slate-800/80 pl-1 text-[9px] text-slate-500 flex items-center" style={{ left: `${sec * zoom}px` }}>
+                    {sec}s
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Playhead Indicator Line */}
+            <div
+              className="pointer-events-none absolute top-0 bottom-0 z-20 w-[2px] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
+              style={{ left: `${132 + playhead * zoom}px` }}
+            />
+
+            {/* Tracks */}
+            {tracks.map((tr) => (
+              <div key={tr.key} className="flex border-b last:border-b-0 border-slate-800/80 h-12">
+                <div className="w-[132px] shrink-0 border-r border-slate-800 px-2.5 flex items-center text-[11px] font-semibold text-slate-300 bg-[#0b1220]">
+                  {tr.label}
+                </div>
+                <div className="relative flex-1 h-full">
+                  {clips.filter((c) => c.track === tr.key).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedId(c.id)}
+                      className={`absolute top-1.5 bottom-1.5 rounded-lg border px-2 text-left text-[10px] font-bold text-white truncate transition-shadow ${tr.color} ${selectedId === c.id ? 'ring-2 ring-amber-400 z-10' : 'opacity-90 hover:opacity-100'}`}
+                      style={{ left: `${c.start * zoom}px`, width: `${Math.max(44, c.duration * zoom)}px` }}
+                      title={`${c.name} (${c.start}s – ${(c.start + c.duration).toFixed(1)}s)`}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
