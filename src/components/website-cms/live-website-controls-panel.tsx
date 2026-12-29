@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import {
   ArrowDown,
   ArrowUp,
+  Copy,
   ExternalLink,
   Layers,
   Plus,
@@ -157,6 +158,44 @@ export function LiveWebsiteControlsPanel({
       approved: false,
     };
     updateSection(idx, { media: { ...baseMedia, ...patch } });
+  }
+
+  function addCustomSection() {
+    const id = `custom-${Date.now().toString(36)}`;
+    const next: HomeSectionItem = {
+      id,
+      order: workingSections.length + 1,
+      visible: true,
+      background: 'light',
+      animation: 'fade-up',
+      headingEn: 'New Custom Section',
+      headingPa: 'ਨਵਾਂ ਭਾਗ',
+      descriptionEn: 'Edit heading, description, background, animation, and optional media URL.',
+      descriptionPa: '',
+      media: { type: 'image', ratio: 'card', desktopUrl: '', mobileUrl: '', posterUrl: '', focalPoint: 'center center', fit: 'cover', approved: false },
+    };
+    onHomeSectionsChange([...workingSections, next]);
+    setExpandedId(id);
+  }
+
+  function duplicateSection(idx: number) {
+    const src = workingSections[idx];
+    const id = `${src.id}-copy-${Date.now().toString(36).slice(-4)}`;
+    const clone: HomeSectionItem = {
+      ...src,
+      id,
+      headingEn: `${src.headingEn || src.id} (Copy)`,
+      media: src.media ? { ...src.media } : undefined,
+    };
+    const next = [...workingSections];
+    next.splice(idx + 1, 0, clone);
+    onHomeSectionsChange(next.map((s, i) => ({ ...s, order: i + 1 })));
+    setExpandedId(id);
+  }
+
+  function deleteSection(idx: number) {
+    const next = workingSections.filter((_, i) => i !== idx);
+    onHomeSectionsChange(next.map((s, i) => ({ ...s, order: i + 1 })));
   }
 
   return (
@@ -309,13 +348,18 @@ export function LiveWebsiteControlsPanel({
 
       {/* 3. Real Homepage Sections & Media Slot Manager */}
       <Card className="rounded-2xl">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#0056a3]" /> Homepage Sections &amp; Media Slots ({workingSections.length})
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Replace placeholder slots on the live BASKPS website with real approved image/video URLs, toggle section visibility, reorder, and edit EN/PA text.
-          </CardDescription>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#0056a3]" /> Homepage Sections &amp; Media Slots ({workingSections.length})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Add new custom sections, duplicate, reorder, hide, delete, or attach real approved image/video URLs.
+            </CardDescription>
+          </div>
+          <Button type="button" size="sm" onClick={addCustomSection} className="h-8 gap-1 bg-[#0056a3] text-white text-xs font-bold shrink-0">
+            <Plus className="w-3.5 h-3.5" /> Add Custom Section
+          </Button>
         </CardHeader>
         <CardContent className="space-y-2">
           {workingSections.map((sec, idx) => {
@@ -341,6 +385,12 @@ export function LiveWebsiteControlsPanel({
                     </Button>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => onHomeSectionsChange(moveArr(workingSections, idx, 1).map((s, i) => ({ ...s, order: i + 1 })))} aria-label="Move down">
                       <ArrowDown className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => duplicateSection(idx)} aria-label="Duplicate section" title="Duplicate">
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-rose-600" onClick={() => deleteSection(idx)} aria-label="Delete section" title="Delete">
+                      <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                     <label className="flex items-center gap-1.5 text-[11px] font-semibold pl-1">
                       <Switch checked={sec.visible} onCheckedChange={(v) => updateSection(idx, { visible: v })} />
