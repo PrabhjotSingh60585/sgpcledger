@@ -6,6 +6,9 @@ import {
   Download,
   Film,
   Image as ImageIcon,
+  Layers,
+  Mic,
+  MicOff,
   Music,
   Pause,
   Play,
@@ -57,6 +60,8 @@ export interface TimelineClip {
   saturation: number;// 0 .. 200 (%)
   warmth: number;    // 0 .. 100 (sepia %)
   transition: 'none' | 'fade';
+  chromaKey?: boolean;
+  chromaTolerance?: number; // 20 .. 120
   text?: string;
   textSize?: number;
   textPos?: 'top' | 'center' | 'bottom';
@@ -136,7 +141,10 @@ export function VideoEditorWorkspace({
   const [playhead, setPlayhead] = React.useState(0);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [zoom, setZoom] = React.useState(48); // px per second
-  const [leftTab, setLeftTab] = React.useState<'media' | 'titles' | 'fx' | 'brand'>('media');
+  const [leftTab, setLeftTab] = React.useState<'media' | 'titles' | 'fx' | 'templates' | 'brand'>('media');
+  const [recording, setRecording] = React.useState(false);
+  const micRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const chromaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const [showWatermark, setShowWatermark] = React.useState(true);
   const [statusMsg, setStatusMsg] = React.useState('');
   const [exportsLog, setExportsLog] = React.useState<ExportRecord[]>([]);
@@ -516,6 +524,127 @@ export function VideoEditorWorkspace({
     );
   }
 
+  // Real browser microphone Voice-Over recorder -> saves to IndexedDB & drops on Audio track
+  async function toggleVoiceOver() {
+    if (recording && micRecorderRef.current) {
+      micRecorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setStatusMsg('Microphone recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      micRecorderRef.current = rec;
+      const chunks: BlobPart[] = [];
+      const startedAt = Number(playhead.toFixed(2));
+      rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        const fname = `VoiceOver_${new Date().toISOString().slice(11, 19).replace(/:/g, '-')}.webm`;
+        const mediaKey = `${projectId}::${fname}::${blob.size}`;
+        const cid = uid('vo');
+        const aud = document.createElement('audio');
+        aud.src = url;
+        aud.preload = 'metadata';
+        mediaElsRef.current.set(cid, aud);
+        void saveMediaBlob(mediaKey, blob, fname)
+          .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
+          .catch(() => {});
+        const clip: TimelineClip = {
+          id: cid,
+          track: 'audio',
+          name: fname,
+          mediaType: 'audio',
+          src: url,
+          mediaKey,
+          start: startedAt,
+          duration: 5,
+          trimIn: 0,
+          speed: 1,
+          volume: 1,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'fade',
+        };
+        aud.onloadedmetadata = () => {
+          if (Number.isFinite(aud.duration) && aud.duration > 0.3) {
+            setClips((curr) => curr.map((c) => (c.id === cid ? { ...c, duration: Number(aud.duration.toFixed(2)) } : c)));
+          }
+        };
+        commitClips([...clips, clip]);
+        setSelectedId(cid);
+        setStatusMsg(`Recorded voice-over "${fname}" and saved to local IndexedDB.`);
+      };
+      rec.start();
+      setRecording(true);
+      setStatusMsg('Recording voice-over… Click "Stop Recording" when finished.');
+    } catch (err: any) {
+      setStatusMsg(`Microphone access denied: ${err?.message || 'Permission required'}`);
+    }
+  }
+
+  function applyTemplate(preset: 'promo' | 'admissions' | 'event') {
+    const mkText = (label: string, text: string, start: number, duration: number, pos: 'top' | 'center' | 'bottom', size: number): TimelineClip => ({
+      id: uid('tpl'),
+      track: 'text',
+      name: label,
+      mediaType: 'text',
+      start,
+      duration,
+      trimIn: 0,
+      speed: 1,
+      volume: 0,
+      opacity: 1,
+      scale: 1,
+      exposure: 100,
+      contrast: 100,
+      saturation: 100,
+      warmth: 0,
+      transition: 'fade',
+      text,
+      textSize: size,
+      textPos: pos,
+      textColor: '#f6e7bd',
+    });
+
+    if (preset === 'admissions') {
+      setAspect('9:16');
+      commitClips([
+        mkText('Opening Hook', 'Admissions Open 2027–28', 0, 4, 'center', 54),
+        mkText('Wing Highlights', 'Nursery to Class VIII · English & Punjabi', 4, 4, 'center', 38),
+        mkText('Call To Action', 'Enquire Today · baskps.vercel.app', 8, 4, 'bottom', 36),
+      ]);
+      setStatusMsg('Loaded Admissions Campaign Reel (9:16) template.');
+    } else if (preset === 'event') {
+      setAspect('16:9');
+      commitClips([
+        mkText('Event Intro', 'School Event Highlights', 0, 4, 'center', 54),
+        mkText('Subtitle', 'Celebrating Talent, Discipline & Chardi Kala', 4, 4, 'bottom', 34),
+        mkText('Outro', 'Baba Ajapal Singh Khalsa Public School, Nabha', 8, 4, 'center', 42),
+      ]);
+      setStatusMsg('Loaded Event Highlight (16:9) template.');
+    } else {
+      setAspect('16:9');
+      commitClips([
+        mkText('Heritage Intro', 'Baba Ajapal Singh Khalsa Public School', 0, 4, 'center', 50),
+        mkText('Gurmukhi Motto', 'ਅਖਰੀ ਲਿਖਣੁ ਬੋਲਣੁ ਬਾਣਿ', 4, 4, 'center', 48),
+        mkText('Location Lower Third', 'S.G.P.C., Sri Amritsar Sahib · Nabha', 8, 4, 'bottom', 36),
+      ]);
+      setStatusMsg('Loaded School Promo Film (16:9) template.');
+    }
+    setPlayhead(0);
+  }
+
   // Render single composited frame to HTML5 Canvas
   const renderFrame = React.useCallback((t: number) => {
     const canvas = canvasRef.current;
@@ -567,7 +696,29 @@ export function VideoEditorWorkspace({
           const fit = Math.max(w / iw, h / ih) * c.scale;
           const dw = iw * fit;
           const dh = ih * fit;
-          ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          if (c.chromaKey) {
+            if (!chromaCanvasRef.current) chromaCanvasRef.current = document.createElement('canvas');
+            const oc = chromaCanvasRef.current;
+            const sw = Math.max(1, Math.round(dw));
+            const sh = Math.max(1, Math.round(dh));
+            oc.width = sw;
+            oc.height = sh;
+            const octx = oc.getContext('2d', { willReadFrequently: true });
+            if (octx) {
+              octx.drawImage(el, 0, 0, sw, sh);
+              const imgData = octx.getImageData(0, 0, sw, sh);
+              const d = imgData.data;
+              const tol = c.chromaTolerance ?? 55;
+              for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                if (g > 85 && g - Math.max(r, b) > tol) d[i + 3] = 0;
+              }
+              octx.putImageData(imgData, 0, 0);
+              ctx.drawImage(oc, (w - dw) / 2, (h - dh) / 2);
+            }
+          } else {
+            ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          }
           ctx.restore();
         }
       } else if (c.mediaType === 'image' && el instanceof HTMLImageElement && el.complete && el.naturalWidth) {
@@ -646,6 +797,21 @@ export function VideoEditorWorkspace({
       ctx.restore();
     }
   }, [aspect, clips, exporting, isPlaying, showWatermark, watermarkOpacity, watermarkText]);
+
+  // Keyboard shortcuts: Space (play/pause), S (split), Delete (remove), Ctrl/Cmd+Z (undo/redo)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); setIsPlaying((v) => !v); }
+      else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) { splitAtPlayhead(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) { deleteSelected(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); redo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   // Redraw whenever playhead / clips / watermark change
   React.useEffect(() => {
@@ -820,11 +986,12 @@ export function VideoEditorWorkspace({
       <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_270px] border-b border-slate-800 min-h-[420px]">
         {/* Left Panel: Media, Titles, FX, Brand */}
         <aside className="border-b lg:border-b-0 lg:border-r border-slate-800 bg-[#0d1526] p-3 flex flex-col gap-3">
-          <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-900 p-1 text-[10px] font-bold">
+          <div className="grid grid-cols-5 gap-1 rounded-lg bg-slate-900 p-1 text-[9px] font-bold">
             {[
               { id: 'media', label: 'Media', icon: Upload },
               { id: 'titles', label: 'Titles', icon: Type },
               { id: 'fx', label: 'FX', icon: Sparkles },
+              { id: 'templates', label: 'Tmpl', icon: Layers },
               { id: 'brand', label: 'Brand', icon: BadgeCheck },
             ].map((t) => (
               <button key={t.id} type="button" onClick={() => setLeftTab(t.id as typeof leftTab)} className={`flex flex-col items-center gap-0.5 rounded py-1.5 ${leftTab === t.id ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}`}>
@@ -834,13 +1001,20 @@ export function VideoEditorWorkspace({
           </div>
 
           {leftTab === 'media' && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-4 text-center cursor-pointer hover:border-amber-400/70">
                 <Upload className="w-5 h-5 text-amber-400" />
                 <span className="text-xs font-bold">Import Video / Photo / Audio</span>
                 <span className="text-[10px] text-slate-400">Saved persistently in IndexedDB (offline)</span>
                 <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={handleImportFiles} />
               </label>
+              <button
+                type="button"
+                onClick={() => void toggleVoiceOver()}
+                className={`w-full inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-bold transition-colors ${recording ? 'border-rose-500 bg-rose-600 text-white animate-pulse' : 'border-emerald-700/70 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/70'}`}
+              >
+                {recording ? <><MicOff className="w-3.5 h-3.5" /> Stop Recording</> : <><Mic className="w-3.5 h-3.5" /> Record Voice-Over</>}
+              </button>
               <div className="text-[10px] text-slate-400 flex items-center justify-between px-1">
                 <span>Local storage used:</span>
                 <span className="font-mono text-amber-300">{(localUsageBytes / 1048576).toFixed(1)} MB</span>
@@ -880,6 +1054,24 @@ export function VideoEditorWorkspace({
                   {p.label}
                 </button>
               ))}
+            </div>
+          )}
+
+          {leftTab === 'templates' && (
+            <div className="space-y-2 text-xs">
+              <p className="text-[11px] text-slate-400">Load a ready-made school template onto the timeline:</p>
+              <button type="button" onClick={() => applyTemplate('promo')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">School Promo Film (16:9)</div>
+                <div className="text-[10px] text-slate-400">Heritage intro + Gurmukhi motto + SGPC lower third</div>
+              </button>
+              <button type="button" onClick={() => applyTemplate('admissions')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">Admissions Reel (9:16)</div>
+                <div className="text-[10px] text-slate-400">Vertical Instagram/Shorts campaign with CTA</div>
+              </button>
+              <button type="button" onClick={() => applyTemplate('event')} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left hover:border-amber-400">
+                <div className="font-bold text-amber-300">Event Highlight (16:9)</div>
+                <div className="text-[10px] text-slate-400">Intro + subtitle + closing school card</div>
+              </button>
             </div>
           )}
 
@@ -957,7 +1149,18 @@ export function VideoEditorWorkspace({
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Saturation</span><span>{selectedClip.saturation}%</span></span><input type="range" min="0" max="200" value={selectedClip.saturation} onChange={(e) => updateSelected({ saturation: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Warmth</span><span>{selectedClip.warmth}%</span></span><input type="range" min="0" max="100" value={selectedClip.warmth} onChange={(e) => updateSelected({ warmth: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   {selectedClip.mediaType === 'video' && (
-                    <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Speed</span><span>{selectedClip.speed}x</span></span><input type="range" min="0.5" max="2" step="0.25" value={selectedClip.speed} onChange={(e) => updateSelected({ speed: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                    <>
+                      <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Speed</span><span>{selectedClip.speed}x</span></span><input type="range" min="0.5" max="2" step="0.25" value={selectedClip.speed} onChange={(e) => updateSelected({ speed: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                      <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2 space-y-1.5">
+                        <label className="flex items-center justify-between text-[10px] font-bold text-emerald-300">
+                          <span>Chroma Key (Green Screen)</span>
+                          <input type="checkbox" checked={Boolean(selectedClip.chromaKey)} onChange={(e) => updateSelected({ chromaKey: e.target.checked })} className="accent-emerald-400" />
+                        </label>
+                        {selectedClip.chromaKey && (
+                          <label className="block space-y-0.5"><span className="flex justify-between text-[10px] text-slate-400"><span>Tolerance</span><span>{selectedClip.chromaTolerance ?? 55}</span></span><input type="range" min="20" max="120" value={selectedClip.chromaTolerance ?? 55} onChange={(e) => updateSelected({ chromaTolerance: Number(e.target.value) })} className="w-full accent-emerald-400" /></label>
+                        )}
+                      </div>
+                    </>
                   )}
                 </>
               )}
