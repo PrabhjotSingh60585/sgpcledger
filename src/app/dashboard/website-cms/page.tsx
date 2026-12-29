@@ -64,6 +64,7 @@ import {
   type AcademicDocItem,
   type LeadershipMessages,
 } from '@/components/website-cms/leadership-academics-panel';
+import { UniversalPublishingHub } from '@/components/website-cms/publish-to-website-button';
 import { NotificationCentrePanel } from '@/components/website-cms/notification-centre-panel';
 import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
 import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
@@ -601,6 +602,7 @@ export default function WebsiteCmsPage() {
     {
       label: 'Publication Centre',
       items: [
+        { value: 'universal_publish', label: 'Universal Publishing', icon: Send },
         { value: 'notices', label: 'Notices & Circulars', icon: Megaphone, count: config.notices.length },
         { value: 'calendar', label: 'Events Calendar', icon: CalendarDays, count: config.calendarEvents.length },
         { value: 'comms', label: 'Comms & Alerts', icon: Bell },
@@ -742,6 +744,15 @@ export default function WebsiteCmsPage() {
 
         {/* Main CMS Workspace Column */}
         <div className="min-w-0 space-y-4">
+
+        {/* TAB: UNIVERSAL PUBLISHING HUB */}
+        <TabsContent value="universal_publish" className="space-y-4">
+          <UniversalPublishingHub
+            schoolSlug={activeSchoolSlug}
+            websiteUrl={config.websiteUrl}
+            getAuthToken={getAuthToken}
+          />
+        </TabsContent>
 
         {/* TAB: LEADERSHIP MESSAGES, TIMETABLES & SYLLABUS */}
         <TabsContent value="leadership_docs" className="space-y-4">
