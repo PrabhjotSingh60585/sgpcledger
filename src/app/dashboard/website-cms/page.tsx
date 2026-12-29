@@ -53,6 +53,11 @@ import { CampaignCentrePanel } from '@/components/website-cms/campaign-centre-pa
 import { AuditLogsPanel } from '@/components/website-cms/audit-logs-panel';
 import { DynamicPagesPanel } from '@/components/website-cms/dynamic-pages-panel';
 import { WebsiteQaPanel } from '@/components/website-cms/website-qa-panel';
+import {
+  LiveWebsiteControlsPanel,
+  type HomeSectionItem,
+  type SocialMediaItem,
+} from '@/components/website-cms/live-website-controls-panel';
 import { NotificationCentrePanel } from '@/components/website-cms/notification-centre-panel';
 import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
 import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
@@ -194,6 +199,9 @@ interface WebsiteConfig {
     allowIndexing: boolean;
   };
   gallery: GalleryItem[];
+  socialMedia: SocialMediaItem[];
+  homeSections: HomeSectionItem[];
+  motionLevel: 'full' | 'reduced' | 'off';
   notices: NoticeItem[];
   calendarEvents: CalendarEventItem[];
   publishedVersion: number;
@@ -247,6 +255,9 @@ const DEFAULT_CONFIG: WebsiteConfig = {
   },
   seo: { metaTitle: '', metaDescription: '', keywords: '', canonicalUrl: '', ogImageUrl: '', allowIndexing: true },
   gallery: [],
+  socialMedia: [],
+  homeSections: [],
+  motionLevel: 'full',
   notices: [],
   calendarEvents: [],
   publishedVersion: 1,
@@ -554,6 +565,7 @@ export default function WebsiteCmsPage() {
       label: 'Website Designer',
       items: [
         { value: 'preview', label: 'Live Preview Studio', icon: Monitor },
+        { value: 'sections_social', label: 'Sections & Social Media', icon: Sparkles },
         { value: 'design', label: 'Visual Theme Designer', icon: Palette },
         { value: 'story', label: 'Homepage & Scenes', icon: Film },
         { value: 'home', label: 'Home & Curtain', icon: Home },
@@ -671,9 +683,9 @@ export default function WebsiteCmsPage() {
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Quick Actions</p>
             <div className="mt-2 grid grid-cols-2 gap-1.5">
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('preview')}>Preview</Button>
+              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('sections_social')}>Social &amp; Media</Button>
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('story')}>Scenes</Button>
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('pages')}>Pages</Button>
-              <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('gallery')}>Media</Button>
             </div>
           </div>
 
@@ -719,6 +731,18 @@ export default function WebsiteCmsPage() {
 
         {/* Main CMS Workspace Column */}
         <div className="min-w-0 space-y-4">
+
+        {/* TAB: LIVE SECTIONS, MOTION & SOCIAL MEDIA GALLERY */}
+        <TabsContent value="sections_social" className="space-y-4">
+          <LiveWebsiteControlsPanel
+            motionLevel={config.motionLevel || 'full'}
+            onMotionLevelChange={(next) => setConfig({ ...config, motionLevel: next })}
+            socialMedia={config.socialMedia || []}
+            onSocialMediaChange={(next) => setConfig({ ...config, socialMedia: next })}
+            homeSections={config.homeSections || []}
+            onHomeSectionsChange={(next) => setConfig({ ...config, homeSections: next })}
+          />
+        </TabsContent>
 
         {/* TAB: LIVE PREVIEW STUDIO */}
         <TabsContent value="preview" className="space-y-4">

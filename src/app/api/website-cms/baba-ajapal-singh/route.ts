@@ -200,6 +200,9 @@ export async function GET(req: Request) {
         allowIndexing: raw.seo?.allowIndexing !== false,
       },
       gallery: Array.isArray(raw.gallery) ? raw.gallery : [],
+      socialMedia: Array.isArray(raw.socialMedia) ? raw.socialMedia : [],
+      homeSections: Array.isArray(raw.homeSections) ? raw.homeSections : [],
+      motionLevel: raw.motionLevel === 'off' || raw.motionLevel === 'reduced' ? raw.motionLevel : 'full',
       notices: Array.isArray(raw.notices) ? raw.notices : [],
       calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
       history: Array.isArray(raw.history) ? raw.history : [],
@@ -521,6 +524,57 @@ export async function PUT(req: Request) {
         allowIndexing: body?.seo?.allowIndexing !== false,
       },
       gallery,
+      socialMedia: (Array.isArray(body?.socialMedia) ? body.socialMedia : [])
+        .slice(0, 40)
+        .map((s: any, idx: number) => {
+          const url = sanitizeHttpUrl(s?.url);
+          const ALLOWED_P = new Set(['facebook', 'instagram', 'youtube', 'video', 'image']);
+          const plat = ALLOWED_P.has(String(s?.platform)) ? String(s.platform) : 'video';
+          return {
+            id: cleanText(s?.id || `social-${idx + 1}`, 80),
+            platform: plat,
+            url,
+            posterUrl: sanitizeHttpUrl(s?.posterUrl),
+            titleEn: cleanText(s?.titleEn || 'School Highlight', 140),
+            titlePa: cleanText(s?.titlePa || '', 140),
+            category: cleanText(s?.category || 'campus', 40),
+            visible: s?.visible !== false,
+            featured: s?.featured === true,
+          };
+        })
+        .filter((s: any) => s.url.startsWith('https://')),
+      homeSections: (Array.isArray(body?.homeSections) ? body.homeSections : [])
+        .slice(0, 30)
+        .map((sec: any, idx: number) => {
+          const ALLOWED_BG = new Set(['light', 'ivory-alt', 'emerald', 'obsidian', 'cinema']);
+          const ALLOWED_ANIM = new Set(['fade-up', 'reveal-left', 'reveal-right', 'zoom-soft', 'none']);
+          const m = sec?.media && typeof sec.media === 'object' ? sec.media : null;
+          return {
+            id: cleanText(sec?.id || `sec-${idx + 1}`, 60),
+            order: Math.max(1, Math.min(50, Number(sec?.order || idx + 1))),
+            visible: sec?.visible !== false,
+            background: ALLOWED_BG.has(String(sec?.background)) ? String(sec.background) : 'light',
+            animation: ALLOWED_ANIM.has(String(sec?.animation)) ? String(sec.animation) : 'fade-up',
+            headingEn: cleanText(sec?.headingEn || '', 180),
+            headingPa: cleanText(sec?.headingPa || '', 180),
+            descriptionEn: cleanText(sec?.descriptionEn || '', 600),
+            descriptionPa: cleanText(sec?.descriptionPa || '', 600),
+            media: m
+              ? {
+                  type: m.type === 'video' ? 'video' : 'image',
+                  ratio: cleanText(m.ratio || 'card', 24),
+                  desktopUrl: sanitizeHttpUrl(m.desktopUrl),
+                  mobileUrl: sanitizeHttpUrl(m.mobileUrl),
+                  posterUrl: sanitizeHttpUrl(m.posterUrl),
+                  focalPoint: cleanText(m.focalPoint || 'center center', 32),
+                  fit: m.fit === 'contain' ? 'contain' : 'cover',
+                  approved: m.approved === true,
+                }
+              : undefined,
+          };
+        })
+        .filter((sec: any) => sec.id.length > 0),
+      motionLevel: body?.motionLevel === 'off' || body?.motionLevel === 'reduced' ? body.motionLevel : 'full',
       notices,
       calendarEvents,
       design,

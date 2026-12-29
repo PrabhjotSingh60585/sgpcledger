@@ -238,6 +238,16 @@ export interface PublicSchoolProfile {
     imageUrl: string;
     featured: boolean;
   }>;
+  socialMedia: Array<{
+    id: string;
+    platform: 'facebook' | 'instagram' | 'youtube' | 'video' | 'image';
+    url: string;
+    posterUrl: string;
+    titleEn: string;
+    titlePa: string;
+    category: string;
+    featured: boolean;
+  }>;
   calendarEvents: Array<{
     id: string;
     title: string;
@@ -329,6 +339,7 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
       sections: [],
       footer: { managementLine: 'SGPC Ledger Managed Institution', copyrightText: `© ${BASKPS_SCHOOL_NAME}`, developerCredit: 'Powered by SGPC Ledger' },
       gallery: [],
+      socialMedia: [],
       calendarEvents: [],
       design: DESIGN_PRESETS.royal_glass.config,
       curtain: DEFAULT_CURTAIN_CONFIG,
@@ -429,6 +440,23 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
         imageUrl: cleanText(g.imageUrl, 400),
         featured: g.featured === true,
       })),
+    socialMedia: (Array.isArray(config.socialMedia) ? config.socialMedia : [])
+      .filter((s: any) => s && s.visible !== false && typeof s.url === 'string' && /^https:\/\//i.test(s.url.trim()))
+      .slice(0, 40)
+      .map((s: any, idx: number) => {
+        const ALLOWED_P = new Set(['facebook', 'instagram', 'youtube', 'video', 'image']);
+        const p = ALLOWED_P.has(String(s.platform)) ? s.platform : 'video';
+        return {
+          id: cleanText(s.id || `social-${idx + 1}`, 80),
+          platform: p as 'facebook' | 'instagram' | 'youtube' | 'video' | 'image',
+          url: cleanText(s.url.trim(), 500),
+          posterUrl: typeof s.posterUrl === 'string' && /^https:\/\//i.test(s.posterUrl.trim()) ? cleanText(s.posterUrl.trim(), 400) : '',
+          titleEn: cleanText(s.titleEn || 'School Media', 140),
+          titlePa: cleanText(s.titlePa || '', 140),
+          category: cleanText(s.category || 'campus', 40),
+          featured: s.featured === true,
+        };
+      }),
     calendarEvents,
     design: config.design && typeof config.design === 'object' ? { ...DESIGN_PRESETS.royal_glass.config, ...config.design } : DESIGN_PRESETS.royal_glass.config,
     curtain: config.curtain && typeof config.curtain === 'object' ? { ...DEFAULT_CURTAIN_CONFIG, ...config.curtain } : DEFAULT_CURTAIN_CONFIG,
