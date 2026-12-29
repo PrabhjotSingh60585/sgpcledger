@@ -58,6 +58,12 @@ import {
   type HomeSectionItem,
   type SocialMediaItem,
 } from '@/components/website-cms/live-website-controls-panel';
+import {
+  EMPTY_LEADERSHIP_MESSAGES,
+  LeadershipAcademicsPanel,
+  type AcademicDocItem,
+  type LeadershipMessages,
+} from '@/components/website-cms/leadership-academics-panel';
 import { NotificationCentrePanel } from '@/components/website-cms/notification-centre-panel';
 import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
 import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
@@ -202,6 +208,8 @@ interface WebsiteConfig {
   socialMedia: SocialMediaItem[];
   homeSections: HomeSectionItem[];
   motionLevel: 'full' | 'reduced' | 'off';
+  leadershipMessages: LeadershipMessages;
+  academicDocs: AcademicDocItem[];
   notices: NoticeItem[];
   calendarEvents: CalendarEventItem[];
   publishedVersion: number;
@@ -258,6 +266,8 @@ const DEFAULT_CONFIG: WebsiteConfig = {
   socialMedia: [],
   homeSections: [],
   motionLevel: 'full',
+  leadershipMessages: EMPTY_LEADERSHIP_MESSAGES,
+  academicDocs: [],
   notices: [],
   calendarEvents: [],
   publishedVersion: 1,
@@ -576,6 +586,7 @@ export default function WebsiteCmsPage() {
       label: 'Content Management',
       items: [
         { value: 'pages', label: 'All Pages', icon: FileText },
+        { value: 'leadership_docs', label: 'Leadership & Academic Docs', icon: Award, count: (config.academicDocs || []).length },
         { value: 'profile', label: 'Admissions & Profile', icon: Globe },
         { value: 'classes_fees', label: 'Class Rail & Fees', icon: GraduationCap },
         { value: 'highlights', label: 'FAQ & Milestones', icon: Award },
@@ -731,6 +742,16 @@ export default function WebsiteCmsPage() {
 
         {/* Main CMS Workspace Column */}
         <div className="min-w-0 space-y-4">
+
+        {/* TAB: LEADERSHIP MESSAGES, TIMETABLES & SYLLABUS */}
+        <TabsContent value="leadership_docs" className="space-y-4">
+          <LeadershipAcademicsPanel
+            leadership={config.leadershipMessages || EMPTY_LEADERSHIP_MESSAGES}
+            onLeadershipChange={(next) => setConfig({ ...config, leadershipMessages: next })}
+            academicDocs={config.academicDocs || []}
+            onAcademicDocsChange={(next) => setConfig({ ...config, academicDocs: next })}
+          />
+        </TabsContent>
 
         {/* TAB: LIVE SECTIONS, MOTION & SOCIAL MEDIA GALLERY */}
         <TabsContent value="sections_social" className="space-y-4">

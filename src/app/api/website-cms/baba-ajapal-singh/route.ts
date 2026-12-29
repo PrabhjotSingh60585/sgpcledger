@@ -202,6 +202,8 @@ export async function GET(req: Request) {
       gallery: Array.isArray(raw.gallery) ? raw.gallery : [],
       socialMedia: Array.isArray(raw.socialMedia) ? raw.socialMedia : [],
       homeSections: Array.isArray(raw.homeSections) ? raw.homeSections : [],
+      leadershipMessages: raw.leadershipMessages && typeof raw.leadershipMessages === 'object' ? raw.leadershipMessages : {},
+      academicDocs: Array.isArray(raw.academicDocs) ? raw.academicDocs : [],
       motionLevel: raw.motionLevel === 'off' || raw.motionLevel === 'reduced' ? raw.motionLevel : 'full',
       notices: Array.isArray(raw.notices) ? raw.notices : [],
       calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
@@ -575,6 +577,33 @@ export async function PUT(req: Request) {
         })
         .filter((sec: any) => sec.id.length > 0),
       motionLevel: body?.motionLevel === 'off' || body?.motionLevel === 'reduced' ? body.motionLevel : 'full',
+      leadershipMessages: {
+        presidentName: cleanText(body?.leadershipMessages?.presidentName || '', 140),
+        presidentPhotoUrl: sanitizeHttpUrl(body?.leadershipMessages?.presidentPhotoUrl),
+        presidentMessageEn: cleanText(body?.leadershipMessages?.presidentMessageEn || '', 1800),
+        presidentMessagePa: cleanText(body?.leadershipMessages?.presidentMessagePa || '', 1800),
+        secretaryName: cleanText(body?.leadershipMessages?.secretaryName || '', 140),
+        secretaryPhotoUrl: sanitizeHttpUrl(body?.leadershipMessages?.secretaryPhotoUrl),
+        secretaryMessageEn: cleanText(body?.leadershipMessages?.secretaryMessageEn || '', 1800),
+        secretaryMessagePa: cleanText(body?.leadershipMessages?.secretaryMessagePa || '', 1800),
+      },
+      academicDocs: (Array.isArray(body?.academicDocs) ? body.academicDocs : [])
+        .slice(0, 100)
+        .map((d: any, idx: number) => {
+          const ALLOWED_K = new Set(['timetable', 'syllabus', 'datesheet', 'results', 'booklist', 'circular']);
+          const kind = ALLOWED_K.has(String(d?.kind)) ? String(d.kind) : 'syllabus';
+          return {
+            id: cleanText(d?.id || `doc-${idx + 1}`, 80),
+            kind,
+            className: cleanText(d?.className || 'All Classes', 40),
+            session: cleanText(d?.session || '2027-28', 24),
+            titleEn: cleanText(d?.titleEn || '', 160),
+            titlePa: cleanText(d?.titlePa || '', 160),
+            fileUrl: sanitizeHttpUrl(d?.fileUrl),
+            visible: d?.visible !== false,
+          };
+        })
+        .filter((d: any) => d.titleEn.length > 0 && d.fileUrl.startsWith('https://')),
       notices,
       calendarEvents,
       design,

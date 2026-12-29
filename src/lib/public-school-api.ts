@@ -248,6 +248,25 @@ export interface PublicSchoolProfile {
     category: string;
     featured: boolean;
   }>;
+  leadershipMessages: {
+    presidentName: string | null;
+    presidentPhotoUrl: string | null;
+    presidentMessageEn: string | null;
+    presidentMessagePa: string | null;
+    secretaryName: string | null;
+    secretaryPhotoUrl: string | null;
+    secretaryMessageEn: string | null;
+    secretaryMessagePa: string | null;
+  };
+  academicDocs: Array<{
+    id: string;
+    kind: 'timetable' | 'syllabus' | 'datesheet' | 'results' | 'booklist' | 'circular';
+    className: string;
+    session: string;
+    titleEn: string;
+    titlePa: string;
+    fileUrl: string;
+  }>;
   calendarEvents: Array<{
     id: string;
     title: string;
@@ -340,6 +359,17 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
       footer: { managementLine: 'SGPC Ledger Managed Institution', copyrightText: `© ${BASKPS_SCHOOL_NAME}`, developerCredit: 'Powered by SGPC Ledger' },
       gallery: [],
       socialMedia: [],
+      leadershipMessages: {
+        presidentName: null,
+        presidentPhotoUrl: null,
+        presidentMessageEn: null,
+        presidentMessagePa: null,
+        secretaryName: null,
+        secretaryPhotoUrl: null,
+        secretaryMessageEn: null,
+        secretaryMessagePa: null,
+      },
+      academicDocs: [],
       calendarEvents: [],
       design: DESIGN_PRESETS.royal_glass.config,
       curtain: DEFAULT_CURTAIN_CONFIG,
@@ -455,6 +485,32 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
           titlePa: cleanText(s.titlePa || '', 140),
           category: cleanText(s.category || 'campus', 40),
           featured: s.featured === true,
+        };
+      }),
+    leadershipMessages: {
+      presidentName: config.leadershipMessages?.presidentName ? cleanText(config.leadershipMessages.presidentName, 140) : null,
+      presidentPhotoUrl: typeof config.leadershipMessages?.presidentPhotoUrl === 'string' && /^https:\/\//i.test(config.leadershipMessages.presidentPhotoUrl.trim()) ? cleanText(config.leadershipMessages.presidentPhotoUrl.trim(), 400) : null,
+      presidentMessageEn: config.leadershipMessages?.presidentMessageEn ? cleanText(config.leadershipMessages.presidentMessageEn, 1800) : null,
+      presidentMessagePa: config.leadershipMessages?.presidentMessagePa ? cleanText(config.leadershipMessages.presidentMessagePa, 1800) : null,
+      secretaryName: config.leadershipMessages?.secretaryName ? cleanText(config.leadershipMessages.secretaryName, 140) : null,
+      secretaryPhotoUrl: typeof config.leadershipMessages?.secretaryPhotoUrl === 'string' && /^https:\/\//i.test(config.leadershipMessages.secretaryPhotoUrl.trim()) ? cleanText(config.leadershipMessages.secretaryPhotoUrl.trim(), 400) : null,
+      secretaryMessageEn: config.leadershipMessages?.secretaryMessageEn ? cleanText(config.leadershipMessages.secretaryMessageEn, 1800) : null,
+      secretaryMessagePa: config.leadershipMessages?.secretaryMessagePa ? cleanText(config.leadershipMessages.secretaryMessagePa, 1800) : null,
+    },
+    academicDocs: (Array.isArray(config.academicDocs) ? config.academicDocs : [])
+      .filter((d: any) => d && d.visible !== false && typeof d.fileUrl === 'string' && /^https:\/\//i.test(d.fileUrl.trim()))
+      .slice(0, 100)
+      .map((d: any, idx: number) => {
+        const ALLOWED_K = new Set(['timetable', 'syllabus', 'datesheet', 'results', 'booklist', 'circular']);
+        const k = ALLOWED_K.has(String(d.kind)) ? d.kind : 'syllabus';
+        return {
+          id: cleanText(d.id || `doc-${idx + 1}`, 80),
+          kind: k as 'timetable' | 'syllabus' | 'datesheet' | 'results' | 'booklist' | 'circular',
+          className: cleanText(d.className || 'All Classes', 40),
+          session: cleanText(d.session || '2027-28', 24),
+          titleEn: cleanText(d.titleEn || 'Document', 160),
+          titlePa: cleanText(d.titlePa || '', 160),
+          fileUrl: cleanText(d.fileUrl.trim(), 500),
         };
       }),
     calendarEvents,
