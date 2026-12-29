@@ -4,8 +4,9 @@ import * as React from 'react';
 import {
   AudioLines, BadgeCheck, Clapperboard, FileImage, Film, FolderOpen, ImagePlus,
   Layers3, Plus, Search, Sparkles, Upload, Video, WandSparkles, X, CheckCircle2,
-  HardDrive, Palette, Mic2, BookOpenText,
+  HardDrive, Palette, Mic2, BookOpenText, Trash2, Copy, Play,
 } from 'lucide-react';
+import { VideoEditorWorkspace } from '@/components/content-editor/video-editor-workspace';
 
 type Project = { id: string; name: string; category: string; status: string; updatedAt: string };
 type Asset = { id: string; name: string; type: string; size: number };
@@ -35,7 +36,8 @@ function bytesLabel(bytes: number) {
 }
 
 export default function ContentEditorStudioPage() {
-  const [view, setView] = React.useState<'overview' | 'projects' | 'media' | 'brand'>('overview');
+  const [view, setView] = React.useState<'overview' | 'editor' | 'projects' | 'media' | 'brand'>('overview');
+  const [activeProjectId, setActiveProjectId] = React.useState<string>('default-project');
   const [projects, setProjects] = React.useState<Project[]>([]);
   const [assets, setAssets] = React.useState<Asset[]>([]);
   const [search, setSearch] = React.useState('');
@@ -66,10 +68,11 @@ export default function ContentEditorStudioPage() {
       name: name.trim(), category, status: 'Draft', updatedAt: new Date().toISOString(),
     };
     setProjects(current => [project, ...current]);
+    setActiveProjectId(project.id);
     setName('');
     setCreateOpen(false);
-    setView('projects');
-    setMessage('Project draft created in this browser workspace.');
+    setView('editor');
+    setMessage('Project created and opened in Video Editor Studio (Create → Edit → Export → Direct Publish).');
   };
 
   const addMedia = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -94,10 +97,18 @@ export default function ContentEditorStudioPage() {
 
   const nav = [
     { id: 'overview', label: 'Creative Dashboard', icon: Clapperboard },
+    { id: 'editor', label: 'Video Editor', icon: Film },
     { id: 'projects', label: 'Project Manager', icon: FolderOpen },
     { id: 'media', label: 'Media Library', icon: FileImage },
     { id: 'brand', label: 'Brand Studio', icon: BadgeCheck },
   ] as const;
+  const activeProject = projects.find(p => p.id === activeProjectId) || {
+    id: activeProjectId,
+    name: 'Quick School Video',
+    category: 'School Event',
+    status: 'Draft',
+    updatedAt: new Date().toISOString(),
+  };
   const shownProjects = projects.filter(p => (p.name + ' ' + p.category + ' ' + p.status).toLowerCase().includes(search.toLowerCase()));
   const shownAssets = assets.filter(a => a.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -111,7 +122,7 @@ export default function ContentEditorStudioPage() {
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200"><Sparkles className="h-3.5 w-3.5" /> SGPC Ledger Creative Suite</div>
             <h1 className="text-3xl font-black tracking-tight md:text-5xl">Content Editor Studio</h1>
             <p className="max-w-2xl text-sm leading-6 text-slate-300 md:text-base">One workspace for school videos, photographs, branded media and creative production. The foundation is available now; advanced editing and AI production tools are being prepared.</p>
-            <div className="flex flex-wrap gap-2 pt-1"><span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">Foundation available</span><span className="rounded-full bg-amber-300/15 px-3 py-1.5 text-xs font-semibold text-amber-100">Advanced tools coming soon</span></div>
+            <div className="flex flex-wrap gap-2 pt-1"><span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">Video Editor Beta Live</span><span className="rounded-full bg-sky-400/15 px-3 py-1.5 text-xs font-semibold text-sky-200">Direct Publish (No Approval Required)</span><span className="rounded-full bg-amber-300/15 px-3 py-1.5 text-xs font-semibold text-amber-100">AI Tools &amp; 4K Render Workers Planned</span></div>
           </div>
           <button onClick={() => setCreateOpen(true)} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50"><Plus className="h-4 w-4" /> New project</button>
         </div>
@@ -142,7 +153,19 @@ export default function ContentEditorStudioPage() {
         <section className="space-y-3"><div className="flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Production roadmap</p><h2 className="text-xl font-bold">Creative tools</h2></div><span className="text-xs text-muted-foreground">{plannedTools.length} planned tools</span></div><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{plannedTools.map(tool => <div key={tool.title} className="rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-start justify-between"><div className="rounded-xl bg-muted p-2.5"><tool.icon className="h-5 w-5" /></div><span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Coming soon</span></div><p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{tool.group}</p><h3 className="mt-1 font-bold">{tool.title}</h3><p className="mt-1.5 text-xs leading-5 text-muted-foreground">{tool.description}</p></div>)}</div></section>
       </>}
 
-      {view === 'projects' && <section className="rounded-2xl border bg-card p-5 md:p-6"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h2 className="text-xl font-bold">Project Manager</h2><p className="mt-1 text-sm text-muted-foreground">Organize creative work by campaign, event or department.</p></div><button onClick={() => setCreateOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="h-4 w-4" /> New project</button></div>{shownProjects.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="py-3 pr-3 font-semibold">Project</th><th className="py-3 pr-3 font-semibold">Category</th><th className="py-3 pr-3 font-semibold">Status</th><th className="py-3 font-semibold">Last updated</th></tr></thead><tbody>{shownProjects.map(project => <tr key={project.id} className="border-b last:border-0"><td className="py-4 pr-3 font-semibold">{project.name}</td><td className="py-4 pr-3 text-muted-foreground">{project.category}</td><td className="py-4 pr-3"><span className="rounded-full bg-slate-500/10 px-2.5 py-1 text-xs">{project.status}</span></td><td className="py-4 text-muted-foreground">{new Date(project.updatedAt).toLocaleDateString()}</td></tr>)}</tbody></table></div> : <div className="mt-5 rounded-xl border border-dashed py-14 text-center"><FolderOpen className="mx-auto h-8 w-8 text-muted-foreground/50" /><p className="mt-3 font-semibold">No projects yet</p><p className="mt-1 text-sm text-muted-foreground">Create your first creative project to get started.</p></div>}<p className="mt-4 text-xs text-muted-foreground">Foundation note: project drafts are currently saved in this browser only. Shared Firestore project storage will be enabled after the production data model and security rules are added.</p></section>}
+      {view === 'editor' && (
+        <VideoEditorWorkspace
+          projectId={activeProject.id}
+          projectName={activeProject.name}
+          watermarkText={watermark}
+          watermarkOpacity={opacity}
+          onProjectSaved={({ id, updatedAt }) => {
+            setProjects(curr => curr.map(p => (p.id === id ? { ...p, updatedAt } : p)));
+          }}
+        />
+      )}
+
+      {view === 'projects' && <section className="rounded-2xl border bg-card p-5 md:p-6"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h2 className="text-xl font-bold">Project Manager</h2><p className="mt-1 text-sm text-muted-foreground">Organize creative work by campaign, event or department. Open any project directly in the Video Editor.</p></div><button onClick={() => setCreateOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="h-4 w-4" /> New project</button></div>{shownProjects.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="py-3 pr-3 font-semibold">Project</th><th className="py-3 pr-3 font-semibold">Category</th><th className="py-3 pr-3 font-semibold">Status</th><th className="py-3 pr-3 font-semibold">Last updated</th><th className="py-3 font-semibold text-right">Actions</th></tr></thead><tbody>{shownProjects.map(project => <tr key={project.id} className="border-b last:border-0"><td className="py-4 pr-3 font-semibold">{project.name}</td><td className="py-4 pr-3 text-muted-foreground">{project.category}</td><td className="py-4 pr-3"><span className="rounded-full bg-slate-500/10 px-2.5 py-1 text-xs">{project.status}</span></td><td className="py-4 pr-3 text-muted-foreground">{new Date(project.updatedAt).toLocaleDateString()}</td><td className="py-4 text-right"><div className="inline-flex items-center gap-1.5"><button type="button" onClick={() => { setActiveProjectId(project.id); setView('editor'); }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground"><Play className="h-3 w-3" /> Open</button><button type="button" onClick={() => { const copy: Project = { ...project, id: String(Date.now()), name: `${project.name} (Copy)`, updatedAt: new Date().toISOString() }; setProjects(curr => [copy, ...curr]); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-muted" title="Duplicate"><Copy className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setProjects(curr => curr.filter(p => p.id !== project.id))} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border text-rose-600 hover:bg-rose-50" title="Delete"><Trash2 className="h-3.5 w-3.5" /></button></div></td></tr>)}</tbody></table></div> : <div className="mt-5 rounded-xl border border-dashed py-14 text-center"><FolderOpen className="mx-auto h-8 w-8 text-muted-foreground/50" /><p className="mt-3 font-semibold">No projects yet</p><p className="mt-1 text-sm text-muted-foreground">Create your first creative project to open it in the Video Editor.</p></div>}<p className="mt-4 text-xs text-muted-foreground">Projects autosave locally in this browser workspace for instant recovery. Server-side 4K FFmpeg workers and shared cloud storage are planned for a future phase.</p></section>}
 
       {view === 'media' && <section className="rounded-2xl border bg-card p-5 md:p-6"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h2 className="text-xl font-bold">Media Library</h2><p className="mt-1 text-sm text-muted-foreground">Review media selected for your creative projects.</p></div><label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Upload className="h-4 w-4" /> Select media<input className="sr-only" type="file" multiple accept="image/*,video/*,audio/*" onChange={addMedia} /></label></div>{shownAssets.length ? <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shownAssets.map(asset => <div key={asset.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3"><div className="rounded-lg bg-muted p-3">{asset.type.startsWith('video') ? <Video className="h-5 w-5" /> : asset.type.startsWith('audio') ? <Mic2 className="h-5 w-5" /> : <FileImage className="h-5 w-5" />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{asset.name}</p><p className="text-xs text-muted-foreground">{bytesLabel(asset.size)} · {asset.type}</p></div></div>)}</div> : <div className="mt-5 rounded-xl border border-dashed py-14 text-center"><HardDrive className="mx-auto h-8 w-8 text-muted-foreground/50" /><p className="mt-3 font-semibold">Your media library is empty</p><p className="mt-1 text-sm text-muted-foreground">Select image, video or audio files to add their details to this workspace.</p></div>}<p className="mt-4 text-xs text-muted-foreground">Files are validated and listed locally; this foundation does not upload or retain original file bytes in cloud storage yet.</p></section>}
 
