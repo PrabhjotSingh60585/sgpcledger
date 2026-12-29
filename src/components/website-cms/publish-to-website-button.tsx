@@ -216,6 +216,41 @@ export function PublishToWebsiteButton({
   );
 }
 
+export function ModulePublishButton({
+  module,
+  label = 'Publish to Website',
+  initialTitleEn = '',
+  initialSummaryEn = '',
+}: {
+  module: PublishModuleKey;
+  label?: string;
+  initialTitleEn?: string;
+  initialSummaryEn?: string;
+}) {
+  const getAuthToken = React.useCallback(async () => {
+    try {
+      const { getAuth } = await import('firebase/auth');
+      const liveUser = getAuth().currentUser;
+      if (liveUser && typeof liveUser.getIdToken === 'function') {
+        return await liveUser.getIdToken();
+      }
+    } catch {
+      // ignore auth lookup errors
+    }
+    return null;
+  }, []);
+
+  return (
+    <PublishToWebsiteButton
+      module={module}
+      label={label}
+      initialTitleEn={initialTitleEn}
+      initialSummaryEn={initialSummaryEn}
+      getAuthToken={getAuthToken}
+    />
+  );
+}
+
 export function UniversalPublishingHub({
   schoolSlug = 'baba-ajapal-singh',
   websiteUrl = 'https://baskps.vercel.app',
