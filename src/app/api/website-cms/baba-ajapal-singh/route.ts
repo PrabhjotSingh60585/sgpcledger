@@ -349,38 +349,15 @@ export async function PUT(req: Request) {
       }))
       .filter((s: any) => s.id.length > 0);
 
-    const safeNavHref = (v: unknown) => {
-      const s = cleanText(v || '/', 240);
-      return /^(\/|https:\/\/)/i.test(s) ? s : '/';
-    };
     const navigation = (Array.isArray(body?.navigation) && body.navigation.length > 0 ? body.navigation : DEFAULT_NAV_ITEMS)
       .slice(0, 16)
-      .map((n: any, idx: number) => {
-        const rawChildren = Array.isArray(n?.children) ? n.children : [];
-        const children = rawChildren
-          .slice(0, 16)
-          .map((c: any, cIdx: number) => ({
-            id: cleanText(c?.id || `nav-${idx}-sub-${cIdx}`, 48),
-            labelEn: cleanText(c?.labelEn, 72),
-            labelPa: cleanText(c?.labelPa || '', 72),
-            href: safeNavHref(c?.href),
-            visible: c?.visible !== false,
-            order: Number.isFinite(Number(c?.order)) ? Number(c.order) : cIdx + 1,
-            external: c?.external === true || /^https:\/\//i.test(String(c?.href || '')),
-          }))
-          .filter((c: any) => c.labelEn.length > 0);
-        return {
-          id: cleanText(n?.id || `nav-${idx}`, 40),
-          labelEn: cleanText(n?.labelEn, 60),
-          labelPa: cleanText(n?.labelPa || '', 60),
-          href: safeNavHref(n?.href),
-          visible: n?.visible !== false,
-          order: Number.isFinite(Number(n?.order)) ? Number(n.order) : idx + 1,
-          external: n?.external === true || /^https:\/\//i.test(String(n?.href || '')),
-          alignRight: n?.alignRight === true,
-          ...(children.length > 0 ? { children } : {}),
-        };
-      })
+      .map((n: any, idx: number) => ({
+        id: cleanText(n?.id || `nav-${idx}`, 40),
+        labelEn: cleanText(n?.labelEn, 60),
+        labelPa: cleanText(n?.labelPa || '', 60),
+        href: cleanText(n?.href || '/', 200),
+        visible: n?.visible !== false,
+      }))
       .filter((n: any) => n.labelEn.length > 0);
 
     const now = new Date().toISOString();

@@ -224,23 +224,7 @@ export interface PublicSchoolProfile {
     }>;
   };
   sections: Array<{ id: string; label: string; visible: boolean }>;
-  navigation: Array<{
-    id: string;
-    labelEn: string;
-    labelPa: string;
-    href: string;
-    order?: number;
-    external?: boolean;
-    alignRight?: boolean;
-    children?: Array<{
-      id: string;
-      labelEn: string;
-      labelPa: string;
-      href: string;
-      order?: number;
-      external?: boolean;
-    }>;
-  }>;
+  navigation: Array<{ id: string; labelEn: string; labelPa: string; href: string }>;
   footer: {
     managementLine: string;
     copyrightText: string;
@@ -423,36 +407,13 @@ export async function getPublishedBaskpsProfile(): Promise<PublicSchoolProfile> 
     },
     sections: Array.isArray(config.sections) ? config.sections : [],
     navigation: (Array.isArray(config.navigation) ? config.navigation : [])
-      .filter((n: any) => n && n.visible !== false && String(n.labelEn || '').trim())
-      .map((n: any, idx: number) => {
-        const safeMenuHref = (v: unknown) => {
-          const s = cleanText(v || '/', 240);
-          return /^(\/|https:\/\/)/i.test(s) ? s : '/';
-        };
-        const rawChildren = Array.isArray(n.children) ? n.children : [];
-        const children = rawChildren
-          .filter((c: any) => c && c.visible !== false && String(c.labelEn || '').trim())
-          .map((c: any, cIdx: number) => ({
-            id: cleanText(c.id || `nav-${idx + 1}-sub-${cIdx + 1}`, 48),
-            labelEn: cleanText(c.labelEn || '', 72),
-            labelPa: cleanText(c.labelPa || '', 72),
-            href: safeMenuHref(c.href),
-            order: Number.isFinite(Number(c.order)) ? Number(c.order) : cIdx + 1,
-            external: c.external === true || /^https:\/\//i.test(String(c.href || '')),
-          }))
-          .sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
-        return {
-          id: cleanText(n.id || `nav-${idx + 1}`, 40),
-          labelEn: cleanText(n.labelEn || '', 60),
-          labelPa: cleanText(n.labelPa || '', 60),
-          href: safeMenuHref(n.href),
-          order: Number.isFinite(Number(n.order)) ? Number(n.order) : idx + 1,
-          external: n.external === true || /^https:\/\//i.test(String(n.href || '')),
-          alignRight: n.alignRight === true,
-          ...(children.length ? { children } : {}),
-        };
-      })
-      .sort((a: any, b: any) => (a.order || 0) - (b.order || 0)),
+      .filter((n: any) => n && n.visible !== false)
+      .map((n: any, idx: number) => ({
+        id: cleanText(n.id || `nav-${idx + 1}`, 40),
+        labelEn: cleanText(n.labelEn || '', 60),
+        labelPa: cleanText(n.labelPa || '', 60),
+        href: cleanText(n.href || '/', 200),
+      })),
     footer: {
       managementLine: cleanText(config.footer?.managementLine || 'SGPC Ledger Managed Institution', 200),
       copyrightText: cleanText(config.footer?.copyrightText || `© ${BASKPS_SCHOOL_NAME}`, 200),
