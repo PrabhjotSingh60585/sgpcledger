@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { StaffManagementHub } from '@/components/staff/staff-management-hub';
+import { ModulePublishButton } from '@/components/website-cms/publish-to-website-button';
 import { Loader2 } from 'lucide-react';
 
 export const metadata = {
@@ -16,7 +17,12 @@ export default function StaffPage() {
         </div>
       }
     >
-      <StaffManagementHub />
+      <div className="space-y-3">
+        <div className="flex justify-end px-4 pt-3 md:px-6">
+          <ModulePublishButton module="staff" label="Publish Faculty Profile" />
+        </div>
+        <StaffManagementHub />
+      </div>
     </Suspense>
   );
 }
