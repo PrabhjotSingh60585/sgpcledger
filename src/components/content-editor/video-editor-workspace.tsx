@@ -28,6 +28,12 @@ import {
   BadgeCheck,
 } from 'lucide-react';
 import { ModulePublishButton } from '@/components/website-cms/publish-to-website-button';
+import {
+  deleteMediaBlob,
+  getLocalMediaUsageBytes,
+  getMediaBlob,
+  saveMediaBlob,
+} from '@/lib/video-editor-idb';
 
 export type TrackKind = 'video' | 'text' | 'audio';
 export type AspectPreset = '16:9' | '9:16' | '1:1' | '4:5';
@@ -38,6 +44,7 @@ export interface TimelineClip {
   name: string;
   mediaType: 'video' | 'image' | 'audio' | 'text';
   src?: string;
+  mediaKey?: string; // IndexedDB blob key for persistent offline reload recovery
   start: number;     // seconds on timeline
   duration: number;  // seconds on timeline
   trimIn: number;    // source start offset (seconds)
@@ -135,6 +142,7 @@ export function VideoEditorWorkspace({
   const [exportsLog, setExportsLog] = React.useState<ExportRecord[]>([]);
   const [exporting, setExporting] = React.useState(false);
   const [exportProgress, setExportProgress] = React.useState(0);
+  const [localUsageBytes, setLocalUsageBytes] = React.useState(0);
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const mediaElsRef = React.useRef<Map<string, HTMLVideoElement | HTMLImageElement | HTMLAudioElement>>(new Map());
@@ -143,17 +151,47 @@ export function VideoEditorWorkspace({
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const exportCancelledRef = React.useRef(false);
 
-  // Load saved project timeline + export history
+  // Load saved project timeline + rehydrate real media blobs from IndexedDB
   React.useEffect(() => {
     setName(projectName);
     setExportsLog(readExports());
+    void getLocalMediaUsageBytes().then(setLocalUsageBytes);
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as EditorProjectState;
-        if (Array.isArray(parsed.clips)) setClips(parsed.clips);
+        const loadedClips = Array.isArray(parsed.clips) ? parsed.clips : [];
+        setClips(loadedClips);
         if (parsed.aspect && parsed.aspect in ASPECT_DIMS) setAspect(parsed.aspect);
         if (parsed.name) setName(parsed.name);
+        // Rehydrate real local media blobs from IndexedDB so clips stay playable after refresh!
+        loadedClips.forEach((c) => {
+          if (!c.mediaKey || c.mediaType === 'text') return;
+          void getMediaBlob(c.mediaKey)
+            .then((entry) => {
+              if (!entry || !entry.blob) return;
+              const freshUrl = URL.createObjectURL(entry.blob);
+              if (c.mediaType === 'video') {
+                const el = document.createElement('video');
+                el.src = freshUrl;
+                el.muted = true;
+                el.playsInline = true;
+                el.preload = 'metadata';
+                mediaElsRef.current.set(c.id, el);
+              } else if (c.mediaType === 'image') {
+                const img = new Image();
+                img.src = freshUrl;
+                mediaElsRef.current.set(c.id, img);
+              } else if (c.mediaType === 'audio') {
+                const aud = document.createElement('audio');
+                aud.src = freshUrl;
+                aud.preload = 'metadata';
+                mediaElsRef.current.set(c.id, aud);
+              }
+              setClips((curr) => curr.map((item) => (item.id === c.id ? { ...item, src: freshUrl } : item)));
+            })
+            .catch(() => { /* ignore missing blob */ });
+        });
       } else {
         // Seed one clean editable intro title clip so users immediately see the timeline working
         setClips([
@@ -253,6 +291,10 @@ export function VideoEditorWorkspace({
 
     for (const file of files) {
       const url = URL.createObjectURL(file);
+      const mediaKey = `${projectId}::${file.name}::${file.size}::${file.lastModified}`;
+      void saveMediaBlob(mediaKey, file, file.name)
+        .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
+        .catch(() => { /* non-blocking if storage quota full */ });
       if (file.type.startsWith('video/')) {
         const el = document.createElement('video');
         el.src = url;
@@ -267,6 +309,7 @@ export function VideoEditorWorkspace({
           name: file.name,
           mediaType: 'video',
           src: url,
+          mediaKey,
           start: videoEnd,
           duration: 6,
           trimIn: 0,
@@ -298,6 +341,7 @@ export function VideoEditorWorkspace({
           name: file.name,
           mediaType: 'image',
           src: url,
+          mediaKey,
           start: videoEnd,
           duration: 4,
           trimIn: 0,
@@ -324,6 +368,7 @@ export function VideoEditorWorkspace({
           name: file.name,
           mediaType: 'audio',
           src: url,
+          mediaKey,
           start: audioEnd,
           duration: 8,
           trimIn: 0,
@@ -453,7 +498,12 @@ export function VideoEditorWorkspace({
 
   function deleteSelected() {
     if (!selectedId) return;
-    commitClips(clips.filter((c) => c.id !== selectedId));
+    const victim = clips.find((c) => c.id === selectedId);
+    const remaining = clips.filter((c) => c.id !== selectedId);
+    if (victim?.mediaKey && !remaining.some((c) => c.mediaKey === victim.mediaKey)) {
+      void deleteMediaBlob(victim.mediaKey).then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes)).catch(() => {});
+    }
+    commitClips(remaining);
     setSelectedId(null);
   }
 
@@ -788,9 +838,13 @@ export function VideoEditorWorkspace({
               <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-4 text-center cursor-pointer hover:border-amber-400/70">
                 <Upload className="w-5 h-5 text-amber-400" />
                 <span className="text-xs font-bold">Import Video / Photo / Audio</span>
-                <span className="text-[10px] text-slate-400">MP4, WebM, MOV, PNG, JPG, MP3</span>
+                <span className="text-[10px] text-slate-400">Saved persistently in IndexedDB (offline)</span>
                 <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={handleImportFiles} />
               </label>
+              <div className="text-[10px] text-slate-400 flex items-center justify-between px-1">
+                <span>Local storage used:</span>
+                <span className="font-mono text-amber-300">{(localUsageBytes / 1048576).toFixed(1)} MB</span>
+              </div>
               <div className="space-y-1.5 max-h-[250px] overflow-y-auto">
                 {clips.filter((c) => c.mediaType !== 'text').map((c) => (
                   <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} className={`w-full flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs ${selectedId === c.id ? 'border-amber-400 bg-slate-800' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/70'}`}>
