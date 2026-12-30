@@ -35,6 +35,7 @@ import {
   deleteMediaBlob,
   getLocalMediaUsageBytes,
   getMediaBlob,
+  getProjectStorageKey,
   saveMediaBlob,
 } from '@/lib/video-editor-idb';
 
@@ -84,6 +85,7 @@ export interface ExportRecord {
   sizeBytes: number;
   at: string;
   format: string;
+  hasAudio?: boolean;
 }
 
 const ASPECT_DIMS: Record<AspectPreset, { w: number; h: number; label: string }> = {
@@ -131,7 +133,7 @@ export function VideoEditorWorkspace({
   watermarkOpacity,
   onProjectSaved,
 }: Props) {
-  const storageKey = `sgpc_ve_project_${projectId}`;
+  const storageKey = getProjectStorageKey(projectId);
   const [name, setName] = React.useState(projectName);
   const [aspect, setAspect] = React.useState<AspectPreset>('16:9');
   const [clips, setClips] = React.useState<TimelineClip[]>([]);
@@ -173,11 +175,17 @@ export function VideoEditorWorkspace({
         if (parsed.aspect && parsed.aspect in ASPECT_DIMS) setAspect(parsed.aspect);
         if (parsed.name) setName(parsed.name);
         // Rehydrate real local media blobs from IndexedDB so clips stay playable after refresh!
+        setMissingMediaNames([]);
         loadedClips.forEach((c) => {
           if (!c.mediaKey || c.mediaType === 'text') return;
           void getMediaBlob(c.mediaKey)
             .then((entry) => {
-              if (!entry || !entry.blob) return;
+              if (!entry || !entry.blob) {
+                setMissingMediaNames((prev) =>
+                  prev.includes(c.name) ? prev : [...prev, c.name]
+                );
+                return;
+              }
               const freshUrl = URL.createObjectURL(entry.blob);
               if (c.mediaType === 'video') {
                 const el = document.createElement('video');
@@ -198,7 +206,11 @@ export function VideoEditorWorkspace({
               }
               setClips((curr) => curr.map((item) => (item.id === c.id ? { ...item, src: freshUrl } : item)));
             })
-            .catch(() => { /* ignore missing blob */ });
+            .catch(() => {
+              setMissingMediaNames((prev) =>
+                prev.includes(c.name) ? prev : [...prev, c.name]
+              );
+            });
         });
       } else {
         // Seed one clean editable intro title clip so users immediately see the timeline working
@@ -232,26 +244,55 @@ export function VideoEditorWorkspace({
     }
   }, [storageKey, projectName]);
 
-  // Autosave timeline (object URLs are session-scoped; strip blob URLs safely when saving metadata)
-  React.useEffect(() => {
-    const id = window.setTimeout(() => {
+  const [missingMediaNames, setMissingMediaNames] = React.useState<string[]>([]);
+  const [saveState, setSaveState] = React.useState<'idle' | 'saved' | 'error'>('idle');
+  const [lastSavedAt, setLastSavedAt] = React.useState<string>('');
+
+  const persistProjectState = React.useCallback(
+    (manual = false) => {
       try {
         const updatedAt = new Date().toISOString();
+        // Strip ephemeral blob: URLs before writing so projects rely on durable IndexedDB mediaKey refs.
+        const durableClips = clips.map((c) =>
+          c.src && c.src.startsWith('blob:') ? { ...c, src: undefined } : c
+        );
         const serializable: EditorProjectState = {
           id: projectId,
           name,
           aspect,
-          clips,
+          clips: durableClips,
           updatedAt,
         };
         localStorage.setItem(storageKey, JSON.stringify(serializable));
+        setSaveState('saved');
+        setLastSavedAt(updatedAt);
         onProjectSaved?.({ id: projectId, updatedAt });
-      } catch {
-        // ignore quota errors
+        if (manual) {
+          setStatusMsg(
+            `Saved "${name}" (${durableClips.length} clip${durableClips.length === 1 ? '' : 's'}) at ${new Date(updatedAt).toLocaleTimeString()}.`
+          );
+        }
+        return true;
+      } catch (err) {
+        setSaveState('error');
+        const msg =
+          err instanceof Error && err.name === 'QuotaExceededError'
+            ? 'Save failed: Browser storage quota exceeded. Free space in Media Library.'
+            : `Save failed: ${err instanceof Error ? err.message : 'Unable to write project state.'}`;
+        setStatusMsg(msg);
+        return false;
       }
+    },
+    [projectId, name, aspect, clips, storageKey, onProjectSaved]
+  );
+
+  // Autosave timeline (debounced)
+  React.useEffect(() => {
+    const id = window.setTimeout(() => {
+      persistProjectState(false);
     }, 350);
     return () => window.clearTimeout(id);
-  }, [projectId, name, aspect, clips, storageKey, onProjectSaved]);
+  }, [persistProjectState]);
 
   const totalDuration = React.useMemo(() => {
     const maxEnd = clips.reduce((acc, c) => Math.max(acc, c.start + c.duration), 0);
@@ -302,7 +343,11 @@ export function VideoEditorWorkspace({
       const mediaKey = `${projectId}::${file.name}::${file.size}::${file.lastModified}`;
       void saveMediaBlob(mediaKey, file, file.name)
         .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
-        .catch(() => { /* non-blocking if storage quota full */ });
+        .catch((err: unknown) => {
+          setStatusMsg(
+            `Imported "${file.name}" for this session, but offline save failed: ${err instanceof Error ? err.message : 'Storage unavailable'}`
+          );
+        });
       if (file.type.startsWith('video/')) {
         const el = document.createElement('video');
         el.src = url;
@@ -509,7 +554,11 @@ export function VideoEditorWorkspace({
     const victim = clips.find((c) => c.id === selectedId);
     const remaining = clips.filter((c) => c.id !== selectedId);
     if (victim?.mediaKey && !remaining.some((c) => c.mediaKey === victim.mediaKey)) {
-      void deleteMediaBlob(victim.mediaKey).then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes)).catch(() => {});
+      void deleteMediaBlob(victim.mediaKey)
+        .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
+        .catch((err: unknown) => {
+          setStatusMsg(`Clip removed, but local blob cleanup failed: ${err instanceof Error ? err.message : 'Storage error'}`);
+        });
     }
     commitClips(remaining);
     setSelectedId(null);
@@ -555,7 +604,11 @@ export function VideoEditorWorkspace({
         mediaElsRef.current.set(cid, aud);
         void saveMediaBlob(mediaKey, blob, fname)
           .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
-          .catch(() => {});
+          .catch((err: unknown) => {
+            setStatusMsg(
+              `Voice-over recorded for this session, but offline save failed: ${err instanceof Error ? err.message : 'Storage unavailable'}`
+            );
+          });
         const clip: TimelineClip = {
           id: cid,
           track: 'audio',
@@ -847,7 +900,7 @@ export function VideoEditorWorkspace({
     };
   }, [isPlaying, totalDuration]);
 
-  // Real browser-side WebM export via canvas.captureStream() + MediaRecorder
+  // Real browser-side WebM export via canvas.captureStream() + Web Audio mixing + MediaRecorder
   async function handleExportWebM() {
     const canvas = canvasRef.current;
     if (!canvas || typeof MediaRecorder === 'undefined') {
@@ -858,14 +911,115 @@ export function VideoEditorWorkspace({
     setIsPlaying(false);
     setExporting(true);
     setExportProgress(0);
-    setStatusMsg('Rendering video with Canvas + MediaRecorder…');
+    setStatusMsg('Preparing video & audio tracks for WebM export…');
+
+    let audioCtx: AudioContext | null = null;
+    const scheduledSources: AudioBufferSourceNode[] = [];
+    const audioWarnings: string[] = [];
+    let mixedAudioCount = 0;
 
     try {
-      const stream = canvas.captureStream(30);
-      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : 'video/webm';
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+      const canvasStream = canvas.captureStream(30);
+      const outputTracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+
+      // Decode & mix timeline audio clips (and unmuted video clips) via Web Audio API
+      // so MediaRecorder embeds a real Opus audio track synchronized with timeline timing.
+      const AudioCtxCtor =
+        typeof window !== 'undefined'
+          ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          : undefined;
+
+      const audioCandidates = clips.filter(
+        (c) =>
+          (c.mediaType === 'audio' || c.mediaType === 'video') &&
+          (c.volume ?? 0) > 0 &&
+          (c.mediaKey || c.src)
+      );
+
+      if (AudioCtxCtor && audioCandidates.length > 0) {
+        audioCtx = new AudioCtxCtor();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        const dest = audioCtx.createMediaStreamDestination();
+        const decodedEntries: Array<{ clip: TimelineClip; buffer: AudioBuffer }> = [];
+
+        for (const c of audioCandidates) {
+          try {
+            let arrayBuf: ArrayBuffer | null = null;
+            if (c.mediaKey) {
+              const stored = await getMediaBlob(c.mediaKey);
+              if (stored?.blob) {
+                arrayBuf = await stored.blob.arrayBuffer();
+              }
+            }
+            if (!arrayBuf && c.src) {
+              const resp = await fetch(c.src);
+              if (resp.ok) {
+                arrayBuf = await resp.arrayBuffer();
+              }
+            }
+            if (!arrayBuf) {
+              audioWarnings.push(c.name);
+              continue;
+            }
+            const buffer = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+            decodedEntries.push({ clip: c, buffer });
+          } catch {
+            // Video files without an audio stream fail decodeAudioData; only warn for explicit audio clips.
+            if (c.mediaType === 'audio') {
+              audioWarnings.push(c.name);
+            }
+          }
+        }
+
+        if (decodedEntries.length > 0) {
+          const baseTime = audioCtx.currentTime + 0.08;
+          for (const { clip: c, buffer } of decodedEntries) {
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            const speed = Math.max(0.25, Math.min(4, c.speed || 1));
+            source.playbackRate.value = speed;
+
+            const gain = audioCtx.createGain();
+            const targetVol = Math.max(0, Math.min(1, c.volume ?? 1));
+            const startAt = baseTime + Math.max(0, c.start);
+            const offset = Math.max(0, Math.min(buffer.duration - 0.01, c.trimIn || 0));
+            const maxSourceDur = Math.max(0.05, (buffer.duration - offset) / speed);
+            const playDur = Math.min(Math.max(0.05, c.duration), maxSourceDur);
+
+            if (c.transition === 'fade' && playDur > 0.2) {
+              const fadeSec = Math.min(0.45, playDur / 3);
+              gain.gain.setValueAtTime(0.0001, startAt);
+              gain.gain.linearRampToValueAtTime(targetVol, startAt + fadeSec);
+              gain.gain.setValueAtTime(targetVol, Math.max(startAt + fadeSec, startAt + playDur - fadeSec));
+              gain.gain.linearRampToValueAtTime(0.0001, startAt + playDur);
+            } else {
+              gain.gain.setValueAtTime(targetVol, startAt);
+            }
+
+            source.connect(gain);
+            gain.connect(dest);
+            source.start(startAt, offset, playDur);
+            scheduledSources.push(source);
+            mixedAudioCount += 1;
+          }
+          outputTracks.push(...dest.stream.getAudioTracks());
+        }
+      }
+
+      const combinedStream = new MediaStream(outputTracks);
+      const preferredMimes =
+        mixedAudioCount > 0
+          ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+          : ['video/webm;codecs=vp9', 'video/webm'];
+      const mime = preferredMimes.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+
+      const recorder = new MediaRecorder(combinedStream, {
+        mimeType: mime,
+        videoBitsPerSecond: 4_000_000,
+        ...(mixedAudioCount > 0 ? { audioBitsPerSecond: 128_000 } : {}),
+      });
       recorderRef.current = recorder;
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = (ev) => {
@@ -876,21 +1030,38 @@ export function VideoEditorWorkspace({
         recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
       });
 
+      setStatusMsg(
+        mixedAudioCount > 0
+          ? `Rendering video + ${mixedAudioCount} mixed audio track(s)…`
+          : 'Rendering video with Canvas + MediaRecorder…'
+      );
+
       recorder.start(100);
       const fps = 30;
-      const totalFrames = Math.max(1, Math.ceil(totalDuration * fps));
-      for (let f = 0; f <= totalFrames; f++) {
-        if (exportCancelledRef.current) break;
-        const t = Math.min(totalDuration, f / fps);
+      const frameIntervalMs = 1000 / fps;
+      const exportStartMs = performance.now();
+      const totalDurationMs = totalDuration * 1000;
+
+      while (!exportCancelledRef.current) {
+        const elapsedMs = performance.now() - exportStartMs;
+        const t = Math.min(totalDuration, elapsedMs / 1000);
         renderFrame(t);
-        setExportProgress(Math.round((f / totalFrames) * 100));
-        await new Promise((r) => setTimeout(r, 1000 / fps));
+        setExportProgress(Math.min(100, Math.round((elapsedMs / Math.max(1, totalDurationMs)) * 100)));
+        if (elapsedMs >= totalDurationMs) break;
+        const nextFrameAt = exportStartMs + (Math.floor(elapsedMs / frameIntervalMs) + 1) * frameIntervalMs;
+        const waitMs = Math.max(4, Math.min(frameIntervalMs, nextFrameAt - performance.now()));
+        await new Promise((r) => setTimeout(r, waitMs));
       }
-      recorder.stop();
+
+      if (recorder.state !== 'inactive') {
+        recorder.stop();
+      }
       const blob = await done;
 
       if (exportCancelledRef.current) {
         setStatusMsg('Export cancelled.');
+      } else if (blob.size === 0) {
+        setStatusMsg('Export failed: Browser produced an empty WebM file.');
       } else {
         const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -908,16 +1079,42 @@ export function VideoEditorWorkspace({
           durationSec: totalDuration,
           sizeBytes: blob.size,
           at: new Date().toISOString(),
-          format: 'WebM (30 FPS)',
+          format: mixedAudioCount > 0 ? 'WebM (30 FPS · VP9/Opus Audio)' : 'WebM (30 FPS · Video Only)',
+          hasAudio: mixedAudioCount > 0,
         };
         const updated = [rec, ...exportsLog].slice(0, 20);
         setExportsLog(updated);
-        try { localStorage.setItem(EXPORTS_KEY, JSON.stringify(updated)); } catch { /* ignore */ }
-        setStatusMsg(`Exported ${(blob.size / 1048576).toFixed(2)} MB WebM video successfully!`);
+        try {
+          localStorage.setItem(EXPORTS_KEY, JSON.stringify(updated));
+        } catch (storageErr) {
+          audioWarnings.push(
+            `export log not saved (${storageErr instanceof Error ? storageErr.message : 'storage full'})`
+          );
+        }
+        const warnSuffix = audioWarnings.length
+          ? ` (Audio skipped/warning: ${audioWarnings.join(', ')})`
+          : '';
+        setStatusMsg(
+          `Exported ${(blob.size / 1048576).toFixed(2)} MB WebM${mixedAudioCount > 0 ? ` with ${mixedAudioCount} mixed audio track(s)` : ' (video only)'}${warnSuffix}.`
+        );
       }
-    } catch (err: any) {
-      setStatusMsg(`Export failed: ${err?.message || 'Unknown error'}`);
+    } catch (err: unknown) {
+      setStatusMsg(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
+      for (const s of scheduledSources) {
+        try {
+          s.stop();
+        } catch {
+          // Source already ended
+        }
+      }
+      if (audioCtx && audioCtx.state !== 'closed') {
+        try {
+          await audioCtx.close();
+        } catch {
+          // Ignore close errors during teardown
+        }
+      }
       setExporting(false);
       recorderRef.current = null;
     }
@@ -956,9 +1153,33 @@ export function VideoEditorWorkspace({
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={undo} disabled={!history.length} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-40" title="Undo"><Undo2 className="w-3.5 h-3.5" /></button>
           <button type="button" onClick={redo} disabled={!future.length} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-40" title="Redo"><Redo2 className="w-3.5 h-3.5" /></button>
-          <button type="button" onClick={() => setStatusMsg('Project autosaved in browser workspace.')} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700 px-2.5 text-xs font-semibold hover:bg-slate-800"><Save className="w-3.5 h-3.5" /> Save</button>
+          <button
+            type="button"
+            onClick={() => persistProjectState(true)}
+            className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              saveState === 'error'
+                ? 'border-rose-500 text-rose-300 hover:bg-rose-950/50'
+                : 'border-slate-700 hover:bg-slate-800'
+            }`}
+            title={lastSavedAt ? `Last saved ${new Date(lastSavedAt).toLocaleTimeString()}` : 'Save project now'}
+          >
+            <Save className="w-3.5 h-3.5" /> {saveState === 'error' ? 'Retry Save' : 'Save'}
+          </button>
           {exporting ? (
-            <button type="button" onClick={() => { exportCancelledRef.current = true; }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">
+            <button
+              type="button"
+              onClick={() => {
+                exportCancelledRef.current = true;
+                try {
+                  if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+                    recorderRef.current.stop();
+                  }
+                } catch {
+                  // Recorder already stopped
+                }
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white"
+            >
               <X className="w-3.5 h-3.5" /> Cancel ({exportProgress}%)
             </button>
           ) : (
@@ -974,6 +1195,17 @@ export function VideoEditorWorkspace({
           />
         </div>
       </div>
+
+      {missingMediaNames.length > 0 && (
+        <div className="flex items-center justify-between gap-2 bg-rose-950/80 border-b border-rose-800 px-4 py-1.5 text-[11px] text-rose-200">
+          <span>
+            Missing local media ({missingMediaNames.length}): {missingMediaNames.join(', ')}. Re-import the original file to restore playback.
+          </span>
+          <button type="button" onClick={() => setMissingMediaNames([])} className="text-rose-300 hover:text-white" aria-label="Dismiss missing media warning">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {statusMsg && (
         <div className="flex items-center justify-between gap-2 bg-slate-900/90 border-b border-slate-800 px-4 py-1.5 text-[11px] text-amber-200">
