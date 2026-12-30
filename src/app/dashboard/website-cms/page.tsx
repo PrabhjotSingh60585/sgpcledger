@@ -523,6 +523,25 @@ export default function WebsiteCmsPage() {
       const data = await res.json();
       if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
       setConfig({ ...DEFAULT_CONFIG, ...(data.config || {}) });
+      if ((nextStatus ?? config.workflowStatus) === 'published') {
+        void fetchWithCmsAuth('/api/website-cms/push-to-baskps', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target: 'settings',
+            payload: {
+              settingKey: 'sgpc_ledger_sync',
+              isPublic: true,
+              value: {
+                syncedAt: new Date().toISOString(),
+                schoolSlug: activeSchoolSlug,
+                workflowStatus: 'published',
+                admissionsOpen: Boolean(config.admissionsOpen),
+              },
+            },
+          }),
+        }).catch(() => { /* non-blocking bridge sync */ });
+      }
       toast({
         title: actionLabel || 'Saved Successfully',
         description: `Status: ${WORKFLOW_BADGE[(data.config?.workflowStatus as WorkflowStatus) || 'published'].label}`,
