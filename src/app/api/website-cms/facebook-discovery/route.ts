@@ -20,9 +20,19 @@ const GRAPH_VERSION = 'v21.0';
 
 type DiscoveryStatus = 'pending_review' | 'approved' | 'rejected' | 'published' | 'failed';
 
+function sanitizeToken(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .replace(/^access_token=/i, '')
+    .replace(/\s+/g, '');
+}
+
 function getFacebookConfig() {
-  const pageId = String(process.env.FB_PAGE_ID || '').trim();
-  const accessToken = String(process.env.FB_PAGE_ACCESS_TOKEN || '').trim();
+  const pageId = String(process.env.FB_PAGE_ID || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
+  const accessToken = sanitizeToken(String(process.env.FB_PAGE_ACCESS_TOKEN || ''));
   return {
     pageId,
     accessToken,
@@ -158,16 +168,14 @@ export async function POST(req: Request) {
 
     const postsUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(
       fb.pageId
-    )}/posts?fields=id,message,created_time,permalink_url,full_picture,attachments{media_type,type,media,url,subattachments}&limit=${limit}&access_token=${encodeURIComponent(
-      fb.accessToken
-    )}`;
+    )}/posts?fields=id,message,created_time,permalink_url,full_picture,attachments{media_type,type,media,url,subattachments}&limit=${limit}`;
 
     const videosUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(
       fb.pageId
     )}/videos?fields=id,title,description,created_time,permalink_url,source,picture,length,format{width,height,filter,embed_html},thumbnails{uri,width,height,is_preferred}&limit=${Math.min(
       25,
       limit
-    )}&access_token=${encodeURIComponent(fb.accessToken)}`;
+    )}`;
 
     // Fetch uploaded Page photos directly so we get FULL HD originals (largest images[] entry)
     const photosUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(
@@ -175,16 +183,25 @@ export async function POST(req: Request) {
     )}/photos?type=uploaded&fields=id,name,created_time,link,images,album{name}&limit=${Math.min(
       50,
       limit * 2
-    )}&access_token=${encodeURIComponent(fb.accessToken)}`;
+    )}`;
 
+    const fbHeaders = { Authorization: `Bearer ${fb.accessToken}` };
     const [postsRes, videosRes, photosRes] = await Promise.all([
-      fetch(postsUrl),
-      fetch(videosUrl),
-      fetch(photosUrl),
+      fetch(postsUrl, { headers: fbHeaders }),
+      fetch(videosUrl, { headers: fbHeaders }),
+      fetch(photosUrl, { headers: fbHeaders }),
     ]);
     if (!postsRes.ok) {
       const errBody = await postsRes.json().catch(() => ({}));
-      const msg = errBody?.error?.message || `Meta Graph API returned HTTP ${postsRes.status}.`;
+      const metaErr = errBody?.error || {};
+      const codeInfo = metaErr.code ? ` (code ${metaErr.code}${metaErr.error_subcode ? `, subcode ${metaErr.error_subcode}` : ''})` : '';
+      const hint =
+        metaErr.error_subcode === 463
+          ? ' — Token expired. Extend it in Meta Access Token Tool and redeploy.'
+          : metaErr.code === 190
+          ? ' — Ensure FB_PAGE_ACCESS_TOKEN is a valid, non-expired Page Access Token (not User Token) and redeploy Vercel.'
+          : '';
+      const msg = `${metaErr.message || `Meta Graph API returned HTTP ${postsRes.status}.`}${codeInfo}${hint}`;
       await db.collection(SYNC_LOG_COL).add({
         branchId: auth.tenant.branchId,
         startedAt,
@@ -429,8 +446,8 @@ export async function PATCH(req: Request) {
   const ids: string[] = Array.isArray(body?.ids)
     ? body.ids.map((x: unknown) => cleanText(x, 128)).filter(Boolean).slice(0, 50)
     : body?.id
-    ? [cleanText(body.id, 128)]
-    : [];
+      ? [cleanText(body.id, 128)]
+      : [];
 
   if (!ids.length) {
     return NextResponse.json({ success: false, error: 'At least one item id is required.' }, { status: 400 });
