@@ -68,6 +68,7 @@ import {
   type LeadershipMessages,
 } from '@/components/website-cms/leadership-academics-panel';
 import { UniversalPublishingHub } from '@/components/website-cms/publish-to-website-button';
+import { WebsitePublicationHub } from '@/components/website-cms/website-publication-hub';
 import { NotificationCentrePanel } from '@/components/website-cms/notification-centre-panel';
 import { AnalyticsFunnelPanel } from '@/components/website-cms/analytics-funnel-panel';
 import { AutomationCentrePanel } from '@/components/website-cms/automation-centre-panel';
@@ -316,6 +317,7 @@ export default function WebsiteCmsPage() {
   const canApprove = ['admin', 'superadmin', 'super-admin', 'developer'].includes(String(currentUserRole || '').toLowerCase());
 
   const [config, setConfig] = React.useState<WebsiteConfig>(DEFAULT_CONFIG);
+  const [hubMode, setHubMode] = React.useState<'publication' | 'legacy'>('publication');
   const [activeTab, setActiveTab] = React.useState<string>('dashboard');
   const [navQuery, setNavQuery] = React.useState<string>('');
   const [recentTabs, setRecentTabs] = React.useState<string[]>([]);
@@ -637,6 +639,16 @@ export default function WebsiteCmsPage() {
       <div className="flex h-[50vh] items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-sky-600" />
       </div>
+    );
+  }
+
+  if (hubMode === 'publication') {
+    return (
+      <WebsitePublicationHub
+        schoolSlug={activeSchoolSlug}
+        getAuthToken={getAuthToken}
+        onOpenLegacy={() => setHubMode('legacy')}
+      />
     );
   }
 
