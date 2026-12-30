@@ -1,13 +1,57 @@
 /**
- * EduLedger — Supabase Store (Strictly Scoped to Website Publication Only)
+ * EduLedger / SGPC Ledger — Supabase Store (Strictly Scoped to Website CMS Only)
  * ─────────────────────────────────────────────────────────────────────────────
- * Uses Supabase's PostgREST API directly via native `fetch` (no extra npm dependency).
+ * Uses Supabase's PostgREST & Storage REST APIs directly via native `fetch`
+ * (zero extra npm dependencies).
  * NEVER used for accounting, payroll, fees, students, transport, inventory, or auth.
  *
  * Server-only environment variables:
  *   - SUPABASE_WEBSITE_URL (fallback: NEXT_PUBLIC_SUPABASE_URL)
  *   - SUPABASE_WEBSITE_SERVICE_ROLE_KEY (fallback: SUPABASE_SERVICE_ROLE_KEY)
  */
+
+export const WEBSITE_MEDIA_BUCKET = 'website-media';
+
+export const ALLOWED_WEBSITE_CMS_TABLES = new Set([
+  'website_publications',
+  'website_settings',
+  'website_content_blocks',
+  'website_notices',
+  'website_media_assets',
+  'website_enquiries',
+  'website_sync_logs',
+  'website_feedback',
+  'website_admissions',
+  'website_revisions',
+  'pages',
+  'page_sections',
+  'navigation_menus',
+  'news',
+  'gallery',
+  'achievements',
+  'seo_metadata',
+  'publication_logs',
+] as const);
+
+export type AllowedWebsiteCmsTable =
+  | 'website_publications'
+  | 'website_settings'
+  | 'website_content_blocks'
+  | 'website_notices'
+  | 'website_media_assets'
+  | 'website_enquiries'
+  | 'website_sync_logs'
+  | 'website_feedback'
+  | 'website_admissions'
+  | 'website_revisions'
+  | 'pages'
+  | 'page_sections'
+  | 'navigation_menus'
+  | 'news'
+  | 'gallery'
+  | 'achievements'
+  | 'seo_metadata'
+  | 'publication_logs';
 
 export interface SupabaseWebsitePublicationRow {
   slug: string;
@@ -23,6 +67,7 @@ export interface SupabaseWebsiteStatus {
   configured: boolean;
   host: string | null;
   table: 'website_publications';
+  bucket: typeof WEBSITE_MEDIA_BUCKET;
   scope: 'website_publication_only';
 }
 
@@ -63,6 +108,7 @@ export function getSupabaseWebsiteStatus(): SupabaseWebsiteStatus {
     configured: Boolean(creds),
     host,
     table: 'website_publications',
+    bucket: WEBSITE_MEDIA_BUCKET,
     scope: 'website_publication_only',
   };
 }
@@ -149,6 +195,152 @@ export async function upsertSupabaseWebsiteConfig(params: {
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Supabase write failed.',
+    };
+  }
+}
+
+/**
+ * Appends an immutable revision snapshot to `public.website_revisions`.
+ */
+export async function appendSupabaseRevision(params: {
+  branchId: string;
+  entityType: string;
+  entityId: string;
+  versionNumber: number;
+  action: string;
+  snapshot: Record<string, any>;
+  createdBy: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const creds = getSupabaseCredentials();
+  if (!creds) {
+    return { ok: false, error: 'Supabase website publication env vars not configured.' };
+  }
+
+  try {
+    const res = await fetch(`${creds.url}/rest/v1/website_revisions`, {
+      method: 'POST',
+      headers: {
+        apikey: creds.serviceRoleKey,
+        Authorization: `Bearer ${creds.serviceRoleKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        branch_id: params.branchId,
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        version_number: Number(params.versionNumber || 1),
+        action: params.action,
+        snapshot: params.snapshot,
+        created_by: params.createdBy,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { ok: false, error: `Supabase HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Supabase revision insert failed.',
+    };
+  }
+}
+
+/**
+ * Inserts or upserts rows into an allowlisted Website CMS table only.
+ */
+export async function upsertSupabaseCmsRow(params: {
+  table: AllowedWebsiteCmsTable;
+  row: Record<string, any>;
+  onConflict?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!ALLOWED_WEBSITE_CMS_TABLES.has(params.table)) {
+    return { ok: false, error: `Table "${params.table}" is not allowed for Website CMS access.` };
+  }
+  const creds = getSupabaseCredentials();
+  if (!creds) {
+    return { ok: false, error: 'Supabase website publication env vars not configured.' };
+  }
+
+  try {
+    const conflictQuery = params.onConflict
+      ? `?on_conflict=${encodeURIComponent(params.onConflict)}`
+      : '';
+    const res = await fetch(`${creds.url}/rest/v1/${params.table}${conflictQuery}`, {
+      method: 'POST',
+      headers: {
+        apikey: creds.serviceRoleKey,
+        Authorization: `Bearer ${creds.serviceRoleKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(params.row),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { ok: false, error: `Supabase HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Supabase CMS write failed.',
+    };
+  }
+}
+
+/**
+ * Uploads an image/video/document binary to Supabase Storage (`website-media` bucket)
+ * and returns its public CDN URL. Strictly server-side via service_role.
+ */
+export async function uploadSupabaseWebsiteMedia(params: {
+  storagePath: string;
+  body: Buffer | Uint8Array;
+  contentType: string;
+  upsert?: boolean;
+}): Promise<{ ok: boolean; publicUrl?: string; storagePath?: string; error?: string }> {
+  const creds = getSupabaseCredentials();
+  if (!creds) {
+    return { ok: false, error: 'Supabase website publication env vars not configured.' };
+  }
+
+  const safePath = params.storagePath
+    .replace(/^\/+/, '')
+    .replace(/\.\./g, '')
+    .replace(/[^a-zA-Z0-9/_\-.]/g, '_');
+
+  if (!safePath) {
+    return { ok: false, error: 'Invalid storage path.' };
+  }
+
+  try {
+    const endpoint = `${creds.url}/storage/v1/object/${WEBSITE_MEDIA_BUCKET}/${safePath}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        apikey: creds.serviceRoleKey,
+        Authorization: `Bearer ${creds.serviceRoleKey}`,
+        'Content-Type': params.contentType || 'application/octet-stream',
+        'x-upsert': params.upsert ? 'true' : 'false',
+      },
+      body: Buffer.from(params.body),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { ok: false, error: `Supabase Storage HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
+
+    const publicUrl = `${creds.url}/storage/v1/object/public/${WEBSITE_MEDIA_BUCKET}/${safePath}`;
+    return { ok: true, publicUrl, storagePath: safePath };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Supabase Storage upload failed.',
     };
   }
 }

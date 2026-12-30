@@ -22,6 +22,7 @@ import {
   cleanText,
 } from '@/lib/public-school-api';
 import {
+  appendSupabaseRevision,
   getSupabaseWebsiteStatus,
   isSupabaseWebsiteConfigured,
   readSupabaseWebsiteConfig,
@@ -641,6 +642,15 @@ export async function PUT(req: Request) {
         updatedBy,
         updatedAt: now,
       });
+      await appendSupabaseRevision({
+        branchId: BASKPS_PRIMARY_BRANCH_ID,
+        entityType: 'website_publication',
+        entityId: BASKPS_SLUG,
+        versionNumber: nextVersion,
+        action: workflowStatus === 'published' ? 'publish' : 'save_draft',
+        snapshot: payload,
+        createdBy: updatedBy,
+      });
     }
 
     return NextResponse.json({
@@ -704,6 +714,15 @@ export async function POST(req: Request) {
           updatedBy: withdrawnBy,
           updatedAt: now,
         });
+        await appendSupabaseRevision({
+          branchId: BASKPS_PRIMARY_BRANCH_ID,
+          entityType: 'website_publication',
+          entityId: BASKPS_SLUG,
+          versionNumber: Number(current.publishedVersion || 1),
+          action: 'withdraw',
+          snapshot: finalPayload,
+          createdBy: withdrawnBy,
+        });
       }
       return NextResponse.json({ success: true, config: finalPayload });
     }
@@ -760,6 +779,15 @@ export async function POST(req: Request) {
           config: finalPayload,
           updatedBy: restoredBy,
           updatedAt: now,
+        });
+        await appendSupabaseRevision({
+          branchId: BASKPS_PRIMARY_BRANCH_ID,
+          entityType: 'website_publication',
+          entityId: BASKPS_SLUG,
+          versionNumber: targetVersion,
+          action: 'rollback',
+          snapshot: finalPayload,
+          createdBy: restoredBy,
         });
       }
       return NextResponse.json({ success: true, config: finalPayload });

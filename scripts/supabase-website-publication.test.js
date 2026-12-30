@@ -71,5 +71,22 @@ test('3. Website CMS route wires Supabase strictly for website publication', () 
   assert.match(route, /website-publication-store/);
   assert.match(route, /readSupabaseWebsiteConfig/);
   assert.match(route, /upsertSupabaseWebsiteConfig/);
+  assert.match(route, /appendSupabaseRevision/);
   assert.match(route, /storageBackend/);
+});
+
+test('4. Supabase CMS allowlist strictly blocks ERP tables', async () => {
+  const denied = await store.upsertSupabaseCmsRow({
+    table: 'salaries',
+    row: { id: 'bad' },
+  });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error, /not allowed/i);
+
+  const mediaRoute = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'app', 'api', 'website-cms', 'media-upload', 'route.ts'),
+    'utf8'
+  );
+  assert.match(mediaRoute, /uploadSupabaseWebsiteMedia/);
+  assert.match(mediaRoute, /WEBSITE_MEDIA_BUCKET/);
 });
