@@ -71,12 +71,57 @@ export function PublishToWebsiteButton({
     MODULE_PUBLISH_ADAPTERS[defaultModule]?.defaultDestination || '/'
   );
   const [scheduledFor, setScheduledFor] = React.useState('');
+  const [uploadingMedia, setUploadingMedia] = React.useState(false);
 
   const adapter = MODULE_PUBLISH_ADAPTERS[mod] || MODULE_PUBLISH_ADAPTERS.website;
 
   React.useEffect(() => {
     setDestinationPath(adapter.defaultDestination);
   }, [adapter.defaultDestination]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (initialTitleEn) setTitleEn(initialTitleEn);
+    if (initialTitlePa) setTitlePa(initialTitlePa);
+    if (initialSummaryEn) setSummaryEn(initialSummaryEn);
+    if (initialSummaryPa) setSummaryPa(initialSummaryPa);
+    if (initialMediaUrl) setMediaUrl(initialMediaUrl);
+  }, [open, initialTitleEn, initialTitlePa, initialSummaryEn, initialSummaryPa, initialMediaUrl]);
+
+  async function handleUploadMedia(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingMedia(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        toast({ title: 'Sign in required to upload media', variant: 'destructive' });
+        return;
+      }
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', file.type.startsWith('video/') ? 'videos' : 'gallery');
+      const res = await fetch('/api/website-cms/media-upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.publicUrl) {
+        throw new Error(data?.error || `Upload failed (HTTP ${res.status})`);
+      }
+      setMediaUrl(data.publicUrl);
+      toast({ title: 'Uploaded to Supabase Storage — ready to publish' });
+    } catch (err: unknown) {
+      toast({
+        title: err instanceof Error ? err.message : 'Media upload failed',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
 
   async function submit(targetStatus: PublishStatus) {
     if (!titleEn.trim()) return;
@@ -193,7 +238,19 @@ export function PublishToWebsiteButton({
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-bold">Image / Video / PDF URL (https://)</Label>
-              <Input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="https://..." className="text-xs" />
+              <div className="flex gap-1.5">
+                <Input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="https://..." className="text-xs flex-1" />
+                <label className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2.5 text-[11px] font-semibold hover:bg-muted">
+                  {uploadingMedia ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/*,video/*,application/pdf"
+                    className="sr-only"
+                    disabled={uploadingMedia}
+                    onChange={(e) => void handleUploadMedia(e)}
+                  />
+                </label>
+              </div>
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-bold">Schedule (optional)</Label>
@@ -221,11 +278,13 @@ export function ModulePublishButton({
   label = 'Publish to Website',
   initialTitleEn = '',
   initialSummaryEn = '',
+  initialMediaUrl = '',
 }: {
   module: PublishModuleKey;
   label?: string;
   initialTitleEn?: string;
   initialSummaryEn?: string;
+  initialMediaUrl?: string;
 }) {
   const getAuthToken = React.useCallback(async () => {
     try {
@@ -246,6 +305,7 @@ export function ModulePublishButton({
       label={label}
       initialTitleEn={initialTitleEn}
       initialSummaryEn={initialSummaryEn}
+      initialMediaUrl={initialMediaUrl}
       getAuthToken={getAuthToken}
     />
   );

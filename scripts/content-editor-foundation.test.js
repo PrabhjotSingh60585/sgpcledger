@@ -84,3 +84,15 @@ test('WebM export mixes timeline audio via Web Audio API with clock sync and tea
   assert.match(src, /hasAudio\?: boolean/);
   assert.match(src, /Browser produced an empty WebM file/);
 });
+
+test('Direct Publish integrates Supabase upload and syncs latest exported video URL', () => {
+  const publishBtn = read('src/components/website-cms/publish-to-website-button.tsx');
+  assert.match(publishBtn, /initialMediaUrl\?: string/);
+  assert.match(publishBtn, /handleUploadMedia/);
+  assert.match(publishBtn, /\/api\/website-cms\/media-upload/);
+  assert.match(publishBtn, /if \(!open\) return;/);
+
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /handleUploadLastExport/);
+  assert.match(editor, /initialMediaUrl=\{lastExportUrl\}/);
+});

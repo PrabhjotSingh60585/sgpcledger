@@ -153,6 +153,9 @@ export function VideoEditorWorkspace({
   const [exporting, setExporting] = React.useState(false);
   const [exportProgress, setExportProgress] = React.useState(0);
   const [localUsageBytes, setLocalUsageBytes] = React.useState(0);
+  const [lastExportUrl, setLastExportUrl] = React.useState('');
+  const [uploadingExport, setUploadingExport] = React.useState(false);
+  const lastExportBlobRef = React.useRef<Blob | null>(null);
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const mediaElsRef = React.useRef<Map<string, HTMLVideoElement | HTMLImageElement | HTMLAudioElement>>(new Map());
@@ -1063,6 +1066,7 @@ export function VideoEditorWorkspace({
       } else if (blob.size === 0) {
         setStatusMsg('Export failed: Browser produced an empty WebM file.');
       } else {
+        lastExportBlobRef.current = blob;
         const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = dlUrl;
@@ -1117,6 +1121,54 @@ export function VideoEditorWorkspace({
       }
       setExporting(false);
       recorderRef.current = null;
+    }
+  }
+
+  async function handleUploadLastExport() {
+    const blob = lastExportBlobRef.current;
+    if (!blob) {
+      setStatusMsg('Export a WebM video first before uploading to Supabase Storage.');
+      return;
+    }
+    setUploadingExport(true);
+    setStatusMsg('Uploading exported WebM to Supabase Storage (website-media)…');
+    try {
+      const { getAuth } = await import('firebase/auth');
+      const liveUser = getAuth().currentUser;
+      if (!liveUser || typeof liveUser.getIdToken !== 'function') {
+        throw new Error('Sign in required to upload to Website CMS.');
+      }
+      const filename = `${name.replace(/[^a-z0-9-_]+/gi, '_') || 'sgpc-video'}.webm`;
+      const makeForm = () => {
+        const f = new FormData();
+        f.append('file', new File([blob], filename, { type: 'video/webm' }));
+        f.append('folder', 'videos');
+        return f;
+      };
+      const token = await liveUser.getIdToken();
+      let res = await fetch('/api/website-cms/media-upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: makeForm(),
+      });
+      if (res.status === 401) {
+        const freshToken = await liveUser.getIdToken(true);
+        res = await fetch('/api/website-cms/media-upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${freshToken}` },
+          body: makeForm(),
+        });
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.publicUrl) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      setLastExportUrl(data.publicUrl);
+      setStatusMsg('Export uploaded to Supabase Storage — click "Direct Publish" to publish it live.');
+    } catch (err: unknown) {
+      setStatusMsg(`Upload failed: ${err instanceof Error ? err.message : 'Unable to upload export.'}`);
+    } finally {
+      setUploadingExport(false);
     }
   }
 
@@ -1187,11 +1239,22 @@ export function VideoEditorWorkspace({
               <Download className="w-3.5 h-3.5" /> Export WebM
             </button>
           )}
+          {lastExportBlobRef.current && !exporting && (
+            <button
+              type="button"
+              disabled={uploadingExport}
+              onClick={() => void handleUploadLastExport()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/60 bg-sky-950/60 px-2.5 text-xs font-bold text-sky-200 hover:bg-sky-900/70 disabled:opacity-50"
+            >
+              <Upload className="w-3.5 h-3.5" /> {uploadingExport ? 'Uploading…' : lastExportUrl ? 'Re-upload Export' : 'Upload Export'}
+            </button>
+          )}
           <ModulePublishButton
             module="gallery"
             label="Direct Publish"
             initialTitleEn={name}
             initialSummaryEn="Edited and exported directly from SGPC Ledger Video Editor Studio."
+            initialMediaUrl={lastExportUrl}
           />
         </div>
       </div>
