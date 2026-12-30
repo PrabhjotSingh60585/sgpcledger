@@ -49,6 +49,7 @@ import { AdmissionIntelligencePanel } from '@/components/website-cms/admission-i
 import { EnquiryCrmPanel } from '@/components/website-cms/enquiry-crm-panel';
 import { EmergencyControlsPanel } from '@/components/website-cms/emergency-controls-panel';
 import { MediaLibraryPanel } from '@/components/website-cms/media-library-panel';
+import { FacebookDiscoveryStudio } from '@/components/website-cms/facebook-discovery-studio';
 import { CampaignCentrePanel } from '@/components/website-cms/campaign-centre-panel';
 import { AuditLogsPanel } from '@/components/website-cms/audit-logs-panel';
 import { DynamicPagesPanel } from '@/components/website-cms/dynamic-pages-panel';
@@ -1137,6 +1138,10 @@ export default function WebsiteCmsPage() {
 
         {/* TAB 5: GALLERY */}
         <TabsContent value="gallery" className="space-y-4">
+          <FacebookDiscoveryStudio
+            schoolSlug={activeSchoolSlug}
+            getAuthToken={getAuthToken}
+          />
           <MediaLibraryPanel
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
