@@ -317,6 +317,11 @@ export default function WebsiteCmsPage() {
 
   const [config, setConfig] = React.useState<WebsiteConfig>(DEFAULT_CONFIG);
   const [activeTab, setActiveTab] = React.useState<string>('dashboard');
+  const [navQuery, setNavQuery] = React.useState<string>('');
+  const [recentTabs, setRecentTabs] = React.useState<string[]>([]);
+  const [autoSavedAt, setAutoSavedAt] = React.useState<string | null>(null);
+  const [recoveryDraft, setRecoveryDraft] = React.useState<{ savedAt: string; config: WebsiteConfig } | null>(null);
+  const autosaveSkipRef = React.useRef(true);
   const [stats, setStats] = React.useState({
     totalEnquiries: 0,
     newEnquiries: 0,
@@ -329,6 +334,23 @@ export default function WebsiteCmsPage() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
+
+  // Track recently used CMS modules
+  React.useEffect(() => {
+    try {
+      const saved = localStorage.getItem('baskps_cms_recent_tabs_v1');
+      if (saved) setRecentTabs(JSON.parse(saved));
+    } catch { /* ignore */ }
+  }, []);
+
+  React.useEffect(() => {
+    if (!activeTab) return;
+    setRecentTabs((prev) => {
+      const next = [activeTab, ...prev.filter((x) => x !== activeTab)].slice(0, 4);
+      try { localStorage.setItem('baskps_cms_recent_tabs_v1', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, [activeTab]);
 
   // Add Notice
   const [newNoticeTitle, setNewNoticeTitle] = React.useState('');
@@ -367,6 +389,37 @@ export default function WebsiteCmsPage() {
     { slug: 'baba-ajapal-singh', schoolName: 'Baba Ajapal Singh Khalsa Public School, Nabha' },
   ]);
   const [activeSchoolSlug, setActiveSchoolSlug] = React.useState('baba-ajapal-singh');
+
+  // Check for local recovery draft when CMS finishes initial load
+  React.useEffect(() => {
+    if (loading || error) return;
+    const key = `baskps_cms_autosave_${activeSchoolSlug || 'baba-ajapal-singh'}`;
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.savedAt && parsed?.config && parsed.savedAt !== config.updatedAt) {
+          setRecoveryDraft({ savedAt: parsed.savedAt, config: parsed.config });
+        }
+      }
+    } catch { /* ignore */ }
+    autosaveSkipRef.current = false;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, activeSchoolSlug]);
+
+  // Debounced reliable local draft autosave (never writes to live DB automatically)
+  React.useEffect(() => {
+    if (loading || error || autosaveSkipRef.current) return;
+    const key = `baskps_cms_autosave_${activeSchoolSlug || 'baba-ajapal-singh'}`;
+    const timer = window.setTimeout(() => {
+      try {
+        const ts = new Date().toISOString();
+        localStorage.setItem(key, JSON.stringify({ savedAt: ts, config }));
+        setAutoSavedAt(ts);
+      } catch { /* quota/storage unavailable */ }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [config, loading, error, activeSchoolSlug]);
 
   const getAuthToken = React.useCallback(
     async (forceRefresh = false): Promise<string | null> => {
@@ -651,6 +704,7 @@ export default function WebsiteCmsPage() {
           <p className="text-xs text-muted-foreground">
             Direct SGPC Ledger → BASKPS Website 2.0 publishing (Save Draft stays private · Submit &amp; Publish goes live immediately · Withdraw unpublishes).
             {config.updatedAt && ` Last updated: ${new Date(config.updatedAt).toLocaleString()}${config.updatedBy ? ` by ${config.updatedBy}` : ''}.`}
+            {autoSavedAt && <span className="ml-2 text-emerald-700 font-semibold">· Auto-saved {new Date(autoSavedAt).toLocaleTimeString()}</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -692,21 +746,86 @@ export default function WebsiteCmsPage() {
         <Card className="rounded-xl"><CardHeader className="p-3"><CardDescription className="text-[11px]">SEO Readiness</CardDescription><CardTitle className="text-xl">{seoChecks.filter((c) => c.ok).length}/{seoChecks.length}</CardTitle></CardHeader></Card>
       </div>
 
+      {/* Local Draft Recovery Banner (only shown if a newer unsaved local snapshot exists) */}
+      {recoveryDraft && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-950">
+          <span>
+            <strong>Unsaved local draft found</strong> from {new Date(recoveryDraft.savedAt).toLocaleString()}. Restore it or discard to keep the saved server version.
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              className="h-7 text-xs bg-amber-700 hover:bg-amber-800 text-white"
+              onClick={() => {
+                setConfig(recoveryDraft.config);
+                setRecoveryDraft(null);
+                toast({ title: 'Draft Restored', description: 'Unsaved local draft restored into the editor.' });
+              }}
+            >
+              Restore Draft
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => {
+                try { localStorage.removeItem(`baskps_cms_autosave_${activeSchoolSlug || 'baba-ajapal-singh'}`); } catch { /* ignore */ }
+                setRecoveryDraft(null);
+              }}
+            >
+              Discard
+            </Button>
+          </div>
+        </div>
+      )}
+
       <Tabs value={activeTab} onValueChange={setActiveTab} className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)] items-start">
         {/* 6-Area Enterprise CMS Sidebar */}
         <aside className="rounded-2xl border bg-white dark:bg-slate-900 p-3 shadow-sm lg:sticky lg:top-4 space-y-4">
-          <div className="px-2 pt-1 pb-2 border-b">
+          <div className="px-2 pt-1 pb-2 border-b space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
+              <Input
+                value={navQuery}
+                onChange={(e) => setNavQuery(e.target.value)}
+                placeholder="Search CMS modules…"
+                aria-label="Search CMS modules"
+                className="h-7 pl-7 text-xs"
+              />
+            </div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Quick Actions</p>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('preview')}>Preview</Button>
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('sections_social')}>Social &amp; Media</Button>
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('story')}>Scenes</Button>
               <Button type="button" variant="secondary" size="sm" className="h-7 text-[11px] font-bold justify-start" onClick={() => setActiveTab('pages')}>Pages</Button>
             </div>
+            {recentTabs.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {recentTabs.map((rt) => (
+                  <button
+                    key={rt}
+                    type="button"
+                    onClick={() => setActiveTab(rt)}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-muted-foreground capitalize"
+                  >
+                    {rt.replace(/_/g, ' ')}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <nav aria-label="Website CMS sections" className="space-y-3.5 max-h-[65vh] overflow-y-auto pr-0.5">
-            {cmsNavGroups.map((group) => (
+            {cmsNavGroups
+              .map((group) => ({
+                ...group,
+                items: navQuery.trim()
+                  ? group.items.filter((it) => it.label.toLowerCase().includes(navQuery.trim().toLowerCase()))
+                  : group.items,
+              }))
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
               <div key={group.label} className="space-y-1">
                 <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   {group.label}
