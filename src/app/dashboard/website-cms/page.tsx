@@ -51,6 +51,7 @@ import { EmergencyControlsPanel } from '@/components/website-cms/emergency-contr
 import { MediaLibraryPanel } from '@/components/website-cms/media-library-panel';
 import { FacebookDiscoveryStudio } from '@/components/website-cms/facebook-discovery-studio';
 import { MediaLayoutStudio } from '@/components/website-cms/media-layout-studio';
+import { MotionStudioPanel } from '@/components/website-cms/motion-studio-panel';
 import { CampaignCentrePanel } from '@/components/website-cms/campaign-centre-panel';
 import { AuditLogsPanel } from '@/components/website-cms/audit-logs-panel';
 import { DynamicPagesPanel } from '@/components/website-cms/dynamic-pages-panel';
@@ -1144,6 +1145,7 @@ export default function WebsiteCmsPage() {
             getAuthToken={getAuthToken}
           />
           <MediaLayoutStudio sampleCount={Math.max(1, config.gallery.length)} />
+          <MotionStudioPanel />
           <MediaLibraryPanel
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
