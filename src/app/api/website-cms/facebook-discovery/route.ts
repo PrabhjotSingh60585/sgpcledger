@@ -169,7 +169,19 @@ export async function POST(req: Request) {
       limit
     )}&access_token=${encodeURIComponent(fb.accessToken)}`;
 
-    const [postsRes, videosRes] = await Promise.all([fetch(postsUrl), fetch(videosUrl)]);
+    // Fetch uploaded Page photos directly so we get FULL HD originals (largest images[] entry)
+    const photosUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(
+      fb.pageId
+    )}/photos?type=uploaded&fields=id,name,created_time,link,images,album{name}&limit=${Math.min(
+      50,
+      limit * 2
+    )}&access_token=${encodeURIComponent(fb.accessToken)}`;
+
+    const [postsRes, videosRes, photosRes] = await Promise.all([
+      fetch(postsUrl),
+      fetch(videosUrl),
+      fetch(photosUrl),
+    ]);
     if (!postsRes.ok) {
       const errBody = await postsRes.json().catch(() => ({}));
       const msg = errBody?.error?.message || `Meta Graph API returned HTTP ${postsRes.status}.`;
@@ -188,6 +200,7 @@ export async function POST(req: Request) {
 
     const postsData = await postsRes.json().catch(() => ({}));
     const videosData = videosRes.ok ? await videosRes.json().catch(() => ({})) : { data: [] };
+    const photosData = photosRes.ok ? await photosRes.json().catch(() => ({})) : { data: [] };
 
     const candidates: Array<{
       sourceId: string;
@@ -202,6 +215,35 @@ export async function POST(req: Request) {
       height?: number;
       durationSec?: number;
     }> = [];
+
+    // Prefer full-HD uploaded photos from /{page-id}/photos (highest width * height)
+    for (const ph of Array.isArray(photosData?.data) ? photosData.data : []) {
+      const phId = String(ph.id || '');
+      const imgs = Array.isArray(ph.images) ? ph.images : [];
+      if (!phId || !imgs.length) continue;
+      const best = imgs
+        .filter((im: any) => im && sanitizeHttpUrl(im.source))
+        .sort(
+          (a: any, b: any) =>
+            Number(b.width || 0) * Number(b.height || 0) -
+            Number(a.width || 0) * Number(a.height || 0)
+        )[0];
+      if (!best) continue;
+      const hdSrc = sanitizeHttpUrl(best.source);
+      if (!hdSrc) continue;
+      candidates.push({
+        sourceId: `fb_photo_${phId}`,
+        sourcePostId: phId,
+        permalinkUrl: sanitizeHttpUrl(ph.link) || '',
+        mediaUrl: hdSrc,
+        posterUrl: hdSrc,
+        mediaType: 'image',
+        caption: cleanText(`${ph.album?.name ? `[${ph.album.name}] ` : ''}${ph.name || ''}`, 1500),
+        postedAt: String(ph.created_time || startedAt),
+        width: Number(best.width || 0) || undefined,
+        height: Number(best.height || 0) || undefined,
+      });
+    }
 
     for (const post of Array.isArray(postsData?.data) ? postsData.data : []) {
       const postId = String(post.id || '');
