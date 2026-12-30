@@ -50,6 +50,7 @@ import { EnquiryCrmPanel } from '@/components/website-cms/enquiry-crm-panel';
 import { EmergencyControlsPanel } from '@/components/website-cms/emergency-controls-panel';
 import { MediaLibraryPanel } from '@/components/website-cms/media-library-panel';
 import { FacebookDiscoveryStudio } from '@/components/website-cms/facebook-discovery-studio';
+import { MediaLayoutStudio } from '@/components/website-cms/media-layout-studio';
 import { CampaignCentrePanel } from '@/components/website-cms/campaign-centre-panel';
 import { AuditLogsPanel } from '@/components/website-cms/audit-logs-panel';
 import { DynamicPagesPanel } from '@/components/website-cms/dynamic-pages-panel';
@@ -1142,6 +1143,7 @@ export default function WebsiteCmsPage() {
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
           />
+          <MediaLayoutStudio sampleCount={Math.max(1, config.gallery.length)} />
           <MediaLibraryPanel
             schoolSlug={activeSchoolSlug}
             getAuthToken={getAuthToken}
