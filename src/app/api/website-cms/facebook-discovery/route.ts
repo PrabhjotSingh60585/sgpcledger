@@ -164,7 +164,7 @@ export async function POST(req: Request) {
 
     const videosUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(
       fb.pageId
-    )}/videos?fields=id,title,description,created_time,permalink_url,source,picture,length&limit=${Math.min(
+    )}/videos?fields=id,title,description,created_time,permalink_url,source,picture,length,format{width,height,filter,embed_html},thumbnails{uri,width,height,is_preferred}&limit=${Math.min(
       25,
       limit
     )}&access_token=${encodeURIComponent(fb.accessToken)}`;
@@ -294,15 +294,39 @@ export async function POST(req: Request) {
       const vId = String(vid.id || '');
       const vSrc = sanitizeHttpUrl(vid.source) || sanitizeHttpUrl(vid.picture) || '';
       if (!vId || !vSrc) continue;
+
+      // Pick the highest-resolution HD video thumbnail from thumbnails[] (fallback to picture)
+      const thumbs = Array.isArray(vid.thumbnails?.data) ? vid.thumbnails.data : [];
+      const bestThumb = thumbs
+        .filter((th: any) => th && sanitizeHttpUrl(th.uri))
+        .sort(
+          (a: any, b: any) =>
+            Number(b.width || 0) * Number(b.height || 0) -
+            Number(a.width || 0) * Number(a.height || 0)
+        )[0];
+      const hdPoster = sanitizeHttpUrl(bestThumb?.uri) || sanitizeHttpUrl(vid.picture) || '';
+
+      // Read highest available video dimensions from format[] for accurate 16:9 / 9:16 auto-fit
+      const formats = Array.isArray(vid.format) ? vid.format : [];
+      const bestFmt = formats
+        .filter((f: any) => f && Number(f.width || 0) > 0 && Number(f.height || 0) > 0)
+        .sort(
+          (a: any, b: any) =>
+            Number(b.width || 0) * Number(b.height || 0) -
+            Number(a.width || 0) * Number(a.height || 0)
+        )[0];
+
       candidates.push({
         sourceId: `fb_video_${vId}`,
         sourcePostId: vId,
         permalinkUrl: sanitizeHttpUrl(vid.permalink_url) || '',
         mediaUrl: vSrc,
-        posterUrl: sanitizeHttpUrl(vid.picture) || '',
+        posterUrl: hdPoster,
         mediaType: 'video',
         caption: cleanText(`${vid.title || ''} ${vid.description || ''}`, 1500),
         postedAt: String(vid.created_time || startedAt),
+        width: Number(bestFmt?.width || bestThumb?.width || 0) || undefined,
+        height: Number(bestFmt?.height || bestThumb?.height || 0) || undefined,
         durationSec: Number(vid.length || 0) || undefined,
       });
     }
