@@ -96,3 +96,16 @@ test('Direct Publish integrates Supabase upload and syncs latest exported video 
   assert.match(editor, /handleUploadLastExport/);
   assert.match(editor, /initialMediaUrl=\{lastExportUrl\}/);
 });
+
+test('Media Library and Video Editor share unified bidirectional asset reuse', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /listMediaBlobs\(\)/);
+  assert.match(editor, /const addClipFromLibrary = React\.useCallback/);
+  assert.match(editor, /From Media Library/);
+  assert.match(editor, /pendingLibraryAssetKey/);
+
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /Use in Editor/);
+  assert.match(page, /setPendingLibraryAssetKey\(asset\.key\)/);
+  assert.match(page, /onPendingAssetConsumed/);
+});

@@ -36,7 +36,9 @@ import {
   getLocalMediaUsageBytes,
   getMediaBlob,
   getProjectStorageKey,
+  listMediaBlobs,
   saveMediaBlob,
+  type StoredMediaSummary,
 } from '@/lib/video-editor-idb';
 
 export type TrackKind = 'video' | 'text' | 'audio';
@@ -123,6 +125,8 @@ interface Props {
   projectName: string;
   watermarkText: string;
   watermarkOpacity: number;
+  pendingLibraryAssetKey?: string | null;
+  onPendingAssetConsumed?: () => void;
   onProjectSaved?: (summary: { id: string; updatedAt: string }) => void;
 }
 
@@ -131,6 +135,8 @@ export function VideoEditorWorkspace({
   projectName,
   watermarkText,
   watermarkOpacity,
+  pendingLibraryAssetKey = null,
+  onPendingAssetConsumed,
   onProjectSaved,
 }: Props) {
   const storageKey = getProjectStorageKey(projectId);
@@ -153,6 +159,7 @@ export function VideoEditorWorkspace({
   const [exporting, setExporting] = React.useState(false);
   const [exportProgress, setExportProgress] = React.useState(0);
   const [localUsageBytes, setLocalUsageBytes] = React.useState(0);
+  const [libraryAssets, setLibraryAssets] = React.useState<StoredMediaSummary[]>([]);
   const [lastExportUrl, setLastExportUrl] = React.useState('');
   const [uploadingExport, setUploadingExport] = React.useState(false);
   const lastExportBlobRef = React.useRef<Blob | null>(null);
@@ -169,6 +176,9 @@ export function VideoEditorWorkspace({
     setName(projectName);
     setExportsLog(readExports());
     void getLocalMediaUsageBytes().then(setLocalUsageBytes);
+    void listMediaBlobs()
+      .then(setLibraryAssets)
+      .catch(() => setLibraryAssets([]));
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -455,6 +465,143 @@ export function VideoEditorWorkspace({
     }
     e.target.value = '';
   }
+
+  const addClipFromLibrary = React.useCallback(
+    async (assetKey: string) => {
+      try {
+        const entry = await getMediaBlob(assetKey);
+        if (!entry?.blob) {
+          setStatusMsg('Selected Media Library item is missing from IndexedDB.');
+          return;
+        }
+        const url = URL.createObjectURL(entry.blob);
+        const videoEnd = clips
+          .filter((c) => c.track === 'video')
+          .reduce((a, c) => Math.max(a, c.start + c.duration), 0);
+        const audioEnd = clips
+          .filter((c) => c.track === 'audio')
+          .reduce((a, c) => Math.max(a, c.start + c.duration), 0);
+
+        if (entry.type.startsWith('video/')) {
+          const el = document.createElement('video');
+          el.src = url;
+          el.muted = true;
+          el.playsInline = true;
+          el.preload = 'metadata';
+          const cid = uid('vid');
+          mediaElsRef.current.set(cid, el);
+          const clip: TimelineClip = {
+            id: cid,
+            track: 'video',
+            name: entry.name,
+            mediaType: 'video',
+            src: url,
+            mediaKey: entry.key,
+            start: videoEnd,
+            duration: 6,
+            trimIn: 0,
+            speed: 1,
+            volume: 1,
+            opacity: 1,
+            scale: 1,
+            exposure: 100,
+            contrast: 100,
+            saturation: 100,
+            warmth: 0,
+            transition: 'fade',
+          };
+          el.onloadedmetadata = () => {
+            if (Number.isFinite(el.duration) && el.duration > 0.5) {
+              setClips((curr) =>
+                curr.map((c) => (c.id === cid ? { ...c, duration: Number(el.duration.toFixed(2)) } : c))
+              );
+            }
+          };
+          commitClips([...clips, clip]);
+          setSelectedId(cid);
+          setStatusMsg(`Added "${entry.name}" from Media Library onto Video track.`);
+        } else if (entry.type.startsWith('image/')) {
+          const img = new Image();
+          img.src = url;
+          const cid = uid('img');
+          mediaElsRef.current.set(cid, img);
+          const clip: TimelineClip = {
+            id: cid,
+            track: 'video',
+            name: entry.name,
+            mediaType: 'image',
+            src: url,
+            mediaKey: entry.key,
+            start: videoEnd,
+            duration: 4,
+            trimIn: 0,
+            speed: 1,
+            volume: 0,
+            opacity: 1,
+            scale: 1,
+            exposure: 100,
+            contrast: 100,
+            saturation: 100,
+            warmth: 0,
+            transition: 'fade',
+          };
+          commitClips([...clips, clip]);
+          setSelectedId(cid);
+          setStatusMsg(`Added "${entry.name}" from Media Library onto Video track.`);
+        } else if (entry.type.startsWith('audio/')) {
+          const aud = document.createElement('audio');
+          aud.src = url;
+          aud.preload = 'metadata';
+          const cid = uid('aud');
+          mediaElsRef.current.set(cid, aud);
+          const clip: TimelineClip = {
+            id: cid,
+            track: 'audio',
+            name: entry.name,
+            mediaType: 'audio',
+            src: url,
+            mediaKey: entry.key,
+            start: audioEnd,
+            duration: 8,
+            trimIn: 0,
+            speed: 1,
+            volume: 0.8,
+            opacity: 1,
+            scale: 1,
+            exposure: 100,
+            contrast: 100,
+            saturation: 100,
+            warmth: 0,
+            transition: 'none',
+          };
+          aud.onloadedmetadata = () => {
+            if (Number.isFinite(aud.duration) && aud.duration > 0.5) {
+              setClips((curr) =>
+                curr.map((c) => (c.id === cid ? { ...c, duration: Number(aud.duration.toFixed(2)) } : c))
+              );
+            }
+          };
+          commitClips([...clips, clip]);
+          setSelectedId(cid);
+          setStatusMsg(`Added "${entry.name}" from Media Library onto Audio track.`);
+        } else {
+          setStatusMsg(`Unsupported media type: ${entry.type}`);
+        }
+      } catch (err: unknown) {
+        setStatusMsg(
+          `Failed to load Media Library item: ${err instanceof Error ? err.message : 'Storage error'}`
+        );
+      }
+    },
+    [clips]
+  );
+
+  React.useEffect(() => {
+    if (!pendingLibraryAssetKey) return;
+    void addClipFromLibrary(pendingLibraryAssetKey).finally(() => {
+      onPendingAssetConsumed?.();
+    });
+  }, [pendingLibraryAssetKey, addClipFromLibrary, onPendingAssetConsumed]);
 
   function addTitlePreset(label: string, text: string, pos: 'top' | 'center' | 'bottom', size = 44) {
     const start = Number(playhead.toFixed(2));
@@ -1314,7 +1461,7 @@ export function VideoEditorWorkspace({
                 <span>Local storage used:</span>
                 <span className="font-mono text-amber-300">{(localUsageBytes / 1048576).toFixed(1)} MB</span>
               </div>
-              <div className="space-y-1.5 max-h-[250px] overflow-y-auto">
+              <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {clips.filter((c) => c.mediaType !== 'text').map((c) => (
                   <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} className={`w-full flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs ${selectedId === c.id ? 'border-amber-400 bg-slate-800' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/70'}`}>
                     {c.mediaType === 'video' ? <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" /> : c.mediaType === 'audio' ? <Music className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <ImageIcon className="w-3.5 h-3.5 text-indigo-400 shrink-0" />}
@@ -1323,6 +1470,34 @@ export function VideoEditorWorkspace({
                   </button>
                 ))}
               </div>
+              {libraryAssets.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">From Media Library</span>
+                    <button
+                      type="button"
+                      onClick={() => void listMediaBlobs().then(setLibraryAssets).catch(() => {})}
+                      className="text-[10px] text-sky-400 hover:underline"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                  <div className="space-y-1 max-h-[130px] overflow-y-auto">
+                    {libraryAssets.map((a) => (
+                      <button
+                        key={a.key}
+                        type="button"
+                        onClick={() => void addClipFromLibrary(a.key)}
+                        className="w-full flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-1.5 text-left text-[11px] hover:border-sky-500/60"
+                        title={`Add "${a.name}" to timeline`}
+                      >
+                        <Plus className="w-3 h-3 text-sky-400 shrink-0" />
+                        <span className="truncate flex-1">{a.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

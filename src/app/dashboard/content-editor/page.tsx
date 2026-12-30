@@ -82,6 +82,7 @@ export default function ContentEditorStudioPage() {
   const [errorMsg, setErrorMsg] = React.useState('');
   const [uploadingKey, setUploadingKey] = React.useState<string | null>(null);
   const [cloudUrls, setCloudUrls] = React.useState<Record<string, string>>({});
+  const [pendingLibraryAssetKey, setPendingLibraryAssetKey] = React.useState<string | null>(null);
 
   const refreshMediaLibrary = React.useCallback(async () => {
     try {
@@ -466,6 +467,8 @@ export default function ContentEditorStudioPage() {
           projectName={activeProject.name}
           watermarkText={watermark}
           watermarkOpacity={opacity}
+          pendingLibraryAssetKey={pendingLibraryAssetKey}
+          onPendingAssetConsumed={() => setPendingLibraryAssetKey(null)}
           onProjectSaved={({ id, updatedAt }) => {
             setProjects((curr) => curr.map((p) => (p.id === id ? { ...p, updatedAt } : p)));
           }}
@@ -561,20 +564,33 @@ export default function ContentEditorStudioPage() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t pt-2">
-                      {cloudUrl ? (
-                        <a href={cloudUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-600 hover:underline">
-                          View on Supabase →
-                        </a>
-                      ) : (
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={isUploading}
-                          onClick={() => void uploadMediaToSupabase(asset)}
-                          className="inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                          onClick={() => {
+                            setPendingLibraryAssetKey(asset.key);
+                            setView('editor');
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary/10 px-2 text-xs font-semibold text-primary hover:bg-primary/20"
+                          title="Add this asset directly to the active Video Editor timeline"
                         >
-                          <CloudUpload className="h-3.5 w-3.5" /> {isUploading ? 'Uploading…' : 'Upload to Cloud'}
+                          <Plus className="h-3 w-3" /> Use in Editor
                         </button>
-                      )}
+                        {cloudUrl ? (
+                          <a href={cloudUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-600 hover:underline">
+                            View →
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isUploading}
+                            onClick={() => void uploadMediaToSupabase(asset)}
+                            className="inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                          >
+                            <CloudUpload className="h-3.5 w-3.5" /> {isUploading ? 'Uploading…' : 'Cloud'}
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => void removeMedia(asset)}
