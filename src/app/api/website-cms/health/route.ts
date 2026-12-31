@@ -3,6 +3,7 @@ import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { cleanText } from '@/lib/public-school-api';
 import { listAuthorizedSchoolTenants } from '@/lib/public-school-registry';
+import { checkSupabaseWebsiteHealth } from '@/lib/supabase/website-publication-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ type CheckStatus = 'pass' | 'warn' | 'fail';
 
 interface QaCheckItem {
   id: string;
-  category: 'Endpoint' | 'SEO' | 'Media' | 'Pages';
+  category: 'Endpoint' | 'SEO' | 'Media' | 'Pages' | 'Supabase';
   label: string;
   status: CheckStatus;
   detail: string;
@@ -159,6 +160,20 @@ export async function GET(req: Request) {
     });
   }
 
+  // 4. Probe Supabase Website CMS connectivity & latency
+  const sbHealth = await checkSupabaseWebsiteHealth();
+  checks.push({
+    id: 'supabase-connectivity',
+    category: 'Supabase',
+    label: 'Supabase Website CMS Connectivity',
+    status: !sbHealth.configured ? 'warn' : sbHealth.ok ? 'pass' : 'fail',
+    detail: !sbHealth.configured
+      ? sbHealth.error || 'Not configured.'
+      : sbHealth.ok
+        ? `Connected to ${sbHealth.host} (${sbHealth.latencyMs} ms).`
+        : sbHealth.error || 'Supabase unreachable.',
+  });
+
   const summary = {
     total: checks.length,
     passed: checks.filter((c) => c.status === 'pass').length,
@@ -166,5 +181,12 @@ export async function GET(req: Request) {
     failed: checks.filter((c) => c.status === 'fail').length,
   };
 
-  return NextResponse.json({ success: true, schoolSlug: auth.tenant.slug, checkedAt, summary, checks });
+  return NextResponse.json({
+    success: true,
+    schoolSlug: auth.tenant.slug,
+    checkedAt,
+    supabase: sbHealth,
+    summary,
+    checks,
+  });
 }

@@ -217,6 +217,22 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ success: false, error: 'Publication not found.' }, { status: 404 });
   }
 
+  // Optimistic concurrency guard: reject stale cross-system updates with HTTP 409 Conflict.
+  const expectedUpdatedAt = cleanText(body?.expectedUpdatedAt || '', 64);
+  const currentUpdatedAt = cleanText(snap.data()?.updatedAt || '', 64);
+  if (expectedUpdatedAt && currentUpdatedAt && expectedUpdatedAt !== currentUpdatedAt) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Conflict detected: this publication was modified elsewhere. Refresh and retry.',
+        code: 'VERSION_CONFLICT',
+        currentUpdatedAt,
+        updatedBy: cleanText(snap.data()?.updatedBy || '', 160),
+      },
+      { status: 409 }
+    );
+  }
+
   const nextStatus = normalizeStatus(body?.status);
   const now = new Date().toISOString();
   const actor = auth.principal.profile?.displayName || auth.principal.authEmail || auth.principal.uid;
@@ -242,7 +258,7 @@ export async function PATCH(req: Request) {
     note: `Updated status to ${nextStatus}`,
   });
 
-  return NextResponse.json({ success: true, id, status: nextStatus });
+  return NextResponse.json({ success: true, id, status: nextStatus, updatedAt: now });
 }
 
 export async function DELETE(req: Request) {

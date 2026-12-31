@@ -344,3 +344,107 @@ export async function uploadSupabaseWebsiteMedia(params: {
     };
   }
 }
+
+export interface SupabaseRevisionRecord {
+  id: string;
+  branch_id: string;
+  entity_type: string;
+  entity_id: string;
+  version_number: number;
+  action: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+/**
+ * Lightweight connectivity & latency check against the scoped Website CMS Supabase table.
+ */
+export async function checkSupabaseWebsiteHealth(): Promise<{
+  ok: boolean;
+  configured: boolean;
+  latencyMs: number;
+  host: string | null;
+  error?: string;
+}> {
+  const status = getSupabaseWebsiteStatus();
+  const creds = getSupabaseCredentials();
+  if (!creds) {
+    return {
+      ok: false,
+      configured: false,
+      latencyMs: 0,
+      host: null,
+      error: 'Supabase website CMS environment variables are not configured.',
+    };
+  }
+  const started = Date.now();
+  try {
+    const res = await fetch(`${creds.url}/rest/v1/website_publications?select=slug&limit=1`, {
+      method: 'GET',
+      headers: {
+        apikey: creds.serviceRoleKey,
+        Authorization: `Bearer ${creds.serviceRoleKey}`,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return {
+        ok: false,
+        configured: true,
+        latencyMs,
+        host: status.host,
+        error: `Supabase HTTP ${res.status}: ${text.slice(0, 160)}`,
+      };
+    }
+    return { ok: true, configured: true, latencyMs, host: status.host };
+  } catch (err) {
+    return {
+      ok: false,
+      configured: true,
+      latencyMs: Date.now() - started,
+      host: status.host,
+      error: err instanceof Error ? err.message : 'Supabase health probe failed.',
+    };
+  }
+}
+
+/**
+ * Reads recent immutable revision entries from `public.website_revisions` for a branch.
+ */
+export async function listSupabaseRevisions(
+  branchId: string,
+  limit = 50
+): Promise<{ ok: boolean; rows: SupabaseRevisionRecord[]; error?: string }> {
+  const creds = getSupabaseCredentials();
+  if (!creds) {
+    return { ok: false, rows: [], error: 'Supabase not configured.' };
+  }
+  try {
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const endpoint = `${creds.url}/rest/v1/website_revisions?branch_id=eq.${encodeURIComponent(branchId)}&select=id,branch_id,entity_type,entity_id,version_number,action,created_by,created_at&order=created_at.desc&limit=${safeLimit}`;
+    const res = await fetch(endpoint, {
+      method: 'GET',
+      headers: {
+        apikey: creds.serviceRoleKey,
+        Authorization: `Bearer ${creds.serviceRoleKey}`,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { ok: false, rows: [], error: `Supabase HTTP ${res.status}: ${text.slice(0, 160)}` };
+    }
+    const rows = (await res.json()) as SupabaseRevisionRecord[];
+    return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+  } catch (err) {
+    return {
+      ok: false,
+      rows: [],
+      error: err instanceof Error ? err.message : 'Failed to list Supabase revisions.',
+    };
+  }
+}
