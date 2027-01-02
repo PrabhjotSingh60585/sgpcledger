@@ -454,6 +454,33 @@ export function AudioStudio({ onAssetSaved, onUseInEditor }: AudioStudioProps) {
       </div>
 
       {/* Waveform Canvas */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-bold text-muted-foreground">Presets:</span>
+          {[
+            { label: 'Podcast Voice', apply: () => { setHighPass(true); setVoiceBoost(true); setNormalize(true); setFadeIn(0.2); setFadeOut(0.4); setGainPct(105); setSpeed(1); } },
+            { label: 'Assembly Announcement', apply: () => { setHighPass(true); setVoiceBoost(true); setNormalize(true); setFadeIn(0.1); setFadeOut(0.3); setGainPct(120); setSpeed(0.95); } },
+            { label: 'Music Bed', apply: () => { setHighPass(false); setVoiceBoost(false); setNormalize(false); setFadeIn(1.2); setFadeOut(1.5); setGainPct(65); setSpeed(1); } },
+            { label: 'Flat / Raw', apply: () => { setHighPass(false); setVoiceBoost(false); setNormalize(false); setFadeIn(0); setFadeOut(0); setGainPct(100); setSpeed(1); } },
+          ].map((preset) => (
+            <button key={preset.label} type="button" onClick={preset.apply} className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:border-primary hover:bg-muted">
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        {duration > 0 && (() => {
+          const outSec = Math.max(0.05, (trimEnd - trimStart) / Math.max(0.5, speed));
+          const sr = decodedBufferRef.current?.sampleRate || 48000;
+          const ch = decodedBufferRef.current?.numberOfChannels || 1;
+          const estKb = Math.round((44 + outSec * sr * ch * 2) / 1024);
+          return (
+            <span className="font-mono text-[11px] text-muted-foreground">
+              Output: <strong>{outSec.toFixed(2)}s</strong> · ~{estKb >= 1024 ? `${(estKb / 1024).toFixed(2)} MB` : `${estKb} KB`} WAV
+            </span>
+          );
+        })()}
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#071120] p-3">
         <canvas ref={waveformCanvasRef} width={980} height={170} className="w-full h-[170px] block" />
       </div>

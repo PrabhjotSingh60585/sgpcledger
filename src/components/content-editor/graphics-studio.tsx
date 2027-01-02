@@ -3,6 +3,7 @@
 import * as React from 'react';
 import {
   CheckCircle2,
+  Copy,
   Download,
   FolderPlus,
   Image as ImageIcon,
@@ -505,6 +506,23 @@ export function GraphicsStudio({
     }
   };
 
+  const copyPngToClipboard = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.toBlob(async (blob) => {
+      try {
+        if (!blob) throw new Error('Unable to encode image.');
+        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+          throw new Error('Image clipboard copy is not supported in this browser. Use Export PNG.');
+        }
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setStatusMsg('Copied poster PNG to clipboard — paste directly into WhatsApp, Email, or Docs.');
+      } catch (err) {
+        setStatusMsg(err instanceof Error ? err.message : 'Unable to copy image to clipboard.');
+      }
+    }, 'image/png');
+  };
+
   const deleteDraftDesign = (id: string) => {
     const next = savedDesigns.filter((d) => d.id !== id);
     localStorage.setItem(GRAPHICS_DESIGNS_KEY, JSON.stringify(next));
@@ -526,6 +544,9 @@ export function GraphicsStudio({
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={saveDraftDesign} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold hover:bg-muted">
             <Save className="h-3.5 w-3.5" /> Save Draft
+          </button>
+          <button type="button" onClick={copyPngToClipboard} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold hover:bg-muted">
+            <Copy className="h-3.5 w-3.5" /> Copy PNG
           </button>
           <button type="button" disabled={savingToLib} onClick={() => void saveToMediaLibrary()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300 disabled:opacity-50">
             <FolderPlus className="h-3.5 w-3.5" /> {savingToLib ? 'Saving…' : 'Save to Library'}
@@ -598,15 +619,15 @@ export function GraphicsStudio({
             <input value={design.badge} onChange={(e) => update('badge', e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2.5" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Headline (EN / ਪੰਜਾਬੀ)</span>
+            <span className="flex justify-between font-semibold"><span>Headline (EN / ਪੰਜਾਬੀ)</span><span className="text-[10px] font-normal text-muted-foreground">{design.headline.length} chars</span></span>
             <textarea rows={2} value={design.headline} onChange={(e) => update('headline', e.target.value)} className="w-full rounded-lg border bg-background px-2.5 py-1.5" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Subheading</span>
+            <span className="flex justify-between font-semibold"><span>Subheading</span><span className="text-[10px] font-normal text-muted-foreground">{design.subheading.length} chars</span></span>
             <textarea rows={2} value={design.subheading} onChange={(e) => update('subheading', e.target.value)} className="w-full rounded-lg border bg-background px-2.5 py-1.5" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Body Details</span>
+            <span className="flex justify-between font-semibold"><span>Body Details</span><span className="text-[10px] font-normal text-muted-foreground">{design.body.length} chars</span></span>
             <textarea rows={2} value={design.body} onChange={(e) => update('body', e.target.value)} className="w-full rounded-lg border bg-background px-2.5 py-1.5" />
           </label>
           <label className="block space-y-1">

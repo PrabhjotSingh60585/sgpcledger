@@ -3,14 +3,16 @@
 import * as React from 'react';
 import {
   AudioLines, BadgeCheck, Clapperboard, FileImage, Film, FolderOpen, ImagePlus,
-  Layers3, Plus, Search, Sparkles, Upload, Video, WandSparkles, X, CheckCircle2,
+  Plus, Search, Sparkles, Upload, Video, WandSparkles, X, CheckCircle2,
   HardDrive, Palette, Mic2, BookOpenText, Trash2, Copy, Play, CloudUpload, AlertTriangle,
-  History, Download, FileUp, Link2, RotateCcw,
+  History, Download, FileUp, Link2, RotateCcw, Keyboard, Pencil, Check,
 } from 'lucide-react';
 import { VideoEditorWorkspace } from '@/components/content-editor/video-editor-workspace';
 import { GraphicsStudio } from '@/components/content-editor/graphics-studio';
 import { AudioStudio } from '@/components/content-editor/audio-studio';
 import { StoryboardStudio, type StoryboardScene } from '@/components/content-editor/storyboard-studio';
+import { AiImageStudio } from '@/components/content-editor/ai-image-studio';
+import { AiVideoStudio } from '@/components/content-editor/ai-video-studio';
 import { useData } from '@/context/data-context';
 import {
   deleteMediaBlob,
@@ -67,10 +69,51 @@ function makeUuid(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const plannedTools = [
-  { title: 'AI Video Studio', description: 'Text-to-video, image animation, scene generation and smart montage (requires provider billing).', icon: WandSparkles, group: 'ROADMAP · AI' },
-  { title: 'AI Image Studio', description: 'Generate and enhance school creatives, illustrations and banners (requires provider billing).', icon: ImagePlus, group: 'ROADMAP · AI' },
-];
+const ACTIVE_STUDIOS = [
+  { id: 'editor', title: 'Video Editor', description: 'Multi-track timeline, drag/trim, chroma key, keyframes, voice-over & WebM audio export.', icon: Film, group: 'CORE · VIDEO', accent: 'text-sky-600 bg-sky-500/10' },
+  { id: 'graphics', title: 'Graphics & Posters', description: 'School posters, A4 notices, thumbnails & bilingual Canvas PNG/JPG exports.', icon: Palette, group: 'CORE · DESIGN', accent: 'text-violet-600 bg-violet-500/10' },
+  { id: 'audio', title: 'Audio Studio', description: 'Record voice-over, waveform trim, rumble cut, vocal EQ, normalize & 16-bit WAV.', icon: AudioLines, group: 'CORE · AUDIO', accent: 'text-emerald-600 bg-emerald-500/10' },
+  { id: 'storyboard', title: 'Script & Storyboard', description: 'Shot plans, bilingual narration, call sheets & 1-click push to Video Editor.', icon: BookOpenText, group: 'PLANNING', accent: 'text-amber-600 bg-amber-500/10' },
+  { id: 'ai-image', title: 'AI Image Studio', description: 'Vercel AI Gateway image generation, prompt enhancer & local grading/watermark.', icon: ImagePlus, group: 'AI SUITE', accent: 'text-fuchsia-600 bg-fuchsia-500/10' },
+  { id: 'ai-video', title: 'AI Video Studio', description: 'AI scene/script planner + offline Smart Ken Burns photo-to-WebM montage builder.', icon: WandSparkles, group: 'AI SUITE', accent: 'text-indigo-600 bg-indigo-500/10' },
+] as const;
+
+function MediaAssetThumb({ asset }: { asset: StoredMediaSummary }) {
+  const [thumbUrl, setThumbUrl] = React.useState('');
+  React.useEffect(() => {
+    if (!asset.type.startsWith('image/') && !asset.type.startsWith('video/')) return;
+    let cancelled = false;
+    let url = '';
+    void getMediaBlob(asset.key)
+      .then((entry) => {
+        if (cancelled || !entry?.blob) return;
+        url = URL.createObjectURL(entry.blob);
+        setThumbUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [asset.key, asset.type]);
+
+  if (thumbUrl && asset.type.startsWith('image/')) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={thumbUrl} alt={asset.name} className="h-14 w-14 shrink-0 rounded-lg border object-cover bg-slate-900" />
+    );
+  }
+  if (thumbUrl && asset.type.startsWith('video/')) {
+    return (
+      <video src={thumbUrl} muted playsInline preload="metadata" className="h-14 w-14 shrink-0 rounded-lg border object-cover bg-slate-900" />
+    );
+  }
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted">
+      {asset.type.startsWith('video') ? <Video className="h-5 w-5" /> : asset.type.startsWith('audio') ? <Mic2 className="h-5 w-5" /> : <FileImage className="h-5 w-5" />}
+    </div>
+  );
+}
 
 function readLocal<T,>(key: string, fallback: T): T {
   try {
@@ -103,7 +146,8 @@ function collectReferencedMediaKeys(excludeProjectId?: string): Set<string> {
 
 export default function ContentEditorStudioPage() {
   const { currentUser } = useData();
-  const [view, setView] = React.useState<'overview' | 'editor' | 'graphics' | 'audio' | 'storyboard' | 'projects' | 'media' | 'brand'>('overview');
+  const [view, setView] = React.useState<'overview' | 'editor' | 'graphics' | 'audio' | 'storyboard' | 'ai-image' | 'ai-video' | 'projects' | 'media' | 'brand'>('overview');
+  const [mediaFilter, setMediaFilter] = React.useState<'all' | 'image' | 'video' | 'audio'>('all');
   const [activeProjectId, setActiveProjectId] = React.useState<string>('default-project');
   const [projects, setProjects] = React.useState<Project[]>([]);
   const [assets, setAssets] = React.useState<StoredMediaSummary[]>([]);
@@ -126,6 +170,9 @@ export default function ContentEditorStudioPage() {
   const [projectsHydrated, setProjectsHydrated] = React.useState(false);
   const [historyProject, setHistoryProject] = React.useState<Project | null>(null);
   const [historySnapshots, setHistorySnapshots] = React.useState<ProjectSnapshot[]>([]);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [renamingId, setRenamingId] = React.useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = React.useState('');
   const [pendingLibraryAssetKey, setPendingLibraryAssetKey] = React.useState<string | null>(null);
 
   const refreshMediaLibrary = React.useCallback(async () => {
@@ -149,6 +196,47 @@ export default function ContentEditorStudioPage() {
     if (typeof brand.opacity === 'number') setOpacity(brand.opacity);
     void refreshMediaLibrary();
   }, [refreshMediaLibrary]);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setShortcutsOpen(false);
+        setHistoryProject(null);
+        setCreateOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const commitRenameProject = (project: Project) => {
+    const nextName = renameDraft.trim();
+    setRenamingId(null);
+    if (!nextName || nextName === project.name) return;
+    const now = new Date().toISOString();
+    try {
+      const raw = localStorage.getItem(getProjectStorageKey(project.id));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        localStorage.setItem(
+          getProjectStorageKey(project.id),
+          JSON.stringify({ ...parsed, name: nextName, updatedAt: now })
+        );
+      }
+      setProjects((curr) =>
+        curr.map((p) => (p.id === project.id ? { ...p, name: nextName, updatedAt: now } : p))
+      );
+      setErrorMsg('');
+      setMessage(`Renamed project to "${nextName}".`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Rename failed: ${err.message}` : 'Failed to rename project.');
+    }
+  };
 
   React.useEffect(() => {
     if (!projectsHydrated) return;
@@ -644,16 +732,55 @@ export default function ContentEditorStudioPage() {
     }
   };
 
-  const nav = [
-    { id: 'overview', label: 'Creative Dashboard', icon: Clapperboard },
-    { id: 'editor', label: 'Video Editor', icon: Film },
-    { id: 'graphics', label: 'Graphics & Posters', icon: Palette },
-    { id: 'audio', label: 'Audio Studio', icon: AudioLines },
-    { id: 'storyboard', label: 'Storyboard', icon: BookOpenText },
-    { id: 'projects', label: 'Project Manager', icon: FolderOpen },
-    { id: 'media', label: 'Media Library', icon: FileImage },
-    { id: 'brand', label: 'Brand Studio', icon: BadgeCheck },
+  const pushAiScenesToStoryboard = (scenes: StoryboardScene[]) => {
+    try {
+      const targetId = activeProjectId;
+      const raw = localStorage.getItem('sgpc_ce_storyboards_v1');
+      const all = raw ? (JSON.parse(raw) as Record<string, StoryboardScene[]>) : {};
+      all[targetId] = scenes;
+      localStorage.setItem('sgpc_ce_storyboards_v1', JSON.stringify(all));
+      setView('storyboard');
+      setErrorMsg('');
+      setMessage(`Loaded ${scenes.length} AI-generated scene(s) into Storyboard Studio.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Failed to load AI scenes: ${err.message}` : 'Unable to save storyboard scenes.');
+    }
+  };
+
+  const navGroups = [
+    {
+      label: 'Create',
+      items: [
+        { id: 'overview', label: 'Dashboard', icon: Clapperboard },
+        { id: 'editor', label: 'Video Editor', icon: Film },
+        { id: 'graphics', label: 'Graphics', icon: Palette },
+        { id: 'audio', label: 'Audio', icon: AudioLines },
+        { id: 'storyboard', label: 'Storyboard', icon: BookOpenText },
+      ],
+    },
+    {
+      label: 'AI Suite',
+      items: [
+        { id: 'ai-image', label: 'AI Image', icon: ImagePlus },
+        { id: 'ai-video', label: 'AI Video', icon: WandSparkles },
+      ],
+    },
+    {
+      label: 'Manage',
+      items: [
+        { id: 'projects', label: 'Projects', icon: FolderOpen },
+        { id: 'media', label: 'Media', icon: FileImage },
+        { id: 'brand', label: 'Brand', icon: BadgeCheck },
+      ],
+    },
   ] as const;
+
+  const storagePct = storageInfo.quotaBytes > 0
+    ? Math.min(100, Math.round((storageInfo.usageBytes / storageInfo.quotaBytes) * 100))
+    : 0;
+  const recentProjects = [...projects]
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+    .slice(0, 4);
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || {
     id: activeProjectId,
@@ -666,7 +793,12 @@ export default function ContentEditorStudioPage() {
   const shownProjects = projects.filter((p) =>
     (p.name + ' ' + p.category + ' ' + p.status).toLowerCase().includes(search.toLowerCase())
   );
-  const shownAssets = assets.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()));
+  const shownAssets = assets.filter((a) => {
+    const matchesSearch = a.name.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (mediaFilter === 'all') return true;
+    return a.type.startsWith(`${mediaFilter}/`);
+  });
   const localAssetKeys = new Set(assets.map((a) => a.key));
   const cloudOnlyRecords = Object.values(cloudAssets).filter(
     (rec) => !localAssetKeys.has(rec.key) && rec.name.toLowerCase().includes(search.toLowerCase())
@@ -687,9 +819,9 @@ export default function ContentEditorStudioPage() {
               Connected offline-first school media production suite with real IndexedDB persistence, genuine manual save, Canvas/WebM watermark rendering, and direct Supabase Website Storage upload.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">Video · Graphics · Audio · Storyboard · Keyframes</span>
+              <span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">All 10 Studio Workspaces Active</span>
               <span className="rounded-full bg-sky-400/15 px-3 py-1.5 text-xs font-semibold text-sky-200">Direct Publish · Supabase Storage</span>
-              <span className="rounded-full bg-amber-300/15 px-3 py-1.5 text-xs font-semibold text-amber-100">AI Tools on Roadmap</span>
+              <span className="rounded-full bg-fuchsia-400/15 px-3 py-1.5 text-xs font-semibold text-fuchsia-200">AI Image &amp; Video · Vercel Gateway</span>
             </div>
           </div>
           <button
@@ -718,34 +850,91 @@ export default function ContentEditorStudioPage() {
                 <stat.icon className="h-4 w-4" />
               </div>
               <div className="mt-2 text-2xl font-black tracking-tight">{stat.value}</div>
+              {stat.label === 'Local storage used' && storageInfo.quotaBytes > 0 && (
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15" title={`${storagePct}% of browser quota used`}>
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      storagePct > 90 ? 'bg-rose-400' : storagePct > 70 ? 'bg-amber-400' : 'bg-emerald-400'
+                    }`}
+                    style={{ width: `${Math.max(2, storagePct)}%` }}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </div>
       </section>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <nav className="flex flex-wrap gap-2 rounded-2xl border bg-card p-1.5">
-          {nav.map((item) => (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <nav className="flex items-center gap-1 overflow-x-auto rounded-2xl border bg-card p-1.5">
+            {navGroups.map((grp, gi) => (
+              <React.Fragment key={grp.label}>
+                {gi > 0 && <div className="mx-1 h-6 w-px shrink-0 bg-border" />}
+                <div className="flex shrink-0 items-center gap-1">
+                  {grp.items.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => { setView(item.id); setSearch(''); }}
+                      className={'inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ' + (view === item.id ? 'bg-slate-900 text-white shadow dark:bg-white dark:text-slate-900' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+                    >
+                      <item.icon className="h-3.5 w-3.5" /> {item.label}
+                    </button>
+                  ))}
+                </div>
+              </React.Fragment>
+            ))}
+          </nav>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {projects.length > 0 && (
+              <select
+                aria-label="Quick-switch active project"
+                value={activeProjectId}
+                onChange={(e) => setActiveProjectId(e.target.value)}
+                className="h-10 rounded-xl border bg-card px-3 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/30 max-w-[200px]"
+              >
+                <option value="default-project">Quick School Video</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            )}
             <button
-              key={item.id}
-              onClick={() => { setView(item.id); setSearch(''); }}
-              className={'inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition md:px-4 ' + (view === item.id ? 'bg-slate-900 text-white shadow dark:bg-white dark:text-slate-900' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
             >
-              <item.icon className="h-4 w-4" /> {item.label}
+              <Keyboard className="h-4 w-4" />
             </button>
-          ))}
-        </nav>
-        {(view === 'projects' || view === 'media') && (
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search workspace..."
-              className="h-11 w-full rounded-xl border bg-card pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-            />
+            {(view === 'projects' || view === 'media') && (
+              <div className="relative w-full sm:w-52">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search workspace..."
+                  className="h-10 w-full rounded-xl border bg-card pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              </div>
+            )}
           </div>
-        )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Active project:</span>
+            <span className="font-bold">{activeProject.name}</span>
+            <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-bold">{activeProject.status}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setView('editor')} className="font-semibold text-primary hover:underline">Video Editor</button>
+            <span className="text-border">·</span>
+            <button type="button" onClick={() => setView('storyboard')} className="font-semibold text-primary hover:underline">Storyboard</button>
+            <span className="text-border">·</span>
+            <button type="button" onClick={() => setView('media')} className="font-semibold text-primary hover:underline">Media Library ({assets.length})</button>
+          </div>
+        </div>
       </div>
 
       {errorMsg && (
@@ -799,25 +988,58 @@ export default function ContentEditorStudioPage() {
               <button onClick={() => setView('brand')} className="mt-4 text-sm font-bold text-primary hover:underline">Configure Brand Studio →</button>
             </div>
           </section>
+          {recentProjects.length > 0 && (
+            <section className="rounded-2xl border bg-card p-5 md:p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Continue editing</p>
+                  <h2 className="text-lg font-bold">Recent projects</h2>
+                </div>
+                <button type="button" onClick={() => setView('projects')} className="text-xs font-bold text-primary hover:underline">View all ({projects.length}) →</button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {recentProjects.map((proj) => (
+                  <div key={proj.id} className="flex flex-col justify-between gap-3 rounded-xl border bg-muted/20 p-3.5">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-bold">{proj.name}</span>
+                        <span className="shrink-0 rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-semibold">{proj.status}</span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{proj.category} · {new Date(proj.updatedAt).toLocaleDateString()}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => { setActiveProjectId(proj.id); setView('editor'); }} className="flex-1 rounded-lg bg-primary py-1.5 text-[11px] font-semibold text-primary-foreground">Open Editor</button>
+                      <button type="button" onClick={() => { setActiveProjectId(proj.id); setView('storyboard'); }} className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold hover:bg-muted">Script</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="space-y-3">
             <div className="flex items-end justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Future roadmap (not yet active)</p>
-                <h2 className="text-xl font-bold">Planned creative tools</h2>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Complete Creative Suite</p>
+                <h2 className="text-xl font-bold">Launch any active studio</h2>
               </div>
-              <span className="text-xs text-muted-foreground">{plannedTools.length} roadmap items</span>
+              <span className="text-xs text-muted-foreground">{ACTIVE_STUDIOS.length} active studios</span>
             </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {plannedTools.map((tool) => (
-                <div key={tool.title} className="rounded-2xl border bg-card p-4">
+              {ACTIVE_STUDIOS.map((studio) => (
+                <button
+                  key={studio.id}
+                  type="button"
+                  onClick={() => setView(studio.id)}
+                  className="rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                >
                   <div className="flex items-start justify-between">
-                    <div className="rounded-xl bg-muted p-2.5"><tool.icon className="h-5 w-5" /></div>
-                    <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Planned</span>
+                    <div className={`rounded-xl p-2.5 ${studio.accent}`}><studio.icon className="h-5 w-5" /></div>
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Active</span>
                   </div>
-                  <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{tool.group}</p>
-                  <h3 className="mt-1 font-bold">{tool.title}</h3>
-                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{tool.description}</p>
-                </div>
+                  <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{studio.group}</p>
+                  <h3 className="mt-1 font-bold">{studio.title}</h3>
+                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{studio.description}</p>
+                </button>
               ))}
             </div>
           </section>
@@ -868,6 +1090,31 @@ export default function ContentEditorStudioPage() {
         />
       )}
 
+      {view === 'ai-image' && (
+        <AiImageStudio
+          watermarkText={watermark}
+          watermarkOpacity={opacity}
+          onAssetSaved={() => { void refreshMediaLibrary(); }}
+          onUseInEditor={(assetKey) => {
+            setPendingLibraryAssetKey(assetKey);
+            setView('editor');
+          }}
+        />
+      )}
+
+      {view === 'ai-video' && (
+        <AiVideoStudio
+          watermarkText={watermark}
+          watermarkOpacity={opacity}
+          onAssetSaved={() => { void refreshMediaLibrary(); }}
+          onSendScenesToStoryboard={pushAiScenesToStoryboard}
+          onUseInEditor={(assetKey) => {
+            setPendingLibraryAssetKey(assetKey);
+            setView('editor');
+          }}
+        />
+      )}
+
       {view === 'projects' && (
         <section className="rounded-2xl border bg-card p-5 md:p-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -900,9 +1147,60 @@ export default function ContentEditorStudioPage() {
                 <tbody>
                   {shownProjects.map((project) => (
                     <tr key={project.id} className="border-b last:border-0">
-                      <td className="py-4 pr-3 font-semibold">{project.name}</td>
+                      <td className="py-4 pr-3 font-semibold">
+                        {renamingId === project.id ? (
+                          <form
+                            onSubmit={(e) => { e.preventDefault(); commitRenameProject(project); }}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              autoFocus
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Escape') setRenamingId(null); }}
+                              className="h-8 rounded-lg border bg-background px-2 text-xs font-semibold"
+                            />
+                            <button type="submit" className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground" title="Save name">
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <span>{project.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => { setRenamingId(project.id); setRenameDraft(project.name); }}
+                              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                              title="Rename project"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
                       <td className="py-4 pr-3 text-muted-foreground">{project.category}</td>
-                      <td className="py-4 pr-3"><span className="rounded-full bg-slate-500/10 px-2.5 py-1 text-xs">{project.status}</span></td>
+                      <td className="py-4 pr-3">
+                        <select
+                          aria-label={`Status for ${project.name}`}
+                          value={project.status}
+                          onChange={(e) => {
+                            const nextStatus = e.target.value;
+                            setProjects((curr) =>
+                              curr.map((p) =>
+                                p.id === project.id
+                                  ? { ...p, status: nextStatus, updatedAt: new Date().toISOString() }
+                                  : p
+                              )
+                            );
+                          }}
+                          className="h-8 rounded-lg border bg-background px-2 text-xs font-semibold"
+                        >
+                          <option value="Draft">Draft</option>
+                          <option value="In Review">In Review</option>
+                          <option value="Approved">Approved</option>
+                          <option value="Published">Published</option>
+                        </select>
+                      </td>
                       <td className="py-4 pr-3 text-muted-foreground">{new Date(project.updatedAt).toLocaleString()}</td>
                       <td className="py-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -955,6 +1253,27 @@ export default function ContentEditorStudioPage() {
               <input className="sr-only" type="file" multiple accept="image/*,video/*,audio/*" onChange={addMedia} />
             </label>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {([
+              { id: 'all', label: `All (${assets.length})` },
+              { id: 'image', label: `Images (${assets.filter((a) => a.type.startsWith('image/')).length})` },
+              { id: 'video', label: `Videos (${assets.filter((a) => a.type.startsWith('video/')).length})` },
+              { id: 'audio', label: `Audio (${assets.filter((a) => a.type.startsWith('audio/')).length})` },
+            ] as const).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setMediaFilter(f.id)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  mediaFilter === f.id
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'hover:bg-muted text-muted-foreground'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           {shownAssets.length ? (
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {shownAssets.map((asset) => {
@@ -963,9 +1282,7 @@ export default function ContentEditorStudioPage() {
                 return (
                   <div key={asset.key} className="flex flex-col gap-2.5 rounded-xl border p-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="rounded-lg bg-muted p-3">
-                        {asset.type.startsWith('video') ? <Video className="h-5 w-5" /> : asset.type.startsWith('audio') ? <Mic2 className="h-5 w-5" /> : <FileImage className="h-5 w-5" />}
-                      </div>
+                      <MediaAssetThumb asset={asset} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{asset.name}</p>
                         <p className="text-xs text-muted-foreground">{bytesLabel(asset.size)} · {asset.type}</p>
@@ -1182,6 +1499,33 @@ export default function ContentEditorStudioPage() {
                 No snapshots yet for this project. Click &ldquo;Create snapshot now&rdquo; to save a restore point.
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+          <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 id="shortcuts-title" className="text-lg font-bold">Keyboard Shortcuts</h2>
+              <button type="button" onClick={() => setShortcutsOpen(false)} aria-label="Close shortcuts"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="space-y-2 text-xs">
+              {[
+                ['Space', 'Play / Pause Video Editor preview'],
+                ['S', 'Split selected clip at playhead'],
+                ['Delete / Backspace', 'Remove selected clip (undoable)'],
+                ['Ctrl / Cmd + Z', 'Undo last timeline edit'],
+                ['Ctrl / Cmd + Shift + Z', 'Redo timeline edit'],
+                ['?', 'Open / Close this shortcuts panel'],
+                ['Esc', 'Close active modal dialog'],
+              ].map(([keys, desc]) => (
+                <div key={keys} className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2">
+                  <span className="text-muted-foreground">{desc}</span>
+                  <kbd className="shrink-0 rounded border bg-background px-2 py-0.5 font-mono text-[11px] font-bold">{keys}</kbd>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

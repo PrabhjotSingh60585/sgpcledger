@@ -29,6 +29,17 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
+  Grid3X3,
+  Camera,
+  Eye,
+  EyeOff,
+  Lock,
+  Unlock,
+  VolumeX,
+  Repeat,
+  FlipHorizontal,
+  FlipVertical,
+  Magnet,
 } from 'lucide-react';
 import { ModulePublishButton } from '@/components/website-cms/publish-to-website-button';
 import {
@@ -73,11 +84,20 @@ export interface TimelineClip {
   transition: 'none' | 'fade';
   chromaKey?: boolean;
   chromaTolerance?: number; // 20 .. 120
+  vignette?: number; // 0 .. 100
+  blur?: number; // 0 .. 12 px
+  rotation?: number; // -180 .. 180 deg
+  hueRotate?: number; // -180 .. 180 deg
+  flipH?: boolean;
+  flipV?: boolean;
+  objectFit?: 'cover' | 'contain';
   keyframes?: ClipKeyframe[];
   text?: string;
   textSize?: number;
   textPos?: 'top' | 'center' | 'bottom';
   textColor?: string;
+  textStyle?: 'box' | 'pill' | 'outline' | 'shadow' | 'highlight';
+  textFont?: 'serif' | 'sans' | 'display' | 'mono';
 }
 
 export interface EditorProjectState {
@@ -105,6 +125,52 @@ const ASPECT_DIMS: Record<AspectPreset, { w: number; h: number; label: string }>
   '1:1': { w: 1080, h: 1080, label: 'Square Post (1:1)' },
   '4:5': { w: 864, h: 1080, label: 'Portrait Post (4:5)' },
 };
+
+const PRO_LUTS: Array<{
+  label: string;
+  exposure: number;
+  contrast: number;
+  saturation: number;
+  warmth: number;
+  hueRotate: number;
+  vignette: number;
+}> = [
+  { label: 'Original', exposure: 100, contrast: 100, saturation: 100, warmth: 0, hueRotate: 0, vignette: 0 },
+  { label: 'Golden Hour', exposure: 106, contrast: 108, saturation: 118, warmth: 26, hueRotate: -6, vignette: 20 },
+  { label: 'Royal Heritage', exposure: 103, contrast: 114, saturation: 96, warmth: 22, hueRotate: 0, vignette: 32 },
+  { label: 'Film Noir', exposure: 104, contrast: 132, saturation: 0, warmth: 0, hueRotate: 0, vignette: 45 },
+  { label: 'Teal & Gold', exposure: 102, contrast: 118, saturation: 120, warmth: 12, hueRotate: -16, vignette: 25 },
+  { label: 'Vintage Warm', exposure: 98, contrast: 106, saturation: 85, warmth: 38, hueRotate: 4, vignette: 36 },
+  { label: 'Crisp Editorial', exposure: 110, contrast: 116, saturation: 112, warmth: 0, hueRotate: 0, vignette: 0 },
+  { label: 'Moody Cinema', exposure: 90, contrast: 122, saturation: 88, warmth: 10, hueRotate: -10, vignette: 52 },
+  { label: 'Soft Pastel', exposure: 112, contrast: 92, saturation: 88, warmth: 8, hueRotate: 6, vignette: 10 },
+  { label: 'High Contrast B&W', exposure: 108, contrast: 145, saturation: 0, warmth: 0, hueRotate: 0, vignette: 28 },
+  { label: 'Sunburst', exposure: 114, contrast: 110, saturation: 132, warmth: 18, hueRotate: -4, vignette: 14 },
+  { label: 'Dreamy Glow', exposure: 110, contrast: 96, saturation: 108, warmth: 16, hueRotate: 8, vignette: 24 },
+];
+
+const FONT_CSS_MAP: Record<'serif' | 'sans' | 'display' | 'mono', string> = {
+  serif: 'Georgia, "Times New Roman", serif',
+  sans: 'system-ui, -apple-system, sans-serif',
+  display: 'Impact, "Arial Black", system-ui, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, monospace',
+};
+
+function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(''); continue; }
+    let line = words[0];
+    for (let i = 1; i < words.length; i += 1) {
+      const candidate = `${line} ${words[i]}`;
+      if (ctx.measureText(candidate).width <= maxWidth) line = candidate;
+      else { out.push(line); line = words[i]; }
+    }
+    out.push(line);
+  }
+  return out;
+}
 
 const EXPORTS_KEY = 'sgpc_video_editor_exports_v1';
 
@@ -234,6 +300,20 @@ export function VideoEditorWorkspace({
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [playhead, setPlayhead] = React.useState(0);
   const [isPlaying, setIsPlaying] = React.useState(false);
+  const [loopPlayback, setLoopPlayback] = React.useState(false);
+  const [playbackRate, setPlaybackRate] = React.useState(1);
+  const [showSafeGrid, setShowSafeGrid] = React.useState(false);
+  const [snapSec, setSnapSec] = React.useState<0 | 0.1 | 0.5>(0.1);
+  const [exportQuality, setExportQuality] = React.useState<'draft' | 'standard' | 'hd'>('standard');
+  const [exportFps, setExportFps] = React.useState<30 | 60>(30);
+  const [bulkCaptions, setBulkCaptions] = React.useState('');
+  const [trackState, setTrackState] = React.useState<
+    Record<TrackKind, { muted: boolean; hidden: boolean; locked: boolean }>
+  >({
+    video: { muted: false, hidden: false, locked: false },
+    text: { muted: false, hidden: false, locked: false },
+    audio: { muted: false, hidden: false, locked: false },
+  });
   const [zoom, setZoom] = React.useState(48); // px per second
   const [leftTab, setLeftTab] = React.useState<'media' | 'titles' | 'fx' | 'templates' | 'brand'>('media');
   const [recording, setRecording] = React.useState(false);
@@ -830,6 +910,10 @@ export function VideoEditorWorkspace({
 
   function splitAtPlayhead() {
     if (!selectedClip) return;
+    if (trackState[selectedClip.track].locked) {
+      setStatusMsg(`Track "${selectedClip.track}" is locked. Unlock it to split clips.`);
+      return;
+    }
     if (playhead <= selectedClip.start + 0.25 || playhead >= selectedClip.start + selectedClip.duration - 0.25) {
       setStatusMsg('Move the playhead inside the selected clip to split it.');
       return;
@@ -871,6 +955,10 @@ export function VideoEditorWorkspace({
 
   function duplicateSelected() {
     if (!selectedClip) return;
+    if (trackState[selectedClip.track].locked) {
+      setStatusMsg(`Track "${selectedClip.track}" is locked. Unlock it to duplicate clips.`);
+      return;
+    }
     const copyId = uid(selectedClip.mediaType);
     const origEl = mediaElsRef.current.get(selectedClip.id);
     if (origEl && selectedClip.src) {
@@ -897,6 +985,11 @@ export function VideoEditorWorkspace({
 
   function deleteSelected() {
     if (!selectedId) return;
+    const victim = clips.find((c) => c.id === selectedId);
+    if (victim && trackState[victim.track].locked) {
+      setStatusMsg(`Track "${victim.track}" is locked. Unlock it to delete clips.`);
+      return;
+    }
     const victimEl = mediaElsRef.current.get(selectedId);
     if (victimEl instanceof HTMLAudioElement || victimEl instanceof HTMLVideoElement) {
       try {
@@ -977,6 +1070,10 @@ export function VideoEditorWorkspace({
 
   function nudgeSelected(deltaSec: number) {
     if (!selectedClip) return;
+    if (trackState[selectedClip.track].locked) {
+      setStatusMsg(`Track "${selectedClip.track}" is locked. Unlock it to move clips.`);
+      return;
+    }
     commitClips(
       clips.map((c) =>
         c.id === selectedClip.id ? { ...c, start: Math.max(0, Number((c.start + deltaSec).toFixed(2))) } : c
@@ -1107,6 +1204,69 @@ export function VideoEditorWorkspace({
     setPlayhead(0);
   }
 
+  function addAutoCaptionsFromScript() {
+    const lines = bulkCaptions
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) {
+      setStatusMsg('Paste one caption line per row to auto-generate timed subtitle clips.');
+      return;
+    }
+    const perLine = 2.8;
+    let cursor = Math.max(0, playhead);
+    const additions: TimelineClip[] = lines.map((line, idx) => {
+      const clip: TimelineClip = {
+        id: uid('cap'),
+        track: 'text',
+        name: `Caption ${idx + 1}`,
+        mediaType: 'text',
+        start: Number(cursor.toFixed(2)),
+        duration: perLine,
+        trimIn: 0,
+        speed: 1,
+        volume: 0,
+        opacity: 1,
+        scale: 1,
+        exposure: 100,
+        contrast: 100,
+        saturation: 100,
+        warmth: 0,
+        transition: 'fade',
+        text: line,
+        textSize: 34,
+        textPos: 'bottom',
+        textColor: '#ffffff',
+        textStyle: 'pill',
+        textFont: 'sans',
+      };
+      cursor += perLine;
+      return clip;
+    });
+    commitClips([...clips, ...additions]);
+    setSelectedId(additions[0].id);
+    setBulkCaptions('');
+    setStatusMsg(`Generated ${additions.length} timed caption clip(s) starting at ${fmtTime(playhead)}.`);
+  }
+
+  function closeTrackGaps() {
+    const next: TimelineClip[] = [];
+    for (const kind of ['video', 'text', 'audio'] as TrackKind[]) {
+      if (trackState[kind].locked) {
+        next.push(...clips.filter((c) => c.track === kind));
+        continue;
+      }
+      const sorted = clips.filter((c) => c.track === kind).sort((a, b) => a.start - b.start);
+      let cursor = 0;
+      for (const c of sorted) {
+        next.push({ ...c, start: Number(cursor.toFixed(2)) });
+        cursor += c.duration;
+      }
+    }
+    commitClips(next);
+    setStatusMsg('Closed all timeline gaps magnetically on unlocked tracks.');
+  }
+
   // Render single composited frame to HTML5 Canvas
   const renderFrame = React.useCallback((t: number) => {
     const canvas = canvasRef.current;
@@ -1133,7 +1293,9 @@ export function VideoEditorWorkspace({
     ctx.strokeRect(18, 18, w - 36, h - 36);
 
     // Draw active video/image clips
-    const activeVisuals = clips.filter((c) => c.track === 'video' && t >= c.start && t <= c.start + c.duration);
+    const activeVisuals = trackState.video.hidden
+      ? []
+      : clips.filter((c) => c.track === 'video' && t >= c.start && t <= c.start + c.duration);
     for (const c of activeVisuals) {
       const el = mediaElsRef.current.get(c.id);
       if (!el) continue;
@@ -1147,61 +1309,84 @@ export function VideoEditorWorkspace({
         else if (local > c.duration - 0.45) fadeAlpha = Math.max(0, (c.duration - local) / 0.45);
       }
 
+      const filterParts = [
+        `brightness(${c.exposure}%)`,
+        `contrast(${c.contrast}%)`,
+        `saturate(${c.saturation}%)`,
+        `sepia(${c.warmth}%)`,
+        c.hueRotate ? `hue-rotate(${c.hueRotate}deg)` : '',
+        c.blur ? `blur(${c.blur}px)` : '',
+      ].filter(Boolean).join(' ');
+
+      const drawTransform = (iw: number, ih: number, drawFn: (dw: number, dh: number) => void) => {
+        const baseFit = c.objectFit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
+        const fit = baseFit * motion.scale;
+        const dw = iw * fit;
+        const dh = ih * fit;
+        ctx.save();
+        ctx.globalAlpha = motion.opacity * fadeAlpha;
+        ctx.filter = filterParts;
+        ctx.translate(w / 2 + ox, h / 2 + oy);
+        if (c.rotation) ctx.rotate((c.rotation * Math.PI) / 180);
+        if (c.flipH || c.flipV) ctx.scale(c.flipH ? -1 : 1, c.flipV ? -1 : 1);
+        drawFn(dw, dh);
+        ctx.restore();
+        if (c.vignette && c.vignette > 0) {
+          ctx.save();
+          const vGrad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+          vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          vGrad.addColorStop(1, `rgba(0,0,0,${Math.min(0.88, c.vignette / 100)})`);
+          ctx.fillStyle = vGrad;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+      };
+
       if (c.mediaType === 'video' && el instanceof HTMLVideoElement) {
         const want = Math.max(0, c.trimIn + (t - c.start) * c.speed);
         if (Math.abs(el.currentTime - want) > 0.14) {
           try { el.currentTime = want; } catch { /* ignore */ }
         }
         if (el.readyState >= 2) {
-          ctx.save();
-          ctx.globalAlpha = motion.opacity * fadeAlpha;
-          ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
           const iw = el.videoWidth || w;
           const ih = el.videoHeight || h;
-          const fit = Math.max(w / iw, h / ih) * motion.scale;
-          const dw = iw * fit;
-          const dh = ih * fit;
-          if (c.chromaKey) {
-            if (!chromaCanvasRef.current) chromaCanvasRef.current = document.createElement('canvas');
-            const oc = chromaCanvasRef.current;
-            const sw = Math.max(1, Math.round(dw));
-            const sh = Math.max(1, Math.round(dh));
-            oc.width = sw;
-            oc.height = sh;
-            const octx = oc.getContext('2d', { willReadFrequently: true });
-            if (octx) {
-              octx.drawImage(el, 0, 0, sw, sh);
-              const imgData = octx.getImageData(0, 0, sw, sh);
-              const d = imgData.data;
-              const tol = c.chromaTolerance ?? 55;
-              for (let i = 0; i < d.length; i += 4) {
-                const r = d[i], g = d[i + 1], b = d[i + 2];
-                if (g > 85 && g - Math.max(r, b) > tol) d[i + 3] = 0;
+          drawTransform(iw, ih, (dw, dh) => {
+            if (c.chromaKey) {
+              if (!chromaCanvasRef.current) chromaCanvasRef.current = document.createElement('canvas');
+              const oc = chromaCanvasRef.current;
+              const sw = Math.max(1, Math.round(dw));
+              const sh = Math.max(1, Math.round(dh));
+              oc.width = sw;
+              oc.height = sh;
+              const octx = oc.getContext('2d', { willReadFrequently: true });
+              if (octx) {
+                octx.drawImage(el, 0, 0, sw, sh);
+                const imgData = octx.getImageData(0, 0, sw, sh);
+                const d = imgData.data;
+                const tol = c.chromaTolerance ?? 55;
+                for (let i = 0; i < d.length; i += 4) {
+                  const r = d[i], g = d[i + 1], b = d[i + 2];
+                  if (g > 85 && g - Math.max(r, b) > tol) d[i + 3] = 0;
+                }
+                octx.putImageData(imgData, 0, 0);
+                ctx.drawImage(oc, -dw / 2, -dh / 2);
               }
-              octx.putImageData(imgData, 0, 0);
-              ctx.drawImage(oc, (w - dw) / 2 + ox, (h - dh) / 2 + oy);
+            } else {
+              ctx.drawImage(el, -dw / 2, -dh / 2, dw, dh);
             }
-          } else {
-            ctx.drawImage(el, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
-          }
-          ctx.restore();
+          });
         }
       } else if (c.mediaType === 'image' && el instanceof HTMLImageElement && el.complete && el.naturalWidth) {
-        ctx.save();
-        ctx.globalAlpha = motion.opacity * fadeAlpha;
-        ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
-        const iw = el.naturalWidth;
-        const ih = el.naturalHeight;
-        const fit = Math.max(w / iw, h / ih) * motion.scale;
-        const dw = iw * fit;
-        const dh = ih * fit;
-        ctx.drawImage(el, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
-        ctx.restore();
+        drawTransform(el.naturalWidth, el.naturalHeight, (dw, dh) => {
+          ctx.drawImage(el, -dw / 2, -dh / 2, dw, dh);
+        });
       }
     }
 
-    // Draw active text & subtitle clips
-    const activeTexts = clips.filter((c) => c.track === 'text' && t >= c.start && t <= c.start + c.duration);
+    // Draw active text & kinetic multi-line caption clips
+    const activeTexts = trackState.text.hidden
+      ? []
+      : clips.filter((c) => c.track === 'text' && t >= c.start && t <= c.start + c.duration);
     for (const c of activeTexts) {
       const local = Math.max(0, t - c.start);
       const motion = interpolateClipMotion(c, local);
@@ -1212,25 +1397,59 @@ export function VideoEditorWorkspace({
         if (local < 0.35) fadeAlpha = Math.max(0, local / 0.35);
         else if (local > c.duration - 0.35) fadeAlpha = Math.max(0, (c.duration - local) / 0.35);
       }
+      const label = (c.text || '').trim();
+      if (!label) continue;
       ctx.save();
       ctx.globalAlpha = motion.opacity * fadeAlpha;
-      const fontSize = Math.round((c.textSize || 44) * (w / 1280) * motion.scale);
-      ctx.font = `700 ${Math.max(18, fontSize)}px Georgia, serif`;
+      const fontSize = Math.max(18, Math.round((c.textSize || 44) * (w / 1280) * motion.scale));
+      const fontFamily = FONT_CSS_MAP[c.textFont || 'serif'];
+      ctx.font = `700 ${fontSize}px ${fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const y = (c.textPos === 'top' ? h * 0.16 : c.textPos === 'bottom' ? h * 0.84 : h * 0.5) + oy;
+      const maxTextW = w * 0.82;
+      const lines = wrapCanvasText(ctx, label, maxTextW);
+      const lineH = fontSize * 1.24;
+      const totalH = lines.length * lineH;
+      const longestW = Math.min(w * 0.9, Math.max(...lines.map((l) => ctx.measureText(l).width)));
+      const centerY = (c.textPos === 'top' ? h * 0.16 : c.textPos === 'bottom' ? h * 0.82 : h * 0.5) + oy;
       const cx = w / 2 + ox;
-      const label = (c.text || '').trim();
-      if (label) {
-        const tw = Math.min(w * 0.88, ctx.measureText(label).width + 44);
-        ctx.fillStyle = 'rgba(4, 11, 24, 0.62)';
-        ctx.fillRect(cx - tw / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
-        ctx.strokeStyle = 'rgba(230, 201, 127, 0.52)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - tw / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
-        ctx.fillStyle = c.textColor || '#f6e7bd';
-        ctx.fillText(label, cx, y, w * 0.84);
+      const style = c.textStyle || 'box';
+
+      if (style === 'box' || style === 'pill' || style === 'highlight') {
+        const padX = fontSize * 0.7;
+        const padY = fontSize * 0.42;
+        const rw = longestW + padX * 2;
+        const rh = totalH + padY * 2;
+        ctx.fillStyle = style === 'highlight' ? '#f6c445' : style === 'pill' ? 'rgba(9,16,32,0.82)' : 'rgba(4,11,24,0.62)';
+        if (style === 'pill' && typeof ctx.roundRect === 'function') {
+          ctx.beginPath();
+          ctx.roundRect(cx - rw / 2, centerY - rh / 2, rw, rh, fontSize * 0.65);
+          ctx.fill();
+        } else {
+          ctx.fillRect(cx - rw / 2, centerY - rh / 2, rw, rh);
+        }
+        if (style === 'box') {
+          ctx.strokeStyle = 'rgba(230, 201, 127, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - rw / 2, centerY - rh / 2, rw, rh);
+        }
       }
+
+      const startY = centerY - totalH / 2 + lineH / 2;
+      lines.forEach((line, idx) => {
+        const ly = startY + idx * lineH;
+        if (style === 'outline') {
+          ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.14));
+          ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+          ctx.strokeText(line, cx, ly, maxTextW);
+        } else if (style === 'shadow') {
+          ctx.shadowColor = 'rgba(0,0,0,0.85)';
+          ctx.shadowBlur = 12;
+          ctx.shadowOffsetY = 4;
+        }
+        ctx.fillStyle = style === 'highlight' ? '#0f172a' : (c.textColor || '#f6e7bd');
+        ctx.fillText(line, cx, ly, maxTextW);
+      });
       ctx.restore();
     }
 
@@ -1240,6 +1459,12 @@ export function VideoEditorWorkspace({
         if (c.track !== 'audio') continue;
         const el = mediaElsRef.current.get(c.id);
         if (!(el instanceof HTMLAudioElement)) continue;
+        if (trackState.audio.muted) {
+          el.muted = true;
+          if (!el.paused) el.pause();
+          continue;
+        }
+        el.muted = false;
         el.volume = Math.max(0, Math.min(1, c.volume));
         el.playbackRate = Math.max(0.25, Math.min(4, c.speed || 1));
         if (t >= c.start && t <= c.start + c.duration) {
@@ -1270,7 +1495,28 @@ export function VideoEditorWorkspace({
       ctx.fillText(txt, w - pad - 12, h - pad - 10);
       ctx.restore();
     }
-  }, [aspect, clips, exporting, isPlaying, showWatermark, watermarkOpacity, watermarkText]);
+  }, [aspect, clips, exporting, isPlaying, showWatermark, trackState, watermarkOpacity, watermarkText]);
+
+  function grabCoverFramePng() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    renderFrame(playhead);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setStatusMsg('Unable to grab current frame.');
+        return;
+      }
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `${name.replace(/[^a-z0-9-_]+/gi, '_') || 'sgpc-video'}_cover_${playhead.toFixed(1)}s.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      setStatusMsg(`Saved cover frame PNG at ${fmtTime(playhead)}.`);
+    }, 'image/png');
+  }
 
   // Keyboard shortcuts: Space (play/pause), S (split), Delete (remove), Ctrl/Cmd+Z (undo/redo)
   React.useEffect(() => {
@@ -1303,11 +1549,12 @@ export function VideoEditorWorkspace({
     }
     lastFrameRef.current = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
+      const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000) * playbackRate;
       lastFrameRef.current = now;
       setPlayhead((p) => {
         const next = p + dt;
         if (next >= totalDuration) {
+          if (loopPlayback) return 0;
           setIsPlaying(false);
           return totalDuration;
         }
@@ -1319,7 +1566,7 @@ export function VideoEditorWorkspace({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, totalDuration]);
+  }, [isPlaying, loopPlayback, playbackRate, totalDuration]);
 
   // Timeline pointer drag: scrub playhead, move clips, and trim right edge
   React.useEffect(() => {
@@ -1335,7 +1582,7 @@ export function VideoEditorWorkspace({
         return;
       }
       const deltaSec = (e.clientX - ds.startClientX) / zoom;
-      const snappedDelta = Math.round(deltaSec * 10) / 10;
+      const snappedDelta = snapSec > 0 ? Math.round(deltaSec / snapSec) * snapSec : deltaSec;
       if (Math.abs(snappedDelta) > 0) ds.changed = true;
       if (ds.mode === 'move' && ds.clipId) {
         const nextStart = Math.max(0, Number((ds.origStart + snappedDelta).toFixed(1)));
@@ -1365,7 +1612,7 @@ export function VideoEditorWorkspace({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [totalDuration, zoom]);
+  }, [snapSec, totalDuration, zoom]);
 
   // Real browser-side WebM export via canvas.captureStream() + Web Audio mixing + MediaRecorder
   async function handleExportWebM() {
@@ -1386,7 +1633,10 @@ export function VideoEditorWorkspace({
     let mixedAudioCount = 0;
 
     try {
-      const canvasStream = canvas.captureStream(30);
+      const targetBitrate =
+        exportQuality === 'hd' ? 8_000_000 : exportQuality === 'draft' ? 2_000_000 : 4_000_000;
+      const targetFps = exportFps;
+      const canvasStream = canvas.captureStream(targetFps);
       const outputTracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
 
       // Decode & mix timeline audio clips (and unmuted video clips) via Web Audio API
@@ -1399,6 +1649,7 @@ export function VideoEditorWorkspace({
       const audioCandidates = clips.filter(
         (c) =>
           (c.mediaType === 'audio' || c.mediaType === 'video') &&
+          !trackState[c.track].muted &&
           (c.volume ?? 0) > 0 &&
           (c.mediaKey || c.src)
       );
@@ -1484,7 +1735,7 @@ export function VideoEditorWorkspace({
 
       const recorder = new MediaRecorder(combinedStream, {
         mimeType: mime,
-        videoBitsPerSecond: 4_000_000,
+        videoBitsPerSecond: targetBitrate,
         ...(mixedAudioCount > 0 ? { audioBitsPerSecond: 128_000 } : {}),
       });
       recorderRef.current = recorder;
@@ -1508,7 +1759,7 @@ export function VideoEditorWorkspace({
       );
 
       recorder.start(100);
-      const fps = 30;
+      const fps = targetFps;
       const frameIntervalMs = 1000 / fps;
       const exportStartMs = performance.now();
       const totalDurationMs = totalDuration * 1000;
@@ -1565,7 +1816,10 @@ export function VideoEditorWorkspace({
           durationSec: totalDuration,
           sizeBytes: blob.size,
           at: new Date().toISOString(),
-          format: mixedAudioCount > 0 ? 'WebM (30 FPS · VP9/Opus Audio)' : 'WebM (30 FPS · Video Only)',
+          format:
+            mixedAudioCount > 0
+              ? `WebM (${targetFps} FPS · ${exportQuality.toUpperCase()} · VP9/Opus Audio)`
+              : `WebM (${targetFps} FPS · ${exportQuality.toUpperCase()} · Video Only)`,
           hasAudio: mixedAudioCount > 0,
         };
         const updated = [rec, ...exportsLog].slice(0, 20);
@@ -1681,6 +1935,25 @@ export function VideoEditorWorkspace({
             {(Object.keys(ASPECT_DIMS) as AspectPreset[]).map((k) => (
               <option key={k} value={k}>{ASPECT_DIMS[k].label}</option>
             ))}
+          </select>
+          <select
+            aria-label="Export quality"
+            value={exportQuality}
+            onChange={(e) => setExportQuality(e.target.value as 'draft' | 'standard' | 'hd')}
+            className="h-8 rounded-lg border border-slate-700 bg-slate-900 px-2 text-xs font-semibold text-slate-200"
+          >
+            <option value="draft">Draft (2M)</option>
+            <option value="standard">Standard (4M)</option>
+            <option value="hd">HD (8M)</option>
+          </select>
+          <select
+            aria-label="Export frame rate"
+            value={exportFps}
+            onChange={(e) => setExportFps(Number(e.target.value) as 30 | 60)}
+            className="h-8 rounded-lg border border-slate-700 bg-slate-900 px-2 text-xs font-semibold text-slate-200"
+          >
+            <option value={30}>30 FPS</option>
+            <option value={60}>60 FPS</option>
           </select>
         </div>
 
@@ -1876,23 +2149,51 @@ export function VideoEditorWorkspace({
               <button type="button" onClick={() => addTitlePreset('Lower Third', 'S.G.P.C., Sri Amritsar Sahib · Nabha', 'bottom', 34)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Lower Third Banner</button>
               <button type="button" onClick={() => addTitlePreset('Gurmukhi Title', 'ਬਾਬਾ ਅਜਾਪਾਲ ਸਿੰਘ ਖ਼ਾਲਸਾ ਪਬਲਿਕ ਸਕੂਲ', 'center', 44)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Punjabi (Gurmukhi) Title</button>
               <button type="button" onClick={() => addTitlePreset('Subtitle', 'Enter caption text here…', 'bottom', 28)} className="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-bold hover:border-amber-400"><Plus className="inline w-3.5 h-3.5 mr-1 text-amber-400" /> Subtitle / Caption</button>
+              <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Auto-Captions from Script</span>
+                <textarea
+                  rows={4}
+                  value={bulkCaptions}
+                  onChange={(e) => setBulkCaptions(e.target.value)}
+                  placeholder={'One line per caption clip…\nWelcome to BASKPS\nAdmissions Open 2027–28'}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-[11px] text-slate-100 placeholder:text-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={addAutoCaptionsFromScript}
+                  className="w-full h-8 rounded-lg bg-amber-500/90 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
+                >
+                  Generate Timed Captions
+                </button>
+              </div>
             </div>
           )}
 
           {leftTab === 'fx' && (
-            <div className="space-y-2 text-xs">
-              <p className="text-[11px] text-slate-400">Apply a colour preset to the selected clip:</p>
-              {[
-                { label: 'Natural', exposure: 100, contrast: 100, saturation: 100, warmth: 0 },
-                { label: 'Cinematic Warm', exposure: 102, contrast: 112, saturation: 110, warmth: 18 },
-                { label: 'Golden Heritage', exposure: 106, contrast: 108, saturation: 95, warmth: 32 },
-                { label: 'Crisp Bright', exposure: 112, contrast: 114, saturation: 115, warmth: 0 },
-                { label: 'Classic B&W', exposure: 104, contrast: 118, saturation: 0, warmth: 0 },
-              ].map((p) => (
-                <button key={p.label} type="button" disabled={!selectedClip} onClick={() => updateSelected({ exposure: p.exposure, contrast: p.contrast, saturation: p.saturation, warmth: p.warmth })} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left font-semibold hover:border-amber-400 disabled:opacity-40">
-                  {p.label}
-                </button>
-              ))}
+            <div className="space-y-1.5 text-xs">
+              <p className="text-[11px] text-slate-400">Apply a cinematic LUT preset to the selected clip:</p>
+              <div className="grid grid-cols-2 gap-1.5 max-h-[300px] overflow-y-auto pr-0.5">
+                {PRO_LUTS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    disabled={!selectedClip || selectedClip.track !== 'video'}
+                    onClick={() =>
+                      updateSelected({
+                        exposure: p.exposure,
+                        contrast: p.contrast,
+                        saturation: p.saturation,
+                        warmth: p.warmth,
+                        hueRotate: p.hueRotate,
+                        vignette: p.vignette,
+                      })
+                    }
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-left text-[10px] font-semibold hover:border-amber-400 disabled:opacity-40"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1950,21 +2251,86 @@ export function VideoEditorWorkspace({
         </aside>
 
         {/* Center Monitor Preview */}
-        <div className="flex flex-col items-center justify-center bg-[#060a14] p-4 gap-3">
-          <div className="w-full max-w-[680px] flex items-center justify-center rounded-xl border border-slate-800 bg-black overflow-hidden shadow-inner">
+        <div className="flex flex-col items-center justify-center bg-[#060a14] p-4 gap-2.5">
+          <div className="flex items-center gap-1 rounded-full border border-slate-800 bg-[#0f172a] p-1">
+            {(['16:9', '9:16', '1:1', '4:5'] as AspectPreset[]).map((ar) => (
+              <button
+                key={ar}
+                type="button"
+                onClick={() => setAspect(ar)}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
+                  aspect === ar ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {ar}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full max-w-[680px] flex items-center justify-center rounded-xl border border-slate-800 bg-black overflow-hidden shadow-inner">
             <canvas
               ref={canvasRef}
               className="max-h-[340px] w-auto max-w-full object-contain block"
             />
+            {showSafeGrid && (
+              <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                <div className="absolute inset-y-0 left-1/3 w-px bg-amber-300/40" />
+                <div className="absolute inset-y-0 left-2/3 w-px bg-amber-300/40" />
+                <div className="absolute inset-x-0 top-1/3 h-px bg-amber-300/40" />
+                <div className="absolute inset-x-0 top-2/3 h-px bg-amber-300/40" />
+                <div className="absolute inset-[8%] border border-dashed border-sky-300/45" />
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-[#0f172a] px-4 py-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-800 bg-[#0f172a] px-4 py-1.5">
             <button type="button" onClick={() => { setIsPlaying(false); setPlayhead(0); }} className="p-1 hover:text-amber-400" aria-label="Restart"><RotateCcw className="w-3.5 h-3.5" /></button>
             <button type="button" onClick={() => setPlayhead((p) => Math.max(0, p - 1))} className="p-1 hover:text-amber-400" aria-label="Back 1 second"><SkipBack className="w-4 h-4" /></button>
             <button type="button" onClick={() => setIsPlaying((v) => !v)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400" aria-label={isPlaying ? 'Pause' : 'Play'}>
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
             <button type="button" onClick={() => setPlayhead((p) => Math.min(totalDuration, p + 1))} className="p-1 hover:text-amber-400" aria-label="Forward 1 second"><SkipForward className="w-4 h-4" /></button>
-            <span className="ml-2 font-mono text-xs text-amber-300">{fmtTime(playhead)} / {fmtTime(totalDuration)}</span>
+            <span className="ml-1 font-mono text-xs text-amber-300">{fmtTime(playhead)} / {fmtTime(totalDuration)}</span>
+            <span className="h-4 w-px bg-slate-700" />
+            <select
+              aria-label="Preview playback speed"
+              value={playbackRate}
+              onChange={(e) => setPlaybackRate(Number(e.target.value))}
+              className="h-6 rounded border border-slate-700 bg-slate-900 px-1.5 text-[10px] font-bold text-slate-200"
+            >
+              <option value={0.5}>0.5x</option>
+              <option value={1}>1x</option>
+              <option value={1.25}>1.25x</option>
+              <option value={1.5}>1.5x</option>
+              <option value={2}>2x</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setLoopPlayback((v) => !v)}
+              className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold ${
+                loopPlayback ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-slate-700 text-slate-300 hover:bg-slate-800'
+              }`}
+              title="Toggle Loop Playback"
+              aria-pressed={loopPlayback}
+            >
+              <Repeat className="w-3 h-3" /> Loop
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSafeGrid((v) => !v)}
+              className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-bold ${
+                showSafeGrid ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-700 text-slate-300 hover:bg-slate-800'
+              }`}
+              title="Toggle Rule-of-Thirds & Title Safe Guide (preview only)"
+            >
+              <Grid3X3 className="w-3 h-3" /> Grid
+            </button>
+            <button
+              type="button"
+              onClick={grabCoverFramePng}
+              className="inline-flex h-6 items-center gap-1 rounded border border-slate-700 px-1.5 text-[10px] font-bold text-slate-200 hover:border-amber-400 hover:text-amber-200"
+              title="Save current frame as PNG cover thumbnail"
+            >
+              <Camera className="w-3 h-3" /> Cover PNG
+            </button>
           </div>
         </div>
 
@@ -1987,15 +2353,70 @@ export function VideoEditorWorkspace({
                     <label className="space-y-1"><span className="text-[10px] text-slate-400">Position</span><select value={selectedClip.textPos || 'center'} onChange={(e) => updateSelected({ textPos: e.target.value as 'top' | 'center' | 'bottom' })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2"><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label>
                     <label className="space-y-1"><span className="text-[10px] text-slate-400">Size (px)</span><input type="number" min="18" max="96" value={selectedClip.textSize || 44} onChange={(e) => updateSelected({ textSize: Number(e.target.value) || 44 })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2" /></label>
                   </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-slate-400">Caption Style</span>
+                      <select value={selectedClip.textStyle || 'box'} onChange={(e) => updateSelected({ textStyle: e.target.value as TimelineClip['textStyle'] })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2">
+                        <option value="box">Gold Box</option>
+                        <option value="pill">Dark Pill</option>
+                        <option value="outline">Outline</option>
+                        <option value="shadow">Drop Shadow</option>
+                        <option value="highlight">Yellow Highlight</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[10px] text-slate-400">Font</span>
+                      <select value={selectedClip.textFont || 'serif'} onChange={(e) => updateSelected({ textFont: e.target.value as TimelineClip['textFont'] })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2">
+                        <option value="serif">Serif</option>
+                        <option value="sans">Sans</option>
+                        <option value="display">Display</option>
+                        <option value="mono">Mono</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900 px-2 py-1.5">
+                    <span className="text-[10px] text-slate-400">Text Colour</span>
+                    <input type="color" value={selectedClip.textColor || '#f6e7bd'} onChange={(e) => updateSelected({ textColor: e.target.value })} className="h-6 w-10 cursor-pointer rounded border border-slate-700 bg-transparent" />
+                  </label>
                 </>
               )}
               {selectedClip.track === 'video' && (
                 <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateSelected({ objectFit: selectedClip.objectFit === 'contain' ? 'cover' : 'contain' })}
+                      className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1.5 text-[10px] font-bold hover:border-amber-400"
+                      title="Toggle Fit / Fill framing"
+                    >
+                      {selectedClip.objectFit === 'contain' ? 'Fit' : 'Fill'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSelected({ flipH: !selectedClip.flipH })}
+                      className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[10px] font-bold ${selectedClip.flipH ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-700 bg-slate-900 hover:border-amber-400'}`}
+                      title="Flip horizontally"
+                    >
+                      <FlipHorizontal className="w-3 h-3" /> Flip H
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSelected({ flipV: !selectedClip.flipV })}
+                      className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[10px] font-bold ${selectedClip.flipV ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-700 bg-slate-900 hover:border-amber-400'}`}
+                      title="Flip vertically"
+                    >
+                      <FlipVertical className="w-3 h-3" /> Flip V
+                    </button>
+                  </div>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Scale</span><span>{Math.round(selectedClip.scale * 100)}%</span></span><input type="range" min="0.5" max="2" step="0.05" value={selectedClip.scale} onChange={(e) => updateSelected({ scale: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Rotation</span><span>{selectedClip.rotation ?? 0}°</span></span><input type="range" min="-180" max="180" step="1" value={selectedClip.rotation ?? 0} onChange={(e) => updateSelected({ rotation: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Exposure</span><span>{selectedClip.exposure}%</span></span><input type="range" min="50" max="150" value={selectedClip.exposure} onChange={(e) => updateSelected({ exposure: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Contrast</span><span>{selectedClip.contrast}%</span></span><input type="range" min="50" max="150" value={selectedClip.contrast} onChange={(e) => updateSelected({ contrast: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Saturation</span><span>{selectedClip.saturation}%</span></span><input type="range" min="0" max="200" value={selectedClip.saturation} onChange={(e) => updateSelected({ saturation: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Warmth</span><span>{selectedClip.warmth}%</span></span><input type="range" min="0" max="100" value={selectedClip.warmth} onChange={(e) => updateSelected({ warmth: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Hue Shift</span><span>{selectedClip.hueRotate ?? 0}°</span></span><input type="range" min="-180" max="180" value={selectedClip.hueRotate ?? 0} onChange={(e) => updateSelected({ hueRotate: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Blur</span><span>{selectedClip.blur ?? 0}px</span></span><input type="range" min="0" max="12" step="0.5" value={selectedClip.blur ?? 0} onChange={(e) => updateSelected({ blur: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+                  <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Vignette</span><span>{selectedClip.vignette ?? 0}%</span></span><input type="range" min="0" max="100" value={selectedClip.vignette ?? 0} onChange={(e) => updateSelected({ vignette: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
                   {selectedClip.mediaType === 'video' && (
                     <>
                       <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Speed</span><span>{selectedClip.speed}x</span></span><input type="range" min="0.5" max="2" step="0.25" value={selectedClip.speed} onChange={(e) => updateSelected({ speed: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
@@ -2149,19 +2570,35 @@ export function VideoEditorWorkspace({
             <button type="button" disabled={!selectedClip} onClick={() => nudgeSelected(-0.5)} className="inline-flex h-7 items-center rounded border border-slate-700 bg-slate-900 px-2 hover:border-amber-400 disabled:opacity-40" title="Nudge left"><ArrowLeft className="w-3 h-3" /></button>
             <button type="button" disabled={!selectedClip} onClick={() => nudgeSelected(0.5)} className="inline-flex h-7 items-center rounded border border-slate-700 bg-slate-900 px-2 hover:border-amber-400 disabled:opacity-40" title="Nudge right"><ArrowRight className="w-3 h-3" /></button>
             <button type="button" disabled={!selectedClip} onClick={duplicateSelected} className="inline-flex h-7 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 font-semibold hover:border-amber-400 disabled:opacity-40"><Copy className="w-3 h-3" /> Duplicate</button>
+            <button type="button" disabled={!clips.length} onClick={closeTrackGaps} className="inline-flex h-7 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 font-semibold hover:border-amber-400 disabled:opacity-40" title="Magnetically close gaps on unlocked tracks"><Magnet className="w-3 h-3" /> Close Gaps</button>
             <button type="button" disabled={!selectedClip} onClick={deleteSelected} className="inline-flex h-7 items-center gap-1 rounded border border-rose-800 bg-rose-950/60 px-2.5 font-semibold text-rose-300 hover:bg-rose-900/70 disabled:opacity-40"><Trash2 className="w-3 h-3" /> Delete</button>
           </div>
-          <label className="flex items-center gap-2 text-[11px] text-slate-400">
-            Zoom
-            <input type="range" min="24" max="120" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-amber-400" />
-          </label>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+            <label className="flex items-center gap-1.5">
+              Snap
+              <select
+                aria-label="Timeline snap interval"
+                value={snapSec}
+                onChange={(e) => setSnapSec(Number(e.target.value) as 0 | 0.1 | 0.5)}
+                className="h-6 rounded border border-slate-700 bg-slate-900 px-1.5 text-[10px] font-bold text-slate-200"
+              >
+                <option value={0.1}>0.1s</option>
+                <option value={0.5}>0.5s</option>
+                <option value={0}>Free</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              Zoom
+              <input type="range" min="24" max="120" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-amber-400" />
+            </label>
+          </div>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#050811]">
-          <div className="relative" style={{ width: `${timelineWidth + 132}px` }}>
+          <div className="relative" style={{ width: `${timelineWidth + 188}px` }}>
             {/* Time Ruler */}
             <div className="flex items-center border-b border-slate-800 h-7 select-none">
-              <div className="w-[132px] shrink-0 border-r border-slate-800 px-2 text-[10px] font-bold uppercase text-slate-500">Timecode</div>
+              <div className="w-[188px] shrink-0 border-r border-slate-800 px-2 text-[10px] font-bold uppercase text-slate-500">Timecode</div>
               <div
                 ref={rulerTrackRef}
                 className="relative flex-1 h-full cursor-ew-resize"
@@ -2190,14 +2627,54 @@ export function VideoEditorWorkspace({
             {/* Playhead Indicator Line */}
             <div
               className="pointer-events-none absolute top-0 bottom-0 z-20 w-[2px] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
-              style={{ left: `${132 + playhead * zoom}px` }}
+              style={{ left: `${188 + playhead * zoom}px` }}
             />
 
             {/* Tracks */}
-            {tracks.map((tr) => (
+            {tracks.map((tr) => {
+              const tState = trackState[tr.key];
+              const toggleTrack = (field: 'muted' | 'hidden' | 'locked') =>
+                setTrackState((curr) => ({
+                  ...curr,
+                  [tr.key]: { ...curr[tr.key], [field]: !curr[tr.key][field] },
+                }));
+              return (
               <div key={tr.key} className="flex border-b last:border-b-0 border-slate-800/80 h-12">
-                <div className="w-[132px] shrink-0 border-r border-slate-800 px-2.5 flex items-center text-[11px] font-semibold text-slate-300 bg-[#0b1220]">
-                  {tr.label}
+                <div className="w-[188px] shrink-0 border-r border-slate-800 px-2 flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-300 bg-[#0b1220]">
+                  <span className="truncate">{tr.label}</span>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {tr.key !== 'text' && (
+                      <button
+                        type="button"
+                        onClick={() => toggleTrack('muted')}
+                        className={`p-1 rounded ${tState.muted ? 'bg-rose-600/30 text-rose-300' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        title={tState.muted ? 'Unmute track' : 'Mute track'}
+                        aria-label={`${tState.muted ? 'Unmute' : 'Mute'} ${tr.label}`}
+                      >
+                        {tState.muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                      </button>
+                    )}
+                    {tr.key !== 'audio' && (
+                      <button
+                        type="button"
+                        onClick={() => toggleTrack('hidden')}
+                        className={`p-1 rounded ${tState.hidden ? 'bg-amber-500/25 text-amber-300' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        title={tState.hidden ? 'Show track' : 'Hide track'}
+                        aria-label={`${tState.hidden ? 'Show' : 'Hide'} ${tr.label}`}
+                      >
+                        {tState.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleTrack('locked')}
+                      className={`p-1 rounded ${tState.locked ? 'bg-sky-500/25 text-sky-300' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                      title={tState.locked ? 'Unlock track' : 'Lock track'}
+                      aria-label={`${tState.locked ? 'Unlock' : 'Lock'} ${tr.label}`}
+                    >
+                      {tState.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                    </button>
+                  </div>
                 </div>
                 <div className="relative flex-1 h-full">
                   {clips.filter((c) => c.track === tr.key).map((c) => (
@@ -2208,6 +2685,7 @@ export function VideoEditorWorkspace({
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(c.id); } }}
                       onPointerDown={(e) => {
                         setSelectedId(c.id);
+                        if (trackState[c.track].locked) return;
                         dragStateRef.current = {
                           mode: 'move',
                           clipId: c.id,
@@ -2218,15 +2696,24 @@ export function VideoEditorWorkspace({
                           changed: false,
                         };
                       }}
-                      className={`group absolute top-1.5 bottom-1.5 flex items-center rounded-lg border px-2 pr-3 text-left text-[10px] font-bold text-white truncate select-none cursor-grab active:cursor-grabbing transition-shadow ${tr.color} ${selectedId === c.id ? 'ring-2 ring-amber-400 z-10' : 'opacity-90 hover:opacity-100'}`}
+                      className={`group absolute top-1.5 bottom-1.5 flex items-center rounded-lg border px-2 pr-3 text-left text-[10px] font-bold text-white truncate select-none transition-shadow ${tr.color} ${tState.locked ? 'cursor-not-allowed opacity-65' : 'cursor-grab active:cursor-grabbing opacity-90 hover:opacity-100'} ${selectedId === c.id ? 'ring-2 ring-amber-400 z-10' : ''}`}
                       style={{ left: `${c.start * zoom}px`, width: `${Math.max(44, c.duration * zoom)}px` }}
-                      title={`${c.name} (${c.start}s – ${(c.start + c.duration).toFixed(1)}s) · Drag to move or pull right edge to trim`}
+                      title={`${c.name} (${c.start}s – ${(c.start + c.duration).toFixed(1)}s)${tState.locked ? ' · Track locked' : ' · Drag to move or pull right edge to trim'}`}
                     >
                       <span className="truncate">{c.name}</span>
+                      {(c.keyframes || []).map((kf) => (
+                        <span
+                          key={kf.id}
+                          className="pointer-events-none absolute top-0.5 h-2 w-2 -translate-x-1/2 rotate-45 border border-slate-950 bg-amber-300 shadow"
+                          style={{ left: `${Math.min(98, Math.max(2, (kf.time / Math.max(0.1, c.duration)) * 100))}%` }}
+                          title={`Keyframe @ ${kf.time.toFixed(1)}s`}
+                        />
+                      ))}
                       <span
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setSelectedId(c.id);
+                          if (trackState[c.track].locked) return;
                           dragStateRef.current = {
                             mode: 'trim',
                             clipId: c.id,
@@ -2244,7 +2731,8 @@ export function VideoEditorWorkspace({
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

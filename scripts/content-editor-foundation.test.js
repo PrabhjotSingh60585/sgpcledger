@@ -213,6 +213,36 @@ test('Phase 3 provides functional Web Audio Studio with EQ, normalization, and 1
   assert.match(page, /Audio Studio/);
 });
 
+test('Phase 5 adds Vercel AI Gateway-only AI Image & AI Video Studios and UI refinements', () => {
+  const api = read('src/app/api/content-editor/ai-media/route.ts');
+  assert.match(api, /requireAuthenticatedCaller/);
+  assert.match(api, /VERCEL_GATEWAY_BASE_URL/);
+  assert.match(api, /isValidGatewayModelId/);
+  assert.match(api, /redactSensitiveText/);
+  assert.match(api, /status: 503/);
+  assert.doesNotMatch(api, /OPENAI_API_KEY|GEMINI_API_KEY|NVIDIA_API_KEY/);
+
+  const imgStudio = read('src/components/content-editor/ai-image-studio.tsx');
+  assert.match(imgStudio, /export function AiImageStudio/);
+  assert.match(imgStudio, /Generate Image/);
+  assert.match(imgStudio, /Enhance Prompt/);
+  assert.match(imgStudio, /saveMediaBlob\(/);
+
+  const vidStudio = read('src/components/content-editor/ai-video-studio.tsx');
+  assert.match(vidStudio, /export function AiVideoStudio/);
+  assert.match(vidStudio, /Generate Scene Plan/);
+  assert.match(vidStudio, /Render WebM/);
+  assert.match(vidStudio, /Send to Storyboard/);
+
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /<AiImageStudio/);
+  assert.match(page, /<AiVideoStudio/);
+  assert.match(page, /MediaAssetThumb/);
+  assert.match(page, /Quick-switch active project/);
+  assert.match(page, /ACTIVE_STUDIOS/);
+  assert.match(page, /setMediaFilter/);
+});
+
 test('Phase 4 provides Script & Storyboard Studio with timeline push and Call Sheet export', () => {
   const sb = read('src/components/content-editor/storyboard-studio.tsx');
   assert.match(sb, /export function StoryboardStudio/);
@@ -234,4 +264,27 @@ test('Phase 4 adds real Keyframe Motion Engine rendered in preview and WebM expo
   assert.match(editor, /Slide Up/);
   assert.match(editor, /Pan L→R/);
   assert.match(editor, /\+ Keyframe at Playhead/);
+});
+
+test('Phase 6 upgrades Video Editor with pro LUTs, auto-captions, track controls, and export presets', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /const PRO_LUTS:/);
+  assert.match(editor, /Golden Hour/);
+  assert.match(editor, /Royal Heritage/);
+  assert.match(editor, /function wrapCanvasText/);
+  assert.match(editor, /function addAutoCaptionsFromScript/);
+  assert.match(editor, /function closeTrackGaps/);
+  assert.match(editor, /function grabCoverFramePng/);
+  assert.match(editor, /exportQuality/);
+  assert.match(editor, /exportFps/);
+  assert.match(editor, /loopPlayback/);
+  assert.match(editor, /trackState\[c\.track\]\.locked/);
+  assert.match(editor, /trackState\.audio\.muted/);
+  assert.match(editor, /textStyle/);
+  assert.match(editor, /textFont/);
+  assert.match(editor, /hueRotate/);
+  assert.match(editor, /vignette/);
+  assert.match(editor, /flipH/);
+  assert.match(editor, /flipV/);
+  assert.match(editor, /objectFit/);
 });
