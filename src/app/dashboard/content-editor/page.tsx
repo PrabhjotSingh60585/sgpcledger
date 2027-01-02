@@ -5,8 +5,12 @@ import {
   AudioLines, BadgeCheck, Clapperboard, FileImage, Film, FolderOpen, ImagePlus,
   Layers3, Plus, Search, Sparkles, Upload, Video, WandSparkles, X, CheckCircle2,
   HardDrive, Palette, Mic2, BookOpenText, Trash2, Copy, Play, CloudUpload, AlertTriangle,
+  History, Download, FileUp, Link2, RotateCcw,
 } from 'lucide-react';
 import { VideoEditorWorkspace } from '@/components/content-editor/video-editor-workspace';
+import { GraphicsStudio } from '@/components/content-editor/graphics-studio';
+import { AudioStudio } from '@/components/content-editor/audio-studio';
+import { StoryboardStudio, type StoryboardScene } from '@/components/content-editor/storyboard-studio';
 import { useData } from '@/context/data-context';
 import {
   deleteMediaBlob,
@@ -20,16 +24,52 @@ import {
 } from '@/lib/video-editor-idb';
 
 type Project = { id: string; name: string; category: string; status: string; updatedAt: string };
+type CloudAssetRecord = {
+  key: string;
+  publicUrl: string;
+  storagePath?: string;
+  bucket?: string;
+  name: string;
+  type: string;
+  size: number;
+  folder: string;
+  uploadedAt: string;
+};
+type ProjectSnapshot = {
+  id: string;
+  label: string;
+  createdAt: string;
+  project: Project;
+  timeline: Record<string, unknown> | null;
+};
+type ProjectPackageV1 = {
+  schema: 'sgpc-content-editor-package-v1';
+  exportedAt: string;
+  project: Project;
+  timeline: Record<string, unknown> | null;
+  versions?: ProjectSnapshot[];
+  referencedCloudAssets?: CloudAssetRecord[];
+};
+
 const PROJECTS_KEY = 'sgpc_content_editor_projects_v1';
 const BRAND_KEY = 'sgpc_content_editor_brand_v1';
+const CLOUD_ASSETS_KEY = 'sgpc_content_editor_cloud_assets_v1';
+const PROJECT_VERSIONS_PREFIX = 'sgpc_ce_versions_';
+const MAX_PROJECT_SNAPSHOTS = 15;
+
+function getProjectVersionsKey(projectId: string): string {
+  return `${PROJECT_VERSIONS_PREFIX}${projectId}`;
+}
+
+function makeUuid(): string {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const plannedTools = [
   { title: 'AI Video Studio', description: 'Text-to-video, image animation, scene generation and smart montage (requires provider billing).', icon: WandSparkles, group: 'ROADMAP · AI' },
   { title: 'AI Image Studio', description: 'Generate and enhance school creatives, illustrations and banners (requires provider billing).', icon: ImagePlus, group: 'ROADMAP · AI' },
-  { title: 'Advanced Audio Studio', description: 'Noise reduction, background music ducking and automatic subtitle timing.', icon: AudioLines, group: 'ROADMAP · AUDIO' },
-  { title: 'Script & Storyboard', description: 'Create scripts, shot lists, scene plans and production storyboards.', icon: BookOpenText, group: 'ROADMAP · PLANNING' },
-  { title: 'Graphics & Posters', description: 'Design admission creatives, event posters, thumbnails and social graphics.', icon: Palette, group: 'ROADMAP · DESIGN' },
-  { title: 'Keyframe Animation', description: 'Position, scale, opacity keyframes and logo motion presets.', icon: Layers3, group: 'ROADMAP · MOTION' },
 ];
 
 function readLocal<T,>(key: string, fallback: T): T {
@@ -63,7 +103,7 @@ function collectReferencedMediaKeys(excludeProjectId?: string): Set<string> {
 
 export default function ContentEditorStudioPage() {
   const { currentUser } = useData();
-  const [view, setView] = React.useState<'overview' | 'editor' | 'projects' | 'media' | 'brand'>('overview');
+  const [view, setView] = React.useState<'overview' | 'editor' | 'graphics' | 'audio' | 'storyboard' | 'projects' | 'media' | 'brand'>('overview');
   const [activeProjectId, setActiveProjectId] = React.useState<string>('default-project');
   const [projects, setProjects] = React.useState<Project[]>([]);
   const [assets, setAssets] = React.useState<StoredMediaSummary[]>([]);
@@ -81,7 +121,11 @@ export default function ContentEditorStudioPage() {
   const [message, setMessage] = React.useState('');
   const [errorMsg, setErrorMsg] = React.useState('');
   const [uploadingKey, setUploadingKey] = React.useState<string | null>(null);
-  const [cloudUrls, setCloudUrls] = React.useState<Record<string, string>>({});
+  const [cloudAssets, setCloudAssets] = React.useState<Record<string, CloudAssetRecord>>({});
+  const [cloudAssetsHydrated, setCloudAssetsHydrated] = React.useState(false);
+  const [projectsHydrated, setProjectsHydrated] = React.useState(false);
+  const [historyProject, setHistoryProject] = React.useState<Project | null>(null);
+  const [historySnapshots, setHistorySnapshots] = React.useState<ProjectSnapshot[]>([]);
   const [pendingLibraryAssetKey, setPendingLibraryAssetKey] = React.useState<string | null>(null);
 
   const refreshMediaLibrary = React.useCallback(async () => {
@@ -96,6 +140,9 @@ export default function ContentEditorStudioPage() {
 
   React.useEffect(() => {
     setProjects(readLocal<Project[]>(PROJECTS_KEY, []));
+    setProjectsHydrated(true);
+    setCloudAssets(readLocal<Record<string, CloudAssetRecord>>(CLOUD_ASSETS_KEY, {}));
+    setCloudAssetsHydrated(true);
     const brand = readLocal<{ brandName?: string; watermark?: string; opacity?: number }>(BRAND_KEY, {});
     if (brand.brandName) setBrandName(brand.brandName);
     if (brand.watermark) setWatermark(brand.watermark);
@@ -104,6 +151,7 @@ export default function ContentEditorStudioPage() {
   }, [refreshMediaLibrary]);
 
   React.useEffect(() => {
+    if (!projectsHydrated) return;
     try {
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
     } catch (err) {
@@ -113,7 +161,20 @@ export default function ContentEditorStudioPage() {
           : 'Unable to save projects list in browser storage.'
       );
     }
-  }, [projects]);
+  }, [projects, projectsHydrated]);
+
+  React.useEffect(() => {
+    if (!cloudAssetsHydrated) return;
+    try {
+      localStorage.setItem(CLOUD_ASSETS_KEY, JSON.stringify(cloudAssets));
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `Unable to persist cloud asset catalogue: ${err.message}`
+          : 'Unable to persist cloud asset records in browser storage.'
+      );
+    }
+  }, [cloudAssets, cloudAssetsHydrated]);
 
   const createProject = (event: React.FormEvent) => {
     event.preventDefault();
@@ -134,11 +195,200 @@ export default function ContentEditorStudioPage() {
     setMessage('Project created and opened in Video Editor Studio.');
   };
 
+  const readSnapshots = React.useCallback((projectId: string): ProjectSnapshot[] => {
+    const raw = readLocal<ProjectSnapshot[]>(getProjectVersionsKey(projectId), []);
+    return Array.isArray(raw) ? raw : [];
+  }, []);
+
+  const saveSnapshot = React.useCallback(
+    (project: Project, label?: string): ProjectSnapshot | null => {
+      try {
+        const rawTimeline = localStorage.getItem(getProjectStorageKey(project.id));
+        const timeline = rawTimeline ? (JSON.parse(rawTimeline) as Record<string, unknown>) : null;
+        const snapshot: ProjectSnapshot = {
+          id: makeUuid(),
+          label: label?.trim() || `Snapshot ${new Date().toLocaleTimeString()}`,
+          createdAt: new Date().toISOString(),
+          project: { ...project },
+          timeline,
+        };
+        const existing = readSnapshots(project.id);
+        const next = [snapshot, ...existing].slice(0, MAX_PROJECT_SNAPSHOTS);
+        localStorage.setItem(getProjectVersionsKey(project.id), JSON.stringify(next));
+        if (historyProject?.id === project.id) {
+          setHistorySnapshots(next);
+        }
+        return snapshot;
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? `Snapshot failed: ${err.message}`
+            : 'Unable to save version snapshot in browser storage.'
+        );
+        return null;
+      }
+    },
+    [historyProject, readSnapshots]
+  );
+
+  const openHistoryModal = (project: Project) => {
+    setHistoryProject(project);
+    setHistorySnapshots(readSnapshots(project.id));
+  };
+
+  const restoreSnapshot = (snapshot: ProjectSnapshot) => {
+    if (!historyProject) return;
+    try {
+      // Save a safety backup before overwriting current state
+      saveSnapshot(historyProject, 'Auto-backup before restore');
+      const now = new Date().toISOString();
+      if (snapshot.timeline) {
+        localStorage.setItem(
+          getProjectStorageKey(historyProject.id),
+          JSON.stringify({
+            ...snapshot.timeline,
+            id: historyProject.id,
+            name: snapshot.project.name || historyProject.name,
+            updatedAt: now,
+          })
+        );
+      } else {
+        localStorage.removeItem(getProjectStorageKey(historyProject.id));
+      }
+      setProjects((curr) =>
+        curr.map((p) =>
+          p.id === historyProject.id
+            ? {
+                ...p,
+                name: snapshot.project.name || p.name,
+                category: snapshot.project.category || p.category,
+                status: snapshot.project.status || p.status,
+                updatedAt: now,
+              }
+            : p
+        )
+      );
+      setHistorySnapshots(readSnapshots(historyProject.id));
+      setErrorMsg('');
+      setMessage(`Restored "${historyProject.name}" to "${snapshot.label}". Open in Video Editor to inspect.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Restore failed: ${err.message}` : 'Failed to restore snapshot.');
+    }
+  };
+
+  const deleteSnapshot = (snapshotId: string) => {
+    if (!historyProject) return;
+    try {
+      const next = readSnapshots(historyProject.id).filter((s) => s.id !== snapshotId);
+      localStorage.setItem(getProjectVersionsKey(historyProject.id), JSON.stringify(next));
+      setHistorySnapshots(next);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Delete snapshot failed: ${err.message}` : 'Failed to delete snapshot.');
+    }
+  };
+
+  const exportProjectPackage = (project: Project) => {
+    try {
+      const rawTimeline = localStorage.getItem(getProjectStorageKey(project.id));
+      const timeline = rawTimeline ? (JSON.parse(rawTimeline) as Record<string, unknown>) : null;
+      const clips = Array.isArray((timeline as { clips?: unknown[] } | null)?.clips)
+        ? ((timeline as { clips: Array<{ mediaKey?: string }> }).clips)
+        : [];
+      const referencedCloudAssets = clips
+        .map((c) => (c.mediaKey ? cloudAssets[c.mediaKey] : undefined))
+        .filter(Boolean) as CloudAssetRecord[];
+      const pkg: ProjectPackageV1 = {
+        schema: 'sgpc-content-editor-package-v1',
+        exportedAt: new Date().toISOString(),
+        project,
+        timeline,
+        versions: readSnapshots(project.id),
+        referencedCloudAssets,
+      };
+      const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      const slug = project.name.replace(/[^a-z0-9-_]+/gi, '_').slice(0, 60) || 'sgpc-project';
+      a.download = `${slug}.sgpc-project.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      setErrorMsg('');
+      setMessage(`Exported project package "${project.name}" (.json). Note: local IndexedDB media blobs are not embedded.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Export failed: ${err.message}` : 'Failed to export project package.');
+    }
+  };
+
+  const importProjectPackage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Partial<ProjectPackageV1>;
+      if (
+        !parsed ||
+        parsed.schema !== 'sgpc-content-editor-package-v1' ||
+        !parsed.project ||
+        typeof parsed.project.name !== 'string'
+      ) {
+        throw new Error('Invalid project package file (expected schema "sgpc-content-editor-package-v1").');
+      }
+      const newId = makeUuid();
+      const now = new Date().toISOString();
+      const importedProject: Project = {
+        id: newId,
+        name: `${parsed.project.name.trim() || 'Imported Project'} (Imported)`,
+        category: typeof parsed.project.category === 'string' ? parsed.project.category : 'School Event',
+        status: typeof parsed.project.status === 'string' ? parsed.project.status : 'Draft',
+        updatedAt: now,
+      };
+      if (parsed.timeline && typeof parsed.timeline === 'object') {
+        localStorage.setItem(
+          getProjectStorageKey(newId),
+          JSON.stringify({
+            ...parsed.timeline,
+            id: newId,
+            name: importedProject.name,
+            updatedAt: now,
+          })
+        );
+      }
+      if (Array.isArray(parsed.versions) && parsed.versions.length > 0) {
+        localStorage.setItem(
+          getProjectVersionsKey(newId),
+          JSON.stringify(parsed.versions.slice(0, MAX_PROJECT_SNAPSHOTS))
+        );
+      }
+      if (Array.isArray(parsed.referencedCloudAssets) && parsed.referencedCloudAssets.length > 0) {
+        setCloudAssets((prev) => {
+          const next = { ...prev };
+          for (const rec of parsed.referencedCloudAssets || []) {
+            if (rec?.key && rec?.publicUrl) {
+              next[rec.key] = rec;
+            }
+          }
+          return next;
+        });
+      }
+      setProjects((curr) => [importedProject, ...curr]);
+      setActiveProjectId(newId);
+      setErrorMsg('');
+      setMessage(`Imported "${importedProject.name}". Re-import local media files if any clips appear missing.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Import failed: ${err.message}` : 'Unable to import project package.');
+    }
+  };
+
   const duplicateProject = (project: Project) => {
-    const newId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const newId = makeUuid();
     const now = new Date().toISOString();
     const copy: Project = { ...project, id: newId, name: `${project.name} (Copy)`, updatedAt: now };
     try {
+      saveSnapshot(project, 'Auto-backup before duplicate');
       const existingTimeline = localStorage.getItem(getProjectStorageKey(project.id));
       if (existingTimeline) {
         const parsed = JSON.parse(existingTimeline);
@@ -163,6 +413,7 @@ export default function ContentEditorStudioPage() {
       const orphanedKeys = projectMediaKeys.filter((k) => !stillReferenced.has(k));
 
       localStorage.removeItem(getProjectStorageKey(project.id));
+      localStorage.removeItem(getProjectVersionsKey(project.id));
       if (orphanedKeys.length > 0) {
         await deleteMediaBlobsByKeys(orphanedKeys);
       }
@@ -233,9 +484,38 @@ export default function ContentEditorStudioPage() {
     }
   };
 
+  const copyCloudUrl = async (url: string, label: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        throw new Error('Clipboard API unavailable.');
+      }
+      setErrorMsg('');
+      setMessage(`Copied cloud URL for "${label}".`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Copy failed: ${err.message}` : 'Unable to copy URL to clipboard.');
+    }
+  };
+
+  const removeCloudRecord = (key: string, label: string) => {
+    setCloudAssets((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setMessage(`Removed local cloud reference for "${label}" (remote Supabase object is untouched).`);
+  };
+
   const uploadMediaToSupabase = async (asset: StoredMediaSummary) => {
     if (!currentUser) {
       setErrorMsg('Sign in to upload media to Supabase Website Storage.');
+      return;
+    }
+    if (asset.type.startsWith('audio/')) {
+      setErrorMsg(
+        `Supabase upload endpoint currently accepts images, videos, and PDFs. Keep "${asset.name}" in local IndexedDB or export it inside a WebM video.`
+      );
       return;
     }
     setUploadingKey(asset.key);
@@ -245,10 +525,11 @@ export default function ContentEditorStudioPage() {
       if (!entry?.blob) {
         throw new Error('Local media blob is missing. Re-import the file first.');
       }
+      const folder = entry.type.startsWith('video/') ? 'videos' : 'gallery';
       const token = await currentUser.getIdToken();
       const form = new FormData();
       form.append('file', new File([entry.blob], entry.name, { type: entry.type }));
-      form.append('folder', entry.type.startsWith('video/') ? 'videos' : 'gallery');
+      form.append('folder', folder);
 
       let res = await fetch('/api/website-cms/media-upload', {
         method: 'POST',
@@ -267,8 +548,19 @@ export default function ContentEditorStudioPage() {
       if (!res.ok || !data?.success || !data?.publicUrl) {
         throw new Error(data?.error || `HTTP ${res.status}`);
       }
-      setCloudUrls((prev) => ({ ...prev, [asset.key]: data.publicUrl }));
-      setMessage(`Uploaded "${asset.name}" to Supabase Storage (website-media).`);
+      const record: CloudAssetRecord = {
+        key: asset.key,
+        publicUrl: String(data.publicUrl),
+        storagePath: typeof data.storagePath === 'string' ? data.storagePath : undefined,
+        bucket: typeof data.bucket === 'string' ? data.bucket : undefined,
+        name: asset.name,
+        type: entry.type,
+        size: asset.size,
+        folder,
+        uploadedAt: new Date().toISOString(),
+      };
+      setCloudAssets((prev) => ({ ...prev, [asset.key]: record }));
+      setMessage(`Uploaded "${asset.name}" to Supabase Storage (website-media) and persisted its cloud record.`);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? `Cloud upload failed: ${err.message}` : 'Cloud upload failed.'
@@ -288,9 +580,76 @@ export default function ContentEditorStudioPage() {
     }
   };
 
+  const sendStoryboardToEditor = (scenes: StoryboardScene[]) => {
+    try {
+      const target = projects.find((p) => p.id === activeProjectId) || {
+        id: activeProjectId,
+        name: 'Quick School Video',
+        category: 'School Event',
+        status: 'Draft',
+        updatedAt: new Date().toISOString(),
+      };
+      saveSnapshot(target, 'Auto-backup before storyboard import');
+      const raw = localStorage.getItem(getProjectStorageKey(target.id));
+      const existing = raw ? JSON.parse(raw) : { id: target.id, name: target.name, aspect: '16:9', clips: [] };
+      const existingClips = Array.isArray(existing.clips) ? existing.clips : [];
+      let cursor = existingClips.reduce(
+        (acc: number, c: { start?: number; duration?: number }) =>
+          Math.max(acc, (Number(c.start) || 0) + (Number(c.duration) || 0)),
+        0
+      );
+      const addedClips = scenes.map((s) => {
+        const dur = Math.max(1, Number(s.durationSec) || 5);
+        const clip = {
+          id: `sb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          track: 'text',
+          name: s.title,
+          mediaType: 'text',
+          start: Number(cursor.toFixed(2)),
+          duration: dur,
+          trimIn: 0,
+          speed: 1,
+          volume: 0,
+          opacity: 1,
+          scale: 1,
+          exposure: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          transition: 'fade',
+          text: s.overlayTitle || s.scriptText || s.title,
+          textSize: 42,
+          textPos: s.shotType === 'Title Card' ? 'center' : 'bottom',
+          textColor: '#f6e7bd',
+        };
+        cursor += dur;
+        return clip;
+      });
+      const updatedAt = new Date().toISOString();
+      localStorage.setItem(
+        getProjectStorageKey(target.id),
+        JSON.stringify({
+          ...existing,
+          id: target.id,
+          name: target.name,
+          clips: [...existingClips, ...addedClips],
+          updatedAt,
+        })
+      );
+      setView('editor');
+      setErrorMsg('');
+      setMessage(`Added ${addedClips.length} storyboard scene card(s) to "${target.name}" in Video Editor (previous state backed up).`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? `Failed to send storyboard: ${err.message}` : 'Unable to send storyboard to Video Editor.');
+    }
+  };
+
   const nav = [
     { id: 'overview', label: 'Creative Dashboard', icon: Clapperboard },
     { id: 'editor', label: 'Video Editor', icon: Film },
+    { id: 'graphics', label: 'Graphics & Posters', icon: Palette },
+    { id: 'audio', label: 'Audio Studio', icon: AudioLines },
+    { id: 'storyboard', label: 'Storyboard', icon: BookOpenText },
     { id: 'projects', label: 'Project Manager', icon: FolderOpen },
     { id: 'media', label: 'Media Library', icon: FileImage },
     { id: 'brand', label: 'Brand Studio', icon: BadgeCheck },
@@ -308,6 +667,10 @@ export default function ContentEditorStudioPage() {
     (p.name + ' ' + p.category + ' ' + p.status).toLowerCase().includes(search.toLowerCase())
   );
   const shownAssets = assets.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()));
+  const localAssetKeys = new Set(assets.map((a) => a.key));
+  const cloudOnlyRecords = Object.values(cloudAssets).filter(
+    (rec) => !localAssetKeys.has(rec.key) && rec.name.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12">
@@ -324,7 +687,7 @@ export default function ContentEditorStudioPage() {
               Connected offline-first school media production suite with real IndexedDB persistence, genuine manual save, Canvas/WebM watermark rendering, and direct Supabase Website Storage upload.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">Video Editor Active</span>
+              <span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">Video · Graphics · Audio · Storyboard · Keyframes</span>
               <span className="rounded-full bg-sky-400/15 px-3 py-1.5 text-xs font-semibold text-sky-200">Direct Publish · Supabase Storage</span>
               <span className="rounded-full bg-amber-300/15 px-3 py-1.5 text-xs font-semibold text-amber-100">AI Tools on Roadmap</span>
             </div>
@@ -347,7 +710,7 @@ export default function ContentEditorStudioPage() {
                 : bytesLabel(storageInfo.usageBytes),
               icon: HardDrive,
             },
-            { label: 'Cloud uploaded', value: Object.keys(cloudUrls).length, icon: CloudUpload },
+            { label: 'Cloud uploaded', value: Object.keys(cloudAssets).length, icon: CloudUpload },
           ].map((stat) => (
             <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur">
               <div className="flex items-center justify-between text-slate-300">
@@ -475,16 +838,52 @@ export default function ContentEditorStudioPage() {
         />
       )}
 
+      {view === 'graphics' && (
+        <GraphicsStudio
+          watermarkText={watermark}
+          watermarkOpacity={opacity}
+          onAssetSaved={() => { void refreshMediaLibrary(); }}
+          onUseInEditor={(assetKey) => {
+            setPendingLibraryAssetKey(assetKey);
+            setView('editor');
+          }}
+        />
+      )}
+
+      {view === 'audio' && (
+        <AudioStudio
+          onAssetSaved={() => { void refreshMediaLibrary(); }}
+          onUseInEditor={(assetKey) => {
+            setPendingLibraryAssetKey(assetKey);
+            setView('editor');
+          }}
+        />
+      )}
+
+      {view === 'storyboard' && (
+        <StoryboardStudio
+          projectId={activeProject.id}
+          projectName={activeProject.name}
+          onSendToEditor={sendStoryboardToEditor}
+        />
+      )}
+
       {view === 'projects' && (
         <section className="rounded-2xl border bg-card p-5 md:p-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-xl font-bold">Project Manager</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Duplicate copies the full timeline; Delete safely removes orphaned local media blobs.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Snapshot &amp; restore versions, export/import project packages (.json), duplicate timelines, or safely delete orphaned local media.</p>
             </div>
-            <button onClick={() => setCreateOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
-              <Plus className="h-4 w-4" /> New project
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-semibold hover:bg-muted">
+                <FileUp className="h-4 w-4" /> Import JSON
+                <input className="sr-only" type="file" accept=".json,application/json" onChange={(e) => void importProjectPackage(e)} />
+              </label>
+              <button onClick={() => setCreateOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                <Plus className="h-4 w-4" /> New project
+              </button>
+            </div>
           </div>
           {shownProjects.length ? (
             <div className="mt-5 overflow-x-auto">
@@ -509,6 +908,15 @@ export default function ContentEditorStudioPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <button type="button" onClick={() => { setActiveProjectId(project.id); setView('editor'); }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground">
                             <Play className="h-3 w-3" /> Open
+                          </button>
+                          <button type="button" onClick={() => { const snap = saveSnapshot(project); if (snap) { setErrorMsg(''); setMessage(`Saved snapshot "${snap.label}" for "${project.name}".`); } }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-muted" title="Save version snapshot">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => openHistoryModal(project)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-muted" title="Version history & restore">
+                            <History className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => exportProjectPackage(project)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-muted" title="Export project package (.json)">
+                            <Download className="h-3.5 w-3.5" />
                           </button>
                           <button type="button" onClick={() => duplicateProject(project)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-muted" title="Duplicate project & timeline">
                             <Copy className="h-3.5 w-3.5" />
@@ -550,7 +958,7 @@ export default function ContentEditorStudioPage() {
           {shownAssets.length ? (
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {shownAssets.map((asset) => {
-                const cloudUrl = cloudUrls[asset.key];
+                const cloudRecord = cloudAssets[asset.key];
                 const isUploading = uploadingKey === asset.key;
                 return (
                   <div key={asset.key} className="flex flex-col gap-2.5 rounded-xl border p-3">
@@ -561,10 +969,15 @@ export default function ContentEditorStudioPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{asset.name}</p>
                         <p className="text-xs text-muted-foreground">{bytesLabel(asset.size)} · {asset.type}</p>
+                        {cloudRecord && (
+                          <p className="truncate text-[10px] text-emerald-600 dark:text-emerald-400">
+                            Cloud synced · {new Date(cloudRecord.uploadedAt).toLocaleString()}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-t pt-2">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -576,10 +989,28 @@ export default function ContentEditorStudioPage() {
                         >
                           <Plus className="h-3 w-3" /> Use in Editor
                         </button>
-                        {cloudUrl ? (
-                          <a href={cloudUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-600 hover:underline">
-                            View →
-                          </a>
+                        {cloudRecord ? (
+                          <>
+                            <a href={cloudRecord.publicUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-600 hover:underline">
+                              View →
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => void copyCloudUrl(cloudRecord.publicUrl, asset.name)}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border hover:bg-muted"
+                              title="Copy cloud URL"
+                            >
+                              <Link2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeCloudRecord(asset.key, asset.name)}
+                              className="inline-flex h-7 items-center rounded-lg border px-1.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted"
+                              title="Remove saved cloud record"
+                            >
+                              Clear ref
+                            </button>
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -611,6 +1042,53 @@ export default function ContentEditorStudioPage() {
               <p className="mt-1 text-sm text-muted-foreground">Add images, videos, or audio files to persist them offline and upload to Supabase.</p>
             </div>
           )}
+
+          {cloudOnlyRecords.length > 0 && (
+            <div className="mt-6 space-y-2 border-t pt-5">
+              <div>
+                <h3 className="text-sm font-bold">Persisted Cloud Asset Records (Local Blob Not Present)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Previously uploaded assets retained in the durable cloud catalogue even when local browser storage is cleared or opened on another device.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-muted-foreground">
+                      <th className="py-2 pr-3 font-semibold">Asset</th>
+                      <th className="py-2 pr-3 font-semibold">Folder</th>
+                      <th className="py-2 pr-3 font-semibold">Size</th>
+                      <th className="py-2 pr-3 font-semibold">Uploaded</th>
+                      <th className="py-2 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cloudOnlyRecords.map((rec) => (
+                      <tr key={rec.key} className="border-b last:border-0">
+                        <td className="py-2.5 pr-3 font-semibold">{rec.name}</td>
+                        <td className="py-2.5 pr-3 text-muted-foreground">{rec.folder}</td>
+                        <td className="py-2.5 pr-3 text-muted-foreground">{bytesLabel(rec.size)}</td>
+                        <td className="py-2.5 pr-3 text-muted-foreground">{new Date(rec.uploadedAt).toLocaleString()}</td>
+                        <td className="py-2.5 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <a href={rec.publicUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-600 hover:underline">
+                              Open →
+                            </a>
+                            <button type="button" onClick={() => void copyCloudUrl(rec.publicUrl, rec.name)} className="inline-flex h-7 w-7 items-center justify-center rounded border hover:bg-muted" title="Copy URL">
+                              <Link2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => removeCloudRecord(rec.key, rec.name)} className="inline-flex h-7 items-center rounded border px-2 text-[10px] font-semibold text-muted-foreground hover:bg-muted" title="Remove local cloud record">
+                              Remove record
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -637,6 +1115,75 @@ export default function ContentEditorStudioPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {historyProject && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="history-project-title">
+          <div className="w-full max-w-xl rounded-2xl border bg-card p-6 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="history-project-title" className="text-lg font-bold">Version History — {historyProject.name}</h2>
+                <p className="text-xs text-muted-foreground">Up to {MAX_PROJECT_SNAPSHOTS} local snapshots retained per project.</p>
+              </div>
+              <button type="button" onClick={() => setHistoryProject(null)} aria-label="Close version history"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const snap = saveSnapshot(historyProject);
+                  if (snap) setMessage(`Created snapshot "${snap.label}".`);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+              >
+                <Plus className="h-3.5 w-3.5" /> Create snapshot now
+              </button>
+            </div>
+            {historySnapshots.length ? (
+              <div className="mt-4 max-h-[340px] space-y-2 overflow-y-auto pr-1">
+                {historySnapshots.map((snap) => {
+                  const clipCount = Array.isArray((snap.timeline as { clips?: unknown[] } | null)?.clips)
+                    ? (snap.timeline as { clips: unknown[] }).clips.length
+                    : 0;
+                  const aspect = typeof (snap.timeline as { aspect?: string } | null)?.aspect === 'string'
+                    ? (snap.timeline as { aspect: string }).aspect
+                    : '—';
+                  return (
+                    <div key={snap.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{snap.label}</p>
+                        <p className="text-muted-foreground">
+                          {new Date(snap.createdAt).toLocaleString()} · {clipCount} clip{clipCount === 1 ? '' : 's'} · {aspect}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => restoreSnapshot(snap)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary/10 px-2.5 font-semibold text-primary hover:bg-primary/20"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Restore
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteSnapshot(snap.id)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border text-rose-600 hover:bg-rose-50"
+                          title="Delete snapshot"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
+                No snapshots yet for this project. Click &ldquo;Create snapshot now&rdquo; to save a restore point.
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {createOpen && (

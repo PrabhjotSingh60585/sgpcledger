@@ -248,9 +248,15 @@ function BankStatementContent() {
     if (!bankDetail) return;
     setIsSyncing(true);
     try {
+      const { getAuth } = await import('firebase/auth');
+      const token = await getAuth().currentUser?.getIdToken();
+      if (!token) throw new Error('Sign in required to sync bank details.');
       const res = await fetch('/api/banking/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           bankAccountId: bankDetail.id,
           bankName: bankDetail.bankName,

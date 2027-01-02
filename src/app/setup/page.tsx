@@ -16,17 +16,18 @@ export default function SetupPage() {
   const [role, setRole] = useState('superadmin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
 
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || password.length < 8) {
+    if (!email || password.length < 10 || !setupToken.trim()) {
       toast({
         variant: 'destructive',
         title: 'Validation Error',
-        description: 'Please provide a valid email and a password of at least 8 characters.',
+        description: 'Provide a valid email, a password of at least 10 characters, and the server setup token.',
       });
       return;
     }
@@ -35,7 +36,10 @@ export default function SetupPage() {
     try {
       const res = await fetch('/api/setup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-setup-token': setupToken.trim(),
+        },
         body: JSON.stringify({ email, password, role }),
       });
 
@@ -111,11 +115,24 @@ export default function SetupPage() {
               <Input 
                 id="password" 
                 type="password"
-                placeholder="Min 8 characters"
+                placeholder="Min 10 characters"
                 required
-                minLength={8}
+                minLength={10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                className="bg-slate-800 border-slate-700 text-white focus:border-amber-400"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="setupToken" className="text-slate-300">Server Setup Token</Label>
+              <Input
+                id="setupToken"
+                type="password"
+                placeholder="INITIAL_SETUP_TOKEN"
+                required
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
                 className="bg-slate-800 border-slate-700 text-white focus:border-amber-400"
               />
             </div>

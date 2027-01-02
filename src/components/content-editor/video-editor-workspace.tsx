@@ -32,7 +32,6 @@ import {
 } from 'lucide-react';
 import { ModulePublishButton } from '@/components/website-cms/publish-to-website-button';
 import {
-  deleteMediaBlob,
   getLocalMediaUsageBytes,
   getMediaBlob,
   getProjectStorageKey,
@@ -43,6 +42,15 @@ import {
 
 export type TrackKind = 'video' | 'text' | 'audio';
 export type AspectPreset = '16:9' | '9:16' | '1:1' | '4:5';
+
+export interface ClipKeyframe {
+  id: string;
+  time: number;     // offset in seconds from clip.start (0 .. clip.duration)
+  scale: number;    // 0.5 .. 2.0
+  opacity: number;  // 0.1 .. 1.0
+  offsetX: number;  // px offset relative to 1280px width
+  offsetY: number;  // px offset relative to 720px height
+}
 
 export interface TimelineClip {
   id: string;
@@ -65,6 +73,7 @@ export interface TimelineClip {
   transition: 'none' | 'fade';
   chromaKey?: boolean;
   chromaTolerance?: number; // 20 .. 120
+  keyframes?: ClipKeyframe[];
   text?: string;
   textSize?: number;
   textPos?: 'top' | 'center' | 'bottom';
@@ -101,6 +110,83 @@ const EXPORTS_KEY = 'sgpc_video_editor_exports_v1';
 
 function uid(prefix = 'clip') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function makeMediaKey(projectId: string, fileName: string): string {
+  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return `${projectId}::${uid('asset')}::${safeName}`;
+}
+
+function interpolateClipMotion(
+  clip: TimelineClip,
+  localTime: number
+): { scale: number; opacity: number; offsetX: number; offsetY: number } {
+  const kfs = clip.keyframes;
+  if (!kfs || kfs.length === 0) {
+    return { scale: clip.scale, opacity: clip.opacity, offsetX: 0, offsetY: 0 };
+  }
+  const sorted = [...kfs].sort((a, b) => a.time - b.time);
+  const clamped = Math.max(0, localTime);
+  if (sorted.length === 1 || clamped <= sorted[0].time) {
+    const k = sorted[0];
+    return { scale: k.scale, opacity: k.opacity, offsetX: k.offsetX, offsetY: k.offsetY };
+  }
+  const last = sorted[sorted.length - 1];
+  if (clamped >= last.time) {
+    return { scale: last.scale, opacity: last.opacity, offsetX: last.offsetX, offsetY: last.offsetY };
+  }
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    if (clamped >= a.time && clamped <= b.time) {
+      const span = Math.max(0.0001, b.time - a.time);
+      const p = (clamped - a.time) / span;
+      return {
+        scale: a.scale + (b.scale - a.scale) * p,
+        opacity: a.opacity + (b.opacity - a.opacity) * p,
+        offsetX: a.offsetX + (b.offsetX - a.offsetX) * p,
+        offsetY: a.offsetY + (b.offsetY - a.offsetY) * p,
+      };
+    }
+  }
+  return { scale: clip.scale, opacity: clip.opacity, offsetX: 0, offsetY: 0 };
+}
+
+function detectExportCapability(): { label: string; hasAudioCodec: boolean; mime: string } {
+  if (typeof MediaRecorder === 'undefined') {
+    return { label: 'Unsupported in this browser', hasAudioCodec: false, mime: '' };
+  }
+  const candidates: Array<{ mime: string; label: string; hasAudioCodec: boolean }> = [
+    { mime: 'video/webm;codecs=vp9,opus', label: 'WebM VP9 + Opus Audio', hasAudioCodec: true },
+    { mime: 'video/webm;codecs=vp8,opus', label: 'WebM VP8 + Opus Audio', hasAudioCodec: true },
+    { mime: 'video/webm;codecs=vp9', label: 'WebM VP9 (Video Only)', hasAudioCodec: false },
+    { mime: 'video/webm', label: 'WebM Default', hasAudioCodec: false },
+  ];
+  const hit = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
+  return hit || { label: 'WebM Fallback', hasAudioCodec: false, mime: 'video/webm' };
+}
+
+function waitForVideoSeek(el: HTMLVideoElement, targetTime: number, timeoutMs = 120): Promise<void> {
+  if (Math.abs(el.currentTime - targetTime) <= 0.08 && el.readyState >= 2) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      el.removeEventListener('seeked', finish);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, timeoutMs);
+    el.addEventListener('seeked', finish, { once: true });
+    try {
+      el.currentTime = targetTime;
+    } catch {
+      finish();
+    }
+  });
 }
 
 function fmtTime(sec: number): string {
@@ -166,19 +252,81 @@ export function VideoEditorWorkspace({
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const mediaElsRef = React.useRef<Map<string, HTMLVideoElement | HTMLImageElement | HTMLAudioElement>>(new Map());
+  const objectUrlsRef = React.useRef<Set<string>>(new Set());
   const rafRef = React.useRef<number | null>(null);
   const lastFrameRef = React.useRef<number>(0);
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const exportCancelledRef = React.useRef(false);
+  const rulerTrackRef = React.useRef<HTMLDivElement | null>(null);
+  const dragStateRef = React.useRef<{
+    mode: 'scrub' | 'move' | 'trim';
+    clipId?: string;
+    startClientX: number;
+    origStart: number;
+    origDuration: number;
+    snapshot: TimelineClip[];
+    changed: boolean;
+  } | null>(null);
+  const [exportCapability, setExportCapability] = React.useState<{
+    label: string;
+    hasAudioCodec: boolean;
+    mime: string;
+  }>({ label: 'Checking codecs…', hasAudioCodec: false, mime: '' });
+
+  const registerObjectUrl = React.useCallback((url: string) => {
+    if (url.startsWith('blob:')) objectUrlsRef.current.add(url);
+    return url;
+  }, []);
+
+  const releaseAllMedia = React.useCallback(() => {
+    mediaElsRef.current.forEach((el) => {
+      if (el instanceof HTMLAudioElement || el instanceof HTMLVideoElement) {
+        try {
+          el.pause();
+          el.src = '';
+        } catch {
+          // Ignore teardown errors
+        }
+      }
+    });
+    mediaElsRef.current.clear();
+    objectUrlsRef.current.forEach((url) => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Already revoked
+      }
+    });
+    objectUrlsRef.current.clear();
+  }, []);
+
+  React.useEffect(() => {
+    setExportCapability(detectExportCapability());
+  }, []);
 
   // Load saved project timeline + rehydrate real media blobs from IndexedDB
   React.useEffect(() => {
+    let cancelled = false;
+    releaseAllMedia();
+    setIsPlaying(false);
+    setPlayhead(0);
+    setSelectedId(null);
+    setHistory([]);
+    setFuture([]);
+    setLastExportUrl('');
+    lastExportBlobRef.current = null;
     setName(projectName);
     setExportsLog(readExports());
-    void getLocalMediaUsageBytes().then(setLocalUsageBytes);
+    void getLocalMediaUsageBytes().then((bytes) => {
+      if (!cancelled) setLocalUsageBytes(bytes);
+    });
     void listMediaBlobs()
-      .then(setLibraryAssets)
-      .catch(() => setLibraryAssets([]));
+      .then((list) => {
+        if (!cancelled) setLibraryAssets(list);
+      })
+      .catch(() => {
+        if (!cancelled) setLibraryAssets([]);
+      });
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -193,13 +341,14 @@ export function VideoEditorWorkspace({
           if (!c.mediaKey || c.mediaType === 'text') return;
           void getMediaBlob(c.mediaKey)
             .then((entry) => {
+              if (cancelled) return;
               if (!entry || !entry.blob) {
                 setMissingMediaNames((prev) =>
                   prev.includes(c.name) ? prev : [...prev, c.name]
                 );
                 return;
               }
-              const freshUrl = URL.createObjectURL(entry.blob);
+              const freshUrl = registerObjectUrl(URL.createObjectURL(entry.blob));
               if (c.mediaType === 'video') {
                 const el = document.createElement('video');
                 el.src = freshUrl;
@@ -220,6 +369,7 @@ export function VideoEditorWorkspace({
               setClips((curr) => curr.map((item) => (item.id === c.id ? { ...item, src: freshUrl } : item)));
             })
             .catch(() => {
+              if (cancelled) return;
               setMissingMediaNames((prev) =>
                 prev.includes(c.name) ? prev : [...prev, c.name]
               );
@@ -255,9 +405,17 @@ export function VideoEditorWorkspace({
     } catch {
       setClips([]);
     }
-  }, [storageKey, projectName]);
+    return () => {
+      cancelled = true;
+      releaseAllMedia();
+    };
+  }, [storageKey, projectName, registerObjectUrl, releaseAllMedia]);
 
   const [missingMediaNames, setMissingMediaNames] = React.useState<string[]>([]);
+  const [mediaPersistState, setMediaPersistState] = React.useState<{
+    pendingCount: number;
+    failedItems: Array<{ name: string; error: string }>;
+  }>({ pendingCount: 0, failedItems: [] });
   const [saveState, setSaveState] = React.useState<'idle' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = React.useState<string>('');
 
@@ -281,8 +439,14 @@ export function VideoEditorWorkspace({
         setLastSavedAt(updatedAt);
         onProjectSaved?.({ id: projectId, updatedAt });
         if (manual) {
+          const mediaWarning =
+            mediaPersistState.pendingCount > 0
+              ? ` (waiting for ${mediaPersistState.pendingCount} local media file(s) to finish saving)`
+              : mediaPersistState.failedItems.length > 0
+                ? ` (${mediaPersistState.failedItems.length} local media file(s) failed offline save)`
+                : '';
           setStatusMsg(
-            `Saved "${name}" (${durableClips.length} clip${durableClips.length === 1 ? '' : 's'}) at ${new Date(updatedAt).toLocaleTimeString()}.`
+            `Saved "${name}" (${durableClips.length} clip${durableClips.length === 1 ? '' : 's'}) at ${new Date(updatedAt).toLocaleTimeString()}${mediaWarning}.`
           );
         }
         return true;
@@ -296,7 +460,7 @@ export function VideoEditorWorkspace({
         return false;
       }
     },
-    [projectId, name, aspect, clips, storageKey, onProjectSaved]
+    [projectId, name, aspect, clips, storageKey, onProjectSaved, mediaPersistState]
   );
 
   // Autosave timeline (debounced)
@@ -344,23 +508,47 @@ export function VideoEditorWorkspace({
     setClips((curr) => curr.map((c) => (c.id === selectedId ? { ...c, ...patch } : c)));
   }
 
-  function handleImportFiles(e: React.ChangeEvent<HTMLInputElement>) {
+  const trackMediaSave = React.useCallback(
+    async (mediaKey: string, blob: File | Blob, fileName: string) => {
+      setMediaPersistState((curr) => ({ ...curr, pendingCount: curr.pendingCount + 1 }));
+      try {
+        await saveMediaBlob(mediaKey, blob, fileName);
+        const usage = await getLocalMediaUsageBytes();
+        setLocalUsageBytes(usage);
+        return true;
+      } catch (err: unknown) {
+        const error = err instanceof Error ? err.message : 'Storage unavailable';
+        setMediaPersistState((curr) => ({
+          ...curr,
+          failedItems: [...curr.failedItems.filter((item) => item.name !== fileName), { name: fileName, error }],
+        }));
+        setStatusMsg(
+          `Imported "${fileName}" for this session, but offline save failed: ${error}`
+        );
+        return false;
+      } finally {
+        setMediaPersistState((curr) => ({
+          ...curr,
+          pendingCount: Math.max(0, curr.pendingCount - 1),
+        }));
+      }
+    },
+    []
+  );
+
+  async function handleImportFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
+    e.target.value = '';
     if (!files.length) return;
     const additions: TimelineClip[] = [];
+    const saveTasks: Array<Promise<boolean>> = [];
     let videoEnd = clips.filter((c) => c.track === 'video').reduce((a, c) => Math.max(a, c.start + c.duration), 0);
     let audioEnd = clips.filter((c) => c.track === 'audio').reduce((a, c) => Math.max(a, c.start + c.duration), 0);
 
     for (const file of files) {
-      const url = URL.createObjectURL(file);
-      const mediaKey = `${projectId}::${file.name}::${file.size}::${file.lastModified}`;
-      void saveMediaBlob(mediaKey, file, file.name)
-        .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
-        .catch((err: unknown) => {
-          setStatusMsg(
-            `Imported "${file.name}" for this session, but offline save failed: ${err instanceof Error ? err.message : 'Storage unavailable'}`
-          );
-        });
+      const url = registerObjectUrl(URL.createObjectURL(file));
+      const mediaKey = makeMediaKey(projectId, file.name);
+      saveTasks.push(trackMediaSave(mediaKey, file, file.name));
       if (file.type.startsWith('video/')) {
         const el = document.createElement('video');
         el.src = url;
@@ -461,9 +649,17 @@ export function VideoEditorWorkspace({
     if (additions.length) {
       commitClips([...clips, ...additions]);
       setSelectedId(additions[0].id);
-      setStatusMsg(`Imported ${additions.length} local file(s) onto the timeline (instant playback, zero upload delay).`);
+      setStatusMsg(`Imported ${additions.length} local file(s) onto the timeline — saving offline to IndexedDB…`);
+      const results = await Promise.all(saveTasks);
+      const failedCount = results.filter((ok) => !ok).length;
+      if (failedCount === 0) {
+        setStatusMsg(`All ${additions.length} imported file(s) verified and saved offline in IndexedDB.`);
+      } else {
+        setStatusMsg(
+          `Warning: ${failedCount} of ${additions.length} file(s) failed to save offline. Timeline changes may not survive refresh.`
+        );
+      }
     }
-    e.target.value = '';
   }
 
   const addClipFromLibrary = React.useCallback(
@@ -474,7 +670,7 @@ export function VideoEditorWorkspace({
           setStatusMsg('Selected Media Library item is missing from IndexedDB.');
           return;
         }
-        const url = URL.createObjectURL(entry.blob);
+        const url = registerObjectUrl(URL.createObjectURL(entry.blob));
         const videoEnd = clips
           .filter((c) => c.track === 'video')
           .reduce((a, c) => Math.max(a, c.start + c.duration), 0);
@@ -701,17 +897,82 @@ export function VideoEditorWorkspace({
 
   function deleteSelected() {
     if (!selectedId) return;
-    const victim = clips.find((c) => c.id === selectedId);
-    const remaining = clips.filter((c) => c.id !== selectedId);
-    if (victim?.mediaKey && !remaining.some((c) => c.mediaKey === victim.mediaKey)) {
-      void deleteMediaBlob(victim.mediaKey)
-        .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
-        .catch((err: unknown) => {
-          setStatusMsg(`Clip removed, but local blob cleanup failed: ${err instanceof Error ? err.message : 'Storage error'}`);
-        });
+    const victimEl = mediaElsRef.current.get(selectedId);
+    if (victimEl instanceof HTMLAudioElement || victimEl instanceof HTMLVideoElement) {
+      try {
+        victimEl.pause();
+      } catch {
+        // Ignore pause error
+      }
     }
+    // Keep the underlying IndexedDB blob intact so Undo (Ctrl+Z) and Media Library stay safe.
+    // Orphaned blobs are safely cleaned up via Media Library or Project Manager deletion.
+    const remaining = clips.filter((c) => c.id !== selectedId);
     commitClips(remaining);
     setSelectedId(null);
+  }
+
+  async function handleRelinkMissingFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    let relinked = 0;
+    const saveTasks: Array<Promise<boolean>> = [];
+    const matchedNames = new Set<string>();
+    const updates = new Map<string, { src: string; mediaKey: string }>();
+
+    for (const file of files) {
+      const targets = clips.filter(
+        (c) =>
+          c.mediaType !== 'text' &&
+          missingMediaNames.includes(c.name) &&
+          (c.name.toLowerCase() === file.name.toLowerCase() || missingMediaNames.length === 1)
+      );
+      if (!targets.length) continue;
+      const url = registerObjectUrl(URL.createObjectURL(file));
+      const mediaKey = makeMediaKey(projectId, file.name);
+      saveTasks.push(trackMediaSave(mediaKey, file, file.name));
+      for (const t of targets) {
+        if (t.mediaType === 'video') {
+          const el = document.createElement('video');
+          el.src = url;
+          el.muted = true;
+          el.playsInline = true;
+          el.preload = 'metadata';
+          mediaElsRef.current.set(t.id, el);
+        } else if (t.mediaType === 'image') {
+          const img = new Image();
+          img.src = url;
+          mediaElsRef.current.set(t.id, img);
+        } else if (t.mediaType === 'audio') {
+          const aud = document.createElement('audio');
+          aud.src = url;
+          aud.preload = 'metadata';
+          mediaElsRef.current.set(t.id, aud);
+        }
+        updates.set(t.id, { src: url, mediaKey });
+        matchedNames.add(t.name);
+        relinked += 1;
+      }
+    }
+
+    if (!relinked) {
+      setStatusMsg('No selected file matched the missing clip name(s). Select the original file(s) to re-link.');
+      return;
+    }
+
+    setClips((curr) =>
+      curr.map((c) => {
+        const u = updates.get(c.id);
+        return u ? { ...c, src: u.src, mediaKey: u.mediaKey } : c;
+      })
+    );
+    setMissingMediaNames((prev) => prev.filter((n) => !matchedNames.has(n)));
+    setStatusMsg(`Re-linked ${relinked} clip(s) — saving offline to IndexedDB…`);
+    const results = await Promise.all(saveTasks);
+    if (results.every(Boolean)) {
+      setStatusMsg(`Re-linked and verified ${relinked} clip(s) offline in IndexedDB.`);
+    }
   }
 
   function nudgeSelected(deltaSec: number) {
@@ -744,21 +1005,14 @@ export function VideoEditorWorkspace({
       rec.onstop = () => {
         stream.getTracks().forEach((tr) => tr.stop());
         const blob = new Blob(chunks, { type: 'audio/webm' });
-        const url = URL.createObjectURL(blob);
+        const url = registerObjectUrl(URL.createObjectURL(blob));
         const fname = `VoiceOver_${new Date().toISOString().slice(11, 19).replace(/:/g, '-')}.webm`;
-        const mediaKey = `${projectId}::${fname}::${blob.size}`;
+        const mediaKey = makeMediaKey(projectId, fname);
         const cid = uid('vo');
         const aud = document.createElement('audio');
         aud.src = url;
         aud.preload = 'metadata';
         mediaElsRef.current.set(cid, aud);
-        void saveMediaBlob(mediaKey, blob, fname)
-          .then(() => getLocalMediaUsageBytes().then(setLocalUsageBytes))
-          .catch((err: unknown) => {
-            setStatusMsg(
-              `Voice-over recorded for this session, but offline save failed: ${err instanceof Error ? err.message : 'Storage unavailable'}`
-            );
-          });
         const clip: TimelineClip = {
           id: cid,
           track: 'audio',
@@ -786,7 +1040,12 @@ export function VideoEditorWorkspace({
         };
         commitClips([...clips, clip]);
         setSelectedId(cid);
-        setStatusMsg(`Recorded voice-over "${fname}" and saved to local IndexedDB.`);
+        setStatusMsg(`Recorded voice-over "${fname}" — saving offline to IndexedDB…`);
+        void trackMediaSave(mediaKey, blob, fname).then((ok) => {
+          if (ok) {
+            setStatusMsg(`Recorded voice-over "${fname}" and verified offline in IndexedDB.`);
+          }
+        });
       };
       rec.start();
       setRecording(true);
@@ -878,9 +1137,12 @@ export function VideoEditorWorkspace({
     for (const c of activeVisuals) {
       const el = mediaElsRef.current.get(c.id);
       if (!el) continue;
+      const local = Math.max(0, t - c.start);
+      const motion = interpolateClipMotion(c, local);
+      const ox = motion.offsetX * (w / 1280);
+      const oy = motion.offsetY * (h / 720);
       let fadeAlpha = 1;
       if (c.transition === 'fade') {
-        const local = t - c.start;
         if (local < 0.45) fadeAlpha = Math.max(0, local / 0.45);
         else if (local > c.duration - 0.45) fadeAlpha = Math.max(0, (c.duration - local) / 0.45);
       }
@@ -892,11 +1154,11 @@ export function VideoEditorWorkspace({
         }
         if (el.readyState >= 2) {
           ctx.save();
-          ctx.globalAlpha = c.opacity * fadeAlpha;
+          ctx.globalAlpha = motion.opacity * fadeAlpha;
           ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
           const iw = el.videoWidth || w;
           const ih = el.videoHeight || h;
-          const fit = Math.max(w / iw, h / ih) * c.scale;
+          const fit = Math.max(w / iw, h / ih) * motion.scale;
           const dw = iw * fit;
           const dh = ih * fit;
           if (c.chromaKey) {
@@ -917,23 +1179,23 @@ export function VideoEditorWorkspace({
                 if (g > 85 && g - Math.max(r, b) > tol) d[i + 3] = 0;
               }
               octx.putImageData(imgData, 0, 0);
-              ctx.drawImage(oc, (w - dw) / 2, (h - dh) / 2);
+              ctx.drawImage(oc, (w - dw) / 2 + ox, (h - dh) / 2 + oy);
             }
           } else {
-            ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+            ctx.drawImage(el, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
           }
           ctx.restore();
         }
       } else if (c.mediaType === 'image' && el instanceof HTMLImageElement && el.complete && el.naturalWidth) {
         ctx.save();
-        ctx.globalAlpha = c.opacity * fadeAlpha;
+        ctx.globalAlpha = motion.opacity * fadeAlpha;
         ctx.filter = `brightness(${c.exposure}%) contrast(${c.contrast}%) saturate(${c.saturation}%) sepia(${c.warmth}%)`;
         const iw = el.naturalWidth;
         const ih = el.naturalHeight;
-        const fit = Math.max(w / iw, h / ih) * c.scale;
+        const fit = Math.max(w / iw, h / ih) * motion.scale;
         const dw = iw * fit;
         const dh = ih * fit;
-        ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.drawImage(el, (w - dw) / 2 + ox, (h - dh) / 2 + oy, dw, dh);
         ctx.restore();
       }
     }
@@ -941,41 +1203,50 @@ export function VideoEditorWorkspace({
     // Draw active text & subtitle clips
     const activeTexts = clips.filter((c) => c.track === 'text' && t >= c.start && t <= c.start + c.duration);
     for (const c of activeTexts) {
+      const local = Math.max(0, t - c.start);
+      const motion = interpolateClipMotion(c, local);
+      const ox = motion.offsetX * (w / 1280);
+      const oy = motion.offsetY * (h / 720);
       let fadeAlpha = 1;
       if (c.transition === 'fade') {
-        const local = t - c.start;
         if (local < 0.35) fadeAlpha = Math.max(0, local / 0.35);
         else if (local > c.duration - 0.35) fadeAlpha = Math.max(0, (c.duration - local) / 0.35);
       }
       ctx.save();
-      ctx.globalAlpha = c.opacity * fadeAlpha;
-      const fontSize = Math.round((c.textSize || 44) * (w / 1280));
+      ctx.globalAlpha = motion.opacity * fadeAlpha;
+      const fontSize = Math.round((c.textSize || 44) * (w / 1280) * motion.scale);
       ctx.font = `700 ${Math.max(18, fontSize)}px Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const y = c.textPos === 'top' ? h * 0.16 : c.textPos === 'bottom' ? h * 0.84 : h * 0.5;
+      const y = (c.textPos === 'top' ? h * 0.16 : c.textPos === 'bottom' ? h * 0.84 : h * 0.5) + oy;
+      const cx = w / 2 + ox;
       const label = (c.text || '').trim();
       if (label) {
         const tw = Math.min(w * 0.88, ctx.measureText(label).width + 44);
         ctx.fillStyle = 'rgba(4, 11, 24, 0.62)';
-        ctx.fillRect((w - tw) / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
+        ctx.fillRect(cx - tw / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
         ctx.strokeStyle = 'rgba(230, 201, 127, 0.52)';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect((w - tw) / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
+        ctx.strokeRect(cx - tw / 2, y - fontSize * 0.78, tw, fontSize * 1.56);
         ctx.fillStyle = c.textColor || '#f6e7bd';
-        ctx.fillText(label, w / 2, y, w * 0.84);
+        ctx.fillText(label, cx, y, w * 0.84);
       }
       ctx.restore();
     }
 
-    // Sync audio playback lightly
+    // Sync audio playback with speed & drift correction
     if (isPlaying || exporting) {
       for (const c of clips) {
         if (c.track !== 'audio') continue;
         const el = mediaElsRef.current.get(c.id);
         if (!(el instanceof HTMLAudioElement)) continue;
         el.volume = Math.max(0, Math.min(1, c.volume));
+        el.playbackRate = Math.max(0.25, Math.min(4, c.speed || 1));
         if (t >= c.start && t <= c.start + c.duration) {
+          const wantAudio = Math.max(0, c.trimIn + (t - c.start) * (c.speed || 1));
+          if (Math.abs(el.currentTime - wantAudio) > 0.18) {
+            try { el.currentTime = wantAudio; } catch { /* ignore */ }
+          }
           if (el.paused) el.play().catch(() => {});
         } else if (!el.paused) {
           el.pause();
@@ -1049,6 +1320,52 @@ export function VideoEditorWorkspace({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [isPlaying, totalDuration]);
+
+  // Timeline pointer drag: scrub playhead, move clips, and trim right edge
+  React.useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const ds = dragStateRef.current;
+      if (!ds) return;
+      if (ds.mode === 'scrub') {
+        const ruler = rulerTrackRef.current;
+        if (!ruler) return;
+        const rect = ruler.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        setPlayhead(Math.max(0, Math.min(totalDuration, Number((x / zoom).toFixed(2)))));
+        return;
+      }
+      const deltaSec = (e.clientX - ds.startClientX) / zoom;
+      const snappedDelta = Math.round(deltaSec * 10) / 10;
+      if (Math.abs(snappedDelta) > 0) ds.changed = true;
+      if (ds.mode === 'move' && ds.clipId) {
+        const nextStart = Math.max(0, Number((ds.origStart + snappedDelta).toFixed(1)));
+        setClips((curr) =>
+          curr.map((c) => (c.id === ds.clipId ? { ...c, start: nextStart } : c))
+        );
+      } else if (ds.mode === 'trim' && ds.clipId) {
+        const nextDur = Math.max(0.5, Number((ds.origDuration + snappedDelta).toFixed(1)));
+        setClips((curr) =>
+          curr.map((c) => (c.id === ds.clipId ? { ...c, duration: nextDur } : c))
+        );
+      }
+    };
+    const onUp = () => {
+      const ds = dragStateRef.current;
+      dragStateRef.current = null;
+      if (ds && (ds.mode === 'move' || ds.mode === 'trim') && ds.changed) {
+        setHistory((h) => [...h.slice(-24), ds.snapshot]);
+        setFuture([]);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [totalDuration, zoom]);
 
   // Real browser-side WebM export via canvas.captureStream() + Web Audio mixing + MediaRecorder
   async function handleExportWebM() {
@@ -1176,8 +1493,12 @@ export function VideoEditorWorkspace({
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
 
-      const done = new Promise<Blob>((resolve) => {
+      const done = new Promise<Blob>((resolve, reject) => {
         recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+        recorder.onerror = (ev) => {
+          const recErr = (ev as unknown as { error?: Error }).error;
+          reject(recErr || new Error('MediaRecorder encountered an encoding error.'));
+        };
       });
 
       setStatusMsg(
@@ -1195,6 +1516,20 @@ export function VideoEditorWorkspace({
       while (!exportCancelledRef.current) {
         const elapsedMs = performance.now() - exportStartMs;
         const t = Math.min(totalDuration, elapsedMs / 1000);
+        // Ensure active video elements have actually seeked before capturing the frame
+        const seekWaiters: Array<Promise<void>> = [];
+        for (const c of clips) {
+          if (c.track === 'video' && c.mediaType === 'video' && t >= c.start && t <= c.start + c.duration) {
+            const el = mediaElsRef.current.get(c.id);
+            if (el instanceof HTMLVideoElement) {
+              const want = Math.max(0, c.trimIn + (t - c.start) * (c.speed || 1));
+              seekWaiters.push(waitForVideoSeek(el, want, 120));
+            }
+          }
+        }
+        if (seekWaiters.length) {
+          await Promise.all(seekWaiters);
+        }
         renderFrame(t);
         setExportProgress(Math.min(100, Math.round((elapsedMs / Math.max(1, totalDurationMs)) * 100)));
         if (elapsedMs >= totalDurationMs) break;
@@ -1356,14 +1691,25 @@ export function VideoEditorWorkspace({
             type="button"
             onClick={() => persistProjectState(true)}
             className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-              saveState === 'error'
+              saveState === 'error' || mediaPersistState.failedItems.length > 0
                 ? 'border-rose-500 text-rose-300 hover:bg-rose-950/50'
                 : 'border-slate-700 hover:bg-slate-800'
             }`}
-            title={lastSavedAt ? `Last saved ${new Date(lastSavedAt).toLocaleTimeString()}` : 'Save project now'}
+            title={
+              mediaPersistState.pendingCount > 0
+                ? `Saving ${mediaPersistState.pendingCount} local media file(s)…`
+                : lastSavedAt
+                  ? `Last saved ${new Date(lastSavedAt).toLocaleTimeString()}`
+                  : 'Save project now'
+            }
           >
             <Save className="w-3.5 h-3.5" /> {saveState === 'error' ? 'Retry Save' : 'Save'}
           </button>
+          {mediaPersistState.pendingCount > 0 && (
+            <span className="inline-flex h-8 items-center rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 text-[10px] font-bold text-amber-200">
+              Saving media ({mediaPersistState.pendingCount})…
+            </span>
+          )}
           {exporting ? (
             <button
               type="button"
@@ -1406,14 +1752,37 @@ export function VideoEditorWorkspace({
         </div>
       </div>
 
-      {missingMediaNames.length > 0 && (
-        <div className="flex items-center justify-between gap-2 bg-rose-950/80 border-b border-rose-800 px-4 py-1.5 text-[11px] text-rose-200">
+      {mediaPersistState.failedItems.length > 0 && (
+        <div role="alert" className="flex items-center justify-between gap-2 bg-rose-950/90 border-b border-rose-700 px-4 py-1.5 text-[11px] text-rose-200">
           <span>
-            Missing local media ({missingMediaNames.length}): {missingMediaNames.join(', ')}. Re-import the original file to restore playback.
+            Offline media save failed ({mediaPersistState.failedItems.length}):{' '}
+            {mediaPersistState.failedItems.map((f) => `${f.name} (${f.error})`).join(', ')}. Project is not fully protected offline until re-imported.
           </span>
-          <button type="button" onClick={() => setMissingMediaNames([])} className="text-rose-300 hover:text-white" aria-label="Dismiss missing media warning">
+          <button
+            type="button"
+            onClick={() => setMediaPersistState((curr) => ({ ...curr, failedItems: [] }))}
+            className="text-rose-300 hover:text-white"
+            aria-label="Dismiss media save error"
+          >
             <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {missingMediaNames.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-rose-950/80 border-b border-rose-800 px-4 py-1.5 text-[11px] text-rose-200">
+          <span>
+            Missing local media ({missingMediaNames.length}): {missingMediaNames.join(', ')}. Re-link original file(s) to restore playback without losing edits.
+          </span>
+          <div className="flex items-center gap-2">
+            <label className="cursor-pointer rounded border border-rose-500/60 bg-rose-900/70 px-2 py-0.5 font-semibold text-white hover:bg-rose-800">
+              Re-link file
+              <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={(e) => void handleRelinkMissingFiles(e)} />
+            </label>
+            <button type="button" onClick={() => setMissingMediaNames([])} className="text-rose-300 hover:text-white" aria-label="Dismiss missing media warning">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1448,7 +1817,7 @@ export function VideoEditorWorkspace({
                 <Upload className="w-5 h-5 text-amber-400" />
                 <span className="text-xs font-bold">Import Video / Photo / Audio</span>
                 <span className="text-[10px] text-slate-400">Saved persistently in IndexedDB (offline)</span>
-                <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={handleImportFiles} />
+                <input type="file" multiple accept="video/*,image/*,audio/*" className="sr-only" onChange={(e) => void handleImportFiles(e)} />
               </label>
               <button
                 type="button"
@@ -1556,6 +1925,15 @@ export function VideoEditorWorkspace({
                 <p>{watermarkText || 'Powered by SGPC Ledger'}</p>
                 <p className="text-slate-400">Opacity: {watermarkOpacity}% (configure in Brand Studio)</p>
               </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-[11px] text-slate-300 space-y-1">
+                <p className="font-bold text-sky-300">Export Codec Readiness</p>
+                <p>{exportCapability.label}</p>
+                <p className="text-[10px] text-slate-400">
+                  {exportCapability.hasAudioCodec
+                    ? 'Audio + video mixing supported in this browser.'
+                    : 'Browser may export silent video only.'}
+                </p>
+              </div>
               {exportsLog.length > 0 && (
                 <div className="space-y-1 pt-2 border-t border-slate-800">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Exports</p>
@@ -1639,6 +2017,125 @@ export function VideoEditorWorkspace({
               )}
               <label className="block space-y-1"><span className="text-[10px] text-slate-400">Transition</span><select value={selectedClip.transition} onChange={(e) => updateSelected({ transition: e.target.value as 'none' | 'fade' })} className="w-full h-8 rounded border border-slate-700 bg-slate-900 px-2"><option value="fade">Fade In / Out</option><option value="none">None (Cut)</option></select></label>
               <label className="block space-y-1"><span className="flex justify-between text-[10px] text-slate-400"><span>Opacity</span><span>{Math.round(selectedClip.opacity * 100)}%</span></span><input type="range" min="0.1" max="1" step="0.05" value={selectedClip.opacity} onChange={(e) => updateSelected({ opacity: Number(e.target.value) })} className="w-full accent-amber-400" /></label>
+
+              {selectedClip.track !== 'audio' && (
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">Keyframe Motion</span>
+                    {(selectedClip.keyframes?.length || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateSelected({ keyframes: [] })}
+                        className="text-[10px] text-rose-300 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelected({
+                          keyframes: [
+                            { id: uid('kf'), time: 0, scale: 1, opacity: 1, offsetX: 0, offsetY: 0 },
+                            { id: uid('kf'), time: selectedClip.duration, scale: 1.18, opacity: 1, offsetX: 0, offsetY: 0 },
+                          ],
+                        })
+                      }
+                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[10px] hover:border-sky-400"
+                    >
+                      Zoom In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelected({
+                          keyframes: [
+                            { id: uid('kf'), time: 0, scale: 1.18, opacity: 1, offsetX: 0, offsetY: 0 },
+                            { id: uid('kf'), time: selectedClip.duration, scale: 1, opacity: 1, offsetX: 0, offsetY: 0 },
+                          ],
+                        })
+                      }
+                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[10px] hover:border-sky-400"
+                    >
+                      Zoom Out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelected({
+                          keyframes: [
+                            { id: uid('kf'), time: 0, scale: 1, opacity: 0.15, offsetX: 0, offsetY: 70 },
+                            { id: uid('kf'), time: Math.min(0.8, selectedClip.duration), scale: 1, opacity: 1, offsetX: 0, offsetY: 0 },
+                          ],
+                        })
+                      }
+                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[10px] hover:border-sky-400"
+                    >
+                      Slide Up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelected({
+                          keyframes: [
+                            { id: uid('kf'), time: 0, scale: 1.12, opacity: 1, offsetX: -65, offsetY: 0 },
+                            { id: uid('kf'), time: selectedClip.duration, scale: 1.12, opacity: 1, offsetX: 65, offsetY: 0 },
+                          ],
+                        })
+                      }
+                      className="rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[10px] hover:border-sky-400"
+                    >
+                      Pan L→R
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const localT = Math.max(0, Math.min(selectedClip.duration, Number((playhead - selectedClip.start).toFixed(2))));
+                      const nextKf: ClipKeyframe = {
+                        id: uid('kf'),
+                        time: localT,
+                        scale: selectedClip.scale,
+                        opacity: selectedClip.opacity,
+                        offsetX: 0,
+                        offsetY: 0,
+                      };
+                      const currKfs = (selectedClip.keyframes || []).filter((k) => Math.abs(k.time - localT) > 0.05);
+                      updateSelected({ keyframes: [...currKfs, nextKf].sort((a, b) => a.time - b.time) });
+                    }}
+                    className="w-full rounded border border-sky-500/40 bg-sky-950/60 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-900/70"
+                  >
+                    + Keyframe at Playhead
+                  </button>
+                  {(selectedClip.keyframes || []).length > 0 && (
+                    <div className="space-y-1 max-h-24 overflow-y-auto">
+                      {(selectedClip.keyframes || []).map((k) => (
+                        <div key={k.id} className="flex items-center justify-between gap-1 rounded bg-slate-950 px-1.5 py-1 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => setPlayhead(Number((selectedClip.start + k.time).toFixed(2)))}
+                            className="font-mono text-sky-300 hover:underline"
+                          >
+                            {k.time.toFixed(1)}s · {Math.round(k.scale * 100)}%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelected({ keyframes: (selectedClip.keyframes || []).filter((item) => item.id !== k.id) })
+                            }
+                            className="text-rose-400 hover:text-rose-300"
+                            title="Delete keyframe"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </aside>
@@ -1663,18 +2160,27 @@ export function VideoEditorWorkspace({
         <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#050811]">
           <div className="relative" style={{ width: `${timelineWidth + 132}px` }}>
             {/* Time Ruler */}
-            <div
-              className="flex items-center border-b border-slate-800 h-7 cursor-pointer select-none"
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = e.clientX - rect.left - 132;
-                if (x >= 0) setPlayhead(Math.max(0, Math.min(totalDuration, Number((x / zoom).toFixed(2)))));
-              }}
-            >
+            <div className="flex items-center border-b border-slate-800 h-7 select-none">
               <div className="w-[132px] shrink-0 border-r border-slate-800 px-2 text-[10px] font-bold uppercase text-slate-500">Timecode</div>
-              <div className="relative flex-1 h-full">
+              <div
+                ref={rulerTrackRef}
+                className="relative flex-1 h-full cursor-ew-resize"
+                onPointerDown={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = e.clientX - rect.left;
+                  setPlayhead(Math.max(0, Math.min(totalDuration, Number((x / zoom).toFixed(2)))));
+                  dragStateRef.current = {
+                    mode: 'scrub',
+                    startClientX: e.clientX,
+                    origStart: 0,
+                    origDuration: 0,
+                    snapshot: clips,
+                    changed: false,
+                  };
+                }}
+              >
                 {Array.from({ length: Math.ceil(totalDuration) + 2 }).map((_, sec) => (
-                  <div key={sec} className="absolute top-0 bottom-0 border-l border-slate-800/80 pl-1 text-[9px] text-slate-500 flex items-center" style={{ left: `${sec * zoom}px` }}>
+                  <div key={sec} className="pointer-events-none absolute top-0 bottom-0 border-l border-slate-800/80 pl-1 text-[9px] text-slate-500 flex items-center" style={{ left: `${sec * zoom}px` }}>
                     {sec}s
                   </div>
                 ))}
@@ -1695,16 +2201,46 @@ export function VideoEditorWorkspace({
                 </div>
                 <div className="relative flex-1 h-full">
                   {clips.filter((c) => c.track === tr.key).map((c) => (
-                    <button
+                    <div
                       key={c.id}
-                      type="button"
-                      onClick={() => setSelectedId(c.id)}
-                      className={`absolute top-1.5 bottom-1.5 rounded-lg border px-2 text-left text-[10px] font-bold text-white truncate transition-shadow ${tr.color} ${selectedId === c.id ? 'ring-2 ring-amber-400 z-10' : 'opacity-90 hover:opacity-100'}`}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(c.id); } }}
+                      onPointerDown={(e) => {
+                        setSelectedId(c.id);
+                        dragStateRef.current = {
+                          mode: 'move',
+                          clipId: c.id,
+                          startClientX: e.clientX,
+                          origStart: c.start,
+                          origDuration: c.duration,
+                          snapshot: clips,
+                          changed: false,
+                        };
+                      }}
+                      className={`group absolute top-1.5 bottom-1.5 flex items-center rounded-lg border px-2 pr-3 text-left text-[10px] font-bold text-white truncate select-none cursor-grab active:cursor-grabbing transition-shadow ${tr.color} ${selectedId === c.id ? 'ring-2 ring-amber-400 z-10' : 'opacity-90 hover:opacity-100'}`}
                       style={{ left: `${c.start * zoom}px`, width: `${Math.max(44, c.duration * zoom)}px` }}
-                      title={`${c.name} (${c.start}s – ${(c.start + c.duration).toFixed(1)}s)`}
+                      title={`${c.name} (${c.start}s – ${(c.start + c.duration).toFixed(1)}s) · Drag to move or pull right edge to trim`}
                     >
-                      {c.name}
-                    </button>
+                      <span className="truncate">{c.name}</span>
+                      <span
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(c.id);
+                          dragStateRef.current = {
+                            mode: 'trim',
+                            clipId: c.id,
+                            startClientX: e.clientX,
+                            origStart: c.start,
+                            origDuration: c.duration,
+                            snapshot: clips,
+                            changed: false,
+                          };
+                        }}
+                        className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize rounded-r-lg bg-white/0 group-hover:bg-white/30"
+                        title="Drag to trim clip duration"
+                      />
+                    </div>
                   ))}
                 </div>
               </div>

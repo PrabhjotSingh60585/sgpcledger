@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +10,16 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: Request) {
   try {
+    const caller = await getAdminRequestContext(request);
+    if (!caller) {
+      return NextResponse.json({ error: 'Authentication required.', accounts: [] }, { status: 401 });
+    }
     const { searchParams } = new URL(request.url);
-    const branchId = searchParams.get('branchId') || request.headers.get('x-branch-id') || undefined;
+    const requestedBranch = searchParams.get('branchId') || request.headers.get('x-branch-id') || undefined;
+    const isCentral = caller.isSuperAdmin || caller.isAdmin || Boolean(caller.isAuditor) || Boolean(caller.isHeadOffice);
+    const branchId = isCentral
+      ? requestedBranch
+      : (caller.profile.branchId || caller.profile.branchCode || caller.uid);
     const db = getAdminDb();
     if (!db) return NextResponse.json({ accounts: [] }, { status: 503 });
 

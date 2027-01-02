@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeBankSync, evaluateFreshness, calculateInternalLedger } from '@/lib/bank-sync-service';
+import { executeBankSync, calculateInternalLedger } from '@/lib/bank-sync-service';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
   try {
+    const caller = await getAdminRequestContext(req);
+    if (!caller) {
+      return NextResponse.json(
+        { error: 'Authentication required to synchronize bank details.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const {
       bankAccountId,
@@ -24,6 +33,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const targetBranch = String(branchId || caller.profile.branchId || caller.uid).trim();
+    const isCentral =
+      caller.isSuperAdmin ||
+      caller.isAdmin ||
+      Boolean(caller.isAuditor) ||
+      Boolean(caller.isHeadOffice) ||
+      Boolean(caller.isSecretaryEducation);
+    const callerScopes = new Set(
+      [caller.uid, caller.profile.branchId, caller.profile.branchCode, caller.profile.email, caller.authEmail]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toLowerCase())
+    );
+    if (!isCentral && !callerScopes.has(targetBranch.toLowerCase())) {
+      return NextResponse.json(
+        { error: 'You are not authorized to sync bank accounts for another institution.' },
+        { status: 403 }
+      );
+    }
+
     // 1. Calculate authoritative internal ledger balance
     const internalCalc = calculateInternalLedger({
       bankAccountId,
@@ -38,7 +66,7 @@ export async function POST(req: NextRequest) {
       bankName: bankName || '',
       accountNumber,
       ifscCode: ifscCode || '',
-      branchId,
+      branchId: targetBranch,
       syncType,
     });
 
@@ -52,8 +80,8 @@ export async function POST(req: NextRequest) {
     // 4. Update bank_details in Firestore if connected to keep records up to date
     try {
       const db = getAdminDb();
-      if (db && branchId) {
-        const docRef = db.collection('users').doc(branchId).collection('bank_details').doc(bankAccountId);
+      if (db && targetBranch) {
+        const docRef = db.collection('users').doc(targetBranch).collection('bank_details').doc(bankAccountId);
         await docRef.set(
           {
             connectionStatus: syncResult.connectionStatus,

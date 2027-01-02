@@ -30,14 +30,23 @@ export async function POST(request: Request) {
       payerPhone = '',
     } = body;
 
-    // 1. Strict Server-side Validation of Amount
+    // 1. Strict Server-side Validation of Amount & Student Scope
     const parsedAmount = typeof amount === 'number' ? amount : parseFloat(String(amount));
-    if (isNaN(parsedAmount) || parsedAmount <= 0 || !isFinite(parsedAmount)) {
+    if (isNaN(parsedAmount) || parsedAmount <= 0 || !isFinite(parsedAmount) || parsedAmount > 500000) {
       return NextResponse.json(
         {
           success: false,
-          error: `Invalid fee amount: "${amount}". Amount must be a positive number greater than ₹0.`,
+          error: `Invalid fee amount: "${amount}". Amount must be between ₹1 and ₹5,00,000.`,
         },
+        { status: 400 }
+      );
+    }
+
+    const cleanStudentId = String(studentId || '').trim();
+    const cleanBranchId = String(branchId || '').trim();
+    if (cleanStudentId && !cleanBranchId) {
+      return NextResponse.json(
+        { success: false, error: 'Branch identifier is required for student fee QR generation.' },
         { status: 400 }
       );
     }
@@ -45,8 +54,25 @@ export async function POST(request: Request) {
     const roundedAmount = Math.round(parsedAmount * 100) / 100;
     const amountPaise = Math.round(roundedAmount * 100);
 
+    const db = getAdminDb();
+    if (db && cleanStudentId) {
+      const studentSnap = await db.collection('students').doc(cleanStudentId).get();
+      if (studentSnap.exists) {
+        const sData = studentSnap.data() || {};
+        const studentBranchKeys = [sData.branchId, sData.branchCode, sData.branchUid]
+          .filter(Boolean)
+          .map((v) => String(v).trim().toLowerCase());
+        if (studentBranchKeys.length > 0 && !studentBranchKeys.includes(cleanBranchId.toLowerCase())) {
+          return NextResponse.json(
+            { success: false, error: 'Student record does not belong to the requested branch.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     // 2. Resolve Trust Bank Account & Verified VPA
-    const trustConfig = await resolveTrustBankConfig(branchId);
+    const trustConfig = await resolveTrustBankConfig(cleanBranchId);
     if (!trustConfig.vpa) {
       return NextResponse.json(
         {
@@ -57,7 +83,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getAdminDb();
     const now = new Date();
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString(); // 15-minute validity window

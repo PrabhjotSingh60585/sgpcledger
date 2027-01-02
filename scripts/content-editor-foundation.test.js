@@ -109,3 +109,129 @@ test('Media Library and Video Editor share unified bidirectional asset reuse', (
   assert.match(page, /setPendingLibraryAssetKey\(asset\.key\)/);
   assert.match(page, /onPendingAssetConsumed/);
 });
+
+test('Phase 1 persists cloud asset metadata records durably across reloads', () => {
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /const CLOUD_ASSETS_KEY = ['"]sgpc_content_editor_cloud_assets_v1['"]/);
+  assert.match(page, /localStorage\.setItem\(CLOUD_ASSETS_KEY/);
+  assert.match(page, /storagePath\?: string/);
+  assert.match(page, /uploadedAt: string/);
+  assert.match(page, /copyCloudUrl/);
+  assert.match(page, /removeCloudRecord/);
+  assert.match(page, /Persisted Cloud Asset Records/);
+  assert.match(page, /cloudAssetsHydrated/);
+  assert.match(page, /projectsHydrated/);
+  assert.doesNotMatch(page, /const \[cloudUrls, setCloudUrls\]/);
+});
+
+test('Phase 1 prevents mediaKey collisions and tracks atomic offline media saves', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /function makeMediaKey\(projectId: string, fileName: string\): string/);
+  assert.match(editor, /uid\('asset'\)/);
+  assert.doesNotMatch(editor, /file\.lastModified/);
+  assert.match(editor, /const \[mediaPersistState, setMediaPersistState\]/);
+  assert.match(editor, /const trackMediaSave = React\.useCallback/);
+  assert.match(editor, /await saveMediaBlob\(mediaKey, blob, fileName\)/);
+  assert.match(editor, /Promise\.all\(saveTasks\)/);
+  assert.match(editor, /Offline media save failed/);
+  assert.match(editor, /Saving media \(/);
+});
+
+test('Phase 1 provides project version snapshots, restore flow, and JSON package import/export', () => {
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /const PROJECT_VERSIONS_PREFIX = ['"]sgpc_ce_versions_['"]/);
+  assert.match(page, /const MAX_PROJECT_SNAPSHOTS = 15/);
+  assert.match(page, /const saveSnapshot = React\.useCallback/);
+  assert.match(page, /const restoreSnapshot = \(/);
+  assert.match(page, /Auto-backup before restore/);
+  assert.match(page, /sgpc-content-editor-package-v1/);
+  assert.match(page, /const exportProjectPackage = \(/);
+  assert.match(page, /const importProjectPackage = async \(/);
+  assert.match(page, /Import JSON/);
+  assert.match(page, /Version History/);
+});
+
+test('package.json wires test:content-editor script', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(
+    pkg.scripts['test:content-editor'],
+    'node --test scripts/content-editor-foundation.test.js'
+  );
+});
+
+test('Phase 2 manages object URL lifecycle, undo-safe clip delete, and stale rehydration guard', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /const objectUrlsRef = React\.useRef<Set<string>>/);
+  assert.match(editor, /const registerObjectUrl = React\.useCallback/);
+  assert.match(editor, /const releaseAllMedia = React\.useCallback/);
+  assert.match(editor, /URL\.revokeObjectURL\(url\)/);
+  assert.match(editor, /let cancelled = false;/);
+  assert.doesNotMatch(editor, /deleteMediaBlob\(/);
+  assert.match(editor, /const handleRelinkMissingFiles|async function handleRelinkMissingFiles/);
+  assert.match(editor, /Re-link file/);
+});
+
+test('Phase 2 stabilizes audio sync, timeline scrubbing/drag/trim, and WebM export seeking', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /el\.playbackRate = Math\.max\(0\.25, Math\.min\(4, c\.speed \|\| 1\)\)/);
+  assert.match(editor, /const dragStateRef = React\.useRef/);
+  assert.match(editor, /window\.addEventListener\('pointermove', onMove\)/);
+  assert.match(editor, /cursor-col-resize/);
+  assert.match(editor, /function detectExportCapability/);
+  assert.match(editor, /Export Codec Readiness/);
+  assert.match(editor, /function waitForVideoSeek/);
+  assert.match(editor, /await Promise\.all\(seekWaiters\)/);
+  assert.match(editor, /recorder\.onerror =/);
+});
+
+test('Phase 3 provides functional Graphics & Posters Canvas Studio integrated with Media Library', () => {
+  const gfx = read('src/components/content-editor/graphics-studio.tsx');
+  assert.match(gfx, /export function GraphicsStudio/);
+  assert.match(gfx, /canvas\.toBlob/);
+  assert.match(gfx, /saveMediaBlob\(/);
+  assert.match(gfx, /sgpc_ce_graphics_designs_v1/);
+  assert.match(gfx, /Admissions Open 2027–28/);
+  assert.match(gfx, /Use in Video Editor/);
+
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /<GraphicsStudio/);
+  assert.match(page, /Graphics & Posters/);
+});
+
+test('Phase 3 provides functional Web Audio Studio with EQ, normalization, and 16-bit WAV export', () => {
+  const aud = read('src/components/content-editor/audio-studio.tsx');
+  assert.match(aud, /export function AudioStudio/);
+  assert.match(aud, /function encodeWav16Bit/);
+  assert.match(aud, /new OfflineAudioContext\(/);
+  assert.match(aud, /createBiquadFilter\(/);
+  assert.match(aud, /saveMediaBlob\(/);
+  assert.match(aud, /Export WAV/);
+  assert.match(aud, /Save WAV to Library/);
+
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /<AudioStudio/);
+  assert.match(page, /Audio Studio/);
+});
+
+test('Phase 4 provides Script & Storyboard Studio with timeline push and Call Sheet export', () => {
+  const sb = read('src/components/content-editor/storyboard-studio.tsx');
+  assert.match(sb, /export function StoryboardStudio/);
+  assert.match(sb, /sgpc_ce_storyboards_v1/);
+  assert.match(sb, /Call Sheet \(\.txt\)/);
+  assert.match(sb, /Send to Video Editor/);
+
+  const page = read('src/app/dashboard/content-editor/page.tsx');
+  assert.match(page, /<StoryboardStudio/);
+  assert.match(page, /sendStoryboardToEditor/);
+});
+
+test('Phase 4 adds real Keyframe Motion Engine rendered in preview and WebM export', () => {
+  const editor = read('src/components/content-editor/video-editor-workspace.tsx');
+  assert.match(editor, /export interface ClipKeyframe/);
+  assert.match(editor, /function interpolateClipMotion/);
+  assert.match(editor, /Keyframe Motion/);
+  assert.match(editor, /Zoom In/);
+  assert.match(editor, /Slide Up/);
+  assert.match(editor, /Pan L→R/);
+  assert.match(editor, /\+ Keyframe at Playhead/);
+});

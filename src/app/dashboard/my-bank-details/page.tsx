@@ -111,9 +111,15 @@ export default function MyBankDetailsPage() {
   const handleSyncBank = async (detail: BankDetail, syncType: 'BALANCE_ONLY' | 'FULL_STATEMENT' = 'BALANCE_ONLY') => {
     setSyncingMap((prev) => ({ ...prev, [detail.id]: true }));
     try {
+      const { getAuth } = await import('firebase/auth');
+      const token = await getAuth().currentUser?.getIdToken();
+      if (!token) throw new Error('Sign in required to sync bank details.');
       const res = await fetch('/api/banking/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           bankAccountId: detail.id,
           bankName: detail.bankName,

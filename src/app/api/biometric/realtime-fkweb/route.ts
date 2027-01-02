@@ -314,7 +314,7 @@ export async function POST(req: Request) {
         const cmdData = cmdDoc?.data();
         let resultSummary = cmdReturnCode === 'ok' ? 'Command completed cleanly.' : `Device error: ${cmdReturnCode}`;
         let resultMetrics: Record<string, unknown> | null = null;
-        let errorDetails: string | null = cmdReturnCode === 'ok' ? null : `Device returned ${cmdReturnCode}`;
+        const errorDetails: string | null = cmdReturnCode === 'ok' ? null : `Device returned ${cmdReturnCode}`;
         const startedMs = Date.parse(String(cmdData?.dispatchedAt || cmdData?.createdAt || '')) || 0;
         const durationMs = startedMs > 0 ? Math.max(0, Date.now() - startedMs) : null;
 
