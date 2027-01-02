@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Bold, Italic, Underline, AlignLeft, AlignCenter, AlignJustify, Printer, Save, RotateCcw, List, ListOrdered, AlignRight, Settings2, Type, MoveVertical, CalendarIcon, User, FileText, Hash, CalendarDays, X } from 'lucide-react';
 import type { DispatchLetter } from '@/lib/types';
+import { sanitizeHtmlForDisplay } from '@/lib/safe-html';
 import { format, isValid } from 'date-fns';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -513,7 +514,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       setSigneeCenter(initialLetter.signeeCenter || 'Principal');
       setSigneeRight(initialLetter.signeeRight || 'Secretary');
       if (editorRef.current) {
-        editorRef.current.innerHTML = initialLetter.content || '';
+        editorRef.current.innerHTML = sanitizeHtmlForDisplay(initialLetter.content || '');
       }
     } else {
       if (currentUserProfile?.branchName) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
@@ -267,7 +268,12 @@ export async function POST(request: Request) {
     if (!expectedWebhookSecret) {
       return NextResponse.json({ success: false, error: 'Bank webhook is not configured. Set BANK_WEBHOOK_SECRET before enabling automatic bank confirmation.' }, { status: 503 });
     }
-    if (!suppliedWebhookSecret || suppliedWebhookSecret !== expectedWebhookSecret) {
+    const secretsEqual = (a: string, b: string) => {
+      const bufA = Buffer.from(a, 'utf8');
+      const bufB = Buffer.from(b, 'utf8');
+      return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+    };
+    if (!suppliedWebhookSecret || !secretsEqual(suppliedWebhookSecret, expectedWebhookSecret)) {
       return NextResponse.json({ success: false, error: 'Unauthenticated bank notification. No payment was verified.' }, { status: 401 });
     }
 

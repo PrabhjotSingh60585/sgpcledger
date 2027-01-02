@@ -28,6 +28,13 @@ if (!globalOtpHolder.__SGPC_2FA_OTP_STORE__) {
 }
 const resetOtpStore = globalOtpHolder.__SGPC_SERVER_OTP_STORE__;
 const twoFactorOtpStore = globalOtpHolder.__SGPC_2FA_OTP_STORE__;
+const MAX_OTP_ATTEMPTS = 5;
+
+function codesMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  return bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
 
 export async function POST(req: Request) {
   try {
@@ -82,8 +89,8 @@ export async function POST(req: Request) {
         } catch (_) {}
       }
 
-      // 2. Generate OTP
-      const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      // 2. Generate cryptographically random OTP
+      const generatedOtp = crypto.randomInt(100000, 1000000).toString();
       const expiresAt = Date.now() + 10 * 60 * 1000;
 
       // Store in memory singleton (accessible by all routes/actions)
@@ -173,45 +180,57 @@ export async function POST(req: Request) {
       
       const cleanOtp = otp.trim();
       const store = action === 'verify_reset_otp' ? resetOtpStore : twoFactorOtpStore;
-      if (action === 'verify_2fa_otp' && !/^\\d{6}$/.test(cleanOtp)) {
+      if (action === 'verify_2fa_otp' && !/^\d{6}$/.test(cleanOtp)) {
         return NextResponse.json({ success: false, verified: false, error: 'Enter the 6-digit email verification code.' }, { status: 400 });
       }
       const memEntry = store.get(cleanEmail);
+      const checkCollection = action === 'verify_reset_otp' ? 'otps' : 'two_factor_otps';
 
       // Check in-memory store first
       if (memEntry) {
-        if (memEntry.otp !== cleanOtp) {
-          return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
+        if (memEntry.attempts >= MAX_OTP_ATTEMPTS) {
+          store.delete(cleanEmail);
+          return NextResponse.json({ success: false, error: 'Too many invalid attempts. Request a new code.' }, { status: 429 });
         }
-        if (Date.now() > memEntry.expiresAt && memEntry.expiresAt !== 0) {
+        if (Date.now() > memEntry.expiresAt) {
+          store.delete(cleanEmail);
           return NextResponse.json({ success: false, error: 'OTP has expired.' });
         }
-        
+        if (!codesMatch(memEntry.otp, cleanOtp)) {
+          memEntry.attempts += 1;
+          return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
+        }
         memEntry.verified = true;
-        memEntry.expiresAt = 0;
+        memEntry.expiresAt = Date.now() + 5 * 60 * 1000;
         return NextResponse.json({ success: true, verified: true });
       }
 
       // Fallback: check Firestore via Admin SDK
-      const checkCollection = action === 'verify_reset_otp' ? 'otps' : 'two_factor_otps';
       try {
         const adminDb = getAdminDb();
         if (adminDb) {
-          const snap = await adminDb.collection(checkCollection).doc(cleanEmail).get();
+          const docRef = adminDb.collection(checkCollection).doc(cleanEmail);
+          const snap = await docRef.get();
           if (snap.exists) {
             const data = snap.data();
-            if (data?.otp === cleanOtp) {
-              if (Date.now() > Number(data?.expiresAt || 0) && Number(data?.expiresAt) !== 0) {
-                return NextResponse.json({ success: false, error: 'OTP has expired.' });
-              }
-              await adminDb.collection(checkCollection).doc(cleanEmail).update({
+            const attempts = Number(data?.attempts || 0);
+            if (attempts >= MAX_OTP_ATTEMPTS) {
+              await docRef.delete().catch(() => {});
+              return NextResponse.json({ success: false, error: 'Too many invalid attempts. Request a new code.' }, { status: 429 });
+            }
+            if (Date.now() > Number(data?.expiresAt || 0)) {
+              await docRef.delete().catch(() => {});
+              return NextResponse.json({ success: false, error: 'OTP has expired.' });
+            }
+            if (codesMatch(String(data?.otp || ''), cleanOtp)) {
+              await docRef.update({
                 verified: true,
-                expiresAt: 0,
+                expiresAt: Date.now() + 5 * 60 * 1000,
               });
               return NextResponse.json({ success: true, verified: true });
-            } else {
-              return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
             }
+            await docRef.update({ attempts: attempts + 1 }).catch(() => {});
+            return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
           }
         }
       } catch (err) {
@@ -223,25 +242,43 @@ export async function POST(req: Request) {
 
     if (action === 'reset_password') {
       if (!cleanEmail || !otp || !newPassword) return NextResponse.json({ success: false, error: 'Email, OTP, and new password required.' }, { status: 400 });
+      if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        return NextResponse.json({ success: false, error: 'Password must be at least 8 characters long.' }, { status: 400 });
+      }
       
       const cleanOtp = otp.trim();
       const memEntry = resetOtpStore.get(cleanEmail);
       let isValid = false;
 
-      if (!isValid && memEntry && (memEntry.verified || memEntry.otp === cleanOtp)) {
-        isValid = true;
-        memEntry.expiresAt = 0;
+      if (memEntry) {
+        if (memEntry.attempts >= MAX_OTP_ATTEMPTS) {
+          resetOtpStore.delete(cleanEmail);
+          return NextResponse.json({ success: false, error: 'Too many invalid attempts. Request a new code.' }, { status: 429 });
+        }
+        if (Date.now() <= memEntry.expiresAt && codesMatch(memEntry.otp, cleanOtp)) {
+          isValid = true;
+        } else {
+          memEntry.attempts += 1;
+        }
       }
 
       if (!isValid) {
         try {
           const adminDb = getAdminDb();
           if (adminDb) {
-            const snap = await adminDb.collection('otps').doc(cleanEmail).get();
+            const docRef = adminDb.collection('otps').doc(cleanEmail);
+            const snap = await docRef.get();
             if (snap.exists) {
               const data = snap.data();
-              if (data?.otp === cleanOtp || data?.verified === true) {
+              const attempts = Number(data?.attempts || 0);
+              if (attempts >= MAX_OTP_ATTEMPTS) {
+                await docRef.delete().catch(() => {});
+                return NextResponse.json({ success: false, error: 'Too many invalid attempts. Request a new code.' }, { status: 429 });
+              }
+              if (Date.now() <= Number(data?.expiresAt || 0) && codesMatch(String(data?.otp || ''), cleanOtp)) {
                 isValid = true;
+              } else {
+                await docRef.update({ attempts: attempts + 1 }).catch(() => {});
               }
             }
           }
@@ -249,11 +286,20 @@ export async function POST(req: Request) {
       }
 
       if (!isValid) {
-        return NextResponse.json({ success: false, error: 'Invalid or expired OTP code.' });
+        return NextResponse.json({ success: false, error: 'Invalid or expired OTP code.' }, { status: 401 });
       }
 
-      // Save password hash
-      const salt = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      // Consume the OTP immediately so it can NEVER be replayed
+      resetOtpStore.delete(cleanEmail);
+      try {
+        const adminDb = getAdminDb();
+        if (adminDb) {
+          await adminDb.collection('otps').doc(cleanEmail).delete();
+        }
+      } catch (_) {}
+
+      // Save password hash with cryptographic salt
+      const salt = crypto.randomBytes(16).toString('hex');
       const passwordHash = crypto.createHash('sha256').update(newPassword + salt).digest('hex');
       
       try {

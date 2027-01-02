@@ -149,7 +149,7 @@ async function updateFirebaseAuthPassword(userId: string, email: string, newPass
     }
 
     // 3. Persist salted hash to cloud credentials store for instant, zero-link login
-    const salt = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const salt = crypto.randomBytes(16).toString('hex');
     const passwordHash = await hashPasswordWithSaltServer(newPass, salt);
     await savePasswordHashToCloud(normalizedEmail, passwordHash, salt);
 
@@ -1785,7 +1785,7 @@ export async function sendPasswordResetOtpAction(params: {
     }
 
     // Generate cryptographically random 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes validity
 
     const newOtpEntry: ServerOtpEntry = {
@@ -1811,7 +1811,7 @@ export async function sendPasswordResetOtpAction(params: {
 
     const officialSender = 'babaajapalsingh@gmail.com';
     const effectiveSender = appGmailUser || process.env.SGPC_NOREPLY_EMAIL || officialSender;
-    const messageId = `<SGPC-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
+    const messageId = `<SGPC-${Date.now()}.${crypto.randomInt(100000, 1000000)}@gmail.com>`;
     const rfcDate = new Date().toUTCString();
 
     const htmlBody = `
@@ -2511,7 +2511,7 @@ export async function resetPasswordWithOtpAction(params: {
     }
 
     // 2. Save salted password hash to cloud Firestore otps collection for resilient cross-PC access
-    const salt = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const salt = crypto.randomBytes(16).toString('hex');
     const passwordHash = await hashPasswordWithSaltServer(newPassword, salt);
     await savePasswordHashToCloud(normalizedEmail, passwordHash, salt);
 
@@ -2760,7 +2760,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
       }
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
     const newEntry: ServerOtpEntry = {
@@ -2778,7 +2778,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
     const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
     const effectiveFromName = creds.fromName || 'SGPC LEDGER';
     const subject = `SGPC LEDGER: 2-Step Verification Authorization Code: ${otp}`;
-    const messageId = `<SGPC-2FA-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
+    const messageId = `<SGPC-2FA-${Date.now()}.${crypto.randomInt(100000, 1000000)}@gmail.com>`;
 
     const htmlBody = `
 <!DOCTYPE html>

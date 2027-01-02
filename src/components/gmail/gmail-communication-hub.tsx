@@ -29,6 +29,7 @@ import {
   Building,
 } from 'lucide-react';
 import type { GmailMessageItem, GmailConnectionRecord } from '@/lib/gmail/gmail-types';
+import { sanitizeHtmlForDisplay } from '@/lib/safe-html';
 
 export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandled }: { autoCompose?: boolean; onAutoComposeHandled?: () => void }) {
   const { currentBranchId, currentUserProfile, currentUser } = useData();
@@ -385,7 +386,7 @@ export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandle
               {/* Decoded Body */}
               <div className="prose dark:prose-invert max-w-none text-xs text-slate-800 dark:text-slate-200 leading-relaxed overflow-x-auto">
                 {selectedMessageHtml ? (
-                  <div dangerouslySetInnerHTML={{ __html: selectedMessageHtml }} />
+                  <div dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(selectedMessageHtml) }} />
                 ) : (
                   <p className="whitespace-pre-wrap">{selectedMessage.snippet}</p>
                 )}

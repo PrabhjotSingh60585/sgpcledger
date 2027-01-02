@@ -43,6 +43,7 @@ import {
   Filter,
 } from 'lucide-react';
 import type { GmailMessageItem } from '@/lib/gmail/gmail-types';
+import { sanitizeHtmlForDisplay } from '@/lib/safe-html';
 
 interface EmailAttachmentDeskProps {
   onComposeClick?: () => void;
@@ -411,7 +412,7 @@ export function EmailAttachmentDesk({ onComposeClick }: EmailAttachmentDeskProps
                 ) : activeBodyHtml ? (
                   <div
                     className="text-xs leading-relaxed overflow-x-auto max-h-80 text-slate-800 dark:text-slate-200"
-                    dangerouslySetInnerHTML={{ __html: activeBodyHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(activeBodyHtml) }}
                   />
                 ) : (
                   <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">

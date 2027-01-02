@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { authenticatePosRequest, buildPosAuthError } from '@/lib/pos-auth';
 import type { PosDevice, PosDeviceRegisterInput } from '@/lib/pos-types';
@@ -23,7 +24,7 @@ function generateDeviceId(): string {
 }
 
 function generateDeviceApiKey(): string {
-  return `pos_live_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  return `pos_live_${randomBytes(24).toString('base64url')}`;
 }
 
 function posAuthResponse(auth: { authenticated: boolean; error?: { status: number } }) {

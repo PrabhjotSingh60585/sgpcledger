@@ -39,6 +39,7 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { sanitizeHtmlForDisplay } from '@/lib/safe-html';
 import {
   Dialog,
   DialogContent,
@@ -736,7 +737,7 @@ export function WorkflowSmtpControl() {
                       <div className="rounded-2xl border p-4 bg-slate-100 dark:bg-slate-900/60 overflow-hidden shadow-inner max-h-[500px] overflow-y-auto">
                         <div
                           className="bg-white rounded-xl shadow p-2"
-                          dangerouslySetInnerHTML={{ __html: editBodyHtml }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(editBodyHtml) }}
                         />
                       </div>
                     )}
@@ -1038,7 +1039,7 @@ export function WorkflowSmtpControl() {
                 <div className="rounded-2xl border p-4 bg-slate-100 dark:bg-slate-900/60 overflow-hidden shadow-inner max-h-[350px] overflow-y-auto">
                   <div
                     className="bg-white rounded-xl shadow p-2"
-                    dangerouslySetInnerHTML={{ __html: resendHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(resendHtml) }}
                   />
                 </div>
               )}
