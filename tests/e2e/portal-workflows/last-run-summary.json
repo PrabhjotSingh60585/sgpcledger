@@ -1,0 +1,49 @@
+{
+  "runId": "DEMO_RUN_1798894289132_83E439",
+  "executedAt": "2027-01-02T12:51:29.138Z",
+  "transactions": [
+    {
+      "code": "DEMO_BILL_001",
+      "module": "purchase bill",
+      "amount": 4999,
+      "finalStatus": "approved",
+      "hops": 4
+    },
+    {
+      "code": "DEMO_BILL_002",
+      "module": "purchase bill",
+      "amount": 5000,
+      "finalStatus": "approved",
+      "hops": 5
+    },
+    {
+      "code": "DEMO_ADVANCE_001",
+      "module": "advance",
+      "amount": 15000,
+      "finalStatus": "approved",
+      "hops": 4
+    },
+    {
+      "code": "DEMO_PURCHASE_001",
+      "module": "purchase order",
+      "amount": 28500,
+      "finalStatus": "approved",
+      "hops": 5
+    },
+    {
+      "code": "DEMO_SALARY_001",
+      "module": "salary",
+      "amount": 4200,
+      "finalStatus": "approved",
+      "hops": 5
+    },
+    {
+      "code": "DEMO_BUDGET_001",
+      "module": "budget",
+      "amount": 125000,
+      "finalStatus": "approved",
+      "hops": 5
+    }
+  ],
+  "notificationsCount": 28
+}

@@ -19,6 +19,7 @@
     "test:accounting-2-0": "node --test scripts/accounting-2-0.test.js",
     "test:content-editor": "node --test scripts/content-editor-foundation.test.js",
     "test:portal-integrity": "node --test scripts/portal-data-integrity.test.js",
+    "test:portal-workflows": "node --test tests/e2e/portal-workflows/run-portal-workflows.test.js tests/e2e/portal-permissions/portal-role-matrix.test.js tests/e2e/portal-data-transfer/portal-data-transfer.test.js",
     "test:portal-deduplication": "node --test scripts/portal-deduplication.test.js",
     "test:release": "npm run typecheck && npm run lint && npm run test:release-validation && npm run test:release-additional",
     "test:release-additional": "npm run test:6-0 && npm test && npm run test:portal-deduplication && npm run test:payroll-attendance && npm run test:rules && npm run test:payments && npm run test:staff-auth && npm run test:biometric && npm run test:bridge-kit && npm run test:approval-policy && npm run test:brs && npm run test:lifecycle && npm run test:storage-safety && node --test scripts/audit-gate.test.js && npm run audit:gate",

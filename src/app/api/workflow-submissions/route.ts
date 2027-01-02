@@ -50,7 +50,8 @@ async function getCallerContext(req: NextRequest) {
   const principal = await getRequestPrincipal(req);
   if (principal) {
     const rawRole = String(principal.profile?.role || principal.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const resolvedRole = resolvePortalId(rawRole) || 'staff';
+    const resolvedRole = resolvePortalId(rawRole);
+    if (!resolvedRole) return null;
     return {
       uid: principal.uid,
       profile: principal.profile,
